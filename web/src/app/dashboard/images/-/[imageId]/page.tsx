@@ -131,7 +131,13 @@ export default async function ImagePage({
           {tab === "packages" ? (
             <PackagesTab userId={userId} imageKey={key} sp={sp} />
           ) : (
-            <VulnsTab userId={userId} imageKey={key} sp={sp} notAssessed={s?.notAssessed ?? 0} />
+            <VulnsTab
+              userId={userId}
+              imageKey={key}
+              sp={sp}
+              scored={s?.scored ?? false}
+              notAssessed={s?.notAssessed ?? 0}
+            />
           )}
         </section>
       )}
