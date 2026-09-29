@@ -68,7 +68,8 @@ export function attentionItems(
       title: `Known-exploited vulnerabilities on ${plural(kev.hosts, "host", "hosts")}`,
       detail: "Listed in CISA's KEV catalog: patch these first",
       count: kev.findings,
-      href: "/dashboard/vulnerabilities?kev=1",
+      // The count is host packages only (images: the item below).
+      href: "/dashboard/vulnerabilities?kind=package&kev=1",
     });
   }
   if (signals.criticalImages > 0) {
