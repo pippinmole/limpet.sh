@@ -9,13 +9,13 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
-const title = `${site.name} documentation`;
+const title = "Documentation | Upkeep";
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.docsUrl),
   title: {
     default: title,
-    template: `%s | ${site.name}`,
+    template: "%s | Upkeep",
   },
   description: site.description,
   openGraph: {

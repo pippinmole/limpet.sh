@@ -16,8 +16,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "upkeep.sh",
-    template: "%s · upkeep.sh",
+    default: "Upkeep",
+    template: "%s | Upkeep",
   },
   description:
     "Lightweight security monitoring for self-hosted VPSes: exploitable CVEs, newly exposed ports, and pending reboots.",
