@@ -1,0 +1,148 @@
+---
+title: Add a host
+description: Install the agent on a server so it shows up in your dashboard.
+icon: CirclePlus
+---
+
+A small agent on each server reports to your upkeep.sh API. It only makes outbound connections, so you don't need to
+open any ports.
+
+You need a [running platform](/docs/core/install-platform) and a Debian or Ubuntu server on amd64 or arm64 that can
+reach your API URL.
+
+## Choose a method
+
+Run the agent as a service on the host by default. Use the container if the host has no systemd or you deploy through a
+container panel.
+
+<Callout type="warn" title="Docker collection gives the agent root-equivalent access">
+  Anything that can use the Docker socket can take over the host, and mounting the socket read-only doesn't change that.
+
+- **Host:** on by default if the server has a `docker` group. Add `UPKEEP_NO_DOCKER=1` to the command to leave it out.
+- **Docker and Docker Compose:** off unless you mount the Docker socket.
+
+Without Docker collection, the host service can still read any file and other processes' memory.
+
+</Callout>
+
+## Install the agent
+
+<Steps>
+<Step>
+
+### Get the command
+
+In the dashboard, open **Agents** and click **Install an agent**. Only admins see the button. Then click
+**Generate install command**.
+
+The command contains a token that works once and expires after 1 hour. Keep the dialog open, because it won't show the
+token again.
+
+{/* IMAGE: the "Install the agent" dialog after generating a command, with the host command, "Run it as a container instead" and "Waiting for the agent to connect…" visible and the token blurred */}
+
+</Step>
+<Step>
+
+### Run it on the server
+
+<Tabs items={["Host", "Docker", "Docker Compose"]}>
+<Tab value="Host">
+
+Copy the command under **Run this on the machine you want to monitor**. It looks like this:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/agent.sh | sudo \
+  UPKEEP_SERVER=https://api.upkeep.example.com \
+  UPKEEP_TOKEN=<token> \
+  UPKEEP_VERSION=<version> \
+  sh
+```
+
+To leave out Docker collection, add `UPKEEP_NO_DOCKER=1 \` on its own line before `sh`. Later upgrades keep that choice.
+
+</Tab>
+<Tab value="Docker">
+
+Open **Run it as a container instead** and copy the `docker run` command. It needs Docker CLI 25 or later.
+
+For Docker collection, tick **Collect Docker containers and images** before you copy.
+
+If the host has no systemd, delete the `--mount` line for `/run/systemd/system`, or the container won't start.
+
+</Tab>
+<Tab value="Docker Compose">
+
+Download the example file, or paste its contents into your container panel:
+
+```sh
+mkdir upkeep-agent && cd upkeep-agent
+curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/agent/docker-compose.example.yml \
+  -o docker-compose.yml
+```
+
+Set these two values. The token is under **Show token only** in the dialog:
+
+```yaml
+SW_SERVER_URL: "https://api.upkeep.example.com"
+SW_ENROLLMENT_TOKEN: "<token>"
+```
+
+For Docker collection, uncomment the `/var/run/docker.sock` volume. If the host has no systemd, delete the
+`/run/systemd/system` volume entry. Then start it:
+
+```sh
+docker compose up -d
+```
+
+</Tab>
+</Tabs>
+
+</Step>
+<Step>
+
+### Check that it worked
+
+The agent sends its first report as soon as it starts. The dialog changes to **Connected**, usually within a minute, and
+**Open host** takes you to the new host. After that, the agent reports every 15 minutes.
+
+</Step>
+</Steps>
+
+## If the host doesn't appear
+
+Look for `enrollment failed` or `push failed` in the agent's logs.
+
+<Tabs items={["Host", "Docker", "Docker Compose"]}>
+<Tab value="Host">
+
+```sh
+sudo journalctl -u upkeep-agent -n 50
+```
+
+</Tab>
+<Tab value="Docker">
+
+This finds the container by its volume:
+
+```sh
+docker logs $(docker ps -q --filter volume=upkeep-agent-data)
+```
+
+</Tab>
+<Tab value="Docker Compose">
+
+In the folder with the Compose file:
+
+```sh
+docker compose logs upkeep-agent
+```
+
+</Tab>
+</Tabs>
+
+If the token expired or was already used, close the dialog and generate a new command.
+
+## Hosts you can't install on
+
+An agent you already run can read another host on its network over SSH. On the **Hosts** page, click **Add host** and
+choose **Reach it from an existing agent**. These hosts don't report Docker containers or listening ports.

@@ -1,0 +1,182 @@
+---
+title: Set up HTTPS
+description: Serve the dashboard and API over HTTPS on your own domain, and close the ports Docker leaves open.
+icon: Lock
+---
+
+The platform serves plain HTTP on two ports. A reverse proxy in front of them handles HTTPS. This page assumes the
+platform is [already installed](/docs/core/install-platform) in `/opt/upkeep`, with the proxy on the same server.
+
+## Point two DNS names at the server
+
+Create an A record for each name, plus AAAA if the server has IPv6. Use the names you gave the installer. If you
+installed with an IP address or other names, also follow "Change the URLs later" below.
+
+| Name                     | Used by              | Forwards to      |
+| ------------------------ | -------------------- | ---------------- |
+| `upkeep.example.com`     | Browsers             | `127.0.0.1:3000` |
+| `api.upkeep.example.com` | Agents on your hosts | `127.0.0.1:8080` |
+
+## Configure the proxy
+
+We recommend Caddy because it gets and renews certificates by itself. It needs ports 80 and 443 open to the internet.
+
+<Tabs items={["Caddy", "Nginx"]}>
+<Tab value="Caddy">
+
+Add this to `/etc/caddy/Caddyfile`:
+
+```txt title="/etc/caddy/Caddyfile"
+upkeep.example.com {
+	reverse_proxy 127.0.0.1:3000
+}
+
+api.upkeep.example.com {
+	reverse_proxy 127.0.0.1:8080
+}
+```
+
+Then reload Caddy:
+
+```sh
+sudo systemctl reload caddy
+```
+
+</Tab>
+<Tab value="Nginx">
+
+Get a certificate that covers both names first. The paths below are where Certbot puts one.
+
+```nginx title="/etc/nginx/conf.d/upkeep.conf"
+server {
+    listen 80;
+    listen [::]:80;
+    server_name upkeep.example.com api.upkeep.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name upkeep.example.com;
+
+    ssl_certificate /etc/letsencrypt/live/upkeep.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/upkeep.example.com/privkey.pem;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name api.upkeep.example.com;
+
+    ssl_certificate /etc/letsencrypt/live/upkeep.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/upkeep.example.com/privkey.pem;
+
+    # The 1 MB default can reject a large agent report.
+    client_max_body_size 32m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+Check the file and reload:
+
+```sh
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+The API records the first address in `X-Forwarded-For` as the agent's IP. Keep `$remote_addr` there, so a client can't
+send a false one.
+
+</Tab>
+</Tabs>
+
+## Close the direct ports
+
+Docker publishes ports 3000 and 8080 on every network interface, and ufw rules don't apply to them. Bind them to
+localhost so that only the proxy can connect.
+
+<Steps>
+<Step>
+
+Add these lines to `/opt/upkeep/.env`:
+
+```sh title="/opt/upkeep/.env"
+UPKEEP_WEB_PORT=127.0.0.1:3000
+UPKEEP_API_PORT=127.0.0.1:8080
+```
+
+</Step>
+<Step>
+
+Apply the change:
+
+```sh
+cd /opt/upkeep
+sudo docker compose up -d
+```
+
+</Step>
+</Steps>
+
+<Callout type="warn" title="Is your proxy in a container?">
+
+Inside a container, `127.0.0.1` is the container itself, so the addresses above won't work. Connect the proxy to the
+`upkeep-sh_default` Docker network and forward to `web:3000` and `api:8080` instead. You can still bind the ports to
+localhost.
+
+</Callout>
+
+## Check that it works
+
+Ask the API for its health endpoint. You should see a `200` status and an empty body:
+
+```sh
+curl -i https://api.upkeep.example.com/healthz
+```
+
+Open `https://upkeep.example.com` in a browser to check the dashboard loads. Then, from another machine, try a direct port using your server's
+address. The connection should fail:
+
+```sh
+curl -m 5 http://SERVER_IP:3000
+```
+
+## Change the URLs later
+
+Edit these values in `/opt/upkeep/.env`. Include `https://` and leave off any path.
+
+| Variable         | What it sets                                                                  |
+| ---------------- | ----------------------------------------------------------------------------- |
+| `PUBLIC_WEB_URL` | The dashboard's address, used for sign-in and for links in alerts and reports |
+| `PUBLIC_API_URL` | The API address in the install commands the dashboard gives you               |
+
+Update DNS and the proxy to match, then run `sudo docker compose up -d` in `/opt/upkeep`.
+
+A new API URL doesn't reach agents you have already installed. Keep the old name working until you've changed
+`SW_SERVER_URL` in `/etc/upkeep-agent/agent.env` on each host and restarted the agent:
+
+```sh
+sudo systemctl restart upkeep-agent
+```
+
+If the agent runs in a container, recreate it with the new `SW_SERVER_URL`. Hosts stay enrolled as long as you keep the
+agent's data volume.
+
+## Next step
+
+If this is a new install, go back and [create the first account](/docs/core/install-platform) now. Then
+[add a host](/docs/core/install-agent).

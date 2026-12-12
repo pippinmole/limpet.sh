@@ -3,5 +3,12 @@
   "description": "Install, configure and run upkeep.sh",
   "icon": "Package",
   "root": true,
-  "pages": ["index", "..."]
+  "pages": [
+    "---Get started---",
+    "index",
+    "install-platform",
+    "reverse-proxy",
+    "install-agent",
+    "..."
+  ]
 }
