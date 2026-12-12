@@ -1,0 +1,5 @@
+{
+  "title": "upkeep.sh documentation",
+  "description": "Lightweight security monitoring for self-hosted servers.",
+  "pages": ["core"]
+}

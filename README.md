@@ -255,6 +255,8 @@ ports, port exposure, restart-needed processes or public IP.
   reports (`worker`); and the SQL migrations (`migrate`).
 - **apps/web/** (Next.js, Bun, Better Auth): the dashboard. It reads Postgres
   directly ([why](docs/decisions/direct-postgres-reads.md)).
+- **apps/docs/** (Next.js, Fumadocs): the documentation site, written in MDX
+  ([how to add a page](apps/docs/README.md)).
 
 Currently supported: Debian and Ubuntu hosts (x86-64 and arm64), with Docker
 for container inventory (Podman with the container agent). RHEL and Alpine collectors are on the
@@ -406,6 +408,7 @@ agent/     Go host agent (collectors, enrollment, check-mounts)
 install/   Install scripts for the platform and the host agent
 server/    Go api, worker and migrate; server/migrations/ is the schema contract
 apps/web/  Next.js dashboard (App Router, Bun, Better Auth, shadcn/ui)
+apps/docs/ Documentation site (Next.js, Fumadocs, MDX pages)
 packages/  shared JS packages (Bun workspaces + Turborepo; see turbo.json)
 deploy/    Compose + env for running the published images
 docs/      Architecture, protocol, decision log, task tracker
