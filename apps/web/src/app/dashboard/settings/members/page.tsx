@@ -12,7 +12,8 @@ import { MembersTable } from "./members-table";
 export const metadata: Metadata = { title: "Members" };
 
 // The people in this organization. Members see the list; administrators
-// manage it, and owners also the accounts in none (docs/MEMBERS.md).
+// manage it, and owners also the accounts in none (docs/MEMBERS.md). An
+// account in none is only theirs to add, so only they see Add existing.
 export default async function MembersPage() {
   const viewer = await requireViewer();
   const [members, accounts] = await Promise.all([
@@ -32,7 +33,7 @@ export default async function MembersPage() {
           actions={
             viewer.isAdmin && (
               <>
-                <AddExistingButton />
+                {viewer.isOwner && <AddExistingButton />}
                 <AddMemberButton />
               </>
             )
