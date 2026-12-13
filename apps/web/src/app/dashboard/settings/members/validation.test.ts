@@ -34,7 +34,7 @@ describe("validateNewMember", () => {
     const { member, fieldErrors } = validateNewMember({
       username: "a!",
       email: "nope",
-      role: "owner",
+      role: "superuser",
       password: "short",
     });
 
