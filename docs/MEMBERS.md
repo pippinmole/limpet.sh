@@ -34,8 +34,8 @@ accounts. Below, "administrator" includes owners unless it says otherwise.
 3. *As an administrator*, under **Settings > Members** I add a person with
    a username, an email, an optional name, a role and a temporary password
    (typed or generated). I pass the username and password on myself; there
-   is no invite email yet. Someone who already has an account I add by
-   username or email, with a role and no new password.
+   is no invite email yet. Someone who already has an account is an owner's
+   to add (story 9).
 4. *As a new member*, I sign in with the temporary password and must pick
    my own password before I can see anything (`/change-password`).
 5. *As a member*, I see everything an administrator sees, but no add,
@@ -51,8 +51,9 @@ accounts. Below, "administrator" includes owners unless it says otherwise.
    organization always keeps at least one enabled owner.
 8. *As any user*, I can change my own password from the user menu.
 9. *As an owner*, I can make someone else an owner and take that away
-   again, and I see the **accounts in no organization**, which I can add
-   back or delete.
+   again. I can add someone who already has an account by username or
+   email, with a role and no new password, and I see the **accounts in no
+   organization**, which I can add back or delete.
 
 ## Permission matrix
 
@@ -65,7 +66,8 @@ accounts. Below, "administrator" includes owners unless it says otherwise.
 | Alert rules | Create, edit, enable/disable, delete | yes | no |
 | Report schedules | Create, edit, enable/disable, delete, **send now** | yes | no |
 | Members | View the list | yes | yes |
-| Members | Add, change role, remove from the organization | yes (not on themselves; owners only by owners) | no |
+| Members | Add with a new account, change role, remove from the organization | yes (not on themselves; owners only by owners) | no |
+| Members | Add someone who already has an account (**Add existing**), or add back someone removed | owners only | no |
 | Accounts | Reset password, disable/enable, delete | yes, under the rules below | no |
 | Accounts in no organization | View, add back, delete | owners only | no |
 | Own account | Change own password | yes | yes |
@@ -84,9 +86,9 @@ concerns the one organization, so only the role there counts.
 
 Removing someone deletes their membership, their connected apps (OAuth
 consents and tokens), their API tokens and their pending invitations to the
-organization. Their account stays, and an owner can add it back. Deleting
-an account, from the member's row or from "Accounts in no organization",
-can't be undone.
+organization. Their account stays, and only an owner can add it back.
+Deleting an account, from the member's row or from "Accounts in no
+organization", can't be undone.
 
 ## Enforcement
 
@@ -113,9 +115,12 @@ can't be undone.
   account never signs the admin in as it; the bootstrap sign-up signs in
   explicitly.
 - **First owner**: `databaseHooks.user.create.after` adds the new account to
-  the install's workspace, the oldest user as its owner. If two sign-ups
-  race on a fresh install, both can be created but only one becomes the
-  owner; the other is a member. If adding it fails, the account is deleted.
+  the install's workspace, as its owner if it has none yet. If two sign-ups
+  race on a fresh install, both can be created, but only the first to lock
+  the workspace becomes the owner; the other is a member. It doesn't matter
+  which account is older. If adding it fails, the account is deleted; if the
+  process dies in between, see
+  [Recovering a first account without a membership](#recovering-a-first-account-without-a-membership).
 - **Organization endpoints**: Better Auth's organization plugin reads and
   writes the same tables, but all of its HTTP endpoints are off
   (`disabledPaths` in `lib/auth.ts`).
@@ -136,12 +141,35 @@ can't be undone.
   acting on each other at once are serialized. The actor must still be an
   enabled owner or administrator, the target must be another member of the
   actor's workspace (or, for owners, an account in none), and only an owner
-  may change an owner or make someone one. After a change to an owner,
+  may change an owner or make someone one. Adding an existing account that
+  is in no organization needs an owner; the server would let an
+  administrator add one that is in another organization, but the page shows
+  **Add existing** only to owners. After a change to an owner,
   `assertEnabledOwnerRemains` checks every organization they own and undoes
   the change if one is left without an enabled owner.
 - **UX layer**: the dashboard layout provides the role to client
   components (`components/viewer-context.tsx`); write controls are wrapped
   in `adminOnly()` and don't render for members.
+
+## Recovering a first account without a membership
+
+The first account and its membership are two transactions. If the process
+dies between them (or the clean-up after a failed one fails too), the
+account exists but has no organization: sign-up is closed, and signing in
+leads nowhere. Run this in the install's database, with that account's
+email:
+
+```sql
+INSERT INTO workspace_members (workspace_id, user_id, role)
+SELECT w.id, u.id, 'owner'
+  FROM users u, (SELECT id FROM workspaces ORDER BY created_at, id LIMIT 1) w
+ WHERE lower(u.email) = lower('you@example.com')
+   AND NOT EXISTS (SELECT 1 FROM workspace_members WHERE role = 'owner');
+```
+
+It should answer `INSERT 0 1`. The account is then the owner and signs in with
+the password it was created with. `INSERT 0 0` means the email is wrong or
+somebody already is an owner, who can add the account back instead.
 
 ## Tenancy migration (0023)
 

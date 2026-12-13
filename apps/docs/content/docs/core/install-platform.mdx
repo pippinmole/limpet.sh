@@ -1,6 +1,6 @@
 ---
 title: Install the platform
-description: Run the upkeep.sh dashboard, API, worker and database on your server, then create the administrator account.
+description: Run the upkeep.sh dashboard, API, worker and database on your server, then create the owner account.
 icon: Server
 ---
 
@@ -104,7 +104,7 @@ Follow [Set up HTTPS](/docs/core/reverse-proxy), then come back here.
 
 <Callout type="warn" title="Don't leave sign-up open">
 
-Until the first account exists, anyone who can reach the dashboard can create it and become the administrator. That
+Until the first account exists, anyone who can reach the dashboard can create it and become the owner. That
 includes visitors to port 3000, before your proxy is ready.
 
 If you can't finish now, run `sudo docker compose stop web` in `/opt/upkeep`. To resume, run
@@ -116,7 +116,7 @@ If you can't finish now, run `sudo docker compose stop web` in `/opt/upkeep`. To
 
 1. Open `https://upkeep.example.com/signup`, using your own dashboard address.
 2. Enter a username, an email address and a password of at least 8 characters.
-3. Select **Create account**. You land on the dashboard, signed in as the administrator.
+3. Select **Create account**. You land on the dashboard, signed in as the owner.
 
 {/* IMAGE: the "Set up upkeep.sh" sign-up page with the Username, Email and Password fields and the Create account button */}
 
