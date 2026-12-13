@@ -1,6 +1,6 @@
 # Organizations and the hosted upkeep.sh
 
-Status: draft, awaiting approval. Nothing here is built yet.
+Status: approved 2026-12-13. Nothing here is built yet. Plan: `docs/superpowers/plans/2026-12-13-multi-tenant-organizations.md`.
 
 Each decision is marked **[Decided]** (the owner's decision) or **[Proposed]** (the author's call, open to
 correction). Unmarked text describes how things work today or what follows from a decision.
