@@ -168,7 +168,7 @@ jobs:
         # build-time placeholder secret is enough.
         env:
           BETTER_AUTH_URL: http://localhost:3000
-        run: bun run test:integration
+        run: bun run --cwd apps/web test:integration
   docker:
     name: 🐳 Docker build (${{ matrix.image }})
     runs-on: ubuntu-24.04
