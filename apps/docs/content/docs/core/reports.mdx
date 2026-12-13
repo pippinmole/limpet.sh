@@ -1,0 +1,79 @@
+---
+title: Scheduled reports
+description: Get a weekly or monthly summary of what is still open across your hosts, and what changed.
+icon: CalendarClock
+---
+
+Alerts tell you about a change. Reports tell you what still needs doing.
+
+|                             | Sent                               | Covers                             |
+| --------------------------- | ---------------------------------- | ---------------------------------- |
+| [Alerts](/docs/core/alerts) | When a host starts matching a rule | The one thing that changed         |
+| Reports                     | Weekly or monthly                  | Everything still open on all hosts |
+
+## Schedule a report
+
+You need to be an administrator and have a [notification channel](/docs/core/notification-channels). **New schedule**
+stays disabled until you add one.
+
+1. Open **Reports** and click **New schedule**.
+2. Enter a name.
+3. Set **Every** to **Week** or **Month**, then pick the day. Monthly reports can run on day 1 to 28.
+4. Set **At** and **Timezone**. The default is 09:00 in your browser's timezone, and it follows daylight saving.
+5. Under **Send to**, tick at least one channel.
+6. Click **Create schedule**.
+
+The first report runs at the next scheduled time. If the platform is down at that time, the report runs once when it
+comes back.
+
+A report always covers every host that isn't archived. You can't limit one to selected hosts.
+
+## Send one now
+
+On the **Reports** page, open the schedule's row menu and click **Send now**. This also works on a disabled schedule, and
+the next scheduled run stays where it was.
+
+It's a real report: it goes to the schedule's channels, and the next report is compared with it.
+
+## Read a report
+
+{/* IMAGE: the top of a report in the dashboard, showing the headline numbers with their changes and the Patch now section */}
+
+| Section              | What's in it                                                         | What to do                                |
+| -------------------- | -------------------------------------------------------------------- | ----------------------------------------- |
+| Patch now            | Host packages with a fix for a vulnerability known to be exploited   | Upgrade them now                          |
+| Patch this week      | Fixes for critical or high severity, or an EPSS score of 10% or more | Upgrade them this week                    |
+| Images to update     | Container images where a newer build fixes something                 | Pull or rebuild, then recreate containers |
+| When convenient      | Every other host package with a fix                                  | Include them in routine updates           |
+| Reboots required     | Hosts with updates that aren't in use until a restart                | Restart them                              |
+| No fix available yet | A count of findings nobody has published a fix for                   | Nothing yet                               |
+| Coverage gaps        | Agents not reporting, hosts without Docker data, images not scored   | Fix these, or the numbers above run low   |
+
+Each line is one package upgrade, with all the CVEs it closes and all the hosts that need it.
+
+Emails show up to 15 items per section, or 10 for **When convenient**. The dashboard has the full list. To find older
+reports, open the schedule's row menu and click **Past reports**.
+
+## How changes are counted
+
+Each report is compared with the previous one **from the same schedule**, including any you sent with **Send now**. Two
+schedules never affect each other.
+
+- **Opened since last report** counts findings that are new or came back.
+- **Resolved since last report** counts findings that closed and are still closed.
+- Hosts you added or archived are named, with how much of the numbers they account for.
+
+A percentage appears only when the previous number was at least 10.
+
+The first report has nothing to compare with. Its opened and resolved numbers cover the past 7 days, or the past month
+for a monthly schedule.
+
+## Pause or delete a schedule
+
+Use **Disable** in the row menu to stop scheduled sending and keep the past reports.
+
+<Callout type="warn" title="Deleting a schedule deletes its reports">
+  **Delete** removes the schedule and all its past reports. Links in old messages stop working.
+</Callout>
+
+Past reports are kept for a year, and each schedule always keeps its latest one.

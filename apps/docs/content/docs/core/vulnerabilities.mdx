@@ -1,0 +1,105 @@
+---
+title: Vulnerabilities
+description: Why a vulnerability is ranked the way it is, and how to fix it.
+icon: Bug
+---
+
+upkeep.sh ranks vulnerabilities by how likely they are to be exploited, then by what Debian or Ubuntu says about them. A
+high CVSS score alone doesn't make something urgent.
+
+The **Vulnerabilities** page covers all your hosts. Each host also has its own **Vulnerabilities** tab.
+
+<Callout type="warn">
+  An empty list doesn't mean a host is safe if its release isn't supported. Packages on those hosts
+  aren't checked. The [Introduction](/docs/core) lists the supported releases.
+</Callout>
+
+## How severity is set
+
+A vulnerability gets the highest severity that any of these signals gives it:
+
+| Signal                                                                                                            | Severity                             |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| On the [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) list, so attackers already use it | Critical                             |
+| [EPSS](https://www.first.org/epss/), the estimated chance of exploitation in the next 30 days                     | 50%+ Critical, 10%+ High, 1%+ Medium |
+| The priority Debian or Ubuntu gave it                                                                             | The same level, or Unknown if unset  |
+
+There is one exception. If the distribution marked the issue negligible (Debian says "unimportant"), it stays Negligible
+whatever its EPSS score. Only KEV overrides that. CVSS never changes the severity.
+
+## How the list is sorted
+
+The highest severity comes first, with Unknown between Medium and Low. Within one severity, these decide the order:
+
+1. On the KEV list
+2. EPSS range (50%+, 10%+, 1%+ or lower)
+3. Distribution priority
+4. Whether you can install a fix without Ubuntu Pro
+5. Exact EPSS score
+6. CVSS score
+
+### Example
+
+These three vulnerabilities are made up. The list would show them in this order:
+
+| Vulnerability | KEV | EPSS  | Distribution priority | CVSS | Severity |
+| ------------- | --- | ----- | --------------------- | ---- | -------- |
+| A             | Yes | 4.0%  | Low                   | 5.5  | Critical |
+| B             | No  | 62.0% | Medium                | 7.5  | Critical |
+| C             | No  | 0.4%  | High                  | 9.8  | High     |
+
+A is first because attackers already use it. B's EPSS score raises it from Medium to Critical. C has the highest CVSS
+score but comes last, because exploitation looks unlikely. A scanner that ranks by CVSS would put C first.
+
+## Fix a host package
+
+This covers findings marked **Host package**. For those marked **Image**, see
+[Container images](/docs/core/container-images).
+
+{/* IMAGE: a host's Vulnerabilities tab showing the Severity, KEV, Where and Fix columns, with one row that has a fixed version, one "Fix requires Ubuntu Pro" and one "No fix yet" */}
+
+Check the **Fix** column first:
+
+| Label                                           | What to do                                                                         |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Only a version number, or **Upgrade available** | Upgrade to that version or later.                                                  |
+| **Fix requires Ubuntu Pro**                     | The normal Ubuntu archive has no fix. Attach the host to Ubuntu Pro to get it.     |
+| **No fix yet**                                  | Remove the package if you don't need it, or look for a workaround in the advisory. |
+
+To upgrade, click the vulnerability on the host's tab and use the package names under **Binaries**:
+
+```sh
+sudo apt update
+sudo apt install --only-upgrade <package>
+```
+
+Then restart the services that use the package. A finding resolves once the new version is installed, even if a process
+still runs the old code. The host's **Overview** tab lists processes that need a restart.
+
+### Kernel vulnerabilities
+
+Only the running kernel counts, so a fix takes effect after a reboot:
+
+```sh
+sudo apt update
+sudo apt upgrade
+sudo reboot
+```
+
+Other installed kernels are marked **not running · info only**. If the running kernel is unknown, they all count.
+
+## Open, resolved and reopened
+
+- **Open:** the vulnerable version is installed.
+- **Resolved:** it no longer applies, usually because you upgraded or removed the package. A corrected advisory or a
+  reboot into a fixed kernel also resolves it.
+- **Reopened:** it was resolved and came back. It's listed under **Open** with a "reopened" date.
+
+You can't close a finding by hand. It resolves shortly after the agent's next report. Agents report every 15 minutes by default.
+
+## Export to CSV
+
+On a host's **Vulnerabilities** tab, click **Export all**. With a filter set, the button says **Export filtered** and
+downloads only the matching rows.
+
+The file covers either open or resolved findings, whichever you're viewing.

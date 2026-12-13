@@ -1,0 +1,96 @@
+---
+title: Hosts
+description: Read a host's status and tabs, and clean up duplicates and servers you no longer run.
+icon: Server
+---
+
+The **Hosts** page lists every server you monitor. Everyone can read it, but only admins can rename, merge, archive or
+delete hosts.
+
+## Check the status
+
+A host has no status of its own. The dot in the **Agents** column belongs to the agent that collects it:
+
+| Status              | Meaning                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------- |
+| **Online**          | The agent reported within its last three intervals: 45 minutes at the 15-minute default. |
+| **Stale**           | The agent has been silent for longer than that. You're looking at old data.              |
+| **Never connected** | The agent enrolled but hasn't sent a report.                                             |
+| **Revoked**         | An admin revoked the agent, so its reports are refused.                                  |
+
+The limit is never shorter than 2 minutes. For a [host read over SSH](/docs/core/remote-hosts), also check **Last
+seen**: the agent can be online while that host fails.
+
+## Read the tabs
+
+{/* IMAGE: a host page with the header, the row of tabs and the Overview cards visible, using a made-up hostname */}
+
+| Tab                 | What it shows                                                                                         |
+| ------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Overview**        | The most urgent findings, pending reboots, automatic updates, and processes that need a restart       |
+| **Vulnerabilities** | [Vulnerabilities](/docs/core/vulnerabilities) in host packages and container images                   |
+| **Packages**        | Installed packages and their versions, now or on a past date                                          |
+| **Listeners**       | TCP and UDP ports that something on the host is listening on                                          |
+| **Services**        | systemd services, whether they run, and how they start                                                |
+| **Users**           | Local accounts from `/etc/passwd`, with login shells and admin groups. LDAP accounts aren't included. |
+| **Containers**      | [Docker containers](/docs/core/docker-collection), running or stopped, and the ports they publish     |
+| **Images**          | [Container images](/docs/core/container-images) on the host and whether a container uses them         |
+| **History**         | Package, container and image changes between reports                                                  |
+
+### Listening ports
+
+**All interfaces** means the port is open on every network address the server has, not that the internet can reach it.
+upkeep.sh doesn't read your firewall rules or test ports from outside.
+
+Ports published by Docker [bypass ufw](/docs/core/reverse-proxy). Check those on the **Containers** tab.
+
+### Missing data
+
+Each part of a report comes from its own collector. If one failed or was skipped, treat that part as unknown, not empty.
+
+- **Failed:** a warning above the tabs shows the error. Lists keep the last successful result, which may be out of date.
+- **Skipped:** the collector doesn't apply or isn't turned on. It's named after **Not collected on this host**.
+
+<Callout type="warn">
+  **No reboot pending** also appears when the reboot check failed or was skipped, so look above the
+  tabs first.
+</Callout>
+
+## Needs attention
+
+This list on the **Overview** page ranks what to act on first across your hosts: known-exploited vulnerabilities, hosts
+that stopped reporting, failed collectors, pending reboots, possible duplicates and more. Archived hosts aren't included.
+
+The card shows six items, and **View all** opens the rest. An item goes away when its cause does.
+
+## Tidy up the list
+
+Open the **⋯** menu at the end of a host's row.
+
+| Action                | What happens to the history                                  | What happens to the agents                               |
+| --------------------- | ------------------------------------------------------------ | -------------------------------------------------------- |
+| **Rename**            | Kept. Only the display name changes, not the hostname.       | No change                                                |
+| **Merge into** _host_ | Stays on the old host, which is archived. It isn't combined. | They move to the other host and report there from now on |
+| **Archive**           | Kept, and still open on the host's own pages                 | They keep reporting, and the data is still recorded      |
+| **Delete**            | Erased for good, including findings                          | They stay registered                                     |
+
+### Possible duplicate
+
+This badge means two hosts report the same `/etc/machine-id`. It usually follows an agent reinstall or a cloned VM.
+
+- **Same server:** choose **Merge into**. You can't undo a merge.
+- **Different servers:** choose **Not a duplicate**. The badge won't come back for that pair.
+
+After a merge, the old agent may still be listed on the host. Once it's stale or revoked, expand it on the **Agents**
+page and click **Detach**. That only removes the link: the agent, the host and its history stay.
+
+### Servers you no longer run
+
+1. [Uninstall the agent](/docs/core/upgrade). If you can't reach the server, choose **Revoke agent** on the **Agents**
+   page, which can't be undone.
+2. Choose **Archive** to keep the history, or **Delete** and type the hostname to erase it.
+
+Archived hosts leave the fleet views, alerts and reports. To bring one back, set the **State** filter to **Archived** and
+choose **Unarchive**. Merged hosts can't be unarchived.
+
+If you delete a host while its own agent is still running, it comes back with the next report, without its history.

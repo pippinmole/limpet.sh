@@ -10,7 +10,7 @@ platform is [already installed](/docs/core/install-platform) in `/opt/upkeep`, w
 ## Point two DNS names at the server
 
 Create an A record for each name, plus AAAA if the server has IPv6. Use the names you gave the installer. If you
-installed with an IP address or other names, also follow "Change the URLs later" below.
+gave it an IP address or an `http://` URL, or now want different names, also follow "Change the URLs later" below.
 
 | Name                     | Used by              | Forwards to      |
 | ------------------------ | -------------------- | ---------------- |
@@ -19,12 +19,13 @@ installed with an IP address or other names, also follow "Change the URLs later"
 
 ## Configure the proxy
 
-We recommend Caddy because it gets and renews certificates by itself. It needs ports 80 and 443 open to the internet.
+We recommend Caddy because it gets and renews certificates by itself. For either proxy, open ports 80 and 443 to the
+internet.
 
 <Tabs items={["Caddy", "Nginx"]}>
 <Tab value="Caddy">
 
-Add this to `/etc/caddy/Caddyfile`:
+With Caddy installed, add this to `/etc/caddy/Caddyfile`:
 
 ```txt title="/etc/caddy/Caddyfile"
 upkeep.example.com {
@@ -45,7 +46,16 @@ sudo systemctl reload caddy
 </Tab>
 <Tab value="Nginx">
 
-Get a certificate that covers both names first. The paths below are where Certbot puts one.
+Install Nginx and Certbot, then get one certificate for both names. Keep the dashboard name first, because Certbot names
+the certificate's folder after it:
+
+```sh
+sudo apt update
+sudo apt install nginx certbot python3-certbot-nginx
+sudo certbot certonly --nginx -d upkeep.example.com -d api.upkeep.example.com
+```
+
+Once you have the certificate, create this file:
 
 ```nginx title="/etc/nginx/conf.d/upkeep.conf"
 server {
@@ -148,8 +158,8 @@ Ask the API for its health endpoint. You should see a `200` status and an empty 
 curl -i https://api.upkeep.example.com/healthz
 ```
 
-Open `https://upkeep.example.com` in a browser to check the dashboard loads. Then, from another machine, try a direct port using your server's
-address. The connection should fail:
+Open `https://upkeep.example.com` in a browser to check that the dashboard loads. Then, from another machine, try a
+direct port using your server's address. The connection should fail:
 
 ```sh
 curl -m 5 http://SERVER_IP:3000
@@ -166,7 +176,7 @@ Edit these values in `/opt/upkeep/.env`. Include `https://` and leave off any pa
 
 Update DNS and the proxy to match, then run `sudo docker compose up -d` in `/opt/upkeep`.
 
-A new API URL doesn't reach agents you have already installed. Keep the old name working until you've changed
+A new API URL doesn't reach agents you have already installed. Keep the old address working until you've changed
 `SW_SERVER_URL` in `/etc/upkeep-agent/agent.env` on each host and restarted the agent:
 
 ```sh

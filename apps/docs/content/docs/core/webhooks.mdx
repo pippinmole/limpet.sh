@@ -1,0 +1,274 @@
+---
+title: Webhook reference
+description: What upkeep.sh sends to a webhook, how it retries, and how to check that a request is genuine.
+icon: Webhook
+---
+
+A webhook channel sends an HTTPS `POST` with a JSON body for each alert, digest, report or test. To create one and get
+its signing secret, see [Notification channels](/docs/core/notification-channels).
+
+## Request headers
+
+| Header               | Value                                         |
+| -------------------- | --------------------------------------------- |
+| `Content-Type`       | `application/json`                            |
+| `User-Agent`         | `upkeep.sh-webhook/1`                         |
+| `X-Upkeep-Kind`      | `alert`, `digest`, `report` or `test`         |
+| `X-Upkeep-Delivery`  | The delivery's ID, the same on every retry    |
+| `X-Upkeep-Timestamp` | When this attempt was signed, in Unix seconds |
+| `X-Upkeep-Signature` | `v1=` followed by an HMAC-SHA256 in hex       |
+
+## Check the signature
+
+The signature covers the timestamp, a dot and the raw body: `<timestamp>.<body>`. The key is the whole signing secret,
+including `whsec_`.
+
+Check it against the bytes you received, before any JSON parsing. Both examples refuse timestamps more than five
+minutes out, so your server's clock needs to be right. They have no dependencies.
+
+<Tabs items={["Node.js", "Python"]}>
+<Tab value="Node.js">
+
+```js title="webhook.mjs"
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { createServer } from "node:http";
+
+const secret = process.env.UPKEEP_WEBHOOK_SECRET;
+if (!secret) throw new Error("Set UPKEEP_WEBHOOK_SECRET");
+
+function isGenuine(headers, body) {
+  const timestamp = headers["x-upkeep-timestamp"] ?? "";
+  const age = Math.abs(Date.now() / 1000 - Number(timestamp));
+  if (!(age <= 300)) return false; // older than 5 minutes, or not a number
+
+  const expected = Buffer.from(
+    "v1=" + createHmac("sha256", secret).update(`${timestamp}.`).update(body).digest("hex"),
+  );
+  const received = Buffer.from(headers["x-upkeep-signature"] ?? "");
+  return received.length === expected.length && timingSafeEqual(received, expected);
+}
+
+createServer(async (req, res) => {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const body = Buffer.concat(chunks); // the raw bytes, before any JSON parsing
+
+  if (!isGenuine(req.headers, body)) {
+    res.writeHead(401).end();
+    return;
+  }
+
+  const notification = JSON.parse(body);
+  console.log(notification.kind, notification.summary);
+  res.writeHead(204).end();
+}).listen(9000, "127.0.0.1");
+```
+
+```sh
+UPKEEP_WEBHOOK_SECRET='whsec_...' node webhook.mjs
+```
+
+</Tab>
+<Tab value="Python">
+
+```python title="webhook.py"
+import hashlib
+import hmac
+import json
+import os
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+SECRET = os.environ["UPKEEP_WEBHOOK_SECRET"].encode()
+
+
+def is_genuine(headers, body):
+    timestamp = headers.get("X-Upkeep-Timestamp", "")
+    try:
+        age = abs(time.time() - int(timestamp))
+    except ValueError:
+        return False
+    if age > 300:  # older than 5 minutes
+        return False
+
+    signed = timestamp.encode() + b"." + body
+    expected = "v1=" + hmac.new(SECRET, signed, hashlib.sha256).hexdigest()
+    received = headers.get("X-Upkeep-Signature", "")
+    return hmac.compare_digest(received.encode(), expected.encode())
+
+
+class Webhook(BaseHTTPRequestHandler):
+    def do_POST(self):
+        # The raw bytes, before any JSON parsing
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+
+        if not is_genuine(self.headers, body):
+            self.send_response(401)
+            self.end_headers()
+            return
+
+        notification = json.loads(body)
+        print(notification["kind"], notification["summary"], flush=True)
+        self.send_response(204)
+        self.end_headers()
+
+
+HTTPServer(("127.0.0.1", 9000), Webhook).serve_forever()
+```
+
+```sh
+UPKEEP_WEBHOOK_SECRET='whsec_...' python3 webhook.py
+```
+
+</Tab>
+</Tabs>
+
+They listen on `127.0.0.1:9000`. Put your HTTPS proxy in front, then use **Send test** on the channel. The receiver
+should print `test Test notification from upkeep.sh`.
+
+## Responses and retries
+
+Reply within 10 seconds. If the work takes longer, queue it and reply first.
+
+| Your response                                                   | Result              |
+| --------------------------------------------------------------- | ------------------- |
+| Any `2xx`                                                       | Delivered           |
+| `408`, `425`, `429`, any `5xx`, a timeout or a connection error | Retried             |
+| Any other `4xx`                                                 | Failed, not retried |
+| A redirect to another scheme, host or port                      | Failed, not retried |
+
+Retries wait 30 seconds, 2 minutes, 10 minutes, 30 minutes, 1 hour, 3 hours and 6 hours. After the eighth attempt the
+delivery fails. A test is sent once.
+
+Use the final URL in the channel, not one that redirects. After a `301`, `302` or `303` on the same host, the request
+arrives without its body.
+
+The same delivery can arrive twice, for example if your reply was too slow. Store `X-Upkeep-Delivery` and skip IDs
+you've already handled.
+
+## Payload
+
+Every body has these fields. Times are in RFC 3339 format.
+
+| Field         | Type           | Notes                                                        |
+| ------------- | -------------- | ------------------------------------------------------------ |
+| `version`     | number         | Currently `2`                                                |
+| `id`          | string         | The notification, shared by every channel it went to         |
+| `delivery_id` | string         | Same as `X-Upkeep-Delivery`                                  |
+| `kind`        | string         | Same as `X-Upkeep-Kind`                                      |
+| `created_at`  | string         | When the notification was created                            |
+| `rule`        | object or null | The alert rule's `id` and `name`. Null for reports and tests |
+| `summary`     | string         | One readable line                                            |
+| `events`      | array          | Up to 200 events. Empty for reports and tests                |
+| `report`      | object         | Only on reports                                              |
+
+Ignore fields you don't recognize, so that new ones don't break your receiver.
+
+### Alerts and digests
+
+Both have the same shape. A digest collects a rule's events over a period. More than 200 events are split into several
+notifications.
+
+```json title="An alert"
+{
+  "version": 2,
+  "id": "798d123e-aef2-4b58-888b-b42c3e9e0496",
+  "delivery_id": "4b579242-c8a0-4aa3-b735-edb445302c81",
+  "kind": "alert",
+  "created_at": "2026-09-27T12:34:13Z",
+  "rule": { "id": "0b6f3c1e-5d0a-4c7e-9a53-2f1f6f0f7a10", "name": "SSH listening (port 22)" },
+  "summary": "Port 22/tcp is listening on web-1",
+  "events": [
+    {
+      "id": 1042,
+      "type": "alert.firing",
+      "occurred_at": "2026-09-27T12:34:12Z",
+      "alert": {
+        "id": "c2d9a1b4-7f35-4e0c-8a6b-1d2e3f405162",
+        "property": "listening_port",
+        "subject": "tcp/22",
+        "title": "Port 22/tcp is listening",
+        "state": "firing",
+        "fired_at": "2026-09-27T12:34:12Z",
+        "details": {
+          "addresses": ["0.0.0.0"],
+          "port": 22,
+          "processes": ["sshd"],
+          "transport": "tcp"
+        }
+      },
+      "host": { "id": "5c1e8d70-3b92-4f6a-b1c4-9e8f7a6b5c4d", "hostname": "web-1" },
+      "url": "https://upkeep.example.com/dashboard/alerts?host=5c1e8d70-3b92-4f6a-b1c4-9e8f7a6b5c4d"
+    }
+  ]
+}
+```
+
+| Event field         | Notes                                                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `type`              | `alert.firing` or `alert.resolved`                                                                                     |
+| `alert.id`          | The same in an alert's firing and resolved events                                                                      |
+| `alert.property`    | `listening_port`, `package_installed`, `os`, `reboot_required`, `vulnerability`, `host_not_seen` or `collector_failed` |
+| `alert.subject`     | What matched on the host. Left out when it's the host itself                                                           |
+| `alert.resolved_at` | Only on resolved events                                                                                                |
+| `alert.details`     | Depends on `property`                                                                                                  |
+| `host.label`        | Only if the host has one                                                                                               |
+| `finding`           | Only when `property` is `vulnerability`                                                                                |
+| `url`               | The matching dashboard page                                                                                            |
+
+Resolved events are sent only if the [alert rule](/docs/core/alerts) asks for them.
+
+### Vulnerability findings
+
+| `finding` field                        | Notes                                                                |
+| -------------------------------------- | -------------------------------------------------------------------- |
+| `id`                                   | The finding's ID                                                     |
+| `kind`                                 | `vulnerable_package` or `vulnerable_image`                           |
+| `vuln_key`                             | Usually a CVE ID                                                     |
+| `source_package`, `packages`           | The source package and its installed binary packages                 |
+| `installed_version`, `fixed_version`   | `fixed_version` is null when there's no fix                          |
+| `fix_channel`                          | `standard`, `ubuntu-pro` or null                                     |
+| `severity`                             | `critical`, `high`, `medium`, `unknown`, `low` or `negligible`       |
+| `severity_rank`                        | 6 for critical down to 1 for negligible                              |
+| `kev`                                  | True if it's on CISA's list of vulnerabilities known to be exploited |
+| `epss`                                 | 0 to 1, or null when there's no score                                |
+| `status`, `first_seen_at`              | The finding's state, and when it was first seen                      |
+| `image_id`, `image_refs`, `containers` | Only for `vulnerable_image`                                          |
+
+### Reports
+
+`report` has an `id`, a `url` and the full report in `snapshot`. This one is shortened:
+
+```json title="The report field"
+{
+  "id": "e1f2a3b4-c5d6-4e7f-8091-a2b3c4d5e6f7",
+  "url": "https://upkeep.example.com/dashboard/reports/e1f2a3b4-c5d6-4e7f-8091-a2b3c4d5e6f7",
+  "snapshot": {
+    "schema_version": 1,
+    "generated_at": "2026-09-28T08:00:00Z",
+    "period": { "start": "2026-09-21T08:00:00Z", "end": "2026-09-28T08:00:00Z" },
+    "schedule": {
+      "id": "a7b8c9d0-e1f2-4a3b-8c4d-5e6f708192a3",
+      "name": "Weekly report",
+      "cadence": "weekly",
+      "timezone": "Europe/London"
+    },
+    "headline": { "patch_now": 1, "patch_this_week": 4, "total_open_findings": 212 }
+  }
+}
+```
+
+| `snapshot` field                | What's in it                                                       |
+| ------------------------------- | ------------------------------------------------------------------ |
+| `trigger`                       | `scheduled`, or `manual` for **Send now**                          |
+| `estate`                        | How many hosts, containers and images it covers                    |
+| `headline`                      | The numbers at the top of the report                               |
+| `host_actions`, `image_actions` | Every upgrade to make, most urgent first                           |
+| `reboots_required`              | Hosts waiting for a restart                                        |
+| `no_fix`                        | Findings without a fix                                             |
+| `coverage`                      | Agents not reporting, hosts without Docker data, images not scored |
+| `hosts`                         | Counts per host                                                    |
+| `changes`                       | Comparison with the last report. Null for a schedule's first one   |
+
+Lists aren't cut short, so a report body can be large. [Scheduled reports](/docs/core/reports) explains what the numbers
+mean.

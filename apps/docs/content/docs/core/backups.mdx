@@ -1,0 +1,156 @@
+---
+title: Back up and restore
+description: Save the platform's database and secrets, and bring them back on the same server or a new one.
+icon: DatabaseBackup
+---
+
+Nothing is backed up automatically. A full backup needs two things:
+
+- **The database:** accounts, hosts, history, alert rules and notification channels.
+- **The files in `/opt/upkeep`:** above all `.env`, which holds the database password, the platform's secrets and the
+  version you run.
+
+The steps below put both in one archive.
+
+## Make a backup
+
+The platform can keep running. Open a root shell with `sudo -i`, then run:
+
+```sh
+cd /opt/upkeep
+umask 077
+docker compose exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > upkeep.dump \
+  && tar -czf "/root/upkeep-$(date +%F).tar.gz" -C /opt upkeep \
+  && rm upkeep.dump
+```
+
+This creates a file such as `/root/upkeep-2026-12-12.tar.gz`. Check that it lists `upkeep/.env`,
+`upkeep/docker-compose.yml` and `upkeep/upkeep.dump`:
+
+```sh
+tar -tzf /root/upkeep-2026-12-12.tar.gz
+```
+
+<Callout type="warn" title="Keep the archive private, and off this server">
+
+It contains your secrets, password hashes and notification credentials, and it isn't encrypted.
+
+</Callout>
+
+## Restore onto a clean server
+
+You need Docker with the Compose plugin, and the archive in `/root`. Don't run the install script: the archive has
+everything, at the version you backed up.
+
+<Steps>
+<Step>
+
+Open a root shell with `sudo -i`, then check for an earlier install:
+
+```sh
+docker volume ls -q --filter name=upkeep-sh_pgdata
+```
+
+If this prints a name, the server already has an upkeep.sh database. Follow "Replace an existing install" below first.
+
+</Step>
+<Step>
+
+Unpack the archive, using your own file name, and start only the database:
+
+```sh
+tar -xzf /root/upkeep-2026-12-12.tar.gz -C /opt
+cd /opt/upkeep
+docker compose up -d postgres
+until docker compose exec -T postgres pg_isready -h 127.0.0.1; do sleep 1; done
+```
+
+Wait for `accepting connections`. If it doesn't appear within a minute, press Ctrl+C and run
+`docker compose logs postgres`.
+
+</Step>
+<Step>
+
+Load the backup before you start anything else:
+
+```sh
+docker compose exec -T postgres sh -c \
+  'pg_restore --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < upkeep.dump
+```
+
+No output means it worked. If there's an error, nothing was loaded. `already exists` means the database wasn't empty,
+usually because the whole platform was started first.
+
+</Step>
+<Step>
+
+Start the platform and check the database version:
+
+```sh
+docker compose up -d
+docker compose logs migrate
+```
+
+The log should end with `schema up to date at version` and a number. You can now delete the unpacked copy with
+`rm upkeep.dump`.
+
+</Step>
+<Step>
+
+[Set up HTTPS](/docs/core/reverse-proxy) and point both DNS names at this server. Sign in with your old password. Agents
+report again at their next interval, every 15 minutes by default.
+
+</Step>
+</Steps>
+
+## Replace an existing install
+
+Do this to undo an upgrade or go back to an earlier backup.
+
+<Callout type="error" title="This deletes the current database">
+
+Everything recorded since your backup is lost. First check that your archive lists
+`upkeep/upkeep.dump`, as shown above.
+
+</Callout>
+
+In a root shell:
+
+```sh
+cd /opt/upkeep
+docker compose down -v
+```
+
+Then follow the restore steps above. Unpacking the archive also puts back the old `.env` and version.
+
+## Move to another server
+
+Stop the old platform before the backup, so it records nothing new and doesn't send alerts twice:
+
+```sh
+cd /opt/upkeep
+sudo docker compose stop web api worker
+```
+
+Make the backup, copy the archive to `/root` on the new server and restore it there. Keep the same two URLs so
+agents can find it. Remove the old platform once hosts report to the new one.
+
+## If an agent doesn't come back
+
+Agents replace their credentials about every 90 days. One that did so after the backup, or was added after it, is refused
+by the restored platform and logs `push failed` with a `401` error.
+
+If the agent is listed on the **Agents** page, choose **Revoke agent** from its menu. Delete
+`/var/lib/upkeep/credentials.json` on the host, or the same file in the agent container's `upkeep-agent-data`
+volume. Then [install the agent again](/docs/core/install-agent) with a new token.
+
+## If you lost only `.env`
+
+The database still needs its original password, so don't create a new `.env`. As root, take the old one from the archive:
+
+```sh
+tar -xzf /root/upkeep-2026-12-12.tar.gz -C /opt upkeep/.env
+```
+
+If you upgraded after that backup, set `UPKEEP_VERSION` in `.env` to the newer version. Then run `docker compose up -d`
+in `/opt/upkeep`.

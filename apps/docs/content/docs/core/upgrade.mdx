@@ -1,0 +1,185 @@
+---
+title: Upgrade and uninstall
+description: Move the platform and agents to a new version, or remove them from your servers.
+icon: RefreshCw
+---
+
+Nothing updates itself. Upgrade the platform first, then the agent on each host.
+
+## Upgrade the platform
+
+[Make a backup](/docs/core/backups) first. It's the only way back if the new version changes the database.
+
+<Tabs items={["Install script", "Docker Compose"]}>
+<Tab value="Install script">
+
+Run the install command again:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/platform.sh | sudo sh
+```
+
+It keeps your data, and changes only `UPKEEP_VERSION` in an existing `.env`. If the new images can't be downloaded, it
+stops before changing anything.
+
+To choose the version, replace `sudo sh` with `sudo UPKEEP_VERSION=0.1.2 sh`, using the version you want. If you
+installed outside `/opt/upkeep`, set `UPKEEP_DIR` the same way.
+
+</Tab>
+<Tab value="Docker Compose">
+
+Open a root shell with `sudo -i`. Set `version` to the one you want, then download its Compose file and images:
+
+```sh
+cd /opt/upkeep
+version=0.1.2
+curl -fsSLO "https://raw.githubusercontent.com/pippinmole/upkeep.sh/v$version/deploy/docker-compose.yml" \
+  && sed -i "s/^UPKEEP_VERSION=.*/UPKEEP_VERSION=$version/" .env \
+  && docker compose pull
+```
+
+If there were no errors, restart on the new version:
+
+```sh
+docker compose up -d
+```
+
+</Tab>
+</Tabs>
+
+Both methods replace `docker-compose.yml`. Keep your own changes in `docker-compose.override.yml`, which upgrades leave
+alone.
+
+<Callout type="warn" title="You can't always go back">
+
+Once a new version has changed the database, older versions won't start on it. The `migrate` service stops with
+`no migration found for version`, and the platform stays down.
+
+If that happens, run the upgrade again with the newer version. To return to the older one, restore the
+[backup](/docs/core/backups) you made before upgrading.
+
+</Callout>
+
+## Upgrade an agent
+
+Use the method you installed with. The agent stays enrolled.
+
+<Tabs items={["Host", "Docker", "Docker Compose"]}>
+<Tab value="Host">
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/agent.sh | sudo sh
+```
+
+You don't need a token. If the new version can't report to your platform, the script puts the previous one back.
+
+If you installed Docker on this host after the agent, upgrading turns on Docker collection, which is root-equivalent
+access. To prevent that, use `sudo UPKEEP_NO_DOCKER=1 sh`.
+
+</Tab>
+<Tab value="Docker">
+
+1. In the dashboard, open **Agents**, click **Install an agent**, then **Generate install command**.
+2. Open **Run it as a container instead**. If you collect Docker data, tick **Collect Docker containers and images**.
+   Copy the command.
+3. Remove the old container. Its credentials stay in the `upkeep-agent-data` volume:
+
+   ```sh
+   docker rm -f $(docker ps -aq --filter volume=upkeep-agent-data)
+   ```
+
+4. Run the command you copied. The agent uses its saved credentials and ignores the new token.
+
+</Tab>
+<Tab value="Docker Compose">
+
+In the agent's `docker-compose.yml`, change the version at the end of the `image:` line. Then run this in the same
+folder:
+
+```sh
+docker compose up -d
+```
+
+</Tab>
+</Tabs>
+
+## Uninstall an agent
+
+<Tabs items={["Host", "Docker", "Docker Compose"]}>
+<Tab value="Host">
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/agent.sh | sudo sh -s -- --uninstall
+```
+
+This removes the service, the program and `/etc/upkeep-agent`. It leaves the `upkeep-agent` user and `/var/lib/upkeep`,
+which holds the agent's credentials and its SSH key for [remote hosts](/docs/core/remote-hosts). Keep them if you plan
+to reinstall.
+
+**This deletes the credentials and SSH key for good:**
+
+```sh
+sudo rm -rf /var/lib/upkeep && sudo userdel upkeep-agent
+```
+
+</Tab>
+<Tab value="Docker">
+
+```sh
+docker rm -f $(docker ps -aq --filter volume=upkeep-agent-data)
+```
+
+Keep the `upkeep-agent-data` volume if you plan to reinstall.
+
+**This deletes the agent's credentials and SSH key for good:**
+
+```sh
+docker volume rm upkeep-agent-data
+```
+
+</Tab>
+<Tab value="Docker Compose">
+
+In the folder with the agent's Compose file:
+
+```sh
+docker compose down
+```
+
+This keeps the agent's volume, for a later reinstall.
+
+**This deletes the agent's credentials and SSH key for good:**
+
+```sh
+docker compose down -v
+```
+
+</Tab>
+</Tabs>
+
+The host and its history stay in the dashboard. If the agent isn't coming back, choose **Revoke agent** from its menu on
+the **Agents** page. You can then [delete the host](/docs/core/hosts).
+
+## Remove the platform
+
+Uninstall your agents first, or they keep trying to report. Then stop and remove the platform's containers:
+
+```sh
+cd /opt/upkeep
+sudo docker compose down
+```
+
+This keeps your data and settings. To bring the platform back, run `sudo docker compose up -d`.
+
+<Callout type="error" title="The next command deletes everything">
+
+It permanently deletes the database, with all hosts, history and accounts, and then your settings and secrets. Without a
+[backup](/docs/core/backups) stored elsewhere, you can't get them back.
+
+</Callout>
+
+```sh
+cd /opt/upkeep && sudo docker compose down -v && cd / && sudo rm -rf /opt/upkeep
+```
+
+Finally, remove the two sites from your reverse proxy and their DNS records.

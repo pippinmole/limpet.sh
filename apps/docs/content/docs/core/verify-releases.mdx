@@ -1,0 +1,121 @@
+---
+title: Verify a release
+description: Check that an image or agent binary was built by the project's release workflow.
+icon: BadgeCheck
+---
+
+Each release is signed with [cosign](https://docs.sigstore.dev/cosign/system_config/installation/). You need cosign v3
+or later to check it.
+
+## What a signature proves
+
+A valid signature proves that the project's release workflow on GitHub built the file or image, from the version tag you
+name in the command. It doesn't prove that the code is safe or free of bugs.
+
+A checksum proves less. It shows that your download matches the list published next to it, but someone who could replace
+the file could replace the list too.
+
+## Verify an image
+
+```sh
+cosign verify ghcr.io/pippinmole/upkeep-agent:0.1.2 \
+  --certificate-identity https://github.com/pippinmole/upkeep.sh/.github/workflows/release.yml@refs/tags/v0.1.2 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+For the platform, run it again with `upkeep-server` and `upkeep-web` in place of `upkeep-agent`. For another release,
+change the version in both the image name and the identity.
+
+If the check passes, cosign prints the checks it made and the image's digest. If it fails, cosign exits with an error.
+Don't run that image.
+
+## Verify an agent binary
+
+The host install script always compares the checksum. It checks the signature only if cosign v3 or later is already
+installed on the server, and prints `Signature: ok.` when it passes. Without cosign it prints
+`Signature: not checked (cosign is not installed).` and carries on.
+
+To check a binary yourself, download it with the signed checksum list. On arm64, use `upkeep-agent_linux_arm64`.
+
+<Steps>
+<Step>
+
+### Download the files
+
+```sh
+mkdir upkeep-verify && cd upkeep-verify
+url=https://github.com/pippinmole/upkeep.sh/releases/download/v0.1.2
+curl -fsSL --remote-name-all \
+  "$url/upkeep-agent_linux_amd64" \
+  "$url/SHA256SUMS" \
+  "$url/SHA256SUMS.sigstore.json"
+```
+
+</Step>
+<Step>
+
+### Check the signature on the list
+
+```sh
+cosign verify-blob \
+  --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity https://github.com/pippinmole/upkeep.sh/.github/workflows/release.yml@refs/tags/v0.1.2 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  SHA256SUMS
+```
+
+It prints `Verified OK`.
+
+</Step>
+<Step>
+
+### Check the binary against the list
+
+```sh
+sha256sum --ignore-missing -c SHA256SUMS
+```
+
+It prints `upkeep-agent_linux_amd64: OK`. You need both checks: the signature covers the list, and the list covers the
+binary.
+
+To check the agent you already installed, run `sha256sum /usr/local/bin/upkeep-agent` and compare the result with the
+list.
+
+</Step>
+</Steps>
+
+## Pin an image by digest
+
+A tag can be moved to a different image. A digest can't, so pinning it means you keep running the image you verified.
+
+Get the digest, which starts with `sha256:`:
+
+```sh
+docker buildx imagetools inspect ghcr.io/pippinmole/upkeep-agent:0.1.2 --format '{{.Manifest.Digest}}'
+```
+
+Run the `cosign verify` command above with `ghcr.io/pippinmole/upkeep-agent@<digest>` as the image, then put the same
+digest in your Compose file:
+
+```yaml
+image: ghcr.io/pippinmole/upkeep-agent:0.1.2@<digest>
+```
+
+Docker now uses the digest and ignores the tag, so change both when you [upgrade](/docs/core/upgrade).
+
+For the platform, put the `image:` lines in `docker-compose.override.yml`, for every service that uses the image. The
+install script replaces `docker-compose.yml` when you upgrade.
+
+## What isn't covered
+
+The install scripts aren't signed or listed in `SHA256SUMS`. The install commands download them from the project's
+`main` branch and run them as root. Verifying a release tells you nothing about the script that installs it.
+
+To see what a script does first, download it and read it before you run it:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/agent.sh -o agent.sh
+less agent.sh
+```
+
+See [Agent security](/docs/core/agent-security) for what the agent can do once it's installed.

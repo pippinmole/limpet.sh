@@ -1,0 +1,124 @@
+---
+title: Connect Claude Code
+description: Ask Claude Code about your hosts, images and vulnerabilities, and see exactly what that shares.
+icon: Terminal
+---
+
+Claude Code can look things up in your dashboard and answer questions about your servers. It can only read: it can't
+change anything in upkeep.sh or run anything on a host.
+
+Your dashboard must be on HTTPS. If it isn't yet, [set up a reverse proxy](/docs/core/reverse-proxy) first. Claude Code
+is the only supported client.
+
+## Connect with your browser
+
+<Steps>
+<Step>
+
+### Add the server
+
+Run this on your own computer, with your dashboard's address:
+
+```sh
+claude mcp add --transport http --scope user upkeep https://upkeep.example.com/api/mcp
+```
+
+`--scope user` makes it available in all your projects. Without it, only the current folder gets it.
+
+</Step>
+<Step>
+
+### Sign in
+
+In Claude Code, run `/mcp`, pick `upkeep` and choose **Authenticate**. Your browser opens the dashboard. Sign in if it
+asks, then click **Allow**.
+
+{/* IMAGE: the "Connect Claude Code?" consent page with the two permissions and the Allow and Deny buttons */}
+
+</Step>
+<Step>
+
+### Ask something
+
+- "What should I fix first?"
+- "Which hosts have openssl installed, and is it vulnerable?"
+- "Did upgrading openssl on web-01 clear its findings?"
+
+</Step>
+</Steps>
+
+You stay connected until you revoke access. If you don't use it for about a month, you may have to sign in again.
+
+<Callout title="Sign-in fails?">
+  Your upkeep.sh server needs outbound HTTPS access to `claude.ai` for browser sign-in. If your
+  firewall blocks that, use an API token instead.
+</Callout>
+
+## Use an API token for scripts
+
+A token works where there's no browser, such as in CI.
+
+1. Open **Settings > Integrations > API tokens** and click **Create token**.
+2. Give it a name and choose when it expires. The default is 90 days.
+3. Copy the token now. It's shown only once.
+
+Then add the server with the token, on the machine that runs the script:
+
+```sh
+claude mcp add --transport http --scope user upkeep https://upkeep.example.com/api/mcp \
+  --header "Authorization: Bearer upk_your_token"
+```
+
+If you already added `upkeep` there, run `claude mcp remove upkeep` first.
+
+A script can't answer permission prompts, so allow the upkeep.sh tools up front:
+
+```sh
+claude -p "What should I fix first?" --allowedTools "mcp__upkeep__*"
+```
+
+Claude Code saves the token in `~/.claude.json`. Anyone who has it can read everything listed below.
+
+## What it can look up
+
+| Tool                        | What it returns                                                       |
+| --------------------------- | --------------------------------------------------------------------- |
+| `get_workspace_summary`     | Host, image and finding counts, the most urgent items, latest report  |
+| `list_attention_items`      | The **Needs attention** list from your Overview                       |
+| `list_top_vulnerabilities`  | Open vulnerabilities, most urgent first                               |
+| `get_vulnerability`         | One CVE: scores, fixed versions, affected hosts and images            |
+| `list_hosts`                | Your hosts, with OS, kernel, finding counts and last check-in         |
+| `get_host`                  | One host: pending reboot, uptime, automatic updates, collector status |
+| `get_host_remediation`      | Packages to upgrade on a host, with installed and fixed versions      |
+| `list_images`               | Container images, their scan state and the hosts using them           |
+| `get_image_vulnerabilities` | Vulnerabilities in one image                                          |
+| `find_package`              | Where a package is installed, and whether it's vulnerable             |
+| `get_finding_status`        | Whether a fix has landed on a host or image                           |
+| `list_resolved`             | Findings resolved recently, in the last 7 days by default             |
+
+## What gets shared
+
+Whatever a tool returns goes to Claude Code, and from there to the AI provider it uses. That includes hostnames, OS and
+kernel versions, package names and versions, image and container names, and your open vulnerabilities.
+
+No tool returns passwords, API tokens, environment variables or open ports.
+
+Both roles see the same data, so a member's connection can read as much as an administrator's.
+
+## Revoke access
+
+Open **Settings > Integrations**, then:
+
+- **Connected apps** for browser sign-ins. Click **Revoke…**, then **Revoke**.
+- **API tokens** for tokens. The buttons are the same, and you can't undo it.
+
+The next request is refused. Members can revoke their own, and administrators can revoke anyone's.
+
+[Members and roles](/docs/core/members) covers what happens when you disable an account or reset its password.
+
+## See what was asked
+
+**Settings > Integrations > Activity** lists each tool call from the last 90 days: when, which client, the arguments,
+how many items came back and whether it worked. It doesn't keep the returned data.
+
+Members see their own calls. Administrators see everyone's.

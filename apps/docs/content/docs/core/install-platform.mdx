@@ -11,7 +11,8 @@ host the dashboard.
 
 You need:
 
-- Docker, running, with the Compose plugin. On Ubuntu's own Docker packages, the plugin is `docker-compose-v2`.
+- An amd64 or arm64 Linux server with ports 3000 and 8080 free.
+- Docker, running, with the Compose plugin. If you use Ubuntu's own Docker packages, the plugin is `docker-compose-v2`.
 - `curl` and `openssl`.
 - Root or sudo access.
 - Up to 2 GB of memory and 10 GB of disk to spare while the worker scans a container image.
@@ -29,7 +30,8 @@ Use the script unless you'd rather run each step yourself. Both options install 
 curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/platform.sh | sudo sh
 ```
 
-It asks for two public URLs. Include `https://` in both:
+It asks for two public URLs. Start both with `https://`. The script accepts `http://`, but the dashboard doesn't work at
+a plain HTTP address:
 
 - **Dashboard:** the address you open in a browser.
 - **API:** the address agents report to. Press Enter to accept the suggested `api.` address.
@@ -96,11 +98,11 @@ Keep a backup of `/opt/upkeep/.env`. You need it to use the existing database if
 ## Set up HTTPS
 
 The dashboard now listens on port 3000 and the API on port 8080. Put a reverse proxy in front of them before you sign
-up, because signing in only works at the `https://` address you chose.
+up, because your browser won't keep you signed in over plain HTTP.
 
 Follow [Set up HTTPS](/docs/core/reverse-proxy), then come back here.
 
-<Callout type="warn" title="Sign up right away">
+<Callout type="warn" title="Don't leave sign-up open">
 
 Until the first account exists, anyone who can reach the dashboard can create it and become the administrator. That
 includes visitors to port 3000, before your proxy is ready.
