@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, expect, mock, test } from "bun:test";
 
+import { MEMBER_ERRORS } from "@/app/dashboard/settings/members/validation";
 import type { Role } from "@/lib/roles";
 
 import {
@@ -96,6 +97,26 @@ test.each(CHANGES)("is refused for a member and when signed out: %s", async (_na
   actAs(null);
   expect(await change(target.id)).toMatchObject({ ok: false });
   expect(await state(target)).toEqual(before);
+});
+
+test("an administrator deletes no owner's account, nor one used where they run nothing", async () => {
+  const elsewhere = (await createWorkspace()).id;
+  const [owner, shared, outsider] = [
+    await person("owner"),
+    await person("member"),
+    await createUser(),
+  ];
+  await addMember(elsewhere, shared.id, "member");
+  await addMember(elsewhere, outsider.id, "member");
+  actAs(await signIn(await person("admin")));
+  for (const [user, error] of [
+    [owner, MEMBER_ERRORS.ownerOnly],
+    [shared, MEMBER_ERRORS.sharedAccount],
+    [outsider, MEMBER_ERRORS.notFound],
+  ] as const) {
+    expect(await deleteMemberAccount(user.id)).toEqual({ ok: false, error });
+    expect(await state(user)).toMatchObject({ id: user.id });
+  }
 });
 
 test("only administrators add accounts, new or existing", async () => {

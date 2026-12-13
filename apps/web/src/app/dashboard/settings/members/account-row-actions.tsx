@@ -7,7 +7,8 @@ import { ActionDialog } from "@/components/action-dialog";
 import type { AccountRow } from "@/lib/queries-members";
 import type { Role } from "@/lib/roles";
 
-import { addExistingMember, deleteMemberAccount } from "./actions";
+import { addExistingMember } from "./actions";
+import { DeleteAccountDialog } from "./delete-account-dialog";
 import { RolePicker } from "./role-picker";
 import { DESTRUCTIVE_ITEM, RowMenuTrigger } from "./row-menu-trigger";
 
@@ -46,16 +47,7 @@ export function AccountRowActions({ account }: { account: AccountRow }) {
       >
         <RolePicker id={`add-back-role-${account.id}`} value={role} onChange={setRole} />
       </ActionDialog>
-      <ActionDialog
-        open={dialog === "delete"}
-        onOpenChange={close}
-        title={`Delete ${who}'s account?`}
-        description="Their account and password are deleted for good. Hosts, agents and everything else they set up stay."
-        actionLabel="Delete account"
-        destructive
-        confirmText={who}
-        run={() => deleteMemberAccount(account.id)}
-      />
+      <DeleteAccountDialog account={account} open={dialog === "delete"} onOpenChange={close} />
     </>
   );
 }
