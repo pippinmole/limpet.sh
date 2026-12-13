@@ -23,10 +23,9 @@ import { pool } from "./db";
 // Accounts (docs/MEMBERS.md): sign-up is only for bootstrapping. The first
 // user to sign up on a fresh install becomes the owner of its organization;
 // after that the public sign-up is closed and only an owner or admin creates
-// accounts, from Settings > Members
-// (app/dashboard/settings/members/actions.ts), which runs Better Auth's
-// sign-up inside asAdminAccountCreation and adds the membership itself. Both
-// checks below
+// accounts, from Settings > Members (createAccount in
+// lib/organizations/accounts.ts), which runs Better Auth's sign-up inside
+// asAdminAccountCreation and adds the membership itself. Both checks below
 // (the endpoint hook and the user-create database hook) enforce that on the
 // server, whatever the UI shows; the database hook also covers any other
 // path that would create a user.

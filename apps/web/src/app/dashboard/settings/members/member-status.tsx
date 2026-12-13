@@ -1,11 +1,11 @@
 import { BanIcon } from "@upkeep/ui/lib/chatcn-icons";
 
 import { Badge } from "@/components/ui/badge";
-import type { MemberRow } from "@/lib/queries-members";
+import type { AccountRow } from "@/lib/queries-members";
 
 export type MemberStatus = "active" | "pending" | "disabled";
 
-export const memberStatus = (m: MemberRow): MemberStatus =>
+export const memberStatus = (m: AccountRow): MemberStatus =>
   m.disabled ? "disabled" : m.mustChangePassword ? "pending" : "active";
 
 export const STATUS_OPTIONS: { value: MemberStatus; label: string }[] = [

@@ -3,7 +3,8 @@
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, type Role } from "@/lib/roles";
 
-// Least privileged (and the default) first.
+// Least privileged (and the default) first. No owner: that's a change of
+// its own in the row menu (role-change.ts), with a confirmation.
 const ORDER: Role[] = ["member", "admin"];
 
 // The two roles as selectable cards, each with what it allows.

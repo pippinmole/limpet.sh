@@ -13,24 +13,34 @@ import {
   signIn,
   testPool,
   type TestUser,
-  withFailingMembershipInserts,
 } from "./harness";
+
+// The server actions around lib/organizations: who is signed in, what the
+// form sent, and which function runs. The rules themselves are in
+// members.integration.ts.
 
 mock.module("next/cache", () => ({ revalidatePath: () => {} }));
 
 // Loaded after the harness, which sets DATABASE_URL and mocks next/headers.
-const { createMember, removeMember, resetMemberPassword, setMemberDisabled, setMemberRole } =
-  await import("@/app/dashboard/settings/members/actions");
-const { getMembers } = await import("@/lib/queries-members");
+const {
+  addExistingMember,
+  createMember,
+  deleteMemberAccount,
+  removeMember,
+  resetMemberPassword,
+  setMemberDisabled,
+  setMemberRole,
+} = await import("@/app/dashboard/settings/members/actions");
+const { pool } = await import("@/lib/db");
 
-const NEW_EMAIL = "new-member@actions.example";
-const NEW_MEMBER = {
+const NEW_DOMAIN = "actions.example";
+const newMember = () => ({
   username: "new_member",
-  email: NEW_EMAIL,
+  email: `new-member@${NEW_DOMAIN}`,
   name: "New Member",
   role: "member",
   password: "temporary-password",
-};
+});
 
 let workspace: { id: string };
 
@@ -38,145 +48,99 @@ beforeEach(async () => {
   workspace = await createWorkspace();
 });
 afterEach(async () => {
-  await testPool.query(`DELETE FROM users WHERE email = $1`, [NEW_EMAIL]);
+  await testPool.query(`DELETE FROM users WHERE email LIKE '%@' || $1`, [NEW_DOMAIN]);
   await cleanup();
 });
 
-async function person(role: Role, workspaceId = workspace.id): Promise<TestUser> {
+async function person(role: Role): Promise<TestUser> {
   const user = await createUser();
-  await addMember(workspaceId, user.id, role);
+  await addMember(workspace.id, user.id, role);
   return user;
 }
 
-// What the account looks like, to show that a refused action changed nothing.
 async function state(user: TestUser) {
   const { rows } = await testPool.query(
-    `SELECT m.role, u.disabled_at, u.must_change_password, a.password
-       FROM users u
-       JOIN workspace_members m ON m.user_id = u.id
-       JOIN accounts a ON a.user_id = u.id
+    `SELECT u.id, m.role, u.disabled_at IS NOT NULL AS disabled, u.must_change_password
+       FROM users u LEFT JOIN workspace_members m ON m.user_id = u.id
       WHERE u.id = $1`,
     [user.id],
   );
-  return rows;
+  return rows[0];
 }
 
-const CHANGES: [string, (id: string) => Promise<{ ok: boolean }>][] = [
-  ["role", (id) => setMemberRole(id, "member")],
-  ["password", (id) => resetMemberPassword(id, "another-password")],
-  ["disable", (id) => setMemberDisabled(id, true)],
-  ["remove", removeMember],
+const unchanged = { role: "admin", disabled: false, must_change_password: false };
+const CHANGES: [string, (id: string) => Promise<{ ok: boolean }>, object | undefined][] = [
+  ["role", (id) => setMemberRole(id, "member"), { ...unchanged, role: "member" }],
+  [
+    "password",
+    (id) => resetMemberPassword(id, "another-password"),
+    { ...unchanged, must_change_password: true },
+  ],
+  ["disable", (id) => setMemberDisabled(id, true), { ...unchanged, disabled: true }],
+  ["remove", removeMember, { ...unchanged, role: null }],
+  ["delete", deleteMemberAccount, undefined],
 ];
 
-test.each(CHANGES)("an admin can't change an owner: %s", async (_name, change) => {
-  const owner = await person("owner");
-  const before = await state(owner);
+test.each(CHANGES)("does what it says for an administrator: %s", async (_name, change, after) => {
+  const target = await person("admin");
   actAs(await signIn(await person("admin")));
-  expect(await change(owner.id)).toMatchObject({ ok: false });
-  expect(await state(owner)).toEqual(before);
+  expect(await change(target.id)).toEqual({ ok: true });
+  expect(await state(target)).toEqual(after && { id: target.id, ...after });
 });
 
-test.each(CHANGES)("a member can't change anyone: %s", async (_name, change) => {
-  const target = await person("member");
+test.each(CHANGES)("is refused for a member and when signed out: %s", async (_name, change) => {
+  const target = await person("admin");
   const before = await state(target);
   actAs(await signIn(await person("member")));
+  expect(await change(target.id)).toMatchObject({ ok: false });
+  actAs(null);
   expect(await change(target.id)).toMatchObject({ ok: false });
   expect(await state(target)).toEqual(before);
 });
 
-test.each(CHANGES)("nobody outside the organization can be changed: %s", async (_name, change) => {
-  const outsider = await person("member", (await createWorkspace()).id);
-  const before = await state(outsider);
+test("only administrators add accounts, new or existing", async () => {
+  const existing = await createUser();
+  actAs(await signIn(await person("member")));
+  expect(await createMember(newMember())).toMatchObject({ ok: false });
+  expect(await addExistingMember(existing.username, "member")).toMatchObject({ ok: false });
   actAs(await signIn(await person("owner")));
-  expect(await change(outsider.id)).toMatchObject({ ok: false });
-  expect(await state(outsider)).toEqual(before);
+  expect(await createMember(newMember())).toEqual({ ok: true });
+  expect(await addExistingMember(existing.username, "member")).toEqual({ ok: true });
+  expect(await state(existing)).toMatchObject({ role: "member" });
 });
 
-test.each(CHANGES)("an owner can change another owner: %s", async (_name, change) => {
-  const other = await person("owner");
-  const before = await state(other);
-  actAs(await signIn(await person("owner")));
-  expect(await change(other.id)).toEqual({ ok: true });
-  expect(await state(other)).not.toEqual(before);
-});
-
-test("only an owner can make someone an owner", async () => {
+test("a problem with a field names the field", async () => {
+  const taken = await createUser();
   const target = await person("member");
   actAs(await signIn(await person("admin")));
-  expect(await setMemberRole(target.id, "owner")).toMatchObject({ ok: false });
-  expect(await setMemberRole(target.id, "admin")).toEqual({ ok: true });
-  expect(await state(target)).toMatchObject([{ role: "admin" }]);
-  actAs(await signIn(await person("owner")));
-  expect(await setMemberRole(target.id, "owner")).toEqual({ ok: true });
-  expect(await state(target)).toMatchObject([{ role: "owner" }]);
-});
-
-test("two owners acting on each other at once leave an enabled owner", async () => {
-  const [a, b] = [await person("owner"), await person("owner")];
-  const [asA, asB] = [await signIn(a), await signIn(b)];
-  const enabledOwners = async () => {
-    const { rows } = await testPool.query<{ n: number }>(
-      `SELECT count(*)::int AS n
-         FROM workspace_members m JOIN users u ON u.id = m.user_id
-        WHERE m.workspace_id = $1 AND m.role = 'owner' AND u.disabled_at IS NULL`,
-      [workspace.id],
-    );
-    return rows[0].n;
-  };
-  for (let i = 0; i < 5; i++) {
-    actAs(asA);
-    const first = setMemberRole(b.id, "member");
-    actAs(asB);
-    const second = setMemberRole(a.id, "member");
-    await Promise.all([first, second]);
-    expect(await enabledOwners()).toBe(1);
-    await testPool.query(`UPDATE workspace_members SET role = 'owner' WHERE workspace_id = $1`, [
-      workspace.id,
-    ]);
-  }
-});
-
-test("a created account joins the admin's organization with a temporary password", async () => {
-  actAs(await signIn(await person("admin")));
-  expect(await createMember({ ...NEW_MEMBER, role: "admin" })).toEqual({ ok: true });
-  const { rows } = await testPool.query(
-    `SELECT m.workspace_id, m.role, u.must_change_password
-       FROM users u JOIN workspace_members m ON m.user_id = u.id WHERE u.email = $1`,
-    [NEW_EMAIL],
-  );
-  expect(rows).toEqual([{ workspace_id: workspace.id, role: "admin", must_change_password: true }]);
-});
-
-test("an admin can't create an owner", async () => {
-  actAs(await signIn(await person("admin")));
-  expect(await createMember({ ...NEW_MEMBER, role: "owner" })).toMatchObject({ ok: false });
-  const { rows } = await testPool.query(`SELECT 1 FROM users WHERE email = $1`, [NEW_EMAIL]);
-  expect(rows).toEqual([]);
-});
-
-test("creating an account with an email in use says so and changes nothing", async () => {
-  const taken = await person("member", (await createWorkspace()).id);
-  const before = await state(taken);
-  actAs(await signIn(await person("admin")));
-  const res = await createMember({ ...NEW_MEMBER, email: taken.email });
-  expect(res).toMatchObject({
+  const error = "An account with that email already exists.";
+  expect(await createMember({ ...newMember(), email: taken.email })).toEqual({
     ok: false,
-    fieldErrors: { email: "An account with that email already exists." },
+    error,
+    fieldErrors: { email: error },
   });
-  expect(await state(taken)).toEqual(before);
+  expect(await createMember({ ...newMember(), username: taken.username })).toMatchObject({
+    fieldErrors: { username: "That username is taken." },
+  });
+  expect(await createMember({ ...newMember(), role: "superuser" })).toMatchObject({
+    fieldErrors: { role: "Pick a role." },
+  });
+  expect(await resetMemberPassword(target.id, "short")).toMatchObject({
+    fieldErrors: { password: "Use at least 8 characters." },
+  });
 });
 
-test("a failed membership leaves no account", async () => {
+// Better Auth signs the account up on a connection of its own. An action
+// that held one meanwhile would need two, so a few at once could use up the
+// pool (lib/db.ts) and wait for each other forever.
+test("creating an account needs only one connection at a time", async () => {
   actAs(await signIn(await person("admin")));
-  await withFailingMembershipInserts(async () => {
-    await expect(createMember(NEW_MEMBER)).rejects.toThrow("insert refused");
-  });
-  const { rows } = await testPool.query(`SELECT 1 FROM users WHERE email = $1`, [NEW_EMAIL]);
-  expect(rows).toEqual([]);
-});
-
-test("the list has the organization's own members and their roles there", async () => {
-  const owner = await person("owner");
-  await person("member", (await createWorkspace()).id);
-  expect(await getMembers(workspace.id)).toMatchObject([{ id: owner.id, role: "owner" }]);
+  const others = await Promise.all(
+    Array.from({ length: pool.options.max - 1 }, () => pool.connect()),
+  );
+  try {
+    expect(await createMember(newMember())).toEqual({ ok: true });
+  } finally {
+    for (const client of others) client.release();
+  }
 });

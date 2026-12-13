@@ -1,48 +1,20 @@
 "use client";
 
-import { EllipsisIcon } from "@upkeep/ui/lib/chatcn-icons";
-import Link from "next/link";
+import { Menu, MenuContent, MenuItem, MenuSeparator } from "@upkeep/ui/components/chatcn/menu";
 import { useState } from "react";
 
 import { ActionDialog } from "@/components/action-dialog";
-import { Button } from "@/components/ui/button";
-import {
-  Menu,
-  MenuContent,
-  MenuItem,
-  MenuSeparator,
-  MenuTrigger,
-} from "@upkeep/ui/components/chatcn/menu";
+import { useViewer } from "@/components/viewer-context";
 import type { MemberRow } from "@/lib/queries-members";
-import { ROLE_LABELS } from "@/lib/roles";
+import type { Role } from "@/lib/roles";
 
 import { type MemberActionResult, removeMember, setMemberDisabled, setMemberRole } from "./actions";
 import { ResetPasswordDialog } from "./reset-password-dialog";
+import { roleChanges } from "./role-change";
+import { DESTRUCTIVE_ITEM, RowMenuTrigger } from "./row-menu-trigger";
 
-type Dialog = "role" | "reset" | "disable" | "remove" | null;
-
-function RowMenuTrigger({ label }: { label: string }) {
-  return (
-    <MenuTrigger
-      render={<Button variant="ghost" size="icon" className="size-8" aria-label={label} />}
-    >
-      <EllipsisIcon className="size-4" />
-    </MenuTrigger>
-  );
-}
-
-// Your own row: the server refuses changes to your own account here, so
-// the only thing on offer is changing your password (as in the user menu).
-export function OwnRowActions() {
-  return (
-    <Menu>
-      <RowMenuTrigger label="Actions for your account" />
-      <MenuContent align="end">
-        <MenuItem render={<Link href="/change-password" />}>Change your password</MenuItem>
-      </MenuContent>
-    </Menu>
-  );
-}
+// A role: changing to that one.
+type Dialog = Role | "reset" | "disable" | "remove" | null;
 
 // Row menu for owners and admins. The server refuses changes to your own
 // account, and an admin's changes to an owner. onChanged runs
@@ -54,9 +26,10 @@ export function MemberRowActions({
   member: MemberRow;
   onChanged?: (id: string) => void;
 }) {
+  const { isOwner } = useViewer();
   const [dialog, setDialog] = useState<Dialog>(null);
   const who = member.username ?? member.email;
-  const nextRole = member.role === "admin" ? "member" : "admin";
+  const changes = roleChanges(who, member.role, isOwner);
   const close = (open: boolean) => !open && setDialog(null);
   const changed = async (p: Promise<MemberActionResult>) => {
     const res = await p;
@@ -69,35 +42,34 @@ export function MemberRowActions({
       <Menu>
         <RowMenuTrigger label={`Actions for ${who}`} />
         <MenuContent align="end">
-          <MenuItem onClick={() => setDialog("role")}>
-            Make {ROLE_LABELS[nextRole].toLowerCase()}…
-          </MenuItem>
+          {changes.map((c) => (
+            <MenuItem key={c.role} onClick={() => setDialog(c.role)}>
+              {c.menuLabel}
+            </MenuItem>
+          ))}
           <MenuItem onClick={() => setDialog("reset")}>Reset password…</MenuItem>
           <MenuItem onClick={() => setDialog("disable")}>
             {member.disabled ? "Enable…" : "Disable…"}
           </MenuItem>
           <MenuSeparator />
-          <MenuItem
-            className="text-chatcn-red data-[highlighted]:text-chatcn-red [&>svg]:text-chatcn-red!"
-            onClick={() => setDialog("remove")}
-          >
-            Remove member…
+          <MenuItem className={DESTRUCTIVE_ITEM} onClick={() => setDialog("remove")}>
+            Remove from organization…
           </MenuItem>
         </MenuContent>
       </Menu>
 
-      <ActionDialog
-        open={dialog === "role"}
-        onOpenChange={close}
-        title={`Make ${who} ${nextRole === "admin" ? "an administrator" : "a member"}?`}
-        description={
-          nextRole === "admin"
-            ? "They'll be able to change everything, including members and their roles."
-            : "They'll keep read-only access to everything but won't be able to change anything, including members."
-        }
-        actionLabel={`Make ${ROLE_LABELS[nextRole].toLowerCase()}`}
-        run={() => changed(setMemberRole(member.id, nextRole))}
-      />
+      {changes.map((c) => (
+        <ActionDialog
+          key={c.role}
+          open={dialog === c.role}
+          onOpenChange={close}
+          title={c.title}
+          description={c.description}
+          actionLabel={c.actionLabel}
+          destructive={c.destructive}
+          run={() => changed(setMemberRole(member.id, c.role))}
+        />
+      ))}
       <ResetPasswordDialog
         member={member}
         open={dialog === "reset"}
@@ -120,9 +92,9 @@ export function MemberRowActions({
       <ActionDialog
         open={dialog === "remove"}
         onOpenChange={close}
-        title={`Remove ${who}?`}
-        description="Their account and password are deleted. Hosts, agents and everything else in the workspace stay. To block sign-in without deleting the account, disable it instead."
-        actionLabel="Remove member"
+        title={`Remove ${who} from this organization?`}
+        description="They lose access to it, and their API tokens and connected apps stop working. Their account and password stay, so they can be added again. Hosts, agents and everything else they set up stay too."
+        actionLabel="Remove from organization"
         destructive
         confirmText={who}
         run={() => removeMember(member.id)}
