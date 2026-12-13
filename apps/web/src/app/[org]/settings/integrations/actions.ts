@@ -7,7 +7,6 @@ import { authServer } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { ForbiddenError, requireActionViewer, type Viewer } from "@/lib/viewer";
 
-import { INTEGRATIONS_URL } from "./links";
 import { revokeConsent, type RevokeResult } from "./revoke";
 import { createToken, type CreateTokenResult, revokeToken } from "./tokens";
 
@@ -36,7 +35,7 @@ export async function revokeConnectedApp(consentId: string): Promise<RevokeResul
   } finally {
     client.release();
   }
-  if (res.ok) revalidatePath(INTEGRATIONS_URL, "layout");
+  if (res.ok) revalidatePath("/[org]/settings/integrations", "layout");
   return res;
 }
 
@@ -52,7 +51,7 @@ export async function createApiToken(input: unknown): Promise<CreateTokenResult>
     if (isAPIError(err)) return { ok: false, error: err.message || "Couldn't create the token." };
     throw err;
   }
-  if (res.ok) revalidatePath(INTEGRATIONS_URL, "layout");
+  if (res.ok) revalidatePath("/[org]/settings/integrations", "layout");
   return res;
 }
 
@@ -61,6 +60,6 @@ export async function revokeApiToken(tokenId: string): Promise<RevokeResult> {
   const viewer = await actionViewer();
   if (!("userId" in viewer)) return viewer;
   const res = await revokeToken(pool, viewer, tokenId);
-  if (res.ok) revalidatePath(INTEGRATIONS_URL, "layout");
+  if (res.ok) revalidatePath("/[org]/settings/integrations", "layout");
   return res;
 }
