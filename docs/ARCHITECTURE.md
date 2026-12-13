@@ -135,9 +135,9 @@ reasoning trail on this.
 See `server/migrations/` for the authoritative schema. Summary:
 
 - `workspaces` → `agents`, `hosts`, channels, rules, schedules (every
-  tenant table has `workspace_id`). An install has one workspace that
-  every user sees; `users.role` (admin | member) gates writes. See
-  [MEMBERS.md](MEMBERS.md).
+  tenant table has `workspace_id`). A workspace is an organization;
+  `workspace_members.role` (owner | admin | member) says who can see it
+  and gates writes. See [MEMBERS.md](MEMBERS.md).
 - **Agent ≠ host** (migration 0008, DOMAIN_MODEL.md §4): an `agents` row is
   one deployed collector with its own credential (`agent_credentials`,
   1:1, only a secret hash is stored; `agents.revoked_at` refuses it). A

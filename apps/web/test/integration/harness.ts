@@ -3,8 +3,10 @@
 // mocks next/headers before any app module loads.
 import { randomUUID } from "node:crypto";
 
-import { mock } from "bun:test";
-import { Pool } from "pg";
+import { mock, spyOn } from "bun:test";
+import { Client, Pool } from "pg";
+
+import type { Role } from "@/lib/roles";
 
 const url = process.env.SW_TEST_DATABASE_URL;
 
@@ -69,6 +71,40 @@ export async function createWorkspace(name = `Workspace ${randomUUID().slice(0, 
   workspaceIds.push(rows[0].id);
 
   return { id: rows[0].id };
+}
+
+export async function addMember(workspaceId: string, userId: string, role: Role): Promise<void> {
+  await testPool.query(
+    `INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, $3)`,
+    [workspaceId, userId, role],
+  );
+}
+
+// Runs fn while every query that adds a membership fails, as if the
+// database had refused it. pg takes a callback or returns a promise.
+export async function withFailingMembershipInserts(fn: () => Promise<void>): Promise<void> {
+  const query = Client.prototype.query;
+  const spy = spyOn(Client.prototype, "query").mockImplementation(function (
+    this: Client,
+    ...args: unknown[]
+  ) {
+    if (!String(args[0]).includes("INSERT INTO workspace_members")) {
+      return Reflect.apply(query, this, args);
+    }
+
+    const err = new Error("insert refused");
+    const callback = args.at(-1);
+
+    if (typeof callback !== "function") return Promise.reject(err);
+
+    queueMicrotask(() => callback(err));
+  } as typeof query);
+
+  try {
+    await fn();
+  } finally {
+    spy.mockRestore();
+  }
 }
 
 // A real session's Cookie header, from a username + password sign-in.

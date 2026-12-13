@@ -11,14 +11,17 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MIN_PASSWORD = 8;
 const MAX_PASSWORD = 128;
 
+const EMAIL_TAKEN = "An account with that email already exists.";
+
 export const MEMBER_ERRORS = {
   notFound: "That account no longer exists. Reload the page.",
   self: "You can't change your own account here. Ask another administrator.",
-  lastAdmin: "The install needs at least one enabled administrator.",
+  ownerOnly: "Only an owner can change an owner or make someone one.",
+  emailTaken: EMAIL_TAKEN,
   signUp: {
     USERNAME_IS_ALREADY_TAKEN: "That username is taken.",
-    USER_ALREADY_EXISTS: "An account with that email already exists.",
-    USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "An account with that email already exists.",
+    USER_ALREADY_EXISTS: EMAIL_TAKEN,
+    USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: EMAIL_TAKEN,
     INVALID_USERNAME: "Usernames can only contain letters, numbers, underscores and dots.",
     USERNAME_TOO_SHORT: "Use at least 3 characters for the username.",
     USERNAME_TOO_LONG: "Use at most 30 characters for the username.",

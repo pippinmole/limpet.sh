@@ -6,19 +6,20 @@ import type { PoolClient } from "pg";
 
 import { asAdminAccountCreation, authServer } from "@/lib/auth";
 import { pool } from "@/lib/db";
-import { isRole, type Role } from "@/lib/roles";
+import { canAdminister, isRole, type Role } from "@/lib/roles";
 import { ForbiddenError, requireAdmin, type Viewer } from "@/lib/viewer";
 
 import { MEMBER_ERRORS, validateNewMember, validatePassword } from "./validation";
 
-// Settings > Members (docs/MEMBERS.md). Admin only: every action calls
-// requireAdmin first. Guard rails, checked in the database transaction that
-// makes the change (with the admin rows locked, so two admins acting at
-// once can't both pass):
-//   - an admin can't change their own role, disable, remove or reset
+// Settings > Members (docs/MEMBERS.md). Owners and admins only: every action
+// calls requireAdmin first. Guard rails, checked in the database transaction
+// that makes the change (with both accounts locked, so two people acting on
+// each other at once can't both pass):
+//   - nobody changes their own role, or disables, removes or resets
 //     themselves here (they change their own password from the user menu),
-//     so an admin can't lock themselves out;
-//   - the install always keeps at least one enabled admin.
+//     so they can't lock themselves out;
+//   - only an owner changes an owner or makes someone one. The owner acting
+//     is enabled and stays an owner, so an enabled owner always remains.
 
 export type MemberActionResult =
   | { ok: true }
@@ -41,12 +42,14 @@ function refresh() {
   revalidatePath("/dashboard/settings/members");
 }
 
-// Runs change(client) for targetId inside a transaction with the guard
-// rails around it. change returns an error message to roll back with.
+// Runs change(client) for targetId, a member of the actor's organization,
+// inside a transaction with the guard rails around it. newRole is the role
+// the change gives, if it gives one. Locks: users by id, then memberships.
 async function changeMember(
   actor: Viewer,
   targetId: unknown,
-  change: (client: PoolClient, targetId: string) => Promise<string | null>,
+  change: (client: PoolClient, targetId: string) => Promise<void>,
+  newRole?: Role,
 ): Promise<MemberActionResult> {
   if (typeof targetId !== "string" || !UUID_RE.test(targetId)) return fail(MEMBER_ERRORS.notFound);
 
@@ -56,27 +59,29 @@ async function changeMember(
 
   try {
     await client.query("BEGIN");
-    const { rows } = await client.query<{ id: string; role: string; disabled: boolean }>(
-      `SELECT id, role, disabled_at IS NOT NULL AS disabled FROM users
-        WHERE role = 'admin' OR id = ANY($1::uuid[])
-        ORDER BY id FOR UPDATE`,
-      [[actor.userId, targetId]],
+    const ids = [actor.userId, targetId];
+    const users = await client.query<{ id: string; disabled: boolean }>(
+      `SELECT id, disabled_at IS NOT NULL AS disabled FROM users
+        WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE`,
+      [ids],
     );
-    const me = rows.find((r) => r.id === actor.userId);
+    // A statement of its own, so it sees what the locks' last holder wrote.
+    const members = await client.query<{ user_id: string; role: Role }>(
+      `SELECT user_id, role FROM workspace_members
+        WHERE workspace_id = $1 AND user_id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`,
+      [actor.workspaceId, ids],
+    );
+    const roleOf = (id: string) => members.rows.find((m) => m.user_id === id)?.role;
+    const myRole = roleOf(actor.userId);
+    const targetRole = roleOf(targetId);
+    const enabled = users.rows.some((u) => u.id === actor.userId && !u.disabled);
+    let error: string | null = null;
 
-    if (!me || me.role !== "admin" || me.disabled) {
-      await client.query("ROLLBACK");
-
-      return fail(new ForbiddenError().message);
+    if (!enabled || !myRole || !canAdminister(myRole)) error = new ForbiddenError().message;
+    else if (!targetRole) error = MEMBER_ERRORS.notFound;
+    else if (myRole !== "owner" && (targetRole === "owner" || newRole === "owner")) {
+      error = MEMBER_ERRORS.ownerOnly;
     }
-
-    if (!rows.some((r) => r.id === targetId)) {
-      await client.query("ROLLBACK");
-
-      return fail(MEMBER_ERRORS.notFound);
-    }
-
-    const error = await change(client, targetId);
 
     if (error) {
       await client.query("ROLLBACK");
@@ -84,16 +89,7 @@ async function changeMember(
       return fail(error);
     }
 
-    const { rows: left } = await client.query<{ n: number }>(
-      `SELECT count(*)::int AS n FROM users WHERE role = 'admin' AND disabled_at IS NULL`,
-    );
-
-    if (left[0].n < 1) {
-      await client.query("ROLLBACK");
-
-      return fail(MEMBER_ERRORS.lastAdmin);
-    }
-
+    await change(client, targetId);
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
@@ -126,6 +122,8 @@ export async function createMember(input: NewMemberInput): Promise<MemberActionR
 
   if (!member) return { ok: false, error: "Check the highlighted fields.", fieldErrors };
 
+  if (member.role === "owner" && !actor.isOwner) return fail(MEMBER_ERRORS.ownerOnly);
+
   let userId: string;
 
   try {
@@ -157,10 +155,33 @@ export async function createMember(input: NewMemberInput): Promise<MemberActionR
     throw err;
   }
 
-  await pool.query(
-    `UPDATE users SET role = $2, must_change_password = true, updated_at = now() WHERE id = $1`,
-    [userId, member.role],
-  );
+  // One statement, so the account never has one without the other.
+  let added: number | null;
+
+  try {
+    ({ rowCount: added } = await pool.query(
+      `WITH u AS (
+         UPDATE users SET must_change_password = true, updated_at = now()
+          WHERE id = $1 RETURNING id
+       )
+       INSERT INTO workspace_members (workspace_id, user_id, role)
+       SELECT $2, u.id, $3 FROM u`,
+      [userId, actor.workspaceId, member.role],
+    ));
+  } catch (err) {
+    // An account without a membership would be in nobody's list.
+    await pool.query(`DELETE FROM users WHERE id = $1`, [userId]);
+    throw err;
+  }
+
+  // For an email in use, Better Auth answers with a made-up user instead of
+  // an error (autoSignIn is off), so there was no account to add.
+  if (!added) {
+    const message = MEMBER_ERRORS.emailTaken;
+
+    return { ok: false, error: message, fieldErrors: { email: message } };
+  }
+
   refresh();
 
   return { ok: true };
@@ -173,14 +194,17 @@ export async function setMemberRole(id: string, role: Role): Promise<MemberActio
 
   if (!isRole(role)) return fail("Unknown role.");
 
-  return changeMember(actor, id, async (client, target) => {
-    await client.query(`UPDATE users SET role = $2, updated_at = now() WHERE id = $1`, [
-      target,
-      role,
-    ]);
-
-    return null;
-  });
+  return changeMember(
+    actor,
+    id,
+    async (client, target) => {
+      await client.query(
+        `UPDATE workspace_members SET role = $3 WHERE workspace_id = $1 AND user_id = $2`,
+        [actor.workspaceId, target, role],
+      );
+    },
+    role,
+  );
 }
 
 // Set a new temporary password: the user must change it at next sign-in,
@@ -219,8 +243,6 @@ export async function resetMemberPassword(
       [target],
     );
     await client.query(`DELETE FROM sessions WHERE user_id = $1`, [target]);
-
-    return null;
   });
 }
 
@@ -245,8 +267,6 @@ export async function setMemberDisabled(
     );
 
     if (disabled) await client.query(`DELETE FROM sessions WHERE user_id = $1`, [target]);
-
-    return null;
   });
 }
 
@@ -260,7 +280,5 @@ export async function removeMember(id: string): Promise<MemberActionResult> {
 
   return changeMember(actor, id, async (client, target) => {
     await client.query(`DELETE FROM users WHERE id = $1`, [target]);
-
-    return null;
   });
 }

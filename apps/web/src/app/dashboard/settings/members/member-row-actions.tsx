@@ -44,8 +44,8 @@ export function OwnRowActions() {
   );
 }
 
-// Admin-only row menu. The server refuses changes to your own account and
-// any change that would leave no enabled administrator. onChanged runs
+// Row menu for owners and admins. The server refuses changes to your own
+// account, and an admin's changes to an owner. onChanged runs
 // after a change succeeds (the table highlights the row).
 export function MemberRowActions({
   member,
