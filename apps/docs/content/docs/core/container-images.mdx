@@ -1,0 +1,94 @@
+---
+title: Container images
+description: Where image vulnerabilities come from, what "not assessed" means, and how to fix a finding.
+icon: Package
+---
+
+upkeep.sh checks the packages inside your Docker images as well as the ones on the host. The host needs
+[Docker collection](/docs/core/docker-collection) turned on.
+
+Open **Images** and choose a repository, then an image, to see its **Packages** and **Vulnerabilities** tabs.
+
+## Where the package list comes from
+
+The agent reports which images a host has, but it doesn't read their contents. Your upkeep.sh server gets the package
+list from the image's registry:
+
+1. It looks for a package list (SBOM) published with the image.
+2. If there isn't one, it downloads the image and scans it.
+
+The image page names the source next to **Package list**: "From registry SBOM attestation" or "server-side Syft scan".
+
+You can turn off image scans, or all contact with registries, in the
+[platform settings](/docs/core/configuration). Lists the server already has are kept.
+
+### Private and local images
+
+By default, the server reads registries without signing in, and only at public addresses. It can't get a package list for:
+
+- images in private registries
+- images you built on the host and never pushed
+- images added with `docker load`
+
+These show **Needs the agent** or **Local image, needs the agent**. The agent can't send package lists yet, so installing
+or updating it won't help. Until then, these images have no score and no findings.
+
+## What gets assessed
+
+| Packages                     | Assessed                                       |
+| ---------------------------- | ---------------------------------------------- |
+| Debian                       | 12 and 13                                      |
+| Ubuntu                       | 22.04, 24.04 and 26.04                         |
+| Alpine                       | 3.21 to 3.24                                   |
+| npm, PyPI and Go             | Yes, on any base image                         |
+| RPM, Maven, Cargo and others | No. They're listed and marked **Not assessed** |
+
+**Not assessed** means upkeep.sh has the package but no advisories to compare it with. It may still be vulnerable.
+
+## What the labels mean
+
+| Label                                                  | Meaning                                                                            |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| A severity and a count                                 | Known vulnerabilities were found. The count is for the highest severity.           |
+| **No known vulnerabilities**                           | Nothing matched. If it adds "3 of 120 not assessed", those 3 weren't checked.      |
+| **Not inspected**                                      | The agent hasn't reported the image's details yet.                                 |
+| **No package list yet**                                | The server hasn't fetched the list yet.                                            |
+| **Scoring…**                                           | The list is there and is being checked.                                            |
+| **Fetch failed, retrying**                             | The registry or the scan failed. The image page shows the reason and next attempt. |
+| **Needs the agent**, **Local image, needs the agent**  | A private or local image. See above.                                               |
+| **Release out of support**, **Release not recognised** | The base image's release isn't supported, so its system packages aren't assessed.  |
+| **Distro not assessed**                                | The same, for a distribution upkeep.sh doesn't cover.                              |
+
+Other text in that column is the reason there's no list, such as "image is larger than this server's scan size limit".
+
+Only **No known vulnerabilities** with nothing left unassessed means every package was checked.
+
+## Findings or only a score
+
+An image gives a host findings and [alerts](/docs/core/alerts) only if a container there uses it. Stopped containers
+count too.
+
+Images that no container uses get a score but no findings. Kernel packages inside an image are skipped, because
+containers run the host's kernel.
+
+## Fix an image
+
+{/* IMAGE: an image's Vulnerabilities tab showing the Package, Installed and Fixed in columns, using a public image */}
+
+Upgrading packages on the host doesn't change an image. You need a newer image and a new container.
+
+**For an image someone else publishes,** pull the tag again, or change to a newer tag first:
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+**For an image you build,** check which package is affected:
+
+- **Debian, Ubuntu or Alpine package:** rebuild on a newer base image. `docker build --pull` fetches the current one.
+- **npm, PyPI or Go package:** update the dependency, then rebuild. **Found at** on the **Packages** tab shows where it is
+  in the image.
+
+Remove old containers that still use the previous image, even stopped ones. The findings resolve after the agent's next
+report.

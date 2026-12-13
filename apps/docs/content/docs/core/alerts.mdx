@@ -1,0 +1,88 @@
+---
+title: Alerts
+description: Get told when something on a host changes, and understand why an alert did or didn't fire.
+icon: Bell
+---
+
+An alert rule describes something you don't want to be true, such as "port 22 is listening". When a host matches, the
+alert fires once. It stays open without repeating, and resolves once when the host stops matching.
+
+Open alerts are on the **Alerts** page. Resolved ones stay there for 90 days.
+
+<Callout type="warn" title="The default SSH rule notifies nobody">
+  A new install has one rule, **SSH listening (port 22)**, with no channels. Its alerts only show in
+  the dashboard until you edit the rule and tick a channel under **Send to**.
+</Callout>
+
+## Create a rule
+
+You need to be an administrator. To get messages, add a [notification channel](/docs/core/notification-channels) first.
+
+1. Open **Settings > Alert rules** and click **New rule**.
+2. Enter a name, then choose what to check under **When** and **Condition**.
+3. Under **Hosts**, keep **All hosts (including future ones)** or pick **Selected hosts**.
+4. Under **Send to**, tick at least one channel.
+5. Click **Create rule**.
+
+{/* IMAGE: the New alert rule dialog with a known exploited vulnerability rule filled in and one channel ticked */}
+
+A new rule checks your hosts straight away and fires for **everything that already matches**.
+
+## Conditions
+
+| When             | Condition                                           | Value                                  | One alert per     |
+| ---------------- | --------------------------------------------------- | -------------------------------------- | ----------------- |
+| Listening port   | is one of, is not one of                            | Up to 50 ports                         | Port and protocol |
+| Package          | is installed, is not installed                      | Up to 50 exact package names           | Package           |
+| Operating system | is one of, is not one of                            | Up to 20 names, such as `ubuntu`       | Host              |
+| Reboot required  | is required                                         | None                                   | Host              |
+| Vulnerability    | severity is at least, is known exploited (CISA KEV) | Low, Medium, High or Critical          | Finding           |
+| Host not seen    | for more than                                       | 5 to 43200 minutes (30 days)           | Host              |
+| Collector failed | for any collector, for one of                       | Up to 30 names, such as `deb_packages` | Collector         |
+
+**Listening port** checks TCP on any address except loopback unless you change **Protocol** and **Bound to**.
+**Vulnerability** covers host packages and container images unless you change **Found in**.
+
+## Three rules to start with
+
+| To hear about                   | When           | Condition                     | Value                      |
+| ------------------------------- | -------------- | ----------------------------- | -------------------------- |
+| A vulnerability being exploited | Vulnerability  | is known exploited (CISA KEV) | None                       |
+| A host that stopped reporting   | Host not seen  | for more than                 | `60`                       |
+| A port you didn't expect        | Listening port | is not one of                 | Ports you allow: `22, 443` |
+
+Agents report every 15 minutes by default, so a **Host not seen** value below that fires between normal reports.
+
+## Send fewer messages
+
+Set **Delivery** to **Digest** to collect a rule's alerts into one message. **At most every** sets the gap between
+messages, from 15 minutes to 7 days.
+
+The gap counts from the last digest, or from when you created the rule. After a quiet spell, the next alert goes out
+within about a minute.
+
+To hear only about new problems, clear **Also notify when an alert resolves**.
+
+## Why didn't I get a message?
+
+- **The rule had no enabled channel when the alert fired.** Adding a channel later doesn't send alerts that are already
+  open.
+- **The alert was already open.** It won't notify again until it resolves and comes back.
+- **The host couldn't be checked.** If a collector fails or a host goes quiet, its alerts stay as they were.
+- **The host is read over SSH.** [These hosts](/docs/core/remote-hosts) don't report listening ports, so port rules never
+  fire for them.
+- **The message failed to send.** Check **Alerts > Delivery log**.
+
+### Alerts that resolve silently
+
+You get a resolved message only when the host itself stops matching. These changes resolve alerts without one:
+
+- editing the condition so the host no longer matches
+- removing the host from the rule
+- disabling or deleting the rule
+- archiving the host
+
+To be told about open alerts after adding a channel, disable the rule, wait until its alerts have resolved, then enable
+it. They fire again as new alerts.
+
+For a regular summary instead, see [Scheduled reports](/docs/core/reports).

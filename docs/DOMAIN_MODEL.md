@@ -941,6 +941,18 @@ queues `reconcile_host` for hosts having such an image
 
 ---
 
+**Finding history (`finding_periods`, migration 0028).** `findings` keeps
+only the latest transitions: reopening clears `resolved_at`, and
+`severity` is the current one. `finding_periods` keeps one row per stretch
+a vulnerability finding was open at one severity (`opened_at`,
+`closed_at`), so the number open on any date can be counted. A severity
+change closes one period and opens the next at the same instant;
+`detected` and `resolved` mark the starts and ends that really were a
+detection or a fix. `store.syncFindingPeriods` is the only writer, inside
+the transaction that writes or re-ranks the findings. The migration seeds
+it from `findings`, so earlier reopenings and severity changes are not in
+it.
+
 ## 3. Packages in the dashboard
 
 This follows the existing pattern in [decisions/direct-postgres-reads.md](decisions/direct-postgres-reads.md): **Next.js Server
@@ -1199,15 +1211,8 @@ to `cves`.
   the CVE was even published. This is the payoff of keeping history
   server-side.
 
-**Overview (`/dashboard`)**. It is currently a placeholder. Stat cards:
-
-- hosts reporting / stale
-- hosts with KEV vulns
-- open vulns (fix available vs none)
-- reboots pending
-
-Plus a "top 5 vulnerabilities by rank across fleet" table and "recent
-package changes across fleet".
+**Overview (`/dashboard`)**. What needs attention now, then how the estate
+is doing over time. See "Overview" under "As implemented" below.
 
 **As implemented (P1c).**
 - `/dashboard/vulnerabilities`: the user's findings grouped by
@@ -1226,37 +1231,19 @@ package changes across fleet".
   from inventory ranges), per-release fixes from `advisory_affected`
   (capped at 200 rows) and all advisories
   (`vuln_key = $1 OR cve_ids @> ARRAY[$1]`, so the GIN index is used).
-- Overview (`/dashboard`): hosts (not seen in 24h), open findings and
-  distinct vulns, KEV findings and hosts, reboot pending (newest
-  snapshot), findings by severity, fix available / Pro-only / no fix,
-  top 5 vulnerabilities. No "recent package changes" feed yet.
-- Overview with container images (P2a): host numbers and image numbers
-  are shown side by side, never summed (an image is fixed by rebuilding
-  or re-pulling it, a host package by upgrading the host). The host
-  cards and bars count `vulnerable_package` only and say "Host
-  packages". The **Container images** section
-  (`apps/web/src/lib/queries-overview-images.ts`,
-  `apps/web/src/components/overview/image-section.tsx`) starts from the
-  user's current `host_images` on non-archived hosts (inspected keys)
-  joined to `image_scores(user)`: images with vulnerabilities of images
-  scored; open `vulnerable_image` findings with image, host and KEV
-  counts and severity bars; the 5 most vulnerable images a current
-  container uses (the list's `top_severity_key`, then vuln count) with
-  `ImageScoreCell`, hosts and containers; and one line of images not
-  scored (`imageScoreState`: local/private = needs the agent, other
-  `unavailable` = no SBOM, `error` = fetch failing, none / scoring =
-  waiting). No current image or container at all: a single line linking
-  to Images instead of the section. "Most urgent vulnerabilities" groups
-  open findings of both kinds by `vuln_key` (same `severity_key`
-  ranking) and badges where each is: "Host package" (packages, hosts)
-  and/or "Image" (the image or image count, packages, hosts). The CVE
-  link goes to the CVE page when a host package is affected, else to
-  the single image's Vulnerabilities tab filtered to the CVE (several
-  images: the CVE page). "View all" opens the fleet list with no kind
-  filter; the host package cards, bars and the KEV "Needs attention"
-  item link with `kind=package`, the Container images section's
-  findings, KEV and bars with `kind=image`, so the list matches the
-  number clicked.
+- Overview (`/dashboard`): the Getting started checklist, "Needs
+  attention" (`docs/NEEDS_ATTENTION.md`), then graphs
+  (`apps/web/src/components/overview/trends/`,
+  `apps/web/src/lib/queries-overview-trends.ts`): open
+  vulnerabilities over time by severity, new vs fixed per week, and the 5
+  servers with the most open critical and high ones. Two dropdowns, kept
+  in the URL: `range` (30d / 90d / 1y) and `show` (host packages or
+  container images, never summed: an image is fixed by rebuilding or
+  re-pulling it, a host package by upgrading the host). The history is
+  `finding_periods` (§2.6); archived hosts are left out of past dates too.
+  Each vulnerability counts once per finding, so once per server (and
+  image) it is on. Until a host has reported, the page is a popup (connect
+  a server, then waiting for its first report) over blank, blurred graphs.
 - Fleet list with container images (P2a): `/dashboard/vulnerabilities`
   lists `vulnerable_package` and `vulnerable_image` findings in one
   server-mode DataTable (`getFleetVulnList`,
@@ -1348,9 +1335,7 @@ through `image_sbom_effective(user)`, never by list id.
   recognised, or distro not imported), matching in progress (list ok,
   score not current). The same "release out of support" state (never the
   green "no known vulnerabilities") is what score cells, the image
-  header and the Overview's container images section show
-  (`imageScoreState` kind `release_not_assessed`; the Overview counts
-  such images apart from scored ones).
+  header show (`imageScoreState` kind `release_not_assessed`).
 
 **Score columns** (`components/image/score-cell.tsx`, `ImageScoreCell`):
 worst bucket with its count, KEV count, total and max CVSS, or the state

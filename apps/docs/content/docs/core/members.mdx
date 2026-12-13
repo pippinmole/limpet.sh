@@ -1,0 +1,71 @@
+---
+title: Members and roles
+description: Give other people access to your dashboard, and choose whether they can make changes.
+icon: Users
+---
+
+Sign-up closes after the first account, so an administrator creates every other one. Everyone sees the same data, and
+the role decides who can change it.
+
+|                                                         | Administrator | Member    |
+| ------------------------------------------------------- | ------------- | --------- |
+| See hosts, vulnerabilities, alerts and reports          | Yes           | Yes       |
+| Change hosts, agents, channels, alert rules and reports | Yes           | No        |
+| Add and manage members                                  | Yes           | No        |
+| Change their own password                               | Yes           | Yes       |
+| Create API tokens and connect Claude Code               | Yes           | Yes       |
+| Revoke API tokens and connected apps                    | Anyone's      | Their own |
+
+## Add someone
+
+1. Open **Settings > Members** and click **Add member**.
+2. Enter a username and an email address. They sign in with the username.
+3. Choose **Member** or **Administrator**.
+4. Keep the generated temporary password or type your own, then click **Add member**.
+5. Click **Copy sign-in details** and send them to the person yourself. upkeep.sh doesn't email them.
+
+{/* IMAGE: the "Member added" step of the Add member dialog, with the sign-in page, username, blurred temporary password and the Copy sign-in details button */}
+
+The temporary password is shown only once. They have to replace it when they first sign in, and until then the table
+shows **Needs new password**.
+
+## Manage an account
+
+Open the menu at the end of the person's row in **Settings > Members**:
+
+- **Make administrator** or **Make member** changes their role straight away. They stay signed in.
+- **Reset password** signs them out everywhere and gives you a new temporary password to send.
+- **Disable** signs them out everywhere and blocks sign-in. **Enable** lets them back in with the same password.
+- **Remove member** deletes the account. Hosts, agents and everything else they set up stay.
+
+You can't do any of this to your own account. Another administrator has to.
+
+### What happens to their API tokens
+
+| Action         | API tokens                                                     |
+| -------------- | -------------------------------------------------------------- |
+| Reset password | Refused until they choose a new password, then they work again |
+| Disable        | Refused until you enable the account, then they work again     |
+| Remove member  | Deleted                                                        |
+
+Connected apps, such as Claude Code, are refused in the same cases and may need to sign in again afterward.
+
+If you reset a password because someone else may have it, also revoke the account's tokens and apps under
+**Settings > Integrations**. See [Connect Claude Code](/docs/core/claude-code).
+
+## Change your own password
+
+Click your name at the bottom of the sidebar, then **Change password**. You need your current password, and the new one
+must be at least 8 characters. This signs you out everywhere else, but your API tokens keep working.
+
+## Keep a second administrator
+
+<Callout type="warn" title="A lost password can't be recovered by email">
+
+The sign-in page has no "forgot password" link. Only another administrator can reset your password, so if you're the
+only one and lose it, nobody can reset it from the dashboard.
+
+</Callout>
+
+Add a second administrator account now, even if you work alone, and store its password somewhere safe. Sign in to it
+once to replace the temporary password.

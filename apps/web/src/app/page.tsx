@@ -12,7 +12,8 @@ import { Pricing } from "@/components/home/pricing";
 import { installHasUsers } from "@/lib/auth";
 import { getViewer } from "@/lib/viewer";
 
-const title = "upkeep.sh: self-hosted security monitoring for your servers";
+// The root layout's title template does not apply to a page beside it, so spell it out.
+const title = "Self-hosted security monitoring for your servers | Upkeep";
 const description =
   "Know which packages to patch, which ports are really exposed and which container images carry known CVEs, ranked by what attackers are exploiting.";
 

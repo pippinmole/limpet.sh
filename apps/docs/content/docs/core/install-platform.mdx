@@ -1,0 +1,127 @@
+---
+title: Install the platform
+description: Run the upkeep.sh dashboard, API, worker and database on your server, then create the administrator account.
+icon: Server
+---
+
+The platform is the dashboard, API, background worker and Postgres database. Install it once, on the server that will
+host the dashboard.
+
+## Before you start
+
+You need:
+
+- An amd64 or arm64 Linux server with ports 3000 and 8080 free.
+- Docker, running, with the Compose plugin. If you use Ubuntu's own Docker packages, the plugin is `docker-compose-v2`.
+- `curl` and `openssl`.
+- Root or sudo access.
+- Up to 2 GB of memory and 10 GB of disk to spare while the worker scans a container image.
+- Two hostnames pointing at the server: one for the dashboard, and one for the API that agents report to. This page
+  uses `upkeep.example.com` and `api.upkeep.example.com`.
+
+## Install
+
+Use the script unless you'd rather run each step yourself. Both options install to `/opt/upkeep`.
+
+<Tabs items={["Install script", "Docker Compose"]}>
+<Tab value="Install script">
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/platform.sh | sudo sh
+```
+
+It asks for two public URLs. Start both with `https://`. The script accepts `http://`, but the dashboard doesn't work at
+a plain HTTP address:
+
+- **Dashboard:** the address you open in a browser.
+- **API:** the address agents report to. Press Enter to accept the suggested `api.` address.
+
+The script generates the database password and other secrets, saves them with your URLs in `/opt/upkeep/.env`, and
+starts the containers.
+
+To skip the questions, set both URLs in the command:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/platform.sh \
+  | sudo UPKEEP_URL=https://upkeep.example.com UPKEEP_API_URL=https://api.upkeep.example.com sh
+```
+
+</Tab>
+<Tab value="Docker Compose">
+
+<Steps>
+<Step>
+
+Open a root shell with `sudo -i`, then download the Compose file for version 0.1.2:
+
+```sh
+mkdir -p /opt/upkeep && cd /opt/upkeep
+curl -fsSLO https://raw.githubusercontent.com/pippinmole/upkeep.sh/v0.1.2/deploy/docker-compose.yml
+```
+
+</Step>
+<Step>
+
+Create `.env` with your own URLs in the last two settings. Each `openssl` command fills in a new secret:
+
+```sh
+umask 077
+cat > .env <<EOF
+UPKEEP_VERSION=0.1.2
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+BETTER_AUTH_SECRET=$(openssl rand -base64 32)
+SW_INTERNAL_RENDER_SECRET=$(openssl rand -base64 32)
+PUBLIC_WEB_URL=https://upkeep.example.com
+PUBLIC_API_URL=https://api.upkeep.example.com
+EOF
+```
+
+Run this only once. The database keeps its first password, so a new one in `.env` would lock the platform out.
+
+</Step>
+<Step>
+
+Start the platform:
+
+```sh
+docker compose up -d
+```
+
+</Step>
+</Steps>
+
+</Tab>
+</Tabs>
+
+Keep a backup of `/opt/upkeep/.env`. You need it to use the existing database if you reinstall.
+
+## Set up HTTPS
+
+The dashboard now listens on port 3000 and the API on port 8080. Put a reverse proxy in front of them before you sign
+up, because your browser won't keep you signed in over plain HTTP.
+
+Follow [Set up HTTPS](/docs/core/reverse-proxy), then come back here.
+
+<Callout type="warn" title="Don't leave sign-up open">
+
+Until the first account exists, anyone who can reach the dashboard can create it and become the administrator. That
+includes visitors to port 3000, before your proxy is ready.
+
+If you can't finish now, run `sudo docker compose stop web` in `/opt/upkeep`. To resume, run
+`sudo docker compose start web`.
+
+</Callout>
+
+## Create the first account
+
+1. Open `https://upkeep.example.com/signup`, using your own dashboard address.
+2. Enter a username, an email address and a password of at least 8 characters.
+3. Select **Create account**. You land on the dashboard, signed in as the administrator.
+
+{/* IMAGE: the "Set up upkeep.sh" sign-up page with the Username, Email and Password fields and the Create account button */}
+
+Sign-up then closes. To give someone else access, create their account under **Settings > Members**.
+
+## Next step
+
+[Add your first host](/docs/core/install-agent) to start monitoring.

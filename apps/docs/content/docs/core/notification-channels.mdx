@@ -1,0 +1,99 @@
+---
+title: Notification channels
+description: Send alerts and reports by email, ntfy or webhook, and find out why a destination was refused.
+icon: Send
+---
+
+A channel is a place upkeep.sh can send messages. [Alert rules](/docs/core/alerts) and
+[report schedules](/docs/core/reports) choose which channels they use, so a new channel gets nothing until one of them
+picks it.
+
+## Add a channel
+
+You need to be an administrator.
+
+1. Open **Settings > Channels** and click **Add channel**.
+2. Choose **Email**, **ntfy** or **Webhook**.
+3. Enter a name, fill in the fields below, and click **Add channel**.
+4. Open the channel's row menu and click **Send test**.
+
+<Tabs items={["Email", "ntfy", "Webhook"]}>
+<Tab value="Email">
+
+Email goes through your own SMTP server or mail provider.
+
+| Field                             | Example                  | Notes                                                                  |
+| --------------------------------- | ------------------------ | ---------------------------------------------------------------------- |
+| **To**                            | `ops@example.com`        | Up to 20 addresses, separated by commas                                |
+| **From address**                  | `alerts@example.com`     | Most providers only accept a domain you've verified with them          |
+| **SMTP server**                   | `smtp.example.com`       | Must have a public address                                             |
+| **Port**                          | `587`                    | 25, 465, 587 or 2525. Blank means 587, or 465 when **Security** is TLS |
+| **Security**                      | `STARTTLS (recommended)` | Use `TLS (implicit, usually port 465)` for port 465                    |
+| **Username**                      | `alerts@example.com`     | Leave blank if the server doesn't need a login                         |
+| **Password**                      | An app password          | Required if you enter a username                                       |
+| **Allow insecure authentication** | Off                      | Only needed to log in with **Security** set to `None (unencrypted)`    |
+
+The server's TLS certificate must be valid. You can't turn that check off.
+
+</Tab>
+<Tab value="ntfy">
+
+| Field            | Example                   | Notes                                   |
+| ---------------- | ------------------------- | --------------------------------------- |
+| **Server URL**   | Blank                     | Blank means `https://ntfy.sh`           |
+| **Topic**        | `upkeep-alerts-7f3k9q`    | Up to 64 letters, digits, `-` and `_`   |
+| **Access token** | Blank                     | For a protected topic                   |
+| **Priority**     | `Automatic (by severity)` | Or one fixed priority for every message |
+
+Subscribe to the same topic in the ntfy app.
+
+<Callout type="warn" title="Topics on ntfy.sh are public">
+
+Anyone who knows the topic name can read your alerts. Pick a name nobody could guess, or use a protected topic with an
+access token.
+
+</Callout>
+
+</Tab>
+<Tab value="Webhook">
+
+| Field              | Example                            | Notes                                       |
+| ------------------ | ---------------------------------- | ------------------------------------------- |
+| **URL**            | `https://example.com/hooks/upkeep` | Must be public, on port 443 or 8443         |
+| **Signing secret** | Generated                          | Shown once, right after you add the channel |
+
+Copy the secret before you close the dialog. If you lose it, open **Edit** and click **Rotate**. The old secret stops
+working immediately.
+
+The [webhook reference](/docs/core/webhooks) covers the request, the payload and how to check the signature.
+
+</Tab>
+</Tabs>
+
+## Why an address is refused
+
+The platform only connects to public addresses, so that a channel can't be used to reach your internal network. These
+limits apply to every channel:
+
+- **Address:** private, loopback, link-local and carrier-grade NAT (`100.64.0.0/10`) addresses are refused. If a host
+  name has several addresses, one refused address is enough to block it.
+- **Port:** 443 or 8443 for ntfy and webhooks. Email has its own list above.
+- **URL:** `https` only, with no username or password in it.
+
+The form catches some of these mistakes. Others, such as a host name that resolves to a private address, only appear as
+`destination not allowed` when you send a test.
+
+This means a mail server, ntfy server or webhook receiver on your LAN won't work directly. Use a hosted service, or
+publish yours on a public address with a valid certificate. The name must also resolve to that public address from the
+upkeep.sh server, which can fail if your own DNS returns the LAN address.
+
+## See what was sent
+
+**Alerts > Delivery log** lists messages from the last 90 days, including tests. Expand a row to see each attempt and
+its error.
+
+A temporary failure, such as a timeout, is retried up to seven times over about 11 hours. A refused address or a wrong
+email password fails straight away. A test is tried once.
+
+To pause a channel, choose **Disable** from its row menu. It gets nothing new, and messages waiting for a retry fail.
+Enabling it again doesn't send what it missed.

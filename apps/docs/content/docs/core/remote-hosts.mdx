@@ -1,0 +1,148 @@
+---
+title: Hosts over SSH
+description: Monitor a server you can't install the agent on, by letting another agent read it over SSH.
+icon: Network
+---
+
+An agent you already run can read another server's files over SFTP. It never runs commands there, and you don't install
+anything. The server must run Debian or Ubuntu and accept SSH connections from the agent.
+
+## What you lose
+
+You still get packages and their vulnerabilities, the running kernel, pending reboots, local users and automatic update
+settings. These need [an agent on the server itself](/docs/core/install-agent):
+
+- Docker containers and images
+- Listening ports
+- Processes that need a restart after an upgrade
+- Whether services are running (you still see how they start)
+- The public IP address
+
+<Callout type="warn" title="Missing doesn't mean safe">
+  Port alerts can't fire for these hosts, including the default SSH rule. An empty **Listeners** or
+  **Containers** tab means the data wasn't collected.
+</Callout>
+
+## Add the host
+
+You need to be an admin with `sudo` on the server you're adding.
+
+<Steps>
+<Step>
+
+### Enter its address
+
+On the **Hosts** page, click **Add host** and choose **Reach it from an existing agent**. Pick the agent, then fill in
+the address and SSH port. Keep the username `upkeep`.
+
+You can't edit these later, so use a DNS name if the IP address might change.
+
+</Step>
+<Step>
+
+### Authorize the agent
+
+Copy the commands from the dialog and run them on the server you're adding. They work on Debian and Ubuntu, and look like
+this:
+
+```sh
+id -u upkeep >/dev/null 2>&1 || sudo useradd --system --create-home --home-dir /home/upkeep --shell /bin/sh upkeep
+sudo install -d -m 700 -o upkeep -g upkeep /home/upkeep/.ssh
+sudo grep -qxF 'restrict,command="/usr/lib/openssh/sftp-server -R" ssh-ed25519 <agent key>' /home/upkeep/.ssh/authorized_keys 2>/dev/null || echo 'restrict,command="/usr/lib/openssh/sftp-server -R" ssh-ed25519 <agent key>' | sudo tee -a /home/upkeep/.ssh/authorized_keys >/dev/null
+sudo chown upkeep:upkeep /home/upkeep/.ssh/authorized_keys
+sudo chmod 600 /home/upkeep/.ssh/authorized_keys
+```
+
+The key only allows read-only SFTP, with no shell or port forwarding. The agent can read any file the `upkeep` user can,
+so don't add that user to `sudo` or other groups.
+
+</Step>
+<Step>
+
+### Confirm the host key
+
+Within about a minute, the dialog shows the fingerprint the agent received. Compare it with the real one, in case the
+agent reached the wrong machine.
+
+Run the command from the dialog on the server, through your provider's console or an SSH connection you already trust.
+For an Ed25519 key it is:
+
+```sh
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+If the `SHA256:` values are identical, click **The fingerprint matches**. The dialog changes to **Connected** after the
+first report.
+
+{/* IMAGE: the "Connect the host" dialog at "2. Confirm the host key", showing the ssh-keygen command, a made-up fingerprint and the "The fingerprint matches" button */}
+
+</Step>
+</Steps>
+
+## Fix a connection error
+
+On the **Hosts** page, click the badge next to the agent's name, such as **Can't connect**, to see the error.
+
+| Code                   | In the dashboard                             | What to do                                                                                                                           |
+| ---------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `host_key_unconfirmed` | Confirm the host key                         | Compare the fingerprint, as in the steps above.                                                                                      |
+| `host_key_mismatch`    | The host key changed                         | Find out why first. See below.                                                                                                       |
+| `auth_failed`          | The host refused the agent's key             | Run the commands from the dialog again. If `sshd_config` has `AllowUsers` or `AllowGroups`, allow the user there.                    |
+| `unreachable`          | The agent can't reach the host               | From the agent's server, check the address, port, DNS and firewalls. Check that fail2ban hasn't blocked the agent.                   |
+| `sftp_failed`          | Connected, but SFTP isn't available          | Check that `/usr/lib/openssh/sftp-server` exists (package `openssh-sftp-server`) and that `sshd_config` has a `Subsystem sftp` line. |
+| `push_failed`          | Collected, but the push to the server failed | "The server" here is your upkeep.sh API. Check that the agent can reach it.                                                          |
+
+The agent retries after 1 minute, then less often, up to its normal 15-minute interval. Restart it to retry now.
+
+### If the host key changed
+
+Collection stops until you act. Reinstalling the server or regenerating its SSH keys changes the host key. If neither
+happened, someone may be intercepting the connection.
+
+Don't click **Accept the new key** until you know the cause and have compared the fingerprint on the server again.
+
+## Use your own SSH key
+
+The agent creates one key and uses it for every host it reads. To supply your own, put a private key without a passphrase
+on the agent's server, owned by root with mode `600`. This creates one:
+
+```sh
+sudo ssh-keygen -t ed25519 -N '' -C upkeep-agent -f /etc/ssh/upkeep_agent_key
+```
+
+<Tabs items={["Host", "Docker Compose"]}>
+<Tab value="Host">
+
+```sh
+echo 'SW_SSH_KEY_FILE=/etc/ssh/upkeep_agent_key' | sudo tee -a /etc/upkeep-agent/agent.env >/dev/null
+sudo systemctl restart upkeep-agent
+```
+
+The service can't see files under `/home`, `/root` or `/tmp`, so keep the key elsewhere.
+
+</Tab>
+<Tab value="Docker Compose">
+
+Add these to the agent's existing `volumes` and `environment`, then run `docker compose up -d`:
+
+```yaml
+volumes:
+  - /etc/ssh/upkeep_agent_key:/ssh_key:ro
+environment:
+  SW_SSH_KEY_FILE: "/ssh_key"
+```
+
+</Tab>
+</Tabs>
+
+Hosts you already added refuse the new key until you run the commands from their dialog again. `remote targets disabled`
+in the agent's log means it couldn't read the key file.
+
+## Remove a host
+
+[Delete the host](/docs/core/hosts) in the dashboard. This also deletes its history. The dialog warns that the host will
+come back, but hosts over SSH don't. Then remove the user from the server:
+
+```sh
+sudo userdel --remove upkeep
+```

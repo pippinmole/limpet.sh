@@ -42,7 +42,7 @@ lib/attention/
 ```
 
 - A provider's `load` runs **one small query** (or none: some read the
-  estate health the Overview loads anyway for the Estate card), and its
+  estate health the Overview loads anyway), and its
   `map` is a **pure** function from that data to 0..n items, so mapping is
   unit-tested without a database.
 - Queries return **aggregates** (counts plus the first 3 names), never the

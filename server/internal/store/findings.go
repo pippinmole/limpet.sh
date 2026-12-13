@@ -286,7 +286,7 @@ func writeFindings(ctx context.Context, tx pgx.Tx, hostID string, plan findings.
 			return err
 		}
 	}
-	return nil
+	return syncFindingPeriods(ctx, tx, periodsOfHost, hostID, now)
 }
 
 // RerankResult reports a severity re-rank.
@@ -351,17 +351,23 @@ func (s *Store) RerankFindings(ctx context.Context, since time.Time) (RerankResu
 		}
 		res.Checked += n
 		if len(ids) > 0 {
-			tag, err := s.Pool.Exec(ctx, `
-				UPDATE findings f SET severity = u.bucket, severity_rank = u.rank, severity_key = u.key,
-					is_kev = u.kev, epss_score = u.epss, epss_percentile = u.pct, cvss_v3_score = u.cvss
-				FROM unnest($1::uuid[], $2::text[], $3::int[], $4::bigint[], $5::bool[],
-				            $6::float8[], $7::float8[], $8::float8[]) AS u(id, bucket, rank, key, kev, epss, pct, cvss)
-				WHERE f.id = u.id AND f.status = 'open'
-			`, ids, buckets, ranks, keys, kevs, epss, pcts, cvss)
+			err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+				tag, err := tx.Exec(ctx, `
+					UPDATE findings f SET severity = u.bucket, severity_rank = u.rank, severity_key = u.key,
+						is_kev = u.kev, epss_score = u.epss, epss_percentile = u.pct, cvss_v3_score = u.cvss
+					FROM unnest($1::uuid[], $2::text[], $3::int[], $4::bigint[], $5::bool[],
+					            $6::float8[], $7::float8[], $8::float8[]) AS u(id, bucket, rank, key, kev, epss, pct, cvss)
+					WHERE f.id = u.id AND f.status = 'open'
+				`, ids, buckets, ranks, keys, kevs, epss, pcts, cvss)
+				if err != nil {
+					return err
+				}
+				res.Updated += int(tag.RowsAffected())
+				return syncFindingPeriods(ctx, tx, periodsOfFindings, ids, time.Now().UTC())
+			})
 			if err != nil {
 				return res, err
 			}
-			res.Updated += int(tag.RowsAffected())
 		}
 		if n < 5000 {
 			return res, nil

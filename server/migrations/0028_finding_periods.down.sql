@@ -1,0 +1,5 @@
+BEGIN;
+
+DROP TABLE IF EXISTS finding_periods;
+
+COMMIT;
