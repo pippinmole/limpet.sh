@@ -13,8 +13,11 @@ export const WORKSPACE = "22222222-2222-4222-8222-222222222222";
 export const testViewer: McpViewer = {
   userId: "11111111-1111-4111-8111-111111111111",
   workspaceId: WORKSPACE,
+  slug: "acme",
+  organizationName: "Acme",
   role: "member",
   isAdmin: false,
+  isOwner: false,
   email: "m@example.com",
   name: "M",
   username: "m",

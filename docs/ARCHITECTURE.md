@@ -2,7 +2,7 @@
 
 ## Components
 
-```
+```text
 ┌──────────────┐   HTTPS push only    ┌──────────────────┐
 │    Agent     │ ───────────────────> │   Go ingest API   │
 │  (Go binary, │   (no inbound ports)  │  (server/cmd/api) │
@@ -135,9 +135,9 @@ reasoning trail on this.
 See `server/migrations/` for the authoritative schema. Summary:
 
 - `workspaces` → `agents`, `hosts`, channels, rules, schedules (every
-  tenant table has `workspace_id`). An install has one workspace that
-  every user sees; `users.role` (admin | member) gates writes. See
-  [MEMBERS.md](MEMBERS.md).
+  tenant table has `workspace_id`). A workspace is an organization;
+  `workspace_members.role` (owner | admin | member) says who can see it
+  and gates writes. See [MEMBERS.md](MEMBERS.md).
 - **Agent ≠ host** (migration 0008, DOMAIN_MODEL.md §4): an `agents` row is
   one deployed collector with its own credential (`agent_credentials`,
   1:1, only a secret hash is stored; `agents.revoked_at` refuses it). A
@@ -188,7 +188,7 @@ matches of each `software_versions` row, computed in Go
 (`internal/matcher`, dpkg ordering from `internal/debversion`), and
 per-host `findings` are reconciled from it.
 
-```
+```text
 agent push ──> api: InsertSnapshot tx ──┬─ match_versions{ids}   (new / source-reset versions)
                                          └─ reconcile_host{host}  (ranges changed, or running kernel changed)
                  (River InsertTx: jobs commit iff the snapshot does)
@@ -229,7 +229,7 @@ NULL) comes from the image's registry SBOM attestation, else from
 pulling the image and cataloguing it with Syft on the server
 (`server-syft`).
 
-```
+```text
 ingest tx: host_images range opened with a repo digest, key has no server
   row (or a failed one not on a timer, and the digest is new) ──> image_sbom{key}   [images]
 every 10 min (fetching enabled) ──> image_sbom_sweep: retry-due rows, keys with a
@@ -338,7 +338,7 @@ Migrations 0009 and 0024 ([ALERTING.md](ALERTING.md) is the full design).
 Rules decide *what* is alert-worthy, channels *where* it goes; channel types
 are plugins behind one interface.
 
-```
+```text
 ingest (snapshot tx) ─────────────┐
 reconcile_host (findings changed) ├─> alert_rules_evaluate {host}   (InsertTx)
 dashboard rule change ────────────┘   alert_rules_evaluate {} every 1m (all hosts)
@@ -503,7 +503,7 @@ platform-wide SMTP config ([decisions/email-notifier-smtp.md](decisions/email-no
   retries), `MIME-Version`, `Content-Type: text/plain; charset=utf-8`,
   `Content-Transfer-Encoding: quoted-printable`, `Auto-Submitted:
   auto-generated`, `X-Upkeep-Kind`, `X-Upkeep-Delivery`. Subjects are
-  `[upkeep.sh] ` + the same titles as ntfy (`KEV CVE-2024-3094 opened on
+  `[upkeep.sh]` + the same titles as ntfy (`KEV CVE-2024-3094 opened on
   web-1`, `Agent "edge" stopped reporting`, a digest's `Digest: …`
   summary), RFC 2047 encoded when non-ASCII. The body reuses ntfy's text
   (`internal/notify/render`): event detail lines, or a bulleted list of up
@@ -520,7 +520,7 @@ platform-wide SMTP config ([decisions/email-notifier-smtp.md](decisions/email-no
   (boundary random per message, starting `=_`, which quoted-printable
   output can't contain): a `text/plain` part, then a `text/html` part,
   both UTF-8 quoted-printable; the other headers are as above. The
-  subject is web's (`[upkeep.sh] ` + the summary line, the same text as
+  subject is web's (`[upkeep.sh]` + the summary line, the same text as
   `reports.Title`), sanitized like event text, prefixed if web left the
   prefix off, and must not be empty. **A failed render is retried like a
   failed send, never permanent**, whatever web answered (unreachable,
@@ -533,7 +533,7 @@ platform-wide SMTP config ([decisions/email-notifier-smtp.md](decisions/email-no
   render. **Without `SW_WEB_INTERNAL_URL` and `SW_INTERNAL_RENDER_SECRET`
   on the worker** (both needed; web needs the same secret), report emails
   fall back to plain text: the same text as the ntfy push (subject
-  `[upkeep.sh] ` + the summary line, body the headline numbers and the
+  `[upkeep.sh]` + the summary line, body the headline numbers and the
   report link), single part as for alerts; the worker logs that once per
   process (and warns at startup if only one of the two is set).
 - **Header injection**: addresses, host, username and password with CR/LF
@@ -583,7 +583,7 @@ existing notification channels
 Reports describe **state** (everything open when they run), not events,
 so they are separate from alert rules. Migration 0017.
 
-```
+```text
 Next.js (Reports):
   report_schedules + report_schedule_channels (next_run_at NULL on insert
   and whenever the timing changes or the schedule is enabled)

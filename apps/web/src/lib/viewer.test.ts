@@ -2,9 +2,12 @@
 
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
-// viewerForUser / getMcpViewer against a fake pool: the SQL is the real
-// module's, the rows are the test's.
-type UserRow = {
+// The viewer lookups against a fake pool: the SQL is the real module's, the
+// rows are the test's. test/integration/viewer.integration.ts runs the SQL.
+type MembershipRow = {
+  workspace_id: string;
+  slug: string;
+  organization_name: string;
   role: string;
   must_change_password: boolean;
   disabled: boolean;
@@ -19,14 +22,14 @@ const WORKSPACE = "22222222-2222-4222-8222-222222222222";
 const TOKEN = "upk_aBcDeFgHiJkLmNoPqRsTuVwXyZ";
 const TOKEN_ID = "44444444-4444-4444-8444-444444444444";
 
-let users: Record<string, UserRow>;
+// By user id; a user without one has no membership.
+let memberships: Record<string, MembershipRow>;
 let clients: { clientId: string; userId: string; id: string; name: string }[];
 
 const query = mock(async (sql: string, params: unknown[] = []) => {
-  if (sql.includes("FROM workspaces")) return { rows: [{ id: WORKSPACE }] };
-  if (sql.includes("FROM users")) {
-    const u = users[String(params[0])];
-    return { rows: u ? [u] : [] };
+  if (sql.includes("FROM workspace_members")) {
+    const m = memberships[String(params[0])];
+    return { rows: m ? [m] : [] };
   }
   if (sql.includes("FROM oauth_clients")) {
     return {
@@ -64,10 +67,18 @@ mock.module("./auth", () => ({
   authServer: { api: { verifyApiKey } },
 }));
 
-const { bearerApiToken, getMcpApiTokenViewer, getMcpViewer, viewerForUser } =
-  await import("./viewer");
+const {
+  bearerApiToken,
+  getMcpApiTokenViewer,
+  getMcpViewer,
+  viewerForMembership,
+  viewerForOnlyMembership,
+} = await import("./viewer");
 
-const member = (over: Partial<UserRow> = {}): UserRow => ({
+const member = (over: Partial<MembershipRow> = {}): MembershipRow => ({
+  workspace_id: WORKSPACE,
+  slug: "acme",
+  organization_name: "Acme",
   role: "member",
   must_change_password: false,
   disabled: false,
@@ -78,7 +89,7 @@ const member = (over: Partial<UserRow> = {}): UserRow => ({
 });
 
 beforeEach(() => {
-  users = { [USER]: member() };
+  memberships = { [USER]: member() };
   clients = [{ clientId: CLIENT, userId: USER, id: "client-row-id", name: "Claude Code" }];
   tokens = {
     [TOKEN]: { id: TOKEN_ID, referenceId: USER, name: "nightly", enabled: true, expiresAt: null },
@@ -86,30 +97,48 @@ beforeEach(() => {
   verifyApiKey.mockClear();
 });
 
-describe("viewerForUser", () => {
-  test("an enabled user, with role and flags from users", async () => {
-    users[USER] = member({ role: "admin" });
-    expect(await viewerForUser(USER)).toMatchObject({
+describe.each([
+  ["viewerForMembership", (id: string) => viewerForMembership(id, { workspaceId: WORKSPACE })],
+  ["viewerForOnlyMembership", viewerForOnlyMembership],
+])("%s", (_name, viewerFor) => {
+  test("an enabled member, with the organization and the account's flags", async () => {
+    expect(await viewerFor(USER)).toEqual({
       userId: USER,
       workspaceId: WORKSPACE,
-      role: "admin",
-      isAdmin: true,
+      slug: "acme",
+      organizationName: "Acme",
+      role: "member",
+      isAdmin: false,
+      isOwner: false,
+      email: "m@example.com",
+      name: "M",
+      username: "m",
       mustChangePassword: false,
     });
   });
 
-  test("null for an unknown user", async () => {
-    expect(await viewerForUser("33333333-3333-4333-8333-333333333333")).toBeNull();
+  test.each([
+    ["owner", true, true],
+    ["admin", true, false],
+    ["member", false, false],
+  ])("%s: isAdmin %p, isOwner %p", async (role, isAdmin, isOwner) => {
+    memberships[USER] = member({ role });
+    expect(await viewerFor(USER)).toMatchObject({ role, isAdmin, isOwner });
   });
 
-  test("null for a disabled user", async () => {
-    users[USER] = member({ disabled: true });
-    expect(await viewerForUser(USER)).toBeNull();
+  test("null without a membership", async () => {
+    memberships = {};
+    expect(await viewerFor(USER)).toBeNull();
+  });
+
+  test("null for a disabled account", async () => {
+    memberships[USER] = member({ disabled: true });
+    expect(await viewerFor(USER)).toBeNull();
   });
 
   test("null for an unknown role", async () => {
-    users[USER] = member({ role: "superuser" });
-    expect(await viewerForUser(USER)).toBeNull();
+    memberships[USER] = member({ role: "superuser" });
+    expect(await viewerFor(USER)).toBeNull();
   });
 });
 
@@ -131,17 +160,17 @@ describe("getMcpViewer", () => {
   });
 
   test("a temporary password still resolves, flagged", async () => {
-    users[USER] = member({ must_change_password: true });
+    memberships[USER] = member({ must_change_password: true });
     expect((await getMcpViewer(claims))?.mustChangePassword).toBe(true);
   });
 
   test("null (401) for a disabled user", async () => {
-    users[USER] = member({ disabled: true });
+    memberships[USER] = member({ disabled: true });
     expect(await getMcpViewer(claims)).toBeNull();
   });
 
-  test("null (401) for an unknown user", async () => {
-    users = {};
+  test("null (401) without a membership", async () => {
+    memberships = {};
     expect(await getMcpViewer(claims)).toBeNull();
   });
 
@@ -215,19 +244,19 @@ describe("getMcpApiTokenViewer", () => {
   });
 
   test("null (401) when the token's user is disabled or gone", async () => {
-    users[USER] = member({ disabled: true });
+    memberships[USER] = member({ disabled: true });
     expect(await getMcpApiTokenViewer(TOKEN)).toBeNull();
-    users = {};
+    memberships = {};
     expect(await getMcpApiTokenViewer(TOKEN)).toBeNull();
   });
 
   test("a temporary password still resolves, flagged", async () => {
-    users[USER] = member({ must_change_password: true });
+    memberships[USER] = member({ must_change_password: true });
     expect((await getMcpApiTokenViewer(TOKEN))?.mustChangePassword).toBe(true);
   });
 
-  test("the role comes from users on every call", async () => {
-    users[USER] = member({ role: "admin" });
+  test("the role comes from the membership on every call", async () => {
+    memberships[USER] = member({ role: "admin" });
     expect((await getMcpApiTokenViewer(TOKEN))?.isAdmin).toBe(true);
   });
 });

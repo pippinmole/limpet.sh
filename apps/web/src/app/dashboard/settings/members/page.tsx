@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Members" };
 // administrators manage it (docs/MEMBERS.md).
 export default async function MembersPage() {
   const viewer = await requireViewer();
-  const members = await getMembers();
+  const members = await getMembers(viewer.workspaceId);
 
   return (
     <div className="flex flex-col gap-4">

@@ -8,7 +8,7 @@ import { dataTableColumnHelper } from "@/components/data-table/features";
 import { Badge } from "@/components/ui/badge";
 import { useViewer } from "@/components/viewer-context";
 import type { MemberRow } from "@/lib/queries-members";
-import { ROLE_LABELS, ROLES } from "@/lib/roles";
+import { canAdminister, ROLE_LABELS, ROLES } from "@/lib/roles";
 import { relativeTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +21,11 @@ const HIGHLIGHT_MS = 1500;
 
 const col = dataTableColumnHelper<MemberRow>();
 
-function columns(currentUserId: string, isAdmin: boolean, onChanged: (id: string) => void) {
+function columns(
+  currentUserId: string,
+  { isAdmin, isOwner }: { isAdmin: boolean; isOwner: boolean },
+  onChanged: (id: string) => void,
+) {
   return col.columns([
     // One identity column; the joined value keeps name and email searchable
     // and sorts by username (it comes first).
@@ -36,12 +40,14 @@ function columns(currentUserId: string, isAdmin: boolean, onChanged: (id: string
         <MemberCell member={row.original} isYou={row.original.id === currentUserId} />
       ),
     }),
+    // Ranked owner, admin, member, so sorting puts whom to ask first.
     col.accessor("role", {
+      sortFn: (a, b) => ROLES.indexOf(a.original.role) - ROLES.indexOf(b.original.role),
       header: ({ column }) => <DataTableColumnHeader column={column} title="Role" />,
       filterFn: "arrHas",
       cell: ({ row }) => (
         <Badge
-          variant={row.original.role === "admin" ? "info" : "outline"}
+          variant={canAdminister(row.original.role) ? "info" : "outline"}
           className="whitespace-nowrap"
         >
           {ROLE_LABELS[row.original.role]}
@@ -86,9 +92,9 @@ function columns(currentUserId: string, isAdmin: boolean, onChanged: (id: string
             cell: ({ row }) =>
               row.original.id === currentUserId ? (
                 <OwnRowActions />
-              ) : (
+              ) : row.original.role !== "owner" || isOwner ? (
                 <MemberRowActions member={row.original} onChanged={onChanged} />
-              ),
+              ) : null,
           }),
         ]
       : []),
@@ -102,7 +108,8 @@ export function MembersTable({
   members: MemberRow[];
   currentUserId: string;
 }) {
-  const { isAdmin } = useViewer();
+  const viewer = useViewer();
+  const { isAdmin } = viewer;
   // The row a role, status or password change just succeeded on, briefly
   // highlighted (there's no toast).
   const [changedId, setChangedId] = useState<string | null>(null);
@@ -114,7 +121,7 @@ export function MembersTable({
 
   return (
     <DataTable
-      columns={columns(currentUserId, isAdmin, setChangedId)}
+      columns={columns(currentUserId, viewer, setChangedId)}
       data={members}
       getRowId={(m) => m.id}
       searchPlaceholder="Search members"
@@ -122,7 +129,7 @@ export function MembersTable({
         { columnId: "role", title: "Role", options: ROLE_OPTIONS },
         { columnId: "status", title: "Status", options: STATUS_OPTIONS },
       ]}
-      // Administrators first, so members can see whom to ask.
+      // Owners and administrators first, so members can see whom to ask.
       initialSorting={[{ id: "role", desc: false }]}
       initialVisibility={{ createdAt: false }}
       getRowClassName={(m) =>

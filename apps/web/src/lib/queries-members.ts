@@ -1,8 +1,8 @@
 import { pool } from "./db";
 import type { Role } from "./roles";
 
-// Settings > Members. Every user of the install is a member of its one
-// workspace (docs/MEMBERS.md), so this lists the users table.
+// Settings > Members: the people in one organization, with their role there
+// (docs/MEMBERS.md).
 export type MemberRow = {
   id: string;
   username: string | null;
@@ -17,7 +17,7 @@ export type MemberRow = {
   lastActiveAt: string | null;
 };
 
-export async function getMembers(): Promise<MemberRow[]> {
+export async function getMembers(workspaceId: string): Promise<MemberRow[]> {
   const { rows } = await pool.query<{
     id: string;
     username: string | null;
@@ -29,11 +29,14 @@ export async function getMembers(): Promise<MemberRow[]> {
     created_at: Date;
     last_active_at: Date | null;
   }>(
-    `SELECT u.id, u.username, u.name, u.email, u.role, u.disabled_at IS NOT NULL AS disabled,
+    `SELECT u.id, u.username, u.name, u.email, m.role, u.disabled_at IS NOT NULL AS disabled,
             u.must_change_password, u.created_at,
             (SELECT max(s.updated_at) FROM sessions s WHERE s.user_id = u.id) AS last_active_at
-       FROM users u
+       FROM workspace_members m
+       JOIN users u ON u.id = m.user_id
+      WHERE m.workspace_id = $1
       ORDER BY u.created_at, u.id`,
+    [workspaceId],
   );
   return rows.map((r) => ({
     id: r.id,
