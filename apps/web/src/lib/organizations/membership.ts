@@ -100,10 +100,13 @@ async function endMembership(db: Db, workspaceId: string, userId: string): Promi
         AND u.id = $2 AND lower(i.email) = lower(u.email)`,
     [workspaceId, userId],
   );
-  // Access tokens first: they reference refresh tokens.
+  // The same order as revokeConsent (settings/integrations/revoke.ts), which
+  // locks the consent first: the other way around, revoking an app while its
+  // user is removed could deadlock. Access tokens go before the refresh
+  // tokens they reference; nothing references a consent.
+  await db.query(`DELETE FROM oauth_consents WHERE user_id = $1`, [userId]);
   await db.query(`DELETE FROM oauth_access_tokens WHERE user_id = $1`, [userId]);
   await db.query(`DELETE FROM oauth_refresh_tokens WHERE user_id = $1`, [userId]);
-  await db.query(`DELETE FROM oauth_consents WHERE user_id = $1`, [userId]);
   await db.query(`DELETE FROM api_tokens WHERE user_id = $1`, [userId]);
 }
 
