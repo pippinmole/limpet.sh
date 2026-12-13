@@ -1,8 +1,8 @@
 /// <reference types="bun" />
 
-import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, expect, spyOn, test } from "bun:test";
 
-import { testPool, withFailingMembershipInserts } from "./harness";
+import { testPool, withFailingMembershipInserts, withQueryHook } from "./harness";
 
 // Loaded after the harness, which sets DATABASE_URL and mocks next/headers.
 const { authServer } = await import("@/lib/auth");
@@ -26,6 +26,20 @@ async function memberships(): Promise<{ email: string; workspaceId: string; role
       ORDER BY u.email`,
   );
   return rows;
+}
+
+// Holds up everyone who arrives until two have.
+function gate() {
+  const open = Promise.withResolvers<void>();
+  let arrived = 0;
+  const g = {
+    beforeOpening: async () => {},
+    arrive(): Promise<void> {
+      if (++arrived === 2) g.beforeOpening().then(open.resolve, open.reject);
+      return open.promise;
+    },
+  };
+  return g;
 }
 
 const deleteAccounts = () =>
@@ -74,10 +88,71 @@ test("two first sign-ups at once leave exactly one owner", async () => {
   }
 }, 30_000);
 
+test("the newer of two first sign-ups is the owner when the older one fails", async () => {
+  // Both pass the sign-up check before either account exists, and neither
+  // joins before both do.
+  const created = gate();
+  const joining = gate();
+  const olderMayJoin = Promise.withResolvers<void>();
+  let older: string | undefined;
+
+  await withQueryHook(
+    (text, values) => {
+      if (text.startsWith('insert into "users"')) return created.arrive();
+      if (text.includes("FROM users WHERE id = $1 FOR KEY SHARE")) {
+        return joining
+          .arrive()
+          .then(() => (values[0] === older ? olderMayJoin.promise : undefined));
+      }
+      if (text.includes("INSERT INTO workspace_members") && values[1] === older) {
+        throw new Error("insert refused");
+      }
+    },
+    async () => {
+      joining.beforeOpening = async () => {
+        const { rows } = await testPool.query<{ id: string }>(
+          `UPDATE users SET created_at = created_at - interval '1 minute' WHERE email = $1 RETURNING id`,
+          [FIRST],
+        );
+        older = rows[0].id;
+      };
+      const first = signUp(FIRST);
+      first.catch(() => {}); // looked at below
+      await signUp(SECOND);
+      olderMayJoin.resolve();
+      await expect(first).rejects.toThrow("insert refused");
+    },
+  );
+  expect(await memberships()).toEqual([{ email: SECOND, workspaceId: seeded, role: "owner" }]);
+});
+
 test("a first sign-up that can't get its membership leaves no account", async () => {
   // Otherwise sign-up would be closed with nobody able to sign in.
   await withFailingMembershipInserts(async () => {
     await expect(signUp(FIRST)).rejects.toThrow("insert refused");
   });
   expect(await memberships()).toEqual([]);
+});
+
+test("a clean-up that fails too doesn't hide why the sign-up failed", async () => {
+  const logged = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    await withQueryHook(
+      (text) => {
+        if (text.includes("INSERT INTO workspace_members")) throw new Error("insert refused");
+        if (text.startsWith("DELETE FROM users")) throw new Error("delete refused");
+      },
+      async () => {
+        await expect(signUp(FIRST)).rejects.toThrow("insert refused");
+      },
+    );
+    const { rows } = await testPool.query(`SELECT id FROM users WHERE email = $1`, [FIRST]);
+    expect(logged).toHaveBeenCalledWith(
+      expect.stringContaining("could not delete"),
+      rows[0].id,
+      expect.objectContaining({ message: "delete refused" }),
+    );
+  } finally {
+    logged.mockRestore();
+  }
 });

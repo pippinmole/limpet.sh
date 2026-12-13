@@ -73,27 +73,42 @@ export async function addMember(workspaceId: string, userId: string, role: Role)
   );
 }
 
-// Runs fn while every query that adds a membership fails, as if the
-// database had refused it. pg takes a callback or returns a promise.
-export async function withFailingMembershipInserts(fn: () => Promise<void>): Promise<void> {
+// Runs fn while before sees every query first: it can hold one up by
+// returning a promise, or refuse it by throwing, as if the database had. pg
+// takes a callback or returns a promise.
+export async function withQueryHook(
+  before: (text: string, values: unknown[]) => Promise<void> | void,
+  fn: () => Promise<void>,
+): Promise<void> {
   const query = Client.prototype.query;
   const spy = spyOn(Client.prototype, "query").mockImplementation(function (
     this: Client,
     ...args: unknown[]
   ) {
-    if (!String(args[0]).includes("INSERT INTO workspace_members")) {
-      return Reflect.apply(query, this, args);
+    const send = () => Reflect.apply(query, this, args);
+    let held: Promise<void> | void;
+    try {
+      held = before(String(args[0]), Array.isArray(args[1]) ? args[1] : []);
+    } catch (err) {
+      held = Promise.reject(err);
     }
-    const err = new Error("insert refused");
+    if (!held) return send();
     const callback = args.at(-1);
-    if (typeof callback !== "function") return Promise.reject(err);
-    queueMicrotask(() => callback(err));
+    if (typeof callback !== "function") return held.then(send);
+    held.then(send, (err) => callback(err));
   } as typeof query);
   try {
     await fn();
   } finally {
     spy.mockRestore();
   }
+}
+
+// Runs fn while every query that adds a membership fails.
+export function withFailingMembershipInserts(fn: () => Promise<void>): Promise<void> {
+  return withQueryHook((text) => {
+    if (text.includes("INSERT INTO workspace_members")) throw new Error("insert refused");
+  }, fn);
 }
 
 // A real session's Cookie header, from a username + password sign-in.

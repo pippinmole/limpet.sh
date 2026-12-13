@@ -51,10 +51,11 @@ async function assertCanCreateUser() {
 }
 
 // Gives an account from the public sign-up its membership in the install's
-// workspace (the one the migrations seeded, so the oldest). The oldest user
-// is the bootstrap owner. Two sign-ups racing on a fresh install can both
-// pass assertCanCreateUser; the workspace lock lets only one of them become
-// the owner, the other is a member. Locks: user, workspace, membership.
+// workspace (the one the migrations seeded, so the oldest). Two sign-ups
+// racing on a fresh install can both pass assertCanCreateUser. The first to
+// take the workspace lock while the workspace has no owner becomes the owner,
+// the other is a member. Which account is older doesn't matter: the older one
+// may still fail here and be deleted. Locks: user, workspace, membership.
 async function joinSeededWorkspace(userId: string): Promise<void> {
   const client = await pool.connect();
   try {
@@ -68,10 +69,9 @@ async function joinSeededWorkspace(userId: string): Promise<void> {
     await client.query(
       `INSERT INTO workspace_members (workspace_id, user_id, role)
        SELECT $1::uuid, $2::uuid,
-              CASE WHEN $2::uuid = (SELECT id FROM users ORDER BY created_at, id LIMIT 1)
-                    AND NOT EXISTS (SELECT 1 FROM workspace_members
-                                     WHERE workspace_id = $1::uuid AND role = 'owner')
-                   THEN 'owner' ELSE 'member' END`,
+              CASE WHEN EXISTS (SELECT 1 FROM workspace_members
+                                 WHERE workspace_id = $1::uuid AND role = 'owner')
+                   THEN 'member' ELSE 'owner' END`,
       [rows[0].id, userId],
     );
     await client.query("COMMIT");
@@ -380,13 +380,23 @@ export const authServer = betterAuth({
         },
         // Runs once the account is committed. Without a membership nobody
         // could use the install and sign-up would be closed, so a failure
-        // takes the account with it.
+        // takes the account with it. If that fails too, it is only logged,
+        // so the caller still learns why the sign-up failed
+        // (docs/MEMBERS.md#recovering-a-first-account-without-a-membership).
         after: async (user) => {
           if (accountCreation.getStore() === "admin") return;
           try {
             await joinSeededWorkspace(user.id);
           } catch (err) {
-            await pool.query(`DELETE FROM users WHERE id = $1`, [user.id]);
+            await pool
+              .query(`DELETE FROM users WHERE id = $1`, [user.id])
+              .catch((deleteErr) =>
+                console.error(
+                  "auth: could not delete an account left without a membership",
+                  user.id,
+                  deleteErr,
+                ),
+              );
             throw err;
           }
         },
