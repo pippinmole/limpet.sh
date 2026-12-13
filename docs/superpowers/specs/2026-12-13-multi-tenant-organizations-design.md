@@ -44,8 +44,9 @@ Self-hosting stays fully supported.
   last plugin.
 - The schema lives in `server/migrations`. The latest is 0028. Better Auth models map onto snake_case tables with
   uuid ids.
-- Next.js reads Postgres directly (about 150 query sites). Every tenant table already has a `workspace_id`, and
-  composite foreign keys stop rows from pointing across tenants.
+- Next.js reads Postgres directly (about 150 query sites). Top-level tenant tables have a `workspace_id`. Several
+  others (`snapshots`, `host_software`, `host_images`, `findings`, `agent_hosts`) are scoped only through their host
+  or agent, and API tokens and OAuth tables only through their user.
 - Deployed agents must keep working without an upgrade.
 - CI is unavailable, so every PR is verified locally as `CLAUDE.md` describes.
 
@@ -93,7 +94,7 @@ our pages, or be turned off. A rule enforced only in our server actions is not e
 
 ### Upgrading an existing install
 
-**[Proposed]** The migration, in one transaction:
+**[Proposed]** Across the stack's migrations (each PR brings its own part), upgrading:
 
 1. Gives the existing workspace a slug made from its name. If that is empty, reserved or `default-workspace`
    (the seeded name), it uses `default`.
@@ -142,10 +143,15 @@ the whole process, is deleted.
   signed-in, enabled user has a membership there.
 - Server actions take the slug as an explicit argument and go through the same gate. They never use the last-used
   organization or the `Referer` header. Every action checks for itself; a layout's check does not cover it.
-- Ids in the request are always looked up together with the viewer's workspace id.
+- Ids in the request are always looked up together with the viewer's workspace id, through the host or agent for
+  tables without their own.
 - Cached data and `revalidatePath` calls are keyed by organization.
-- Image SBOMs keep their existing rule: ones the server fetched from public registries are shared; ones an agent
-  supplied stay private to their workspace.
+- Image package lists (SBOMs) need a stricter rule. Today the worker gathers an image's registry addresses from
+  every workspace's hosts, accepts an unsigned package list from any of them, and shares the result with everyone.
+  A stranger could republish a public image with a false list and make it look clean to other organizations.
+  **[Proposed]** Share only lists the server made itself by scanning the verified image, and published lists from a
+  short list of trusted repositories (Docker Official Images to start). Any other published list is private to the
+  organizations that reported that repository. Existing shared rows that break the rule are fetched again.
 
 **[Proposed]** Proof, required before public sign-up can be turned on: a test suite with two organizations holding
 look-alike data, and one user in each. It exercises every page, server action, route handler, MCP tool, `mgmt_*`
@@ -176,6 +182,8 @@ block at the top of the sidebar:
 - With one organization and no right to create another, the name is shown without a menu.
 - Settings gains a General page for name, address and deletion. Deleting needs an owner to type the organization's
   name. It removes everything the organization holds at once and can't be undone. Its agents are refused afterwards.
+- Rename, change address and leave work on every install. Only creating further organizations is behind a setting.
+  On self-hosted, the last organization can't be deleted, so an install can't strand itself.
 
 ### Members and accounts
 
@@ -187,9 +195,10 @@ would be account takeover, so membership and accounts separate:
 | Invite by email | Yes | When email is set up |
 | Change role, remove from the organization | Yes | Yes |
 | Create an account with a temporary password | No | Yes |
-| Reset a password, disable or enable an account | No | Only if the person is in no organization the actor doesn't also run, and is not an owner unless the actor is one |
+| Reset a password, disable, enable or delete an account | No | Only if the person is in no organization the actor doesn't also run, and is not an owner unless the actor is one |
 
-"Run" means being an owner or admin. Removing someone from an organization deletes the membership only. Their
+"Run" means being an owner or admin. On self-hosted, accounts left in no organization are listed on the members page
+for owners, who can add them back or delete them. Removing someone from an organization deletes the membership only. Their
 account remains, and they can be added again. On a self-hosted install, adding a person whose account already exists
 adds them by username or email, with no new password.
 
@@ -202,6 +211,7 @@ link leads to sign-up and then back to the invitation. A valid invitation lets s
 sign-up is closed. Invited people skip creating an organization.
 
 People can delete their own account from `/account`, after passing on or deleting any organization they solely own.
+On self-hosted that means the last owner can't delete theirs.
 
 ### Hosted and self-hosted
 
@@ -220,6 +230,11 @@ People can delete their own account from `/account`, after passing on or deletin
 On a fresh self-hosted install, the first account becomes owner of the seeded workspace. On hosted, sign-up never
 attaches anyone to the seeded workspace; everyone creates their own or accepts an invitation.
 
+The web app and the worker both read `SW_HOSTED`.
+
+Turning it on for an install that already has accounts asks those people to verify their email at next sign-in.
+Nobody is marked verified automatically, because an admin may have typed the address.
+
 Hosted sign-up: email and password, verify by email, name your organization, then the existing "add a server" screen.
 
 ### Limits
@@ -231,8 +246,10 @@ others is unlimited. Becoming an owner of a fourth is refused as well as creatin
 **Servers.** **[Decided]** 5. **[Proposed]** This is per organization and works like this:
 
 - It counts servers that are not archived, including ones collected over SSH. It doesn't count agents.
+- Where there is a limit, snapshots for archived servers are refused. Otherwise someone could archive five servers,
+  add five more, and keep all ten collecting. Without a limit, archived servers keep recording as they do today.
 - `workspaces.host_limit` holds it, set to 5 when an organization is created on hosted. An operator can raise it in
-  the database. Nothing in Go needs to know about hosted mode.
+  the database. The check reads only this column, not hosted mode.
 - It is checked in the database, with the workspace row locked, wherever a server can appear: an agent's first push,
   re-attaching to an archived server, adding a remote target, and unarchiving. Two servers arriving together cannot
   both take the last slot.
@@ -247,8 +264,9 @@ others is unlimited. Becoming an owner of a fourth is refused as well as creatin
 
 **[Proposed]** Each connection or token belongs to one organization.
 
-- The consent page asks which organization to connect. The choice is stored as the consent's reference, which Better
-  Auth's OAuth provider supports, and is carried by the tokens it issues.
+- Connecting an app asks which organization, using the OAuth provider's selection step (`postLogin`), because the
+  consent page is skipped once consent exists. The choice is stored as the consent's reference and carried by the
+  tokens it issues.
 - One app can be connected to several organizations, each a separate consent.
 - API tokens are created inside an organization's settings and gain a `workspace_id`.
 - Every call checks that the person is still a member. Links in tool results include the slug.
@@ -274,14 +292,20 @@ an address has an account. A reset signs out every session.
   Postgres, so they hold across restarts and several web processes. They need the client's real IP from a trusted
   proxy.
 - A cap on pending invitations per organization, so the service can't be used to send spam.
-- A size limit on enrollment and snapshot uploads, which have none today, and a minimum interval between pushes per
-  agent. The limits must sit well above what a large real server sends.
+- A size limit on enrollment and snapshot uploads, which have none today. **[Decided]** There is a cap. How an
+  oversized snapshot is handled is proposed in issue #67: the agent leaves out its least important sections, and the
+  server refuses what is still too big, keeps the last good data, and shows the refusal on the dashboard.
+- A minimum interval between pushes for each agent and server pair. Not per agent, because one agent sends a
+  separate push for every server it collects over SSH.
+- A documented way for the operator to suspend an organization or account: its people can't sign in to it and its
+  agents are refused.
 - Channel secrets (SMTP passwords, webhook and Slack URLs) are stored unencrypted in Postgres today. That is
   defensible on your own machine, not for other people's. They are encrypted with a key from the environment that web
   and worker share. Self-hosted installs without the key keep working as now.
 - One organization's work must not starve the rest: image scans take turns between organizations.
 - `SW_NOTIFY_ALLOW_PRIVATE_NETWORKS` is refused when hosted.
-- Unverified accounts are deleted after 7 days.
+- On hosted only, accounts created by open sign-up and never verified are deleted after 7 days. Accounts from before
+  hosted mode was turned on are never deleted this way.
 
 Not code, but needed before launch: terms of service, a privacy policy, a contact address for abuse, tested backups,
 and an SMTP provider with the sending domain set up.
@@ -306,12 +330,15 @@ on until PR 8.
 1. **Organizations and memberships.** Migration, plugin, roles from membership, member actions split from account
    actions. Still one organization, still `/dashboard`.
 2. **Organization in the address.** Routes, links, the gate, server actions, Go links, redirects, reserved slugs, and
-   the two-organization test suite. Later PRs extend the suite.
-3. **MCP per organization.** Must land before anyone can have a second organization.
-4. **Switcher and organization settings.** Create, rename, leave and delete, behind `SW_MULTIPLE_ORGANIZATIONS`.
+   the two-organization test suite. Later PRs extend the suite. Until PR 3, MCP uses the person's only membership.
+3. **MCP per organization.** Consents, tokens and the MCP part of the test suite. Must land before
+   anyone can have a second organization.
+4. **Switcher and organization settings.** Rename, leave and delete everywhere; creating more is
+   behind `SW_MULTIPLE_ORGANIZATIONS`.
 5. **Account emails.** `packages/emails`, SMTP settings, verification, password reset, `/account`.
 6. **Invitations.**
-7. **Server limit.** The column, the checks and the dashboard messages. Null everywhere, so nothing changes yet.
+7. **Limits on servers and uploads.** Issue #67, then the `host_limit` column, the checks and the
+   dashboard messages. The server limit is null everywhere, so it caps nobody yet.
 8. **Hosted mode.** `SW_HOSTED`, open sign-up, the organization limit, and everything under "Before strangers are let
    in". It may split in two, with the protections first.
 9. **Website and docs.**
