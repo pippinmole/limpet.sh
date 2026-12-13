@@ -2,6 +2,10 @@
 -- definition. A person is an admin if they are an owner or admin of any
 -- workspace, else a member. Slugs, logos, metadata, memberships and
 -- invitations are discarded.
+--
+-- Accounts with no membership are disabled: before 0029 every enabled account
+-- sees the workspace, so people removed from their organization would get
+-- their access back. An admin can enable them again.
 
 BEGIN;
 
@@ -11,6 +15,9 @@ ALTER TABLE users
 UPDATE users u SET role = 'admin'
  WHERE EXISTS (SELECT 1 FROM workspace_members m
                 WHERE m.user_id = u.id AND m.role IN ('owner', 'admin'));
+
+UPDATE users u SET disabled_at = COALESCE(disabled_at, now())
+ WHERE NOT EXISTS (SELECT 1 FROM workspace_members m WHERE m.user_id = u.id);
 
 ALTER TABLE sessions DROP COLUMN active_workspace_id;
 DROP TABLE workspace_invitations;

@@ -10,9 +10,11 @@
 -- organization used and never decides what someone may access.
 --
 -- Existing data: every user becomes a member of the install's workspace (the
--- oldest one, as web/src/lib/viewer.ts getWorkspaceId reads it). An admin
--- becomes an owner, so nobody loses a power, and a member stays a member.
--- Disabled accounts keep their role and stay disabled. users.role is dropped.
+-- oldest one, as joinSeededWorkspace in apps/web/src/lib/auth.ts picks it).
+-- An admin becomes an owner, so nobody loses a power, and a member stays a
+-- member. Disabled accounts keep their role and stay disabled. users.role is
+-- dropped. Users without any workspace stop the migration: there is nothing
+-- to make them members of, and who was an admin would be lost.
 --
 -- Slugs: the workspace name lowercased, each run of anything outside a-z and
 -- 0-9 turned into one hyphen, trimmed of hyphens, cut to 40 characters and
@@ -26,6 +28,13 @@
 
 BEGIN;
 
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM users) AND NOT EXISTS (SELECT 1 FROM workspaces) THEN
+        RAISE EXCEPTION '0029: there are users but no workspace to make them members of. Nothing was changed. Add one (INSERT INTO workspaces (name) VALUES (''Default workspace'')), clear the failed attempt (UPDATE schema_migrations SET version = 28, dirty = false) and migrate again.';
+    END IF;
+END $$;
+
 ALTER TABLE workspaces
     ADD COLUMN slug     text,
     ADD COLUMN logo     text,
@@ -36,9 +45,10 @@ DECLARE
     reserved text[] := ARRAY[
         'account', 'admin', 'api', 'app', 'assets', 'auth', 'billing', 'blog',
         'change-password', 'contact', 'dashboard', 'docs', 'forgot-password',
-        'help', 'invite', 'legal', 'login', 'logout', 'new', 'oauth', 'pricing',
-        'privacy', 'public', 'reset-password', 'security', 'settings', 'signup',
-        'static', 'status', 'support', 'terms', 'verify-email', 'well-known', 'www'];
+        'help', 'invite', 'legal', 'login', 'logout', 'new', 'no-organization',
+        'oauth', 'pricing', 'privacy', 'public', 'reset-password', 'security',
+        'settings', 'signup', 'static', 'status', 'support', 'terms',
+        'verify-email', 'well-known', 'www'];
     r         record;
     base      text;
     candidate text;
@@ -97,17 +107,19 @@ CREATE TABLE workspace_invitations (
     created_at   timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX workspace_invitations_email_idx ON workspace_invitations (lower(email));
+CREATE INDEX workspace_invitations_workspace_id_idx ON workspace_invitations (workspace_id);
+CREATE INDEX workspace_invitations_inviter_id_idx ON workspace_invitations (inviter_id);
 
 ALTER TABLE sessions
     ADD COLUMN active_workspace_id uuid REFERENCES workspaces(id) ON DELETE SET NULL;
+CREATE INDEX sessions_active_workspace_id_idx ON sessions (active_workspace_id);
 
 INSERT INTO workspace_members (workspace_id, user_id, role, created_at)
 SELECT (SELECT id FROM workspaces ORDER BY created_at, id LIMIT 1),
        u.id,
        CASE u.role WHEN 'admin' THEN 'owner' ELSE 'member' END,
        u.created_at
-  FROM users u
- WHERE EXISTS (SELECT 1 FROM workspaces);
+  FROM users u;
 
 ALTER TABLE users DROP COLUMN role;
 
