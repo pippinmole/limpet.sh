@@ -14,9 +14,20 @@ const MAX_PASSWORD = 128;
 const EMAIL_TAKEN = "An account with that email already exists.";
 
 export const MEMBER_ERRORS = {
-  notFound: "That account no longer exists. Reload the page.",
-  self: "You can't change your own account here. Ask another administrator.",
+  notFound: "That person is no longer in this organization. Reload the page.",
+  self: "You can't change your own role or account here. Ask an owner or another administrator.",
+  selfOwner:
+    "You can't change your own role or account here. Ask another owner. If there is none, make someone an owner first.",
   ownerOnly: "Only an owner can change an owner or make someone one.",
+  lastOwner:
+    "An organization needs at least one owner who can sign in. Make someone else an owner first.",
+  sharedAccount:
+    "This person is also in an organization you don't manage, so you can't change their account. You can still change their role here or remove them.",
+  noOrganization: "Only an owner can manage an account that's in no organization.",
+  notAMember: "You're no longer in this organization.",
+  unknownLogin: "No account has that username or email.",
+  alreadyMember: "That person is already in this organization.",
+  unknownRole: "Unknown role.",
   emailTaken: EMAIL_TAKEN,
   signUp: {
     USERNAME_IS_ALREADY_TAKEN: "That username is taken.",

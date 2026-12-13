@@ -1,8 +1,8 @@
-import type { MemberRow } from "@/lib/queries-members";
+import type { AccountRow } from "@/lib/queries-members";
 
 // The Member column: username (and "(you)") over name and email. Name is
 // left out when it's just the username (the server stores name || username).
-export function MemberCell({ member, isYou }: { member: MemberRow; isYou: boolean }) {
+export function MemberCell({ member, isYou }: { member: AccountRow; isYou?: boolean }) {
   const username = member.username ?? member.email;
   const secondary =
     member.name && member.name !== username ? `${member.name} · ${member.email}` : member.email;

@@ -1,14 +1,18 @@
 # Members and roles
 
 Spec, 2026-09-30. Status: **built** (migration `0023_members`, Settings >
-Members). Where this doc and the code disagree, the code wins.
+Members), since extended by the organizations work (migration 0029).
+Where this doc and the code disagree, the code wins. The interface says
+"organization"; the database and code still say `workspace`.
 
 ## Summary
 
-An install has **one shared workspace**. Everyone who can sign in sees the
-same hosts, agents, images, vulnerabilities, channels, alert rules and
-reports. A **role** on each user's membership of the workspace
-(`workspace_members`) decides whether they can change anything.
+An install has **one organization**. Everyone in it sees the same hosts,
+agents, images, vulnerabilities, channels, alert rules and reports. A
+**role** on each person's membership of the organization
+(`workspace_members`) decides whether they can change anything. A
+membership is separate from the **account** (`users`) they sign in with:
+removing someone from the organization leaves their account.
 
 - **Owner**: everything an administrator can do, plus managing owners.
 - **Administrator**: full access, including managing members, but not
@@ -30,7 +34,8 @@ accounts. Below, "administrator" includes owners unless it says otherwise.
 3. *As an administrator*, under **Settings > Members** I add a person with
    a username, an email, an optional name, a role and a temporary password
    (typed or generated). I pass the username and password on myself; there
-   is no invite email yet.
+   is no invite email yet. Someone who already has an account I add by
+   username or email, with a role and no new password.
 4. *As a new member*, I sign in with the temporary password and must pick
    my own password before I can see anything (`/change-password`).
 5. *As a member*, I see everything an administrator sees, but no add,
@@ -39,11 +44,15 @@ accounts. Below, "administrator" includes owners unless it says otherwise.
 6. *As an administrator*, I can promote a member to administrator, demote
    an administrator, reset someone's password (a new temporary one; they
    are signed out everywhere), disable or re-enable an account (disabled
-   accounts are signed out and can't sign in) and remove an account.
+   accounts are signed out and can't sign in) and remove someone from the
+   organization, which keeps their account.
 7. *As an administrator*, I can't lock myself out: I can't change my own
    role, disable, remove or reset myself from the Members page, and the
-   install always keeps at least one enabled owner.
+   organization always keeps at least one enabled owner.
 8. *As any user*, I can change my own password from the user menu.
+9. *As an owner*, I can make someone else an owner and take that away
+   again, and I see the **accounts in no organization**, which I can add
+   back or delete.
 
 ## Permission matrix
 
@@ -56,12 +65,28 @@ accounts. Below, "administrator" includes owners unless it says otherwise.
 | Alert rules | Create, edit, enable/disable, delete | yes | no |
 | Report schedules | Create, edit, enable/disable, delete, **send now** | yes | no |
 | Members | View the list | yes | yes |
-| Members | Add, change role, reset password, disable/enable, remove | yes (not on themselves; owners only by owners) | no |
+| Members | Add, change role, remove from the organization | yes (not on themselves; owners only by owners) | no |
+| Accounts | Reset password, disable/enable, delete | yes, under the rules below | no |
+| Accounts in no organization | View, add back, delete | owners only | no |
 | Own account | Change own password | yes | yes |
 | Agent ingest (`/v1/enroll`, `/v1/snapshots`, `/v1/agent/*`) | Authenticated by agent credentials, not users; unaffected | n/a | n/a |
 
 "Send test" and "Send now" are writes: they create notifications and
 deliveries and contact external endpoints, so they are admin-only.
+
+An account can be in several organizations (the schema allows it, though
+the app doesn't create a second one yet), and whoever resets its password
+can sign in as that person in all of them. So resetting, disabling or
+deleting an account needs an owner or administrator of **every**
+organization it is in, and an owner of every one it owns. An account in no
+organization needs an owner. Changing a role or removing someone only
+concerns the one organization, so only the role there counts.
+
+Removing someone deletes their membership, their connected apps (OAuth
+consents and tokens), their API tokens and their pending invitations to the
+organization. The Members page has no action for deleting a member's
+account directly: remove them, then an owner deletes the account under
+"Accounts in no organization".
 
 ## Enforcement
 
@@ -81,8 +106,8 @@ deliveries and contact external endpoints, so they are admin-only.
 - **Sign-up lockout**: `apps/web/src/lib/auth.ts` refuses user creation once any
   user exists, in two places: a Better Auth `hooks.before` on
   `/sign-up/email` and a `databaseHooks.user.create.before` (which covers
-  any other path that creates a user). The Members "Add member" action
-  passes both by running Better Auth's sign-up inside
+  any other path that creates a user). `createAccount`
+  (`lib/organizations/accounts.ts`), behind "Add member", passes both by running Better Auth's sign-up inside
   `asAdminAccountCreation()` (an `AsyncLocalStorage` flag that only server
   code can set). `emailAndPassword.autoSignIn` is off so creating an
   account never signs the admin in as it; the bootstrap sign-up signs in
@@ -102,12 +127,18 @@ deliveries and contact external endpoints, so they are admin-only.
   create and reset. The dashboard layout (`requireViewer()`) redirects to
   `/change-password`, and `requireActionViewer()` / `requireAdmin()`
   refuse actions until the user has chosen a password.
-- **Guard rails** (`settings/members/actions.ts`): in one transaction that
-  locks the actor and the target, the actor must still be an enabled owner
-  or administrator, the target must be another member of the actor's
-  workspace, and only an owner may change an owner or make someone one. The
-  owner acting stays an enabled owner, so one always remains. Locking
-  serializes two people acting on each other at the same time.
+- **Guard rails** (`apps/web/src/lib/organizations/`: `membership.ts` for
+  who is in the organization, `accounts.ts` for the accounts): the actions
+  in `settings/members/actions.ts` only check who is signed in and what the
+  form sent. Each change is one transaction that locks the users, then the
+  workspaces, then the memberships (always in that order, by id) and reads
+  the roles after that, so a change made meanwhile counts and two people
+  acting on each other at once are serialized. The actor must still be an
+  enabled owner or administrator, the target must be another member of the
+  actor's workspace (or, for owners, an account in none), and only an owner
+  may change an owner or make someone one. After a change to an owner,
+  `assertEnabledOwnerRemains` checks every organization they own and undoes
+  the change if one is left without an enabled owner.
 - **UX layer**: the dashboard layout provides the role to client
   components (`components/viewer-context.tsx`); write controls are wrapped
   in `adminOnly()` and don't render for members.
@@ -178,8 +209,9 @@ and the agent.
   passed on; they are hashed like any other (bcrypt) and must be replaced
   at first sign-in.
 - Sign-in is rate limited by Better Auth in production.
-- Removing a user deletes their sessions and credential; workspace data
-  stays.
+- Deleting an account deletes its sessions, password, API tokens and
+  connected apps. Workspace data stays, as it does when someone is removed
+  from the organization.
 
 ## Follow-ups
 

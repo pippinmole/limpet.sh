@@ -29,6 +29,9 @@ the role decides who can change it.
 The temporary password is shown only once. They have to replace it when they first sign in, and until then the table
 shows **Needs new password**.
 
+If the person already has an account, click **Add existing** instead and enter their username or email. They keep their
+password.
+
 ## Manage an account
 
 Open the menu at the end of the person's row in **Settings > Members**:
@@ -36,17 +39,27 @@ Open the menu at the end of the person's row in **Settings > Members**:
 - **Make administrator** or **Make member** changes their role straight away. They stay signed in.
 - **Reset password** signs them out everywhere and gives you a new temporary password to send.
 - **Disable** signs them out everywhere and blocks sign-in. **Enable** lets them back in with the same password.
-- **Remove member** deletes the account. Hosts, agents and everything else they set up stay.
+- **Remove from organization** ends their access but keeps their account. Hosts, agents and everything else they set up
+  stay.
 
-You can't do any of this to your own account. Another administrator has to.
+You can't do any of this to your own account. Another administrator has to, or another owner if you're an owner.
+
+### Owners
+
+The first account is the **Owner**. An owner can do everything an administrator can, and only an owner can change
+another owner. To add a second one, open the person's menu and choose **Make owner**. There is always at least one owner
+who can sign in.
+
+Owners also see **Accounts in no organization** under the members, once someone has been removed. **Add back** returns
+them with the role you pick, and **Delete account** deletes the account for good.
 
 ### What happens to their API tokens
 
-| Action         | API tokens                                                     |
-| -------------- | -------------------------------------------------------------- |
-| Reset password | Refused until they choose a new password, then they work again |
-| Disable        | Refused until you enable the account, then they work again     |
-| Remove member  | Deleted                                                        |
+| Action                   | API tokens                                                     |
+| ------------------------ | -------------------------------------------------------------- |
+| Reset password           | Refused until they choose a new password, then they work again |
+| Disable                  | Refused until you enable the account, then they work again     |
+| Remove from organization | Deleted                                                        |
 
 Connected apps, such as Claude Code, are refused in the same cases and may need to sign in again afterward.
 

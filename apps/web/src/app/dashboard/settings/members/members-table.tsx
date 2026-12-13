@@ -13,8 +13,9 @@ import { relativeTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 import { MemberCell } from "./member-cell";
-import { MemberRowActions, OwnRowActions } from "./member-row-actions";
+import { MemberRowActions } from "./member-row-actions";
 import { memberStatus, MemberStatusBadge, STATUS_OPTIONS } from "./member-status";
+import { OwnRowActions } from "./own-row-actions";
 
 const ROLE_OPTIONS = ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }));
 const HIGHLIGHT_MS = 1500;
