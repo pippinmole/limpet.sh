@@ -111,7 +111,7 @@ func TestImageFindingsPipeline(t *testing.T) {
 	if ev.Finding == nil || ev.Finding.Kind != "vulnerable_image" || ev.Finding.VulnKey != cve ||
 		ev.Finding.ImageID != key.ImageID || !slices.Equal(ev.Finding.ImageRefs, []string{"nginx:1.27"}) ||
 		!slices.Equal(ev.Finding.Containers, []string{"web"}) ||
-		ev.URL != "https://upkeep.example/dashboard/images/-/"+key.ImageID+
+		ev.URL != "https://upkeep.example/dashboard/"+f.tag+"/images/-/"+key.ImageID+
 			"?host="+f.hostID+"&q="+cve+"&tab=vulnerabilities" {
 		t.Fatalf("image finding event: %+v / %+v", ev, ev.Finding)
 	}

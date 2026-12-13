@@ -51,13 +51,13 @@ func reportNote(s *reports.Snapshot, url string) notify.Notification {
 // report link.
 func TestRenderReportPlainText(t *testing.T) {
 	s, _ := fixture(t)
-	m := Render(reportNote(s, "https://upkeep.example/dashboard/reports/r-1"))
+	m := Render(reportNote(s, "https://upkeep.example/acme/reports/r-1"))
 	// Same subject as apps/web/src/lib/report-summary.ts reportEmailSubject.
 	if SubjectPrefix+m.Subject != "[upkeep.sh] Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting" {
 		t.Errorf("subject %q", m.Subject)
 	}
 
-	for _, want := range []string{"Open findings: 42 (+12, +40%)", "Open in upkeep.sh: https://upkeep.example/dashboard/reports/r-1", "under Reports in the dashboard"} {
+	for _, want := range []string{"Open findings: 42 (+12, +40%)", "Open in upkeep.sh: https://upkeep.example/acme/reports/r-1", "under Reports in the dashboard"} {
 		if !strings.Contains(m.Body, want) {
 			t.Errorf("body lacks %q:\n%s", want, m.Body)
 		}
@@ -105,9 +105,9 @@ var (
 	// Parts with lines a naive encoder would get wrong: long lines,
 	// non-ASCII, a leading dot, a "--" line and "=" signs.
 	testHTML = "<!DOCTYPE html><html><body style=\"font-family: sans-serif\"><h1>Monday patch list — été</h1>" +
-		strings.Repeat("<p>Patch now: xz-utils on web-1</p>", 40) + "\n.\n--\n<a href=\"https://upkeep.example/dashboard/reports/r-1?a=1&b=2\">Open</a></body></html>"
+		strings.Repeat("<p>Patch now: xz-utils on web-1</p>", 40) + "\n.\n--\n<a href=\"https://upkeep.example/acme/reports/r-1?a=1&b=2\">Open</a></body></html>"
 	testText = "Monday patch list — été\n\nPatch now (KEV): 1 (+1)\n.\n--\n= not a soft break\n" +
-		strings.Repeat("long line ", 30) + "\nOpen in upkeep.sh: https://upkeep.example/dashboard/reports/r-1\n"
+		strings.Repeat("long line ", 30) + "\nOpen in upkeep.sh: https://upkeep.example/acme/reports/r-1\n"
 	testSubject = "[upkeep.sh] Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting"
 )
 
@@ -126,7 +126,7 @@ func TestSendRenderedReport(t *testing.T) {
 
 	n := renderNotifier(f.guard(), rs.URL+"/") // trailing slash is trimmed
 	if _, err := n.Send(context.Background(), f.cfg(SecurityNone),
-		reportNote(snap, "https://upkeep.example/dashboard/reports/r-1")); err != nil {
+		reportNote(snap, "https://upkeep.example/acme/reports/r-1")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -143,7 +143,7 @@ func TestSendRenderedReport(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if req.ReportURL == nil || *req.ReportURL != "https://upkeep.example/dashboard/reports/r-1" {
+	if req.ReportURL == nil || *req.ReportURL != "https://upkeep.example/acme/reports/r-1" {
 		t.Errorf("report_url %v", req.ReportURL)
 	}
 
@@ -389,6 +389,7 @@ func TestPlainEmailsUnchanged(t *testing.T) {
 	rs := newRenderServer(t, renderOK(testSubject, testHTML, testText))
 	dig := alert(finding(notify.EventAlertFiring, "high", true), notSeen(notify.EventAlertFiring))
 	dig.Kind, dig.Summary = notify.KindDigest, "2 events for Critical"
+	dig.OrgURL = "https://app.example/acme"
 	test := notify.Notification{Version: 1, ID: "n-t", DeliveryID: "d-test", Kind: notify.KindTest, Summary: "Test notification from upkeep.sh"}
 	cases := map[string]notify.Notification{
 		"alert": alert(finding(notify.EventAlertFiring, "high", true)), "digest": dig, "test": test,
@@ -435,7 +436,7 @@ func TestPlainEmailsUnchanged(t *testing.T) {
 	}
 
 	s := settings{from: "alerts@example.com", to: []string{"ops@example.com", "oncall@example.org"}}
-	note := reportNote(snap, "https://upkeep.example/dashboard/reports/r-1")
+	note := reportNote(snap, "https://upkeep.example/acme/reports/r-1")
 
 	msg, err := newNotifier(&netguard.Guard{}).buildMessage(s, note, nil)
 	if err != nil {

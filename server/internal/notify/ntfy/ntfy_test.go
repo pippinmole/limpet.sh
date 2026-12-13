@@ -49,7 +49,7 @@ func finding(typ, sev string, kev bool) notify.Event {
 	}
 
 	return withState(notify.Event{
-		ID: 7, Type: typ, URL: "https://app.example/dashboard/hosts/h1/vulnerabilities?v=CVE-2024-3094",
+		ID: 7, Type: typ, URL: "https://app.example/acme/hosts/h1/vulnerabilities?v=CVE-2024-3094",
 		Alert: &notify.Alert{
 			ID: "a1", Property: "vulnerability", Subject: "pkg:xz-utils:CVE-2024-3094",
 			Title: prefix + "CVE-2024-3094 in xz-utils",
@@ -66,7 +66,7 @@ func finding(typ, sev string, kev bool) notify.Event {
 // notSeen is a host_not_seen rule's event.
 func notSeen(typ string) notify.Event {
 	return withState(notify.Event{
-		ID: 8, Type: typ, URL: "https://app.example/dashboard/alerts?host=h2",
+		ID: 8, Type: typ, URL: "https://app.example/acme/alerts?host=h2",
 		Host: &notify.Host{ID: "h2", Hostname: "db-1", Label: ptr("database")},
 		Alert: &notify.Alert{
 			ID: "a2", Property: "host_not_seen", Title: "Not seen for more than 30 minutes",
@@ -78,7 +78,7 @@ func notSeen(typ string) notify.Event {
 // port is a listening_port rule's event.
 func port(typ string) notify.Event {
 	return withState(notify.Event{
-		ID: 9, Type: typ, URL: "https://app.example/dashboard/alerts?host=h1",
+		ID: 9, Type: typ, URL: "https://app.example/acme/alerts?host=h1",
 		Host: &notify.Host{ID: "h1", Hostname: "web-1"},
 		Alert: &notify.Alert{
 			ID: "a3", Property: "listening_port", Subject: "tcp/22", Title: "Port 22/tcp is listening",
@@ -136,7 +136,7 @@ func TestSendPublishesJSON(t *testing.T) {
 	}
 
 	if m.Topic != "upkeep-test_1" || m.Title != "KEV CVE-2024-3094 in xz-utils on web-1" || m.Priority != PriorityUrgent ||
-		m.Click != "https://app.example/dashboard/hosts/h1/vulnerabilities?v=CVE-2024-3094" ||
+		m.Click != "https://app.example/acme/hosts/h1/vulnerabilities?v=CVE-2024-3094" ||
 		!slices.Equal(m.Tags, []string{"rotating_light", "kev", "high", "web-1"}) {
 		t.Fatalf("message %s", got.body)
 	}
@@ -204,7 +204,7 @@ func TestRenderPriorities(t *testing.T) {
 
 func TestRenderMessages(t *testing.T) {
 	stale := Render("t", "", alert(notSeen(notify.EventAlertFiring)))
-	if stale.Title != "Not seen for more than 30 minutes on database" || stale.Click != "https://app.example/dashboard/alerts?host=h2" ||
+	if stale.Title != "Not seen for more than 30 minutes on database" || stale.Click != "https://app.example/acme/alerts?host=h2" ||
 		!strings.Contains(stale.Message, "Last seen: 2026-09-27 10:30 UTC") ||
 		!strings.Contains(stale.Message, "Firing since 2026-09-27 11:00 UTC.") || stale.Tags[0] != "electric_plug" {
 		t.Fatalf("stale: %+v", stale)
@@ -245,9 +245,10 @@ func TestRenderMessages(t *testing.T) {
 	evs = append(evs, notSeen(notify.EventAlertFiring))
 	d := alert(evs...)
 	d.Kind, d.Summary = notify.KindDigest, "Digest: 13 firing alerts across 2 hosts"
+	d.OrgURL = "https://app.example/acme"
 
 	dm := Render("t", "", d)
-	if dm.Title != d.Summary || dm.Click != "https://app.example/dashboard" ||
+	if dm.Title != d.Summary || dm.Click != "https://app.example/acme" ||
 		strings.Count(dm.Message, "• ") != maxListed || !strings.Contains(dm.Message, "…and 3 more") {
 		t.Fatalf("digest: %+v", dm)
 	}

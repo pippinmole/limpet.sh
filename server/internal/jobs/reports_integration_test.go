@@ -214,7 +214,7 @@ func TestReportJobs(t *testing.T) {
 
 	got := awaitFake(1)[0]
 	if got.Kind != notify.KindReport || got.ID != nid || got.Report == nil || got.Report.ID != first.id ||
-		got.Report.URL != "https://upkeep.example/dashboard/reports/"+first.id || got.Report.Snapshot == nil ||
+		got.Report.URL != "https://upkeep.example/dashboard/"+f.tag+"/reports/"+first.id || got.Report.Snapshot == nil ||
 		got.Report.Snapshot.Schedule.ID != weekly || got.Report.Snapshot.Estate.Hosts != 1 ||
 		got.Report.Snapshot.Changes != nil || got.Summary != summary || got.Events == nil || got.Rule != nil {
 		t.Fatalf("delivered notification: %+v / %+v", got, got.Report)

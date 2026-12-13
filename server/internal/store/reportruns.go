@@ -340,12 +340,13 @@ func (s *Store) StoreReport(ctx context.Context, r NewReport, enqueue EnqueueDel
 }
 
 // ReportURL is the dashboard page of a stored report
-// (web: /dashboard/reports/<id>); "" when base (SW_DASHBOARD_URL) is unset.
-func ReportURL(base, reportID string) string {
+// (web: /<organization slug>/reports/<id>); "" when base (SW_DASHBOARD_URL)
+// is unset.
+func ReportURL(base, slug, reportID string) string {
 	base = strings.TrimRight(base, "/")
 	if base == "" {
 		return ""
 	}
 
-	return base + "/dashboard/reports/" + url.PathEscape(reportID)
+	return base + "/" + url.PathEscape(slug) + "/reports/" + url.PathEscape(reportID)
 }
