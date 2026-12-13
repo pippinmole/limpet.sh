@@ -100,7 +100,7 @@ export function MemberRowActions({
         open={dialog === "remove"}
         onOpenChange={close}
         title={`Remove ${who} from this organization?`}
-        description="They lose access to it, and their API tokens and connected apps stop working. Their account and password stay, so they can be added again. Hosts, agents and everything else they set up stay too."
+        description="They lose access to it, and their API tokens and connected apps stop working. Their account and password stay, but only an owner can add them back. Hosts, agents and everything else they set up stay too."
         actionLabel="Remove from organization"
         destructive
         confirmText={who}
