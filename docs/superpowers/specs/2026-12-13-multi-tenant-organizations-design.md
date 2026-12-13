@@ -28,8 +28,8 @@ Self-hosting stays fully supported.
 - Reusable join keys. Enrollment tokens stay single use. **[Decided]**
 - Making image scanning cheaper. It is worth doing, but does not block this. **[Decided]**
 - Social login, SSO, two-factor sign-in, teams inside an organization, custom roles, moving a server between
-  organizations. **[Proposed]**
-- Database row-level security. It is a follow-up; see "Keeping tenants apart". **[Proposed]**
+  organizations: issue #68. **[Decided]**
+- Database row-level security. Tenants are kept apart in application logic only. **[Decided]**
 
 ## What would make this a failure
 
@@ -158,8 +158,8 @@ look-alike data, and one user in each. It exercises every page, server action, r
 function and organization endpoint as the wrong user, and expects "not found" or a refusal and no change. It finds
 pages, actions and tools by listing them from the source, so a new one without a case fails the suite.
 
-Row-level security in Postgres would be a second lock behind this one. It means running all query sites in
-transactions that set the tenant, so it is a separate piece of work after launch.
+**[Decided]** Separation is enforced in application logic only, with no Postgres row-level security behind it. A missed
+check is therefore a leak, which is why the suite above must pass before public sign-up opens.
 
 ### Switcher and organization settings
 
