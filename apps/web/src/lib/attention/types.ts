@@ -44,7 +44,7 @@ export type AttentionQuery = <R>(sql: string) => Promise<R[]>;
 export type AttentionContext = {
   // Runs SQL with the workspace id bound to $1 (see owner.ts).
   query: AttentionQuery;
-  // The Overview's estate health, already loaded for the Estate card.
+  // The estate health, already loaded by the Overview.
   estate: EstateHealth;
 };
 

@@ -171,22 +171,17 @@ footer: Settings (→ Channels), user menu
 
 ### Overview (redesigned)
 ```
-Overview · Estate health and what needs attention now      [Add host]
+Overview · What needs attention now, and over time          [Add host]
 [Getting started checklist: until the required steps are done, hideable]
-┌ Needs attention (ranked) ───────────────┐ ┌ Estate ───────────────┐
-│ KEV vulns on N hosts        → vulns     │ │ N hosts: ok/stale/⚠   │
-│ Stale hosts: a, b           → host      │ │ host health grid      │
-│ Reboot required: c, d       → host      │ │ (one square per host) │
-│ Images with critical vulns  → images    │ │ containers · images   │
-│ Failed deliveries (7d)      → alert log │ └───────────────────────┘
-│ ✓ "All clear" when empty                │
-└─────────────────────────────────────────┘
-[Open vulns · KEV · Critical+High · No fix yet]   stat row, coloured
-┌ Most urgent vulnerabilities ────────────┐ ┌ By severity (colour bars) ┐
-┌ Container images ───────────────────────┐ ┌ Latest report ────────────┐
+┌ Needs attention (ranked; "All clear" when empty) ──────────────────┐
+[Last 90 days ▾] [Host packages ▾]
+┌ Open vulnerabilities (stacked by severity, over time) ─────────────┐
+┌ New vs fixed per week ──────────┐ ┌ Servers to fix first (top 5) ──┐
 ```
-- With **0 hosts**, the whole page is a Getting-started hero instead of a
-  wall of zeros.
+- Until a host has reported, the graphs are blank and blurred under a
+  popup: "Let's connect your first server", then "Waiting for the first
+  report". The popup covers the content only; the sidebar stays usable.
+- The graphs' history is `finding_periods` (`docs/DOMAIN_MODEL.md` §2.6).
 - "Stale" uses the agent-health rule, so the Overview and Agents pages
   agree.
 
@@ -253,9 +248,6 @@ Overview · Estate health and what needs attention now      [Add host]
   was folded into `getNavCounts`.
 - With hosts present but no snapshot yet, the Vulnerabilities page's
   empty state still reads "No open vulnerabilities".
-- A true risk trend needs a daily rollup table (`estate_daily`) written by
-  a River job. Finding intervals are lossy for reopened findings, so the
-  Overview shows no sparkline yet.
 - Command-menu entity search (hosts and images by name through a search
   endpoint).
 - URL-persisted state for client-mode `DataTable` (hosts and agents

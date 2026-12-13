@@ -4,7 +4,7 @@ import { hostHref, nameList } from "../rank";
 import type { AttentionItem, AttentionProvider } from "../types";
 
 // Items read from the Overview's estate health (lib/queries-overview.ts),
-// which the Estate card loads anyway: no query of their own. The firing
+// which the Overview loads anyway: no query of their own. The firing
 // alert count is the alerting feature's (the same count as the sidebar's
 // Alerts badge).
 

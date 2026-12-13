@@ -22,6 +22,16 @@
   --sev-unknown-fg: oklch(0.372 0.044 257.3);
   --kev: oklch(0.505 0.213 27.5);
   --kev-fg: oklch(0.985 0 0);
+
+  /* Graphs (components/overview/trends). The severity steps are the ones above re-spaced: stacked
+     edge to edge, the app's red and orange are too close to tell apart. */
+  --chart-critical: #a8003a;
+  --chart-high: #e25a1c;
+  --chart-medium: #eaa82a;
+  --chart-low: #3b8fd9;
+  --chart-other: var(--chatcn-gray-600);
+  --chart-opened: #1a73d5;
+  --chart-fixed: #009775;
 }
 
 .dark {
@@ -37,6 +47,14 @@
   --sev-unknown-fg: oklch(0.929 0.013 255.5);
   --kev: oklch(0.577 0.245 27.3);
   --kev-fg: oklch(0.985 0 0);
+
+  --chart-critical: #d63a55;
+  --chart-high: #f08a3c;
+  --chart-medium: #f2cf63;
+  --chart-low: #3f93dc;
+  --chart-other: var(--chatcn-gray-600);
+  --chart-opened: #3f82e0;
+  --chart-fixed: #1fa588;
 }
 
 @theme inline {
