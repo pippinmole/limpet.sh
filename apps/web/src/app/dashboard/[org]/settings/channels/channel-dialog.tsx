@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useViewer } from "@/components/viewer-context";
 import { channelType } from "@/lib/notifiers";
 import type { ChannelRow } from "@/lib/queries-notifications";
 
@@ -41,6 +42,7 @@ export function ChannelDialog({
   channel?: ChannelRow;
   type?: string;
 }) {
+  const { slug } = useViewer();
   const mode = channel ? "edit" : "create";
   const type = channel?.type ?? createType ?? "";
   const [name, setName] = useState(channel?.name ?? "");
@@ -75,7 +77,7 @@ export function ChannelDialog({
       let generated: Record<string, string> = {};
 
       if (channel) {
-        const res = await updateChannel(channel.id, { name, values });
+        const res = await updateChannel(slug, channel.id, { name, values });
 
         if (!res.ok) {
           setError(res.error);
@@ -84,7 +86,7 @@ export function ChannelDialog({
           return;
         }
       } else {
-        const res = await createChannel({ name, type, values });
+        const res = await createChannel(slug, { name, type, values });
 
         if (!res.ok) {
           setError(res.error);
@@ -107,7 +109,7 @@ export function ChannelDialog({
     if (!channel) return;
 
     startRotate(async () => {
-      const res = await rotateChannelSecret(channel.id, key);
+      const res = await rotateChannelSecret(slug, channel.id, key);
 
       if (res.ok) setShown({ [key]: res.secret });
       else setError(res.error);

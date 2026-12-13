@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { CollectorAgent } from "@/lib/queries-remote";
-import { adminOnly } from "@/components/viewer-context";
+import { adminOnly, useViewer } from "@/components/viewer-context";
 
 import { EnrollAgentPanel } from "../agents/register-agent-dialog";
 import { addRemoteHost } from "../manage-actions";
@@ -208,6 +208,7 @@ function RemoteHostForm({
   agents: CollectorAgent[];
   onAdded: (agentId: string, hostId: string) => void;
 }) {
+  const { slug } = useViewer();
   const online = agents.find((a) => a.status === "online");
   const [agentId, setAgentId] = useState(online?.id ?? agents[0]?.id ?? "");
   const [address, setAddress] = useState("");
@@ -230,7 +231,7 @@ function RemoteHostForm({
     e.preventDefault();
     setError(null);
     startTransition(async () => {
-      const res = await addRemoteHost({
+      const res = await addRemoteHost(slug, {
         agentId,
         address: address.trim(),
         port: Number(port),

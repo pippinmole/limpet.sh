@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useViewer } from "@/components/viewer-context";
 import { type Condition, validateCondition } from "@/lib/alert-conditions";
 import { DIGEST_INTERVALS, durationLabel } from "@/lib/notifiers";
 import type { AlertRuleRow } from "@/lib/queries-alerts";
@@ -54,6 +55,7 @@ export function RuleDialog({
   channels: ChannelRow[];
   hosts: ScopeHost[];
 }) {
+  const { slug } = useViewer();
   const [name, setName] = useState(rule?.name ?? "");
   const [draft, setDraft] = useState<ConditionDraft>(
     rule ? draftFromCondition(rule.condition) : draftForProperty("listening_port"),
@@ -97,7 +99,9 @@ export function RuleDialog({
     };
 
     startTransition(async () => {
-      const res = rule ? await updateAlertRule(rule.id, input) : await createAlertRule(input);
+      const res = rule
+        ? await updateAlertRule(slug, rule.id, input)
+        : await createAlertRule(slug, input);
 
       if (!res.ok) {
         setError(res.error);

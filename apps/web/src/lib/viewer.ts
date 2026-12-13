@@ -14,12 +14,13 @@ import { ADMIN_ONLY_MESSAGE, canAdminister, isRole, type Role } from "./roles";
 // membership of it (workspace_members): members read its hosts, agents,
 // channels, rules and reports, and every query is scoped by
 // viewer.workspaceId. Writes additionally need an owner or admin: every
-// mutating server action and route handler calls requireAdmin() before
-// touching the database. Hiding controls in the UI is only the UX layer.
+// mutating server action calls requireAdmin before touching the database.
+// Hiding controls in the UI is only the UX layer.
 //
 // The organization is the first part of a page's address (/acme/hosts), and
 // nothing outside the page checks it: every page, layout that loads data and
-// route handler under app/[org] calls requireViewer (or getViewer) with it.
+// route handler under app/[org] calls requireViewer (or getViewer) with it,
+// and every server action there takes it as its first argument.
 
 export type Viewer = {
   userId: string;
@@ -95,8 +96,9 @@ export function viewerForMembership(
     : findViewer(userId, "AND w.id = $2", [by.workspaceId]);
 }
 
-// The user as a Viewer of their oldest membership. Temporary: for callers
-// that don't say which organization they mean yet.
+// The user as a Viewer of their oldest membership. Temporary, and only for
+// the two MCP viewers below: a token or an OAuth grant doesn't name an
+// organization yet.
 export function viewerForOnlyMembership(userId: string): Promise<Viewer | null> {
   return findViewer(userId, "ORDER BY m.created_at, m.id LIMIT 1");
 }
@@ -299,9 +301,9 @@ export async function rememberOrganization(
   );
 }
 
-// Thrown by requireAdmin / requireActionViewer. Server actions let it
-// propagate (the UI never offers these actions to members) or turn it into
-// their own { ok: false } result.
+// Thrown by requireActionViewer, requireAdmin and requireOwner. Next hides a
+// thrown message from the browser in production, so server actions that
+// return a result turn it into one with orRefusal.
 export class ForbiddenError extends Error {
   constructor(message = ADMIN_ONLY_MESSAGE) {
     super(message);
@@ -309,31 +311,60 @@ export class ForbiddenError extends Error {
   }
 }
 
-// Server actions and route handlers that only read: any signed-in viewer
-// who isn't still on a temporary password.
-//
-// TEMPORARY: server actions don't say which organization they were called
-// from yet, so this acts in the person's oldest one, whatever the page shows.
-// Replace with getViewer(slug) once every action takes the organization.
-export async function requireActionViewer(): Promise<Viewer> {
+// Server actions: the signed-in person as a Viewer of the organization they
+// name, unless they are still on a temporary password. The slug comes from
+// the network, so it can be anything, whatever its type says. One that can't
+// be an organization's, one that doesn't exist and one the person isn't in
+// are refused alike.
+export async function requireActionViewer(slug: string): Promise<Viewer> {
   const account = await getAccount();
 
   if (!account) throw new ForbiddenError("You are not signed in.");
 
   if (account.mustChangePassword) throw new ForbiddenError("Choose a new password first.");
 
-  const viewer = await viewerForOnlyMembership(account.userId);
+  const viewer =
+    typeof slug === "string" && !slugError(slug)
+      ? await viewerForMembership(account.userId, { slug })
+      : null;
 
-  if (!viewer) throw new ForbiddenError("You are not in an organization.");
+  if (!viewer) {
+    throw new ForbiddenError("This organization doesn't exist, or you are not in it.");
+  }
 
   return viewer;
 }
 
-// Every server action or route handler that writes: an owner or admin, or throws.
-export async function requireAdmin(): Promise<Viewer> {
-  const viewer = await requireActionViewer();
+// Every server action that writes: an owner or admin of the organization.
+export async function requireAdmin(slug: string): Promise<Viewer> {
+  const viewer = await requireActionViewer(slug);
 
   if (!viewer.isAdmin) throw new ForbiddenError();
 
   return viewer;
+}
+
+// Writes only an owner makes: the organization's name, address and deletion.
+export async function requireOwner(slug: string): Promise<Viewer> {
+  const viewer = await requireActionViewer(slug);
+
+  if (!viewer.isOwner) throw new ForbiddenError("Only owners can do this.");
+
+  return viewer;
+}
+
+// The viewer one of the above lets through, or its refusal as the result
+// for the server action to return:
+//   const viewer = await orRefusal(requireAdmin(org));
+//   if ("ok" in viewer) return viewer;
+export async function orRefusal(
+  gate: Promise<Viewer>,
+): Promise<Viewer | { ok: false; error: string }> {
+  try {
+    return await gate;
+  } catch (err) {
+    if (err instanceof ForbiddenError) return { ok: false, error: err.message };
+
+    throw err;
+  }
 }

@@ -1,14 +1,14 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import type { PoolClient } from "pg";
 
 import { type Condition, validateCondition } from "@/lib/alert-conditions";
 import { pool } from "@/lib/db";
 import { DIGEST_INTERVALS } from "@/lib/notifiers";
+import { refreshOrganization } from "@/lib/organizations/refresh";
 import { isUuid } from "@/lib/queries-inventory";
 import { enqueueAlertRulesEvaluate } from "@/lib/river";
-import { requireAdmin } from "@/lib/viewer";
+import { orRefusal, requireAdmin } from "@/lib/viewer";
 
 import type { ActionResult } from "./notification-actions";
 
@@ -19,16 +19,6 @@ import type { ActionResult } from "./notification-actions";
 // alert_rules_evaluate is queued in the same transaction, so the Alerts
 // page reflects the rule within seconds rather than at the next minute's
 // pass.
-
-async function adminWorkspaceId(): Promise<string> {
-  return (await requireAdmin()).workspaceId;
-}
-
-function refresh() {
-  revalidatePath("/[org]/settings", "layout");
-  revalidatePath("/[org]/alerts", "layout");
-  revalidatePath("/[org]/hosts", "layout");
-}
 
 export type RuleInput = {
   name: string;
@@ -191,21 +181,36 @@ async function writeRule(
   });
 }
 
-export async function createAlertRule(input: RuleInput): Promise<ActionResult<{ id: string }>> {
-  const workspaceId = await adminWorkspaceId();
+export async function createAlertRule(
+  org: string,
+  input: RuleInput,
+): Promise<ActionResult<{ id: string }>> {
+  const viewer = await orRefusal(requireAdmin(org));
+
+  if ("ok" in viewer) return viewer;
+
+  const { workspaceId } = viewer;
   const { rule, fieldErrors } = await validateRule(workspaceId, input);
 
   if (!rule) return { ok: false, error: "Please fix the highlighted fields.", fieldErrors };
 
   const id = await writeRule(workspaceId, null, rule);
 
-  refresh();
+  refreshOrganization();
 
   return id ? { ok: true, id } : { ok: false, error: "Could not create the rule." };
 }
 
-export async function updateAlertRule(id: string, input: RuleInput): Promise<ActionResult> {
-  const workspaceId = await adminWorkspaceId();
+export async function updateAlertRule(
+  org: string,
+  id: string,
+  input: RuleInput,
+): Promise<ActionResult> {
+  const viewer = await orRefusal(requireAdmin(org));
+
+  if ("ok" in viewer) return viewer;
+
+  const { workspaceId } = viewer;
 
   if (!isUuid(id)) return { ok: false, error: "Rule not found." };
 
@@ -215,14 +220,22 @@ export async function updateAlertRule(id: string, input: RuleInput): Promise<Act
 
   const done = await writeRule(workspaceId, id, rule);
 
-  refresh();
+  refreshOrganization();
 
   return done ? { ok: true } : { ok: false, error: "Rule not found." };
 }
 
 // Disabling resolves the rule's alerts silently at the next pass.
-export async function setAlertRuleEnabled(id: string, enabled: boolean): Promise<ActionResult> {
-  const workspaceId = await adminWorkspaceId();
+export async function setAlertRuleEnabled(
+  org: string,
+  id: string,
+  enabled: boolean,
+): Promise<ActionResult> {
+  const viewer = await orRefusal(requireAdmin(org));
+
+  if ("ok" in viewer) return viewer;
+
+  const { workspaceId } = viewer;
 
   if (!isUuid(id)) return { ok: false, error: "Rule not found." };
 
@@ -235,7 +248,7 @@ export async function setAlertRuleEnabled(id: string, enabled: boolean): Promise
     return r.rowCount ? true : null;
   });
 
-  refresh();
+  refreshOrganization();
 
   return done ? { ok: true } : { ok: false, error: "Rule not found." };
 }
@@ -243,8 +256,12 @@ export async function setAlertRuleEnabled(id: string, enabled: boolean): Promise
 // The rule's alert history is kept (alert_instances.rule_id -> NULL, the
 // name is on each instance); its firing alerts resolve silently at the
 // next pass. Pending digest items go with it.
-export async function deleteAlertRule(id: string): Promise<ActionResult> {
-  const workspaceId = await adminWorkspaceId();
+export async function deleteAlertRule(org: string, id: string): Promise<ActionResult> {
+  const viewer = await orRefusal(requireAdmin(org));
+
+  if ("ok" in viewer) return viewer;
+
+  const { workspaceId } = viewer;
 
   if (!isUuid(id)) return { ok: false, error: "Rule not found." };
 
@@ -257,7 +274,7 @@ export async function deleteAlertRule(id: string): Promise<ActionResult> {
     return r.rowCount ? true : null;
   });
 
-  refresh();
+  refreshOrganization();
 
   return done ? { ok: true } : { ok: false, error: "Rule not found." };
 }

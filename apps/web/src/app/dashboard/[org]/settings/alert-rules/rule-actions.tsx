@@ -1,10 +1,11 @@
 "use client";
 
 import { EllipsisIcon, PlusIcon } from "@upkeep/ui/lib/chatcn-icons";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 
-import { ConfirmDialog } from "@/components/notifications/shared";
-import { adminOnly } from "@/components/viewer-context";
+import { ActionDialog } from "@/components/action-dialog";
+import { useRowAction } from "@/components/notifications/shared";
+import { adminOnly, useViewer } from "@/components/viewer-context";
 import { Button } from "@/components/ui/button";
 import {
   Menu,
@@ -23,9 +24,10 @@ import { RuleDialog } from "./rule-dialog";
 export type RuleCtx = { channels: ChannelRow[]; hosts: ScopeHost[] };
 
 function RuleActionsControl({ rule, ctx }: { rule: AlertRuleRow; ctx: RuleCtx }) {
+  const { slug } = useViewer();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [, startToggle] = useTransition();
+  const toggle = useRowAction();
 
   return (
     <>
@@ -45,11 +47,7 @@ function RuleActionsControl({ rule, ctx }: { rule: AlertRuleRow; ctx: RuleCtx })
         <MenuContent align="end">
           <MenuItem onClick={() => setEditing(true)}>Edit</MenuItem>
           <MenuItem
-            onClick={() =>
-              startToggle(async () => {
-                await setAlertRuleEnabled(rule.id, !rule.enabled);
-              })
-            }
+            onClick={() => toggle.run(() => setAlertRuleEnabled(slug, rule.id, !rule.enabled))}
           >
             {rule.enabled ? "Disable" : "Enable"}
           </MenuItem>
@@ -69,15 +67,15 @@ function RuleActionsControl({ rule, ctx }: { rule: AlertRuleRow; ctx: RuleCtx })
           hosts={ctx.hosts}
         />
       )}
-      <ConfirmDialog
+      {toggle.dialog}
+      <ActionDialog
         open={deleting}
         onOpenChange={setDeleting}
         title={`Delete ${rule.name}?`}
         description="Its firing alerts resolve without notifying, and its alert history and the delivery log are kept. Pending digest items are dropped."
-        confirmLabel="Delete"
-        onConfirm={async () => {
-          await deleteAlertRule(rule.id);
-        }}
+        actionLabel="Delete"
+        destructive
+        run={() => deleteAlertRule(slug, rule.id)}
       />
     </>
   );

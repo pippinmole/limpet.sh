@@ -88,8 +88,13 @@ const {
   getMcpApiTokenViewer,
   getMcpViewer,
   getViewer,
+  ForbiddenError,
   landingPath,
+  orRefusal,
   requireAccount,
+  requireActionViewer,
+  requireAdmin,
+  requireOwner,
   requireViewer,
   viewerForMembership,
   viewerForOnlyMembership,
@@ -369,6 +374,76 @@ describe("requireViewer", () => {
   test("no membership is not found", async () => {
     memberships = {};
     expect(await outcome(requireViewer("acme"))).toBe("not found");
+  });
+});
+
+// What a server action's caller can send as the organization.
+const NOT_ORGANIZATIONS: unknown[] = [
+  undefined,
+  null,
+  42,
+  "",
+  "Not_A_Slug",
+  "login",
+  "x".repeat(10_000),
+  ["acme"],
+  { slug: "acme" },
+  { toString: () => "acme", length: 4 },
+];
+
+describe.each([
+  ["requireActionViewer", requireActionViewer, ["owner", "admin", "member"]],
+  ["requireAdmin", requireAdmin, ["owner", "admin"]],
+  ["requireOwner", requireOwner, ["owner"]],
+])("%s", (_name, gate, allowed) => {
+  const refusal = (slug: unknown) =>
+    gate(slug as string).then(
+      () => null,
+      (err: unknown) => (err instanceof ForbiddenError ? err.message : Promise.reject(err)),
+    );
+  const NOT_IN_IT = "This organization doesn't exist, or you are not in it.";
+
+  test.each(["owner", "admin", "member"])("the role decides: %s", async (role) => {
+    memberships[USER] = member({ role });
+
+    if (!allowed.includes(role)) return expect(await refusal("acme")).toMatch(/^Only /);
+
+    expect(await gate("acme")).toMatchObject({ userId: USER, slug: "acme", role });
+    expect(query.mock.lastCall?.[1]).toEqual([USER, "acme"]);
+  });
+
+  test("signed out, or a temporary password, comes first", async () => {
+    memberships = {};
+    accounts[USER] = account({ mustChangePassword: true });
+    expect(await refusal("acme")).toBe("Choose a new password first.");
+    expect(await refusal(42)).toBe("Choose a new password first.");
+    signedInAs = null;
+    expect(await refusal("acme")).toBe("You are not signed in.");
+    expect(await refusal(42)).toBe("You are not signed in.");
+  });
+
+  test("no membership", async () => {
+    memberships = {};
+    expect(await refusal("acme")).toBe(NOT_IN_IT);
+  });
+
+  test("anything that can't be an organization's address reaches no query", async () => {
+    memberships[USER] = member({ role: "owner" });
+
+    for (const slug of NOT_ORGANIZATIONS) expect(await refusal(slug)).toBe(NOT_IN_IT);
+
+    for (const [, params] of query.mock.calls) expect(params).toEqual([USER]);
+  });
+});
+
+describe("orRefusal", () => {
+  test("a refusal becomes a result, any other error stays one", async () => {
+    expect(await orRefusal(requireAdmin("acme"))).toEqual({
+      ok: false,
+      error: expect.stringMatching(/^Only /),
+    });
+    expect(await orRefusal(requireActionViewer("acme"))).toMatchObject({ userId: USER });
+    await expect(orRefusal(Promise.reject(new Error("boom")))).rejects.toThrow("boom");
   });
 });
 

@@ -10,6 +10,7 @@ import {
 import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
 import { useState, useTransition } from "react";
 
+import { ActionDialog } from "@/components/action-dialog";
 import { ChannelIcon } from "@/components/brand/channel-icon";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
@@ -34,7 +35,7 @@ import {
 import { CHANNEL_TYPES, channelTarget, channelType } from "@/lib/notifiers";
 import type { ChannelRow } from "@/lib/queries-notifications";
 import { relativeTime } from "@/lib/time";
-import { adminOnly } from "@/components/viewer-context";
+import { adminOnly, useViewer } from "@/components/viewer-context";
 
 import {
   deleteChannel,
@@ -45,9 +46,9 @@ import {
 import { ChannelDialog } from "./channel-dialog";
 import {
   channelTypeIcon,
-  ConfirmDialog,
   DeliveryStatusBadge,
   EnabledBadge,
+  useRowAction,
 } from "@/components/notifications/shared";
 
 const TYPE_OPTIONS = CHANNEL_TYPES.map((t) => ({ value: t.type, label: t.label }));
@@ -111,6 +112,7 @@ function TestResultDialog({
 }
 
 function ChannelActionsControl({ channel }: { channel: ChannelRow }) {
+  const { slug } = useViewer();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [testOpen, setTestOpen] = useState(false);
@@ -119,13 +121,13 @@ function ChannelActionsControl({ channel }: { channel: ChannelRow }) {
     error: null,
   });
   const [testing, startTest] = useTransition();
-  const [, startToggle] = useTransition();
+  const toggle = useRowAction();
 
   function runTest() {
     setTest({ result: null, error: null });
     setTestOpen(true);
     startTest(async () => {
-      const res = await sendTestNotification(channel.id);
+      const res = await sendTestNotification(slug, channel.id);
 
       setTest(res.ok ? { result: res, error: null } : { result: null, error: res.error });
     });
@@ -145,11 +147,7 @@ function ChannelActionsControl({ channel }: { channel: ChannelRow }) {
           <MenuItem onClick={runTest}>Send test</MenuItem>
           <MenuItem onClick={() => setEditing(true)}>Edit</MenuItem>
           <MenuItem
-            onClick={() =>
-              startToggle(async () => {
-                await setChannelEnabled(channel.id, !channel.enabled);
-              })
-            }
+            onClick={() => toggle.run(() => setChannelEnabled(slug, channel.id, !channel.enabled))}
           >
             {channel.enabled ? "Disable" : "Enable"}
           </MenuItem>
@@ -170,7 +168,8 @@ function ChannelActionsControl({ channel }: { channel: ChannelRow }) {
           channel={channel}
         />
       )}
-      <ConfirmDialog
+      {toggle.dialog}
+      <ActionDialog
         open={deleting}
         onOpenChange={setDeleting}
         title={`Delete ${channel.name}?`}
@@ -179,10 +178,9 @@ function ChannelActionsControl({ channel }: { channel: ChannelRow }) {
             ? `It is used by ${channel.ruleCount} ${channel.ruleCount === 1 ? "rule" : "rules"}, which will stop sending here. The delivery log is kept.`
             : "The delivery log is kept."
         }
-        confirmLabel="Delete"
-        onConfirm={async () => {
-          await deleteChannel(channel.id);
-        }}
+        actionLabel="Delete"
+        destructive
+        run={() => deleteChannel(slug, channel.id)}
       />
       <TestResultDialog
         open={testOpen}

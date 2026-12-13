@@ -1,9 +1,8 @@
 "use client";
 
-import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
+import { type ComponentType, type ReactNode, useState, useTransition } from "react";
 
-import { type ComponentType, type ReactNode, useTransition } from "react";
-
+import type { ActionResult } from "@/app/[org]/notification-actions";
 import { ChannelIcon } from "@/components/brand/channel-icon";
 import { DELIVERY_STATUS_LABEL, deliveryStatusTone, StatusBadge } from "@/components/status";
 import { Button } from "@/components/ui/button";
@@ -38,51 +37,36 @@ export function EnabledBadge({ enabled }: { enabled: boolean }) {
   );
 }
 
-export function ConfirmDialog({
-  open,
-  onOpenChange,
-  title,
-  description,
-  confirmLabel,
-  onConfirm,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  title: string;
-  description: ReactNode;
-  confirmLabel: string;
-  onConfirm: () => Promise<void>;
-}) {
-  const [pending, startTransition] = useTransition();
+// Runs a menu item's action, such as Enable or Disable, that has no dialog
+// of its own. Render dialog next to the menu: it says why when the action
+// is refused.
+export function useRowAction() {
+  const [error, setError] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+  function run(action: () => Promise<ActionResult>) {
+    startTransition(async () => {
+      const res = await action();
+
+      if (!res.ok) setError(res.error);
+    });
+  }
+
+  const dialog = error !== null && (
+    <Dialog open onOpenChange={() => setError(null)}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogTitle>Nothing was changed</DialogTitle>
+          <DialogDescription>{error}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button
-            variant="destructive"
-            disabled={pending}
-            onClick={() =>
-              startTransition(async () => {
-                await onConfirm();
-                onOpenChange(false);
-              })
-            }
-          >
-            {pending && <Spinner />}
-            {confirmLabel}
-          </Button>
+          <Button onClick={() => setError(null)}>Close</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
+
+  return { run, dialog };
 }
 
 export function FieldError({ msg, id }: { msg?: string; id?: string }) {

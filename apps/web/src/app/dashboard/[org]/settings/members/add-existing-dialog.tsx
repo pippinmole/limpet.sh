@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useViewer } from "@/components/viewer-context";
 import type { Role } from "@/lib/roles";
 
 import { addExistingMember } from "./actions";
@@ -22,6 +23,7 @@ import { RolePicker } from "./role-picker";
 
 // Adds someone who already has an account, with no new password.
 export function AddExistingButton() {
+  const { slug } = useViewer();
   const [open, setOpen] = useState(false);
   const [login, setLogin] = useState("");
   const [role, setRole] = useState<Role>("member");
@@ -51,7 +53,7 @@ export function AddExistingButton() {
 
     setError(undefined);
     startTransition(async () => {
-      const res = await addExistingMember(login, role);
+      const res = await addExistingMember(slug, login, role);
 
       if (res.ok) setOpen(false);
       else setError(res.error);

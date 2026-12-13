@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { adminOnly } from "@/components/viewer-context";
+import { adminOnly, useViewer } from "@/components/viewer-context";
 
 const POLL_MS = 3000;
 
@@ -74,6 +74,7 @@ export function EnrollAgentPanel({
   serverUrl: string;
   defaultWithDocker?: boolean;
 }) {
+  const { slug } = useViewer();
   const [issued, setIssued] = useState<{
     token: string;
     issuedAt: string;
@@ -88,7 +89,7 @@ export function EnrollAgentPanel({
     setError(null);
     startTransition(async () => {
       try {
-        setIssued(await issueEnrollmentToken(agentName));
+        setIssued(await issueEnrollmentToken(slug, agentName));
       } catch {
         setError("Could not generate a token. Please try again.");
       }
@@ -216,6 +217,7 @@ export function EnrollAgentPanel({
 // Polls getEnrollmentStatus until the agent's host is reporting or the
 // token expires.
 function EnrollmentProgress({ token, issuedAt }: { token: string; issuedAt: string }) {
+  const { slug } = useViewer();
   const [status, setStatus] = useState<EnrollmentStatus>({ state: "waiting" });
   const done = status.state === "reporting" || status.state === "expired";
 
@@ -225,7 +227,7 @@ function EnrollmentProgress({ token, issuedAt }: { token: string; issuedAt: stri
     let cancelled = false;
 
     const load = async () => {
-      const s = await getEnrollmentStatus(token, issuedAt).catch(() => undefined);
+      const s = await getEnrollmentStatus(slug, token, issuedAt).catch(() => undefined);
 
       if (!cancelled && s !== undefined) setStatus(s);
     };
@@ -236,7 +238,7 @@ function EnrollmentProgress({ token, issuedAt }: { token: string; issuedAt: stri
       cancelled = true;
       clearInterval(id);
     };
-  }, [token, issuedAt, done]);
+  }, [slug, token, issuedAt, done]);
 
   if (status.state === "reporting") {
     return (

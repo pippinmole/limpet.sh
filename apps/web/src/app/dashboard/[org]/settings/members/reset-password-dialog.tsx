@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useViewer } from "@/components/viewer-context";
 import type { AccountRow } from "@/lib/queries-members";
 import {
   generateTemporaryPassword,
@@ -39,6 +40,7 @@ export function ResetPasswordDialog({
   onOpenChange: (open: boolean) => void;
   onDone?: () => void;
 }) {
+  const { slug } = useViewer();
   const who = member.username ?? member.email;
   const [password, setPassword] = useState(generateTemporaryPassword);
   const [fieldError, setFieldError] = useState<string | undefined>();
@@ -72,7 +74,7 @@ export function ResetPasswordDialog({
     }
 
     startTransition(async () => {
-      const res = await resetMemberPassword(member.id, password);
+      const res = await resetMemberPassword(slug, member.id, password);
 
       if (res.ok) {
         setDone(password);

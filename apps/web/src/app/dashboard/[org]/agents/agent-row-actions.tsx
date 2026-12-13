@@ -17,11 +17,12 @@ import {
 } from "@upkeep/ui/components/chatcn/menu";
 import type { AgentWithHosts } from "@/lib/queries";
 import { formatDate } from "@/lib/time";
-import { adminOnly } from "@/components/viewer-context";
+import { adminOnly, useViewer } from "@/components/viewer-context";
 
 // Per-agent actions: request a credential rotation (the agent rotates on
 // its next push; PROTOCOL.md "Credential rotation") and revoke.
 function AgentRowActionsControl({ agent }: { agent: AgentWithHosts }) {
+  const { slug } = useViewer();
   const [dialog, setDialog] = useState<"rotate" | "revoke" | null>(null);
   const revoked = agent.status === "revoked";
   const set = (d: typeof dialog) => (open: boolean) => setDialog(open ? d : null);
@@ -88,7 +89,7 @@ function AgentRowActionsControl({ agent }: { agent: AgentWithHosts }) {
           </>
         }
         actionLabel="Rotate on next push"
-        run={() => requestAgentRotation(agent.id)}
+        run={() => requestAgentRotation(slug, agent.id)}
       />
       <ActionDialog
         open={dialog === "revoke"}
@@ -108,7 +109,7 @@ function AgentRowActionsControl({ agent }: { agent: AgentWithHosts }) {
         }
         actionLabel="Revoke agent"
         destructive
-        run={() => revokeAgent(agent.id)}
+        run={() => revokeAgent(slug, agent.id)}
       />
     </>
   );

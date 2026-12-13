@@ -9,6 +9,7 @@ import { CopyButton } from "@upkeep/ui/components/chatcn/copy-button";
 import { OrgLink } from "@/components/org-link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { useViewer } from "@/components/viewer-context";
 import type { RemoteTarget } from "@/lib/queries-remote";
 import { relativeTime } from "@/lib/time";
 
@@ -76,6 +77,7 @@ export function RemoteTargetPanel({
   hostId: string;
   initial?: RemoteTarget | null;
 }) {
+  const { slug } = useViewer();
   const [target, setTarget] = useState<RemoteTarget | null>(initial);
   const [loaded, setLoaded] = useState(initial !== null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
@@ -85,7 +87,7 @@ export function RemoteTargetPanel({
     let cancelled = false;
 
     const load = async () => {
-      const t = await fetchRemoteTarget(agentId, hostId).catch(() => undefined);
+      const t = await fetchRemoteTarget(slug, agentId, hostId).catch(() => undefined);
 
       if (cancelled || t === undefined) return;
 
@@ -100,7 +102,7 @@ export function RemoteTargetPanel({
       cancelled = true;
       clearInterval(id);
     };
-  }, [agentId, hostId]);
+  }, [slug, agentId, hostId]);
 
   if (!loaded) {
     return (
@@ -125,11 +127,11 @@ export function RemoteTargetPanel({
   function handleConfirm(key: string) {
     setConfirmError(null);
     startTransition(async () => {
-      const res = await confirmHostKey(agentId, hostId, key);
+      const res = await confirmHostKey(slug, agentId, hostId, key);
 
       if (!res.ok) setConfirmError(res.error);
 
-      const next = await fetchRemoteTarget(agentId, hostId).catch(() => undefined);
+      const next = await fetchRemoteTarget(slug, agentId, hostId).catch(() => undefined);
 
       if (next !== undefined) setTarget(next);
     });

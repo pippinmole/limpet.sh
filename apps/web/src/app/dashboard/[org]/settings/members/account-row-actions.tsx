@@ -4,6 +4,7 @@ import { Menu, MenuContent, MenuItem, MenuSeparator } from "@upkeep/ui/component
 import { useState } from "react";
 
 import { ActionDialog } from "@/components/action-dialog";
+import { useViewer } from "@/components/viewer-context";
 import type { AccountRow } from "@/lib/queries-members";
 import type { Role } from "@/lib/roles";
 
@@ -15,6 +16,7 @@ import { DESTRUCTIVE_ITEM, RowMenuTrigger } from "./row-menu-trigger";
 // Row menu for an account in no organization. The server refuses anyone
 // but an owner.
 export function AccountRowActions({ account }: { account: AccountRow }) {
+  const { slug } = useViewer();
   const [dialog, setDialog] = useState<"add" | "delete" | null>(null);
   const [role, setRole] = useState<Role>("member");
   const who = account.username ?? account.email;
@@ -43,7 +45,7 @@ export function AccountRowActions({ account }: { account: AccountRow }) {
             : "They sign in with the username and password they already have."
         }
         actionLabel="Add back"
-        run={() => addExistingMember(who, role)}
+        run={() => addExistingMember(slug, who, role)}
       >
         <RolePicker id={`add-back-role-${account.id}`} value={role} onChange={setRole} />
       </ActionDialog>

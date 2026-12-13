@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useViewer } from "@/components/viewer-context";
 import type { ChannelRow } from "@/lib/queries-notifications";
 import type { ScheduleRow } from "@/lib/queries-reports";
 import {
@@ -54,6 +55,7 @@ export function ScheduleDialog({
   schedule?: ScheduleRow;
   channels: ChannelRow[];
 }) {
+  const { slug } = useViewer();
   const [v, setV] = useState<ScheduleInput>(() => ({
     name: schedule?.name ?? "",
     enabled: schedule?.enabled ?? true,
@@ -77,8 +79,8 @@ export function ScheduleDialog({
     setError(null);
     startTransition(async () => {
       const res = schedule
-        ? await updateReportSchedule(schedule.id, v)
-        : await createReportSchedule(v);
+        ? await updateReportSchedule(slug, schedule.id, v)
+        : await createReportSchedule(slug, v);
 
       if (!res.ok) {
         setError(res.error);

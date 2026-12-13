@@ -9,8 +9,11 @@ import { pool } from "@/lib/db";
 // agent-protocol logic), so this writes directly rather than calling Go.
 // agentName (optional) becomes agents.name at enrollment; without it the
 // server names the agent after the enrolling hostname.
-export async function createEnrollmentToken(agentName?: string | null): Promise<string> {
-  return (await issueEnrollmentToken(agentName)).token;
+export async function createEnrollmentToken(
+  org: string,
+  agentName?: string | null,
+): Promise<string> {
+  return (await issueEnrollmentToken(org, agentName)).token;
 }
 
 // createEnrollmentToken plus the database's issue time, which
@@ -18,9 +21,10 @@ export async function createEnrollmentToken(agentName?: string | null): Promise<
 // the agent image for the install command (lib/agent-image.ts, resolved
 // here on the server so SW_AGENT_IMAGE works at runtime).
 export async function issueEnrollmentToken(
+  org: string,
   agentName?: string | null,
 ): Promise<{ token: string; issuedAt: string; agentImage: string }> {
-  const { userId, workspaceId } = await requireAdmin();
+  const { userId, workspaceId } = await requireAdmin(org);
 
   const name = typeof agentName === "string" ? agentName.trim().slice(0, 100) : "";
   const token = randomBytes(24).toString("base64url");
@@ -48,10 +52,11 @@ export type EnrollmentStatus =
 // issueEnrollmentToken's; it only narrows the search among the user's own
 // agents.
 export async function getEnrollmentStatus(
+  org: string,
   token: string,
   issuedAt: string,
 ): Promise<EnrollmentStatus> {
-  const { workspaceId } = await requireAdmin();
+  const { workspaceId } = await requireAdmin(org);
   const since = new Date(issuedAt);
 
   if (typeof token !== "string" || Number.isNaN(since.getTime())) return { state: "expired" };
