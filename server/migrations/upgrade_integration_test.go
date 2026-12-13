@@ -1,0 +1,274 @@
+package migrations
+
+// Upgrade test against a real Postgres. Skipped unless SW_TEST_DATABASE_URL
+// is set. Each test creates its own empty database next to the test one,
+// migrates it to 28, seeds it, and drops it afterwards.
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"net/url"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/golang-migrate/migrate/v4"
+	"github.com/golang-migrate/migrate/v4/source/iofs"
+	"github.com/jackc/pgx/v5"
+)
+
+// newDatabaseAt28 creates an empty database next to the test one, migrates
+// it to version 28 and returns a connection to it and its URL.
+func newDatabaseAt28(t *testing.T) (*pgx.Conn, string) {
+	t.Helper()
+	base := os.Getenv("SW_TEST_DATABASE_URL")
+	if base == "" {
+		t.Skip("SW_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	admin, err := pgx.Connect(ctx, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	name := "swtest_upgrade_" + hex.EncodeToString(b)
+	if _, err := admin.Exec(ctx, `CREATE DATABASE `+name); err != nil {
+		_ = admin.Close(ctx)
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), `DROP DATABASE IF EXISTS `+name+` WITH (FORCE)`)
+		_ = admin.Close(context.Background())
+	})
+
+	u, err := url.Parse(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Path = "/" + name
+	dsn := u.String()
+
+	migrateTo(t, dsn, 28)
+	db, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close(context.Background()) })
+	return db, dsn
+}
+
+// migrateTo moves the database at dsn to exactly version v, up or down.
+func migrateTo(t *testing.T, dsn string, v uint) {
+	t.Helper()
+	src, err := iofs.New(files, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := migrate.NewWithSourceInstance("iofs", src, migrateURL(dsn))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _, _ = m.Close() }()
+	if err := m.Migrate(v); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		t.Fatalf("migrate to %d: %v", v, err)
+	}
+}
+
+func queryString(t *testing.T, db *pgx.Conn, sql string, args ...any) string {
+	t.Helper()
+	var s string
+	if err := db.QueryRow(context.Background(), sql, args...).Scan(&s); err != nil {
+		t.Fatalf("%s: %v", sql, err)
+	}
+	return s
+}
+
+func mustExec(t *testing.T, db *pgx.Conn, sql string, args ...any) {
+	t.Helper()
+	if _, err := db.Exec(context.Background(), sql, args...); err != nil {
+		t.Fatalf("%s: %v", sql, err)
+	}
+}
+
+func TestUpgradeToOrganizations(t *testing.T) {
+	cases := []struct{ name, slug string }{
+		{"Default workspace", "default"},
+		{"Acme Ltd.", "acme-ltd"},
+		{"  ", "default"},
+		{"API", "default"},
+		{"ab", "default"},
+		{"Über Café", "ber-caf"},
+		{strings.Repeat("a", 60), strings.Repeat("a", 40)},
+		{"default-workspace", "default"},
+		{"---Acme---Ltd---", "acme-ltd"},
+		{strings.Repeat("a", 39) + " b", strings.Repeat("a", 39)},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			db, dsn := newDatabaseAt28(t)
+			mustExec(t, db, `UPDATE workspaces SET name = $1`, c.name)
+			migrateTo(t, dsn, 29)
+			if got := queryString(t, db, `SELECT slug FROM workspaces`); got != c.slug {
+				t.Fatalf("slug = %q, want %q", got, c.slug)
+			}
+		})
+	}
+}
+
+func TestUpgradeToOrganizationsDuplicateSlugs(t *testing.T) {
+	db, dsn := newDatabaseAt28(t)
+	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	mustExec(t, db, `UPDATE workspaces SET name = 'Acme', created_at = $1`, t0)
+	long := strings.Repeat("a", 40)
+	for i, name := range []string{
+		"acme", "ACME!", "Acme 2", "acme", // acme-2 is the natural slug of "Acme 2", so the others skip it
+		long, long, // a*40 and a*38-2
+		"api", "Default", // reserved then default; 'default' plain
+		"x" + strings.Repeat("y", 38) + "-", // 'xyyyy...' (39 chars)
+	} {
+		mustExec(t, db, `INSERT INTO workspaces (name, created_at) VALUES ($1, $2)`, name, t0.Add(time.Duration(i+1)*time.Hour))
+	}
+	migrateTo(t, dsn, 29)
+
+	rows, err := db.Query(context.Background(), `SELECT slug FROM workspaces ORDER BY created_at, id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var got []string
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, s)
+	}
+	want := []string{
+		"acme", "acme-3", "acme-4", "acme-2", "acme-5",
+		long, strings.Repeat("a", 38) + "-2",
+		"default", "default-2", "x" + strings.Repeat("y", 38),
+	}
+	if len(got) != len(want) {
+		t.Fatalf("slugs = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("workspace %d slug = %q, want %q", i, got[i], want[i])
+		}
+		if len(got[i]) > 40 {
+			t.Errorf("workspace %d slug is %d characters", i, len(got[i]))
+		}
+	}
+}
+
+func TestUpgradeToOrganizationsMembers(t *testing.T) {
+	db, dsn := newDatabaseAt28(t)
+	ctx := context.Background()
+	disabledAt := time.Date(2026, 2, 3, 4, 5, 6, 0, time.UTC)
+
+	mustExec(t, db, `INSERT INTO workspaces (name) VALUES ('Later')`)
+	mustExec(t, db, `INSERT INTO users (email, role) VALUES ('admin@test.invalid', 'admin'), ('member@test.invalid', 'member')`)
+	mustExec(t, db, `INSERT INTO users (email, role, disabled_at) VALUES ('off@test.invalid', 'admin', $1)`, disabledAt)
+	var oldest string
+	if err := db.QueryRow(ctx, `SELECT id FROM workspaces ORDER BY created_at, id LIMIT 1`).Scan(&oldest); err != nil {
+		t.Fatal(err)
+	}
+
+	migrateTo(t, dsn, 29)
+
+	roles := func() map[string]string {
+		rows, err := db.Query(ctx, `
+			SELECT u.email, m.role, m.workspace_id::text
+			  FROM users u JOIN workspace_members m ON m.user_id = u.id ORDER BY 1`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		out := map[string]string{}
+		for rows.Next() {
+			var email, role, ws string
+			if err := rows.Scan(&email, &role, &ws); err != nil {
+				t.Fatal(err)
+			}
+			if ws != oldest {
+				t.Errorf("%s joined workspace %s, want the oldest %s", email, ws, oldest)
+			}
+			out[email] = role
+		}
+		return out
+	}
+	want := map[string]string{"admin@test.invalid": "owner", "member@test.invalid": "member", "off@test.invalid": "owner"}
+	assertRoles := func(got map[string]string) {
+		t.Helper()
+		if len(got) != len(want) {
+			t.Fatalf("memberships = %v, want %v", got, want)
+		}
+		for k, v := range want {
+			if got[k] != v {
+				t.Errorf("%s role = %q, want %q", k, got[k], v)
+			}
+		}
+	}
+	assertRoles(roles())
+
+	var disabled *time.Time
+	if err := db.QueryRow(ctx, `SELECT disabled_at FROM users WHERE email = 'off@test.invalid'`).Scan(&disabled); err != nil {
+		t.Fatal(err)
+	}
+	if disabled == nil || !disabled.Equal(disabledAt) {
+		t.Errorf("disabled_at = %v, want %v", disabled, disabledAt)
+	}
+	if n := queryString(t, db, `SELECT count(*)::text FROM information_schema.columns
+		WHERE table_name = 'users' AND column_name = 'role'`); n != "0" {
+		t.Errorf("users.role still exists")
+	}
+	// The columns the organization plugin needs.
+	mustExec(t, db, `UPDATE sessions SET active_workspace_id = NULL`)
+	mustExec(t, db, `INSERT INTO workspace_invitations (workspace_id, email, role, status, inviter_id, expires_at)
+		SELECT $1, 'x@test.invalid', 'member', 'pending', id, now() FROM users LIMIT 1`, oldest)
+	mustExec(t, db, `UPDATE workspaces SET logo = 'l', metadata = 'm'`)
+	if _, err := db.Exec(ctx, `INSERT INTO workspace_members (workspace_id, user_id, role)
+		SELECT workspace_id, user_id, 'admin' FROM workspace_members LIMIT 1`); err == nil {
+		t.Error("duplicate membership was accepted")
+	}
+	if _, err := db.Exec(ctx, `UPDATE workspace_members SET role = 'viewer'`); err == nil {
+		t.Error("unknown role was accepted")
+	}
+	// A fixture that inserts only a name still gets a unique slug.
+	mustExec(t, db, `INSERT INTO workspaces (name) VALUES ('a'), ('b')`)
+
+	// Down: owners and admins are admins again, the old constraints are back.
+	migrateTo(t, dsn, 28)
+	got := map[string]string{}
+	rows, err := db.Query(ctx, `SELECT email, role FROM users`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var email, role string
+		if err := rows.Scan(&email, &role); err != nil {
+			t.Fatal(err)
+		}
+		got[email] = role
+	}
+	rows.Close()
+	if got["admin@test.invalid"] != "admin" || got["off@test.invalid"] != "admin" || got["member@test.invalid"] != "member" {
+		t.Errorf("roles after down = %v", got)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO users (email, role) VALUES ('bad@test.invalid', 'owner')`); err == nil {
+		t.Error("users.role accepted 'owner' after down")
+	}
+	if d := queryString(t, db, `SELECT column_default FROM information_schema.columns
+		WHERE table_name = 'users' AND column_name = 'role'`); !strings.Contains(d, "member") {
+		t.Errorf("users.role default = %q", d)
+	}
+
+	// And up again: the same result.
+	mustExec(t, db, `DELETE FROM workspaces WHERE name IN ('a', 'b')`)
+	migrateTo(t, dsn, 29)
+	assertRoles(roles())
+}

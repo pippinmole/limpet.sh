@@ -108,7 +108,7 @@ describe("viewerForUser", () => {
   });
 
   test("null for an unknown role", async () => {
-    users[USER] = member({ role: "owner" });
+    users[USER] = member({ role: "superuser" });
     expect(await viewerForUser(USER)).toBeNull();
   });
 });
