@@ -14,7 +14,7 @@
 //   - Body {"snapshot": <ReportSnapshot>, "report_url": string | null} -> 400
 //     when malformed; render errors -> 500, which the worker retries.
 //
-// proxy.ts only guards /dashboard, so this path never redirects to login.
+// Nothing guards a path from outside, so this one never redirects to login.
 // Never log the secret or the snapshot.
 
 import { createHash, timingSafeEqual } from "crypto";

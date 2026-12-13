@@ -76,7 +76,7 @@ export function hostRefOf(
     id: host.id,
     hostname: host.hostname,
     label: host.label,
-    dashboard_url: ctx.dashboardUrl(`/dashboard/hosts/${host.id}`),
+    dashboard_url: ctx.dashboardUrl(`/hosts/${host.id}`),
   };
 }
 

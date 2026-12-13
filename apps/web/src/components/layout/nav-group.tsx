@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { OrgLink, useOrgPath } from "@/components/org-link";
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -27,6 +27,7 @@ const DOT_TONE: Record<NavBadgeTone, string> = { critical: "bg-danger", warning:
 export function NavGroup({ title, items, navUrls }: NavGroup & { navUrls: string[] }) {
   const { setOpenMobile } = useSidebar();
   const pathname = usePathname();
+  const orgPath = useOrgPath();
   return (
     <SidebarGroup>
       {title && <SidebarGroupLabel>{title}</SidebarGroupLabel>}
@@ -35,13 +36,13 @@ export function NavGroup({ title, items, navUrls }: NavGroup & { navUrls: string
           <SidebarMenuItem key={item.url}>
             <SidebarMenuButton
               asChild
-              isActive={checkIsActive(pathname, item, navUrls)}
+              isActive={checkIsActive(pathname, { url: orgPath(item.url) }, navUrls.map(orgPath))}
               tooltip={
                 item.badge ? `${item.title} · ${item.badge.count} need attention` : item.title
               }
               className="relative"
             >
-              <Link href={item.url} onClick={() => setOpenMobile(false)}>
+              <OrgLink href={item.url} onClick={() => setOpenMobile(false)}>
                 <item.icon />
                 {item.badge && (
                   // The badge's stand-in when the sidebar is collapsed to icons.
@@ -59,7 +60,7 @@ export function NavGroup({ title, items, navUrls }: NavGroup & { navUrls: string
                     <span className="sr-only">, {item.badge.count} need attention</span>
                   )}
                 </span>
-              </Link>
+              </OrgLink>
             </SidebarMenuButton>
             {item.badge && (
               <SidebarMenuBadge
@@ -77,9 +78,9 @@ export function NavGroup({ title, items, navUrls }: NavGroup & { navUrls: string
 }
 
 // navUrls (every url in the nav) turns on prefix matching: an item stays
-// active on its sub-pages, e.g. /dashboard/reports/<id> keeps Reports
-// active. An item whose url is a prefix of another nav url (Overview's
-// /dashboard) only matches exactly, so it doesn't light up on every page.
+// active on its sub-pages, e.g. /acme/reports/<id> keeps Reports active. An
+// item whose url is a prefix of another nav url (Overview's /acme) only
+// matches exactly, so it doesn't light up on every page.
 export function checkIsActive(href: string, item: Pick<NavItem, "url">, navUrls?: string[]) {
   const currentPath = normalizePath(href);
   const itemPath = normalizePath(item.url);

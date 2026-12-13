@@ -71,7 +71,7 @@ const listHosts = defineTool({
     return {
       items: Array.from({ length: Math.min(limit, 2) }, (_, i) => ({
         name: `host-${i}`,
-        dashboard_url: dashboardUrl(`/dashboard/hosts/${i}`),
+        dashboard_url: dashboardUrl(`/hosts/${i}`),
       })),
       truncated: false,
     };
@@ -89,8 +89,8 @@ describe("defineTool", () => {
     expect(res.isError).toBeUndefined();
     expect(res.structuredContent).toEqual({
       items: [
-        { name: "host-0", dashboard_url: "https://upkeep.example.com/dashboard/hosts/0" },
-        { name: "host-1", dashboard_url: "https://upkeep.example.com/dashboard/hosts/1" },
+        { name: "host-0", dashboard_url: "https://upkeep.example.com/hosts/0" },
+        { name: "host-1", dashboard_url: "https://upkeep.example.com/hosts/1" },
       ],
       truncated: false,
     });

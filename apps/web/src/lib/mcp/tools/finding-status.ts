@@ -333,7 +333,7 @@ async function hostStatus(
       resolved_at: f.resolvedAt,
       reopened_at: f.reopenedAt,
       dashboard_url: ctx.dashboardUrl(
-        `/dashboard/hosts/${host.id}/vulnerabilities?${new URLSearchParams({
+        `/hosts/${host.id}/vulnerabilities?${new URLSearchParams({
           ...(f.status === "resolved" ? { status: "resolved" } : {}),
           v: f.vulnKey,
         })}`,
@@ -364,7 +364,7 @@ async function hostStatus(
     push_interval_seconds: fresh.pushIntervalSeconds,
     next_snapshot_expected_by: nextBy,
     latest_scan: null,
-    dashboard_url: ctx.dashboardUrl(`/dashboard/hosts/${host.id}/vulnerabilities?${qs}`),
+    dashboard_url: ctx.dashboardUrl(`/hosts/${host.id}/vulnerabilities?${qs}`),
   };
 }
 

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 
 import { authServer } from "@/lib/auth";
 import { jsonHeaders, oauthRedirectUrl, oauthRequest } from "@/lib/oauth-query";
+import { landingPath } from "@/lib/viewer";
 
 export type SignInState = { error: string | null; username?: string };
 
@@ -25,7 +26,7 @@ export async function signInWithPassword(
   const username = String(formData.get("username") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   const oauthQuery = String(formData.get("oauth_query") ?? "");
-  let result: unknown;
+  let result: Awaited<ReturnType<typeof authServer.api.signInUsername>> | Response;
   try {
     const h = oauthQuery ? jsonHeaders(await headers()) : await headers();
     result = await authServer.api.signInUsername({
@@ -45,7 +46,7 @@ export async function signInWithPassword(
   if (result instanceof Response && !result.ok) {
     return { error: signInError(await result.json().catch(() => null)), username };
   }
-  if (!oauthQuery) redirect("/dashboard");
+  if (!oauthQuery && "user" in result) redirect(await landingPath(result.user.id));
   const next = await oauthRedirectUrl(result);
   if (!next) {
     return {

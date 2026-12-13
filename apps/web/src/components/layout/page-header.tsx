@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 
+import { OrgLink } from "@/components/org-link";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -53,7 +53,7 @@ export function PageHeader({
                       <BreadcrumbPage>{b.label}</BreadcrumbPage>
                     ) : (
                       <BreadcrumbLink asChild>
-                        <Link href={b.href}>{b.label}</Link>
+                        <OrgLink href={b.href}>{b.label}</OrgLink>
                       </BreadcrumbLink>
                     )}
                   </BreadcrumbItem>

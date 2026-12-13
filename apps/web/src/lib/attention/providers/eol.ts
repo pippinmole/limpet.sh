@@ -64,7 +64,7 @@ export const endOfLife: AttentionProvider<EolData> = {
         subject: nameList(past.names, past.n),
         why: "The distribution no longer ships security updates for it: upgrade the release.",
         count: past.n,
-        href: hostHref(past.n, past.firstId, "/dashboard/hosts"),
+        href: hostHref(past.n, past.firstId, "/hosts"),
       });
     }
     if (soon.n > 0) {
@@ -77,7 +77,7 @@ export const endOfLife: AttentionProvider<EolData> = {
         subject: nameList(soon.names, soon.n),
         why: "Plan the release upgrade before security updates stop.",
         count: soon.n,
-        href: hostHref(soon.n, soon.firstId, "/dashboard/hosts"),
+        href: hostHref(soon.n, soon.firstId, "/hosts"),
       });
     }
     return items;

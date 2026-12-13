@@ -28,7 +28,7 @@ const {
 } = await import("@/lib/organizations/membership");
 const { createAccount, deleteAccount, mayManageAccount, resetPassword, setAccountDisabled } =
   await import("@/lib/organizations/accounts");
-const { MEMBER_ERRORS } = await import("@/app/dashboard/settings/members/validation");
+const { MEMBER_ERRORS } = await import("@/lib/organizations/member-input");
 
 type Db = Parameters<typeof changeRole>[0];
 type Viewer = Parameters<typeof changeRole>[1];

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { OrgLink } from "@/components/org-link";
 
 // The page with every filter dropped. `hidden` params stay: they are view
 // state (e.g. status=resolved), not filters. Server-safe, so pages and the
@@ -16,9 +16,9 @@ export function NoMatches({ things, clearHref }: { things: string; clearHref: st
   return (
     <p className="text-chatcn-fg-muted text-sm">
       No {things} match these filters.{" "}
-      <Link href={clearHref} className="text-chatcn-fg underline underline-offset-4">
+      <OrgLink href={clearHref} className="text-chatcn-fg underline underline-offset-4">
         Clear filters
-      </Link>
+      </OrgLink>
     </p>
   );
 }

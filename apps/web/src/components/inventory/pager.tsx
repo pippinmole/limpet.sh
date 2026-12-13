@@ -1,3 +1,6 @@
+"use client";
+
+import { useOrgPath } from "@/components/org-link";
 import {
   Pagination,
   PaginationContent,
@@ -21,16 +24,18 @@ const DISABLED = {
   className: "pointer-events-none opacity-50",
 };
 
-// Offset pagination driven by ?page=. Server-rendered links only. Worded
-// like DataTablePagination ("Page 2 of 5"). Renders nothing for an empty
-// result: the table shows its own no-results message.
+// Offset pagination driven by ?page=: plain links. basePath is inside the
+// organization ("/packages"). Worded like DataTablePagination ("Page 2 of
+// 5"). Renders nothing for an empty result: the table shows its own
+// no-results message.
 export function Pager({ basePath, searchParams, page, pageSize, total }: Props) {
+  const orgPath = useOrgPath();
   if (total === 0) return null;
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const first = (page - 1) * pageSize + 1;
   const last = Math.min(total, page * pageSize);
   const href = (p: number) =>
-    `${basePath}${withParams(searchParams, { page: p === 1 ? null : p })}`;
+    orgPath(`${basePath}${withParams(searchParams, { page: p === 1 ? null : p })}`);
   const n = (x: number) => x.toLocaleString("en-US");
 
   return (

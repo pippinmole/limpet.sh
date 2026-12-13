@@ -6,7 +6,7 @@
 // On the containerd image store the id is the image index digest, shared by
 // every platform, so the platform is part of the key.
 //
-// Route: /dashboard/images/-/<image id>?platform=<os>/<arch>[/<variant>]
+// Route: /<organization>/images/-/<image id>?platform=<os>/<arch>[/<variant>]
 // (folder `-`, the GitLab-style `/-/` separator). `-` can't clash with the
 // `[...repo]` catch-all: Docker repository path components must start with
 // a lowercase letter or digit, which is also why the untagged pseudo-repo is
@@ -21,7 +21,7 @@ export type ImageKey = { imageId: string; os: string; arch: string; variant: str
 
 export type ImageTab = "packages" | "vulnerabilities";
 
-export const IMAGE_PAGE_BASE = "/dashboard/images/-";
+export const IMAGE_PAGE_BASE = "/images/-";
 
 // sha256:<hex> on Docker; other engines / algorithms keep to the same
 // character set. Anything else is rejected before it reaches SQL.

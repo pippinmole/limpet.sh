@@ -1,11 +1,11 @@
 import { ExternalLinkIcon } from "@upkeep/ui/lib/chatcn-icons";
-import Link from "next/link";
 
+import { OrgLink } from "@/components/org-link";
 import { advisoryUrl } from "@/lib/severity";
 import { cn } from "@/lib/utils";
 
 export function vulnHref(vulnKey: string): string {
-  return `/dashboard/vulnerabilities/${encodeURIComponent(vulnKey)}`;
+  return `/vulnerabilities/${encodeURIComponent(vulnKey)}`;
 }
 
 // Advisory ids as external links to the Debian / Ubuntu trackers.
@@ -50,7 +50,7 @@ export function SegmentedLinks({
       className="bg-chatcn-fill text-chatcn-fg-muted inline-flex h-9 w-fit items-center rounded-lg p-[3px]"
     >
       {items.map((it) => (
-        <Link
+        <OrgLink
           key={it.href}
           href={it.href}
           aria-current={it.active ? "page" : undefined}
@@ -60,7 +60,7 @@ export function SegmentedLinks({
           )}
         >
           {it.label}
-        </Link>
+        </OrgLink>
       ))}
     </nav>
   );

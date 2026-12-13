@@ -36,7 +36,7 @@ export const duplicates: AttentionProvider<DuplicateData> = {
             subject: nameList(names, n),
             why: "Same machine identity as another host: merge them, or mark them as different.",
             count: n,
-            href: "/dashboard/hosts",
+            href: "/hosts",
           },
         ]
       : [],

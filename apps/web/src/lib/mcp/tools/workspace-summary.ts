@@ -203,7 +203,7 @@ export const getWorkspaceSummary = defineTool({
           state: host.state,
           kev_findings: host.kev,
           critical_findings: host.critical,
-          dashboard_url: dashboardUrl(`/dashboard/hosts/${host.id}`),
+          dashboard_url: dashboardUrl(`/hosts/${host.id}`),
         })),
         needing_attention_truncated: notOk.length > HOSTS_LISTED,
       },
@@ -214,7 +214,7 @@ export const getWorkspaceSummary = defineTool({
         fixable: stats.vulns.fixable,
         unfixed: stats.vulns.unfixed,
         distinct_vulnerabilities: stats.distinctOpenVulns,
-        dashboard_url: dashboardUrl("/dashboard/vulnerabilities?kind=package"),
+        dashboard_url: dashboardUrl("/vulnerabilities?kind=package"),
       },
       images: {
         in_use: estate.signals.images,
@@ -226,7 +226,7 @@ export const getWorkspaceSummary = defineTool({
         no_sbom: images.noSbom,
         failing: images.failing,
         pending: images.pending,
-        dashboard_url: dashboardUrl("/dashboard/images"),
+        dashboard_url: dashboardUrl("/images"),
       },
       image_findings: {
         open: images.findings.open,
@@ -236,7 +236,7 @@ export const getWorkspaceSummary = defineTool({
         distinct_vulnerabilities: counts.image.vulns,
         images: images.findings.images,
         hosts: images.findings.hosts,
-        dashboard_url: dashboardUrl("/dashboard/vulnerabilities?kind=image"),
+        dashboard_url: dashboardUrl("/vulnerabilities?kind=image"),
       },
       containers: estate.signals.containers,
       firing_alerts: estate.signals.firingAlerts,
@@ -251,10 +251,10 @@ export const getWorkspaceSummary = defineTool({
             id: report.id,
             schedule_name: report.scheduleName,
             generated_at: report.generatedAt,
-            dashboard_url: dashboardUrl(`/dashboard/reports/${report.id}`),
+            dashboard_url: dashboardUrl(`/reports/${report.id}`),
           }
         : null,
-      dashboard_url: dashboardUrl("/dashboard"),
+      dashboard_url: dashboardUrl("/"),
     };
   },
   render,

@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 
 import { appBaseUrl } from "@/lib/auth";
+import { orgPath } from "@/lib/organizations/path";
 import type { McpViewer } from "@/lib/viewer";
 
 import { registerTools, type McpTool, type ToolContext } from "./tool";
@@ -50,7 +51,7 @@ const INSTRUCTIONS =
 
 export function toolContext(viewer: McpViewer): ToolContext {
   const base = appBaseUrl();
-  return { viewer, dashboardUrl: (path) => `${base}${path.startsWith("/") ? path : `/${path}`}` };
+  return { viewer, dashboardUrl: (path) => base + orgPath(viewer.slug, path) };
 }
 
 export function createMcpServer(viewer: McpViewer): McpServer {

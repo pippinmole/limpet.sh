@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { authServer } from "@/lib/auth";
+import { landingPath } from "@/lib/viewer";
 
 export type SignUpState = { error: string | null; username?: string; email?: string };
 
@@ -53,12 +54,14 @@ export async function signUp(_prev: SignUpState, formData: FormData): Promise<Si
   // sign-up (SIGN_UP_CLOSED) whatever this form sends. autoSignIn is off
   // (admin-created accounts must not sign the admin in as them), so sign in
   // explicitly afterwards.
+  let userId: string;
   try {
     const h = await headers();
-    await authServer.api.signUpEmail({
+    const created = await authServer.api.signUpEmail({
       body: { email, password, name: username, username },
       headers: h,
     });
+    userId = created.user.id;
     await authServer.api.signInUsername({ body: { username, password }, headers: h });
   } catch (err) {
     if (isAPIError(err)) {
@@ -72,5 +75,5 @@ export async function signUp(_prev: SignUpState, formData: FormData): Promise<Si
     }
     throw err;
   }
-  redirect("/dashboard");
+  redirect(await landingPath(userId));
 }

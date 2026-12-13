@@ -112,7 +112,7 @@ export function remediationPath(hostId: string, f: RemediationFilters, q?: strin
   if (f.severities) qs.set("severity", f.severities.join(","));
   if (f.kev) qs.set("kev", "1");
   if (q) qs.set("q", q);
-  return `/dashboard/hosts/${hostId}/vulnerabilities?${qs}`;
+  return `/hosts/${hostId}/vulnerabilities?${qs}`;
 }
 
 const severity = (s: string | null) => (isSeverity(s) ? s : null);
@@ -143,7 +143,7 @@ function pkgOf(
       fix: c.fixChannel ?? "none",
       fixed_version: c.fixedVersion,
       dashboard_url: ctx.dashboardUrl(
-        `/dashboard/hosts/${host.id}/vulnerabilities?${new URLSearchParams({ v: c.vulnKey })}`,
+        `/hosts/${host.id}/vulnerabilities?${new URLSearchParams({ v: c.vulnKey })}`,
       ),
     })),
     more_cves: Math.max(0, p.cves.length - CVES_LISTED),

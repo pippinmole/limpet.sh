@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { OrgLink } from "@/components/org-link";
 import { Badge } from "@/components/ui/badge";
 import { ReleaseNotAssessedBadge } from "@/components/image/release-badge";
 import { KevBadge, SeverityBadge } from "@/components/vuln/badges";
@@ -117,12 +116,12 @@ export function ImageScoreCell({
   }
   if (!href) return body;
   return (
-    <Link
+    <OrgLink
       href={href}
       className="block w-fit rounded-sm hover:opacity-80"
       title="Packages and vulnerabilities"
     >
       {body}
-    </Link>
+    </OrgLink>
   );
 }

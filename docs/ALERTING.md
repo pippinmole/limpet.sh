@@ -103,7 +103,7 @@ port alert stays firing while `tcp_listeners` is failing, and
 Level-triggered reconciliation in the **worker**, job `alert_rules_evaluate`
 (queue `alerts`):
 
-```
+```text
 ingest (snapshot tx)        ──InsertTx──> alert_rules_evaluate {host_id}
 reconcile_host (findings tx, when findings changed) ──> alert_rules_evaluate {host_id}
 dashboard (rule created / edited / enabled / disabled / deleted) ──> alert_rules_evaluate {}
@@ -136,7 +136,7 @@ Instances are keyed by **(rule, host, subject)**; subject is `''` for
 host-level properties. Each firing episode is its own row, so the table is
 also the history.
 
-```
+```text
 (none) --match--> firing --no longer matches--> resolved(cleared)          [notifies if notify_on_resolve]
                    |      --rule condition edited, no longer matches--> resolved(rule_changed)  [silent]
                    |      --rule disabled--> resolved(rule_disabled)                           [silent]
@@ -179,12 +179,12 @@ rules replace them.
 
 ## UI
 
-- **Settings → Alert rules** (`/dashboard/settings/alert-rules`): rules
+- **Settings → Alert rules** (`/[org]/settings/alert-rules`): rules
   table (name, condition in words, scope, channels, delivery, firing count,
   enabled) with create / edit / enable / disable / delete. The rule dialog
   is rendered from the catalogue: property, then operator, then a value
   input by type, then options.
-- **Alerts** (`/dashboard/alerts`): the alerts list, firing and resolved,
+- **Alerts** (`/[org]/alerts`): the alerts list, firing and resolved,
   server-driven DataTable (search, state / rule / host facets, paging),
   firing first, then newest (a sort rather than a default filter, so
   "clear filters" shows everything). `?host=` is also the link in
@@ -215,7 +215,7 @@ Per workspace, like hosts and channels (migration 0023, docs/MEMBERS.md):
 - Go: `store/alertrules.go` scopes rules to hosts through
   `alertRuleHostsSQL` (the only place joining a rule's workspace to hosts).
 - Web: `apps/web/src/lib/queries-alerts.ts` (reads) and
-  `apps/web/src/app/dashboard/alert-rule-actions.ts` (writes); every statement
+  `apps/web/src/app/[org]/alert-rule-actions.ts` (writes); every statement
   filters by the viewer's workspace id. Rule actions need the admin role
   (`requireAdmin`); members get read-only pages.
 

@@ -1,12 +1,12 @@
 import { CircleCheckIcon, ChevronRightIcon } from "@upkeep/ui/lib/chatcn-icons";
-import Link from "next/link";
 
+import { OrgLink } from "@/components/org-link";
 import type { AttentionItem } from "@/lib/attention/types";
 
 import { AttentionIcon } from "./attention-icon";
 
 // Rows of "Needs attention" items, each linking to where it's fixed: the
-// Overview card shows the top few, /dashboard/attention all of them.
+// Overview card shows the top few, /attention all of them.
 export function AttentionList({ items }: { items: AttentionItem[] }) {
   if (items.length === 0) return <AllClear />;
   return (
@@ -22,7 +22,7 @@ export function AttentionList({ items }: { items: AttentionItem[] }) {
 
 function AttentionRow({ item: it }: { item: AttentionItem }) {
   return (
-    <Link
+    <OrgLink
       href={it.href}
       className="hover:bg-chatcn-fill-hover/50 focus-visible:ring-chatcn-fg-subtle flex items-center gap-3 rounded-md px-3 py-2.5 transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
     >
@@ -42,7 +42,7 @@ function AttentionRow({ item: it }: { item: AttentionItem }) {
         </span>
       )}
       <ChevronRightIcon className="text-chatcn-fg-muted size-4 shrink-0" aria-hidden />
-    </Link>
+    </OrgLink>
   );
 }
 

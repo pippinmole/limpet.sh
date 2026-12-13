@@ -1,8 +1,9 @@
-import { MEMBER_ERRORS } from "@/app/dashboard/settings/members/validation";
-import type { Db } from "@/app/dashboard/settings/integrations/revoke";
+import type { Db } from "@/lib/db";
 import { isUuid } from "@/lib/queries-inventory";
 import { ADMIN_ONLY_MESSAGE, canAdminister, isRole, type Role } from "@/lib/roles";
 import type { Viewer } from "@/lib/viewer";
+
+import { MEMBER_ERRORS } from "./member-input";
 
 // What every change to memberships and accounts shares (membership.ts,
 // accounts.ts). Each runs in one transaction that locks first and decides
@@ -13,8 +14,6 @@ import type { Viewer } from "@/lib/viewer";
 // membership (its foreign key needs the row), so which organizations they
 // are in can be read once it's held. Roles are read by a later statement,
 // which sees what the locks' last holder wrote.
-
-export type { Db };
 
 export type Result = { ok: true } | { ok: false; error: string };
 

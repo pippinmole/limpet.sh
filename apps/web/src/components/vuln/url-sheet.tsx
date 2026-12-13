@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 
+import { useOrgPath } from "@/components/org-link";
 import {
   Sheet,
   SheetContent,
@@ -11,7 +12,8 @@ import {
 } from "@/components/ui/sheet";
 
 interface Props {
-  // Where closing navigates: the current URL without the sheet's param.
+  // Where closing navigates, inside the organization: the current URL without
+  // the sheet's param.
   closeHref: string;
   title: React.ReactNode;
   description?: React.ReactNode;
@@ -24,11 +26,12 @@ interface Props {
 // sheet is linkable; closing just drops the param.
 export function UrlSheet({ closeHref, title, description, children }: Props) {
   const router = useRouter();
+  const orgPath = useOrgPath();
   return (
     <Sheet
       defaultOpen
       onOpenChange={(open) => {
-        if (!open) router.push(closeHref, { scroll: false });
+        if (!open) router.push(orgPath(closeHref), { scroll: false });
       }}
     >
       <SheetContent className="flex w-full flex-col gap-4 overflow-y-auto sm:max-w-xl">

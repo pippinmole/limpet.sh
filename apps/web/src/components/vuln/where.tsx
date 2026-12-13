@@ -1,8 +1,8 @@
 import { PackageIcon } from "@upkeep/ui/lib/chatcn-icons";
 import { Container } from "lucide-react";
-import Link from "next/link";
 
 import { EcosystemIcon } from "@/components/brand";
+import { OrgLink } from "@/components/org-link";
 import { Badge } from "@/components/ui/badge";
 import { imageHref, platformLabel, shortImageId } from "@/lib/image-key";
 import type { ImageOrigin, ImageWhere, VulnKind } from "@/lib/vuln-tables";
@@ -53,13 +53,13 @@ export function ImageWhereCell({
   return (
     <div className="flex max-w-64 flex-col items-start gap-0.5">
       <KindBadge kind="image" />
-      <Link
+      <OrgLink
         href={imageVulnHref(image, vulnKey, hostId)}
         className="font-medium break-all hover:underline"
         title={image.refs.join(", ") || image.imageId}
       >
         {imageName(image)}
-      </Link>
+      </OrgLink>
       <span className="text-chatcn-fg-muted text-xs">
         {platformLabel(image)}
         {more > 0 && ` · +${more} more ${more === 1 ? "tag" : "tags"}`}

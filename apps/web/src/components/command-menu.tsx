@@ -40,6 +40,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useSidebar } from "@/components/ui/sidebar";
 import { normalizeQuery } from "@/lib/search/query";
 
+import { useOrgPath } from "./org-link";
 import { Shortcut } from "./search";
 import { useSearch } from "./search-provider";
 import { useViewer } from "./viewer-context";
@@ -49,7 +50,7 @@ import { useViewer } from "./viewer-context";
 const ACTIONS = [
   {
     title: "Add host",
-    url: "/dashboard/hosts",
+    url: "/hosts",
     icon: PlusIcon,
     keywords: ["enroll", "agent", "install"],
   },
@@ -61,13 +62,13 @@ const ACTIONS = [
   },
   {
     title: "New alert rule",
-    url: "/dashboard/settings/alert-rules",
+    url: "/settings/alert-rules",
     icon: BellPlus,
     keywords: ["notify"],
   },
   {
     title: "New report schedule",
-    url: "/dashboard/reports",
+    url: "/reports",
     icon: CalendarPlusIcon,
     keywords: ["weekly"],
   },
@@ -82,7 +83,7 @@ function matches(c: Command, q: string): boolean {
   return !q || defaultFilter(c.title, q, c.keywords) > 0;
 }
 
-// Rendered by the dashboard layout, inside SidebarProvider.
+// Rendered by the app/[org] layout, inside SidebarProvider.
 export function CommandMenu({ hasSwarm }: { hasSwarm: boolean }) {
   const router = useRouter();
   const { setTheme } = useTheme();
@@ -90,8 +91,9 @@ export function CommandMenu({ hasSwarm }: { hasSwarm: boolean }) {
   const { open, setOpen } = useSearch();
   const [query, setQuery] = React.useState("");
   // The actions all lead to write controls, which members don't get.
-  const { isAdmin } = useViewer();
-  const search = useGlobalSearch(query, open);
+  const { isAdmin, slug } = useViewer();
+  const orgPath = useOrgPath();
+  const search = useGlobalSearch(slug, query, open);
 
   const onOpenChange = (next: boolean) => {
     setOpen(next);
@@ -101,7 +103,10 @@ export function CommandMenu({ hasSwarm }: { hasSwarm: boolean }) {
     onOpenChange(false);
     command();
   };
-  const go = (url: string) => run(() => router.push(url));
+  // Search results carry whole addresses; everything else here is a path
+  // inside the organization.
+  const visit = (address: string) => run(() => router.push(address));
+  const go = (path: string) => visit(orgPath(path));
 
   const q = query.trim();
   const searchable = normalizeQuery(q);
@@ -169,7 +174,7 @@ export function CommandMenu({ hasSwarm }: { hasSwarm: boolean }) {
             error={search.error}
             empty={!!searchable && !!data && !hasResults(data) && nothingElse}
           />
-          {data && <SearchResultGroups data={data} onSelect={go} />}
+          {data && <SearchResultGroups data={data} onSelect={visit} />}
           {searchable && <ShowAllGroup query={searchable} onSelect={go} />}
           {pageGroups.map((group) => (
             <CommandGroup key={group.heading} heading={group.heading}>

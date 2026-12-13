@@ -44,7 +44,7 @@ export function mapHost(r: HostRow): SearchResult {
     title: hostName(r.hostname, r.label),
     subtitle: r.os_id ?? undefined,
     badge: r.archived ? "archived" : undefined,
-    href: `/dashboard/hosts/${encodeURIComponent(r.id)}`,
+    href: `/hosts/${encodeURIComponent(r.id)}`,
   };
 }
 
@@ -62,7 +62,7 @@ export function mapAgent(r: AgentRow): SearchResult {
     title: r.name,
     subtitle: [plural(Number(r.hosts), "host"), r.platform].filter(Boolean).join(" · "),
     badge: r.revoked ? "revoked" : undefined,
-    href: `/dashboard/agents?q=${encodeURIComponent(r.name)}`,
+    href: `/agents?q=${encodeURIComponent(r.name)}`,
   };
 }
 
@@ -116,7 +116,7 @@ export function mapContainer(r: ContainerRow): SearchResult {
     title: r.name.replace(/^\//, ""),
     subtitle: [`on ${hostName(r.hostname, r.label)}`, r.image].filter(Boolean).join(" · "),
     badge: r.state && r.state !== "running" ? r.state : undefined,
-    href: `/dashboard/hosts/${encodeURIComponent(r.host_id)}/containers`,
+    href: `/hosts/${encodeURIComponent(r.host_id)}/containers`,
   };
 }
 

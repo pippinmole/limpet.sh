@@ -25,7 +25,8 @@ const nextConfig: NextConfig = {
   // Keep old links working. "Notifications" was split into Alerts (rules,
   // delivery log) and Settings -> Notification settings, which became
   // Settings -> Channels, with report schedules moved to top-level Reports.
-  // Specific sources first.
+  // Specific sources first. These predate organizations: /dashboard/* then
+  // redirects into the person's own one (app/dashboard/[[...path]]/route.ts).
   async redirects() {
     return [
       {

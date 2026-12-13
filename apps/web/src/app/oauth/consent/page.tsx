@@ -7,7 +7,7 @@ import { LogOutButton } from "@/components/layout/log-out-button";
 import { pool } from "@/lib/db";
 import { describeScope } from "@/lib/mcp/scopes";
 import { oauthQueryFrom, type PageSearchParams } from "@/lib/oauth-query";
-import { getViewer } from "@/lib/viewer";
+import { getAccount } from "@/lib/viewer";
 
 import { AuthShell } from "../../login/auth-shell";
 import { ConsentForm } from "./consent-form";
@@ -51,8 +51,8 @@ export default async function ConsentPage({
   searchParams: Promise<PageSearchParams>;
 }) {
   const oauthQuery = oauthQueryFrom(await searchParams);
-  const viewer = await getViewer();
-  if (!viewer) redirect(oauthQuery ? `/login?${oauthQuery}` : "/login");
+  const account = await getAccount();
+  if (!account) redirect(oauthQuery ? `/login?${oauthQuery}` : "/login");
   if (
     !oauthQuery ||
     !(await verifyOAuthQueryParams(oauthQuery, process.env.BETTER_AUTH_SECRET ?? ""))
@@ -61,7 +61,7 @@ export default async function ConsentPage({
   }
   // A temporary password is replaced first; the change-password page comes
   // back here afterwards.
-  if (viewer.mustChangePassword) {
+  if (account.mustChangePassword) {
     redirect(`/change-password?next=${encodeURIComponent(`/oauth/consent?${oauthQuery}`)}`);
   }
 
@@ -83,7 +83,7 @@ export default async function ConsentPage({
     <AuthShell
       title={`Connect ${name}?`}
       description={`${name}${from ? ` (${from})` : ""} wants to access upkeep.sh as ${
-        viewer.username ?? viewer.email
+        account.username ?? account.email
       }.`}
       footer={<LogOutButton />}
     >

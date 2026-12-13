@@ -1,11 +1,11 @@
 "use client";
 
 import Form from "next/form";
-import Link from "next/link";
 import { SearchIcon, XIcon } from "@upkeep/ui/lib/chatcn-icons";
 import { useRef } from "react";
 
 import { clearFiltersHref } from "@/components/inventory/no-matches";
+import { OrgLink, useOrgPath } from "@/components/org-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -28,6 +28,7 @@ export type SelectFilter = {
 };
 
 interface Props {
+  // The page itself, inside the organization ("/packages").
   action: string;
   q: string | null;
   qPlaceholder: string;
@@ -58,6 +59,7 @@ export function FilterBar({
   at,
 }: Props) {
   const formRef = useRef<HTMLFormElement>(null);
+  const orgPath = useOrgPath();
   const submit = () => formRef.current?.requestSubmit();
   const filtered =
     !!q ||
@@ -66,7 +68,7 @@ export function FilterBar({
     !!selects?.some((f) => f.allLabel && f.value !== null);
 
   return (
-    <Form ref={formRef} action={action} className="flex flex-wrap items-center gap-2">
+    <Form ref={formRef} action={orgPath(action)} className="flex flex-wrap items-center gap-2">
       <div className="relative w-full sm:w-64">
         <SearchIcon className="text-chatcn-fg-muted pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
         <Input
@@ -152,10 +154,10 @@ export function FilterBar({
       </Button>
       {filtered && (
         <Button asChild variant="ghost" className="text-chatcn-fg-muted">
-          <Link href={clearFiltersHref(action, hidden)}>
+          <OrgLink href={clearFiltersHref(action, hidden)}>
             <XIcon aria-hidden />
             Clear
-          </Link>
+          </OrgLink>
         </Button>
       )}
     </Form>

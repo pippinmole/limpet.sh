@@ -1,7 +1,7 @@
 # Members and roles
 
 Spec, 2026-09-30. Status: **built** (migration `0023_members`, Settings >
-Members), since extended by the organizations work (migration 0029).
+Members), since extended by the organizations work (migrations 0029 and 0030).
 Where this doc and the code disagree, the code wins. The interface says
 "organization"; the database and code still say `workspace`.
 
@@ -90,19 +90,44 @@ organization. Their account stays, and only an owner can add it back.
 Deleting an account, from the member's row or from "Accounts in no
 organization", can't be undone.
 
+## Addresses
+
+An organization's pages live under its slug: `/acme/hosts`, files in
+`apps/web/src/app/[org]/`.
+
+- **Links**: server code builds them with `orgPath(viewer.slug, "/hosts")`,
+  client components with `<OrgLink href="/hosts">` or `useOrgPath()`.
+- **Where a person starts** (`landingPath` in `lib/viewer.ts`), after signing
+  in and from `/`: the organization they opened last
+  (`users.last_workspace_id`, written by the organization layout), else the one
+  they have been in longest, else `/no-organization`, which says to ask an
+  owner to add them back.
+- **Old addresses**: `/dashboard/<page>` redirects to the same page of the
+  organization the person starts in, so old bookmarks and emails keep working.
+
 ## Enforcement
 
+- **Pages**: every page, data-loading layout and route handler under
+  `app/[org]` calls `requireViewer(slug)` (or `requireHost`, or `getViewer`
+  for a route handler) itself, `generateMetadata` included. Nothing in front of
+  them checks: there is no `proxy.ts`, and a layout isn't rendered again on
+  navigation between its pages. `src/org-pages.test.ts` fails for one that
+  doesn't. Signed out goes to `/login`. An organization the person isn't in
+  and one that doesn't exist give the same 404.
 - **Server side** (the actual control): every mutating server action calls
   `requireAdmin()` (`apps/web/src/lib/viewer.ts`) before touching the database:
-  `app/dashboard/actions.ts`, `manage-actions.ts`,
+  `app/[org]/actions.ts`, `manage-actions.ts`,
   `notification-actions.ts` and `settings/members/actions.ts`. The role is
   read from the `workspace_members` row on every request, not from the session, so a
-  role change or a disable applies immediately. There are no mutating
-  route handlers under `app/dashboard` today; any new one must call
+  role change or a disable applies immediately. Actions don't say which
+  organization they were called from yet: they act in the person's oldest
+  one. There are no mutating
+  route handlers under `app/[org]` today; any new one must call
   `requireAdmin()` too. The one user-facing route handler outside Better
   Auth, `GET /api/search` (the command menu's search), only reads, so any
-  signed-in viewer may call it: 401 when signed out, 403 while on a
-  temporary password, results scoped to the workspace. The Go API has no
+  member of the organization in its `org` parameter may call it: 401 when
+  signed out, 403 while on a temporary password, 404 for any other
+  organization, results scoped to the workspace. The Go API has no
   user-facing endpoints (only the agent protocol), so it needs no role
   checks.
 - **Sign-up lockout**: `apps/web/src/lib/auth.ts` refuses user creation once any
@@ -126,10 +151,10 @@ organization", can't be undone.
   (`disabledPaths` in `lib/auth.ts`).
 - **Disabled accounts**: `users.disabled_at`; a
   `databaseHooks.session.create.before` refuses sign-in, sessions are
-  deleted when the account is disabled, and `getViewer()` treats a
+  deleted when the account is disabled, and `getAccount()` treats a
   disabled user as signed out.
 - **Temporary passwords**: `users.must_change_password`, set on admin
-  create and reset. The dashboard layout (`requireViewer()`) redirects to
+  create and reset. `requireViewer()` redirects to
   `/change-password`, and `requireActionViewer()` / `requireAdmin()`
   refuse actions until the user has chosen a password.
 - **Guard rails** (`apps/web/src/lib/organizations/`: `membership.ts` for
@@ -147,7 +172,7 @@ organization", can't be undone.
   **Add existing** only to owners. After a change to an owner,
   `assertEnabledOwnerRemains` checks every organization they own and undoes
   the change if one is left without an enabled owner.
-- **UX layer**: the dashboard layout provides the role to client
+- **UX layer**: the organization layout provides the slug and role to client
   components (`components/viewer-context.tsx`); write controls are wrapped
   in `adminOnly()` and don't render for members.
 
@@ -156,7 +181,7 @@ organization", can't be undone.
 The first account and its membership are two transactions. If the process
 dies between them (or the clean-up after a failed one fails too), the
 account exists but has no organization: sign-up is closed, and signing in
-leads nowhere. Run this in the install's database, with that account's
+ends at `/no-organization`. Run this in the install's database, with that account's
 email:
 
 ```sql

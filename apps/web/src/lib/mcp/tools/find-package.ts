@@ -163,7 +163,7 @@ function hostMatchOf(r: PackageInstallRow, ctx: ToolContext): z.input<typeof hos
     fixable_findings: r.fixableFindings,
     top_severity: isSeverity(r.topSeverity) ? r.topSeverity : null,
     dashboard_url: ctx.dashboardUrl(
-      `/dashboard/hosts/${r.hostId}/packages?${new URLSearchParams({ q: r.name })}`,
+      `/hosts/${r.hostId}/packages?${new URLSearchParams({ q: r.name })}`,
     ),
   };
 }
@@ -229,7 +229,7 @@ export function findPackageTool(
         images: inImages.images,
         total: onHosts.total + inImages.total,
         truncated: onHosts.total > onHosts.rows.length || inImages.total > inImages.rows.length,
-        dashboard_url: ctx.dashboardUrl(`/dashboard/packages/${encodeURIComponent(args.name)}`),
+        dashboard_url: ctx.dashboardUrl(`/packages/${encodeURIComponent(args.name)}`),
       };
     },
     render,

@@ -1,4 +1,6 @@
 import { pool } from "@/lib/db";
+import { orgPath } from "@/lib/organizations/path";
+import type { Viewer } from "@/lib/viewer";
 
 import {
   emptyGroups,
@@ -27,10 +29,12 @@ const MAPPERS: Record<SearchGroup, (row: any) => SearchResult> = {
   agents: mapAgent,
 };
 
-// Runs the groups' queries in parallel for one workspace. The caller has
-// already checked the viewer: search is read-only, so members and
-// administrators alike may use it.
-export async function runSearch(workspaceId: string, raw: string): Promise<SearchResponse> {
+// Runs the groups' queries in parallel for the viewer's organization. Any
+// member may search: it is read-only. The hrefs are whole addresses.
+export async function runSearch(
+  { workspaceId, slug }: Pick<Viewer, "workspaceId" | "slug">,
+  raw: string,
+): Promise<SearchResponse> {
   const t = searchTerms(raw);
   const groups = emptyGroups();
   if (!t) return { query: raw.trim(), groups };
@@ -50,5 +54,6 @@ export async function runSearch(workspaceId: string, raw: string): Promise<Searc
     feedRows.map(mapFeedVuln),
     GROUP_LIMIT,
   );
+  for (const r of Object.values(groups).flat()) r.href = orgPath(slug, r.href);
   return { query: t.q, groups };
 }

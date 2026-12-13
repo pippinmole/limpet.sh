@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { OrgLink } from "@/components/org-link";
 import { containerStateTone, StatusBadge } from "@/components/status";
 
 // Prefer <Badge variant="warning">; kept for callers that add it to an
@@ -33,12 +32,12 @@ export function HostLink({
   tab?: "containers" | "images";
 }) {
   return (
-    <Link
-      href={`/dashboard/hosts/${hostId}${tab ? `/${tab}` : ""}`}
+    <OrgLink
+      href={`/hosts/${hostId}${tab ? `/${tab}` : ""}`}
       className="font-medium hover:underline"
     >
       {hostName({ hostname, label })}
-    </Link>
+    </OrgLink>
   );
 }
 

@@ -217,7 +217,7 @@ export function imagesTool(deps: ImagesDeps = { getImageList }) {
         images: rows.map((r) => itemOf(r, ctx)),
         total,
         truncated: total > rows.length,
-        dashboard_url: ctx.dashboardUrl("/dashboard/images"),
+        dashboard_url: ctx.dashboardUrl("/images"),
       };
     },
     render,

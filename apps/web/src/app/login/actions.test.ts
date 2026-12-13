@@ -24,7 +24,10 @@ mock.module("next/navigation", () => ({
   },
 }));
 mock.module("@/lib/auth", () => ({ authServer: { api: { signInUsername, oauth2Consent } } }));
-mock.module("@/lib/viewer", () => ({ getViewer: async () => ({ mustChangePassword: false }) }));
+mock.module("@/lib/viewer", () => ({
+  getAccount: async () => ({ mustChangePassword: false }),
+  landingPath: async (userId: string) => `/organization-of-${userId}`,
+}));
 
 const { signInWithPassword } = await import("./actions");
 const { decideConsent } = await import("../oauth/consent/actions");
@@ -95,9 +98,9 @@ describe("signInWithPassword", () => {
     );
   });
 
-  test("success without an oauth_query goes to the dashboard", async () => {
-    answer = () => Promise.resolve({ token: "t" });
-    expect(await redirectOf(signIn({}))).toBe("/dashboard");
+  test("success without an oauth_query goes to the person's landing path", async () => {
+    answer = () => Promise.resolve({ token: "t", user: { id: "ada" } });
+    expect(await redirectOf(signIn({}))).toBe("/organization-of-ada");
   });
 
   test("success during an MCP sign-in continues the request", async () => {

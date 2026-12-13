@@ -113,8 +113,8 @@ export function resolvedTool(
         limit: args.limit,
       });
       const list = host
-        ? `/dashboard/hosts/${host.id}/vulnerabilities?status=resolved`
-        : "/dashboard/vulnerabilities?status=resolved";
+        ? `/hosts/${host.id}/vulnerabilities?status=resolved`
+        : "/vulnerabilities?status=resolved";
       return {
         since,
         host: host ? hostRefOf(host, ctx) : null,
@@ -143,7 +143,7 @@ export function resolvedTool(
                   ),
                 }
               : null,
-            dashboard_url: ctx.dashboardUrl(`/dashboard/hosts/${r.hostId}/vulnerabilities?${qs}`),
+            dashboard_url: ctx.dashboardUrl(`/hosts/${r.hostId}/vulnerabilities?${qs}`),
           };
         }),
         total,

@@ -1,7 +1,7 @@
 import { ArrowRightIcon } from "@upkeep/ui/lib/chatcn-icons";
-import Link from "next/link";
 
 import { AttentionList } from "@/components/attention/attention-list";
+import { OrgLink } from "@/components/org-link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { capItems } from "@/lib/attention/rank";
 import type { AttentionItem } from "@/lib/attention/types";
@@ -29,13 +29,13 @@ export function NeedsAttention({
       <CardContent className="flex flex-col gap-1 px-3">
         <AttentionList items={shown} />
         {hidden > 0 && (
-          <Link
-            href="/dashboard/attention"
+          <OrgLink
+            href="/attention"
             className="text-chatcn-fg-muted hover:text-chatcn-fg flex items-center gap-1 self-start px-3 py-1 text-sm hover:underline"
           >
             View all {items.length} ({hidden} more)
             <ArrowRightIcon className="size-3.5" aria-hidden />
-          </Link>
+          </OrgLink>
         )}
       </CardContent>
     </Card>

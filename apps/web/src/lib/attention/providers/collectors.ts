@@ -58,7 +58,7 @@ export const collectors: AttentionProvider<CollectorHost[]> = {
         subject: nameList(exposed.map((h) => h.name)),
         why: "Whatever can connect to docker.sock controls the host: mount / non-recursively.",
         count: exposed.length,
-        href: hostHref(exposed.length, exposed[0].id, "/dashboard/hosts"),
+        href: hostHref(exposed.length, exposed[0].id, "/hosts"),
       });
     }
     const failing = hosts.filter((h) => h.failed.length > 0);
@@ -73,7 +73,7 @@ export const collectors: AttentionProvider<CollectorHost[]> = {
         subject: nameList(failing.map((h) => `${h.name} (${h.failed.join(", ")})`)),
         why: "Those sections are unknown, not empty: findings and alerts based on them may be stale.",
         count: failing.length,
-        href: hostHref(failing.length, failing[0].id, "/dashboard/hosts"),
+        href: hostHref(failing.length, failing[0].id, "/hosts"),
       });
     }
     return items;

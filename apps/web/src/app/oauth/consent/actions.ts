@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 
 import { authServer } from "@/lib/auth";
 import { jsonHeaders, oauthRedirectUrl, oauthRequest } from "@/lib/oauth-query";
-import { getViewer } from "@/lib/viewer";
+import { getAccount } from "@/lib/viewer";
 
 export type ConsentState = { error: string | null };
 
@@ -20,9 +20,9 @@ export async function decideConsent(
 ): Promise<ConsentState> {
   const oauthQuery = String(formData.get("oauth_query") ?? "");
   const accept = formData.get("decision") === "allow";
-  const viewer = await getViewer();
-  if (!viewer) redirect(`/login?${oauthQuery}`);
-  if (viewer.mustChangePassword) {
+  const account = await getAccount();
+  if (!account) redirect(`/login?${oauthQuery}`);
+  if (account.mustChangePassword) {
     redirect(`/change-password?next=${encodeURIComponent(`/oauth/consent?${oauthQuery}`)}`);
   }
 

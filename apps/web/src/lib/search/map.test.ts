@@ -23,7 +23,7 @@ describe("row mapping", () => {
       title: "web (ip-10-0-0-1)",
       subtitle: "ubuntu",
       badge: "archived",
-      href: "/dashboard/hosts/h1",
+      href: "/hosts/h1",
     });
     expect(
       mapHost({ id: "h2", hostname: "db", label: null, os_id: null, archived: false }).title,
@@ -44,7 +44,7 @@ describe("row mapping", () => {
       title: "edge agent",
       subtitle: "1 host · linux/amd64",
       badge: undefined,
-      href: "/dashboard/agents?q=edge%20agent",
+      href: "/agents?q=edge%20agent",
     });
     expect(mapAgent({ id: "a", name: "x", platform: null, revoked: true, hosts: 3 }).badge).toBe(
       "revoked",
@@ -57,11 +57,11 @@ describe("row mapping", () => {
         id: "libssl3",
         title: "libssl3",
         subtitle: "deb · 2 hosts · 1 version",
-        href: "/dashboard/packages/libssl3",
+        href: "/packages/libssl3",
       },
     );
     expect(mapPackage({ name: "a+b", ecosystems: [], hosts: 1, versions: 1 }).href).toBe(
-      "/dashboard/packages/a%2Bb",
+      "/packages/a%2Bb",
     );
   });
 
@@ -70,7 +70,7 @@ describe("row mapping", () => {
       id: "ghcr.io/me/api",
       title: "ghcr.io/me/api",
       subtitle: "2 hosts · tags 1.0, latest",
-      href: "/dashboard/images/ghcr.io/me/api",
+      href: "/images/ghcr.io/me/api",
     });
     expect(mapImage({ repo: "nginx", hosts: 1, tags: null }).subtitle).toBe("1 host");
   });
@@ -90,7 +90,7 @@ describe("row mapping", () => {
       title: "api-1",
       subtitle: "on web · ghcr.io/me/api:1.0",
       badge: "exited",
-      href: "/dashboard/hosts/h1/containers",
+      href: "/hosts/h1/containers",
     });
   });
 
@@ -102,7 +102,7 @@ describe("row mapping", () => {
       title: "CVE-2024-3094",
       subtitle: "open on 2 hosts · critical",
       badge: "KEV",
-      href: "/dashboard/vulnerabilities/CVE-2024-3094",
+      href: "/vulnerabilities/CVE-2024-3094",
     });
     expect(
       mapVuln({ vuln_key: "DSA-1-1", severity: null, is_kev: false, open_hosts: 0 }).subtitle,

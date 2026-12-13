@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, expect, mock, test } from "bun:test";
 
-import { MEMBER_ERRORS } from "@/app/dashboard/settings/members/validation";
+import { MEMBER_ERRORS } from "@/lib/organizations/member-input";
 import type { Role } from "@/lib/roles";
 
 import {
@@ -31,7 +31,7 @@ const {
   resetMemberPassword,
   setMemberDisabled,
   setMemberRole,
-} = await import("@/app/dashboard/settings/members/actions");
+} = await import("@/app/[org]/settings/members/actions");
 const { pool } = await import("@/lib/db");
 
 const NEW_DOMAIN = "actions.example";

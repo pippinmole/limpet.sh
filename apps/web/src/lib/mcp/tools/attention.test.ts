@@ -22,7 +22,7 @@ function item(key: string, over: Partial<AttentionItem> = {}): AttentionItem {
     title: `${key} title`,
     why: `${key} why`,
     count: 1,
-    href: `/dashboard/${key}`,
+    href: `/${key}`,
     ...over,
   };
 }
@@ -57,7 +57,7 @@ describe("list_attention_items", () => {
           subject: "web-01, web-02",
           why: "kev why",
           count: 1,
-          dashboard_url: `${BASE}/dashboard/kev`,
+          dashboard_url: `${BASE}/kev`,
         },
         {
           key: "stale",
@@ -66,12 +66,12 @@ describe("list_attention_items", () => {
           subject: null,
           why: "stale why",
           count: null,
-          dashboard_url: `${BASE}/dashboard/stale`,
+          dashboard_url: `${BASE}/stale`,
         },
       ],
       total: 2,
       truncated: false,
-      dashboard_url: `${BASE}/dashboard`,
+      dashboard_url: `${BASE}/`,
     });
     expect(logged[0]).toMatchObject({ arguments: { limit: 15 }, resultItems: 2 });
     expect(resultText(res)).toContain("- [critical] kev title (web-01, web-02): kev why");
