@@ -1,8 +1,8 @@
-import { generate as DefaultImage } from "fumadocs-ui/og";
 import { notFound } from "next/navigation";
 import { ImageResponse } from "next/og";
 
-import { site } from "@/lib/site";
+import { OgImage, ogImageSize } from "@/components/og-image";
+import { getPageSection } from "@/lib/metadata";
 import { getPageImage, source } from "@/lib/source";
 
 export const revalidate = false;
@@ -13,11 +13,12 @@ export async function GET(_req: Request, { params }: RouteContext<"/og/docs/[...
   if (!page) notFound();
 
   return new ImageResponse(
-    <DefaultImage title={page.data.title} description={page.data.description} site={site.name} />,
-    {
-      width: 1200,
-      height: 630,
-    },
+    <OgImage
+      title={page.data.title}
+      description={page.data.description}
+      section={getPageSection(page)}
+    />,
+    ogImageSize,
   );
 }
 

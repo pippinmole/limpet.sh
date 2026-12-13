@@ -45,7 +45,8 @@ Every page is picked up by all of these, with nothing to update by hand:
 - `/llms.txt`, `/llms-full.txt` and `/docs/core/llms-full.txt`, for AI agents
 - `/docs/<page>.md`, the Markdown of a page, also served at the page's own URL for `Accept: text/markdown`
 - `/sitemap.xml`, which lists the pages and the files above
-- `/og/docs/<page>/image.png`, the social preview image
+- `/og/docs/<page>/image.png`, the social preview image, drawn by `components/og-image.tsx`
+- The canonical link, social tags and schema.org data in each page's `<head>`, from `lib/metadata.ts`
 - `/api/search`, the search index
 
 A page's own URL answers with HTML or Markdown depending on the `Accept` header, but Next.js does not let us send
