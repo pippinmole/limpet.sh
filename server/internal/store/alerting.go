@@ -37,9 +37,7 @@ type EnqueueDeliveries func(ctx context.Context, tx pgx.Tx, deliveryIDs []string
 
 // AlertOptions configures evaluation and digests.
 type AlertOptions struct {
-	// DashboardURL, when set, adds a dashboard link to each event.
-	DashboardURL string
-	Enqueue      EnqueueDeliveries
+	Enqueue EnqueueDeliveries
 }
 
 // EvalResult reports an evaluation pass.
@@ -100,46 +98,52 @@ type eventRow struct {
 	at      time.Time
 }
 
-func (e eventRow) event(dashboardURL string) (notify.Event, error) {
+// event decodes the stored payload. It carries no link: links are built when
+// the delivery is sent (Delivery.SetLinks), because the organization's slug
+// and the dashboard's base URL can change after the notification is stored.
+func (e eventRow) event() (notify.Event, error) {
 	var ev notify.Event
 	if err := json.Unmarshal(e.payload, &ev); err != nil {
 		return ev, fmt.Errorf("event %d payload: %w", e.id, err)
 	}
 	ev.ID, ev.Type, ev.OccurredAt = e.id, e.typ, e.at.UTC()
-	ev.URL = eventURL(dashboardURL, ev)
 	return ev, nil
 }
 
-func eventURL(base string, ev notify.Event) string {
+// eventURL is the dashboard link for an event, in the organization with the
+// given slug; "" when base (SW_DASHBOARD_URL) is unset or the event names no
+// host.
+func eventURL(base, slug string, ev notify.Event) string {
 	base = strings.TrimRight(base, "/")
 	if base == "" {
 		return ""
 	}
+	org := base + "/" + url.PathEscape(slug)
 	switch {
 	case ev.Finding != nil && ev.Host != nil && ev.Finding.ImageID != "":
 		// The image detail page's Vulnerabilities tab, searched to this
 		// vulnerability; ?host= picks the platform the image has on that
 		// host (apps/web/src/lib/image-key.ts).
-		return ImageFindingURL(base, ev.Finding.ImageID, ev.Host.ID, ev.Finding.VulnKey)
+		return ImageFindingURL(base, slug, ev.Finding.ImageID, ev.Host.ID, ev.Finding.VulnKey)
 	case ev.Finding != nil && ev.Host != nil:
-		return base + "/dashboard/hosts/" + url.PathEscape(ev.Host.ID) + "/vulnerabilities?v=" + url.QueryEscape(ev.Finding.VulnKey)
+		return org + "/hosts/" + url.PathEscape(ev.Host.ID) + "/vulnerabilities?v=" + url.QueryEscape(ev.Finding.VulnKey)
 	case ev.Host != nil:
 		// The alerts list filtered to the host (apps/web/src/lib/alerts-table.ts).
-		return base + "/dashboard/alerts?host=" + url.QueryEscape(ev.Host.ID)
+		return org + "/alerts?host=" + url.QueryEscape(ev.Host.ID)
 	}
 	return ""
 }
 
 // ImageFindingURL is the dashboard link for an image finding: the image
-// detail page (/dashboard/images/-/<image id>, see
+// detail page (/<organization slug>/images/-/<image id>, see
 // apps/web/src/lib/image-key.ts) on its Vulnerabilities tab, filtered to the
 // vulnerability, with the host choosing the platform.
-func ImageFindingURL(base, imageID, hostID, vulnKey string) string {
+func ImageFindingURL(base, slug, imageID, hostID, vulnKey string) string {
 	q := url.Values{}
 	q.Set("host", hostID)
 	q.Set("tab", "vulnerabilities")
 	q.Set("q", vulnKey)
-	return strings.TrimRight(base, "/") + "/dashboard/images/-/" + url.PathEscape(imageID) + "?" + q.Encode()
+	return strings.TrimRight(base, "/") + "/" + url.PathEscape(slug) + "/images/-/" + url.PathEscape(imageID) + "?" + q.Encode()
 }
 
 // EvaluateAlerts drains the alert_events outbox: every pending event
@@ -237,7 +241,7 @@ func (s *Store) evaluateBatch(ctx context.Context, now time.Time, opt AlertOptio
 	}
 	var deliveries []string
 	for _, r := range order {
-		ids, nNotif, err := createNotifications(ctx, tx, r, notify.KindAlert, immediate[r.ID], now, opt.DashboardURL)
+		ids, nNotif, err := createNotifications(ctx, tx, r, notify.KindAlert, immediate[r.ID], now)
 		if err != nil {
 			return res, 0, err
 		}
@@ -264,10 +268,10 @@ func (s *Store) evaluateBatch(ctx context.Context, now time.Time, opt AlertOptio
 // createNotifications writes the notification(s) for one rule's events
 // (split into chunks of alerting.MaxEventsPerNotification) and a pending
 // delivery per channel, returning the delivery ids.
-func createNotifications(ctx context.Context, tx pgx.Tx, r *ruleWithChannels, kind string, rows []eventRow, now time.Time, dashboardURL string) ([]string, int, error) {
+func createNotifications(ctx context.Context, tx pgx.Tx, r *ruleWithChannels, kind string, rows []eventRow, now time.Time) ([]string, int, error) {
 	events := make([]notify.Event, 0, len(rows))
 	for _, e := range rows {
-		ev, err := e.event(dashboardURL)
+		ev, err := e.event()
 		if err != nil {
 			return nil, 0, err
 		}
@@ -374,7 +378,7 @@ func (s *Store) FlushDigests(ctx context.Context, now time.Time, opt AlertOption
 		if !r.Digest {
 			kind = notify.KindAlert
 		}
-		ids, n, err := createNotifications(ctx, tx, r, kind, evs, now, opt.DashboardURL)
+		ids, n, err := createNotifications(ctx, tx, r, kind, evs, now)
 		if err != nil {
 			return res, err
 		}
@@ -405,21 +409,43 @@ func (s *Store) FlushDigests(ctx context.Context, now time.Time, opt AlertOption
 // Delivery is everything alert_deliver needs for one delivery.
 type Delivery struct {
 	ID, WorkspaceID, Status, Kind string
-	ChannelID                     *string
-	ChannelType                   string
-	ChannelEnabled                bool
-	Config                        notify.Config
-	Notification                  notify.Notification
-	NotificationID                string
-	HasPayload                    bool
+	// WorkspaceSlug is the organization's address segment now (it can be
+	// renamed), for the links SetLinks builds.
+	WorkspaceSlug  string
+	ChannelID      *string
+	ChannelType    string
+	ChannelEnabled bool
+	Config         notify.Config
+	Notification   notify.Notification
+	NotificationID string
+	HasPayload     bool
 	// ReportDeleted: a report notification whose report is gone (deleted
 	// with its schedule; notifications.report_id is then NULL).
 	ReportDeleted bool
 }
 
+// SetLinks builds the notification's links for sending: each event's page,
+// the report's page and the organization's root (Notification.OrgURL), from
+// base (SW_DASHBOARD_URL) and the workspace's current slug. They replace
+// whatever the stored payload holds (old payloads carry links in a retired
+// address); with no base they are cleared.
+func (d *Delivery) SetLinks(base string) {
+	n := &d.Notification
+	for i := range n.Events {
+		n.Events[i].URL = eventURL(base, d.WorkspaceSlug, n.Events[i])
+	}
+	if n.Report != nil {
+		n.Report.URL = ReportURL(base, d.WorkspaceSlug, n.Report.ID)
+	}
+	n.OrgURL = ""
+	if base = strings.TrimRight(base, "/"); base != "" {
+		n.OrgURL = base + "/" + url.PathEscape(d.WorkspaceSlug)
+	}
+}
+
 // LoadDelivery loads a delivery with its channel config (secrets merged)
 // and notification payload. For a report notification, Notification.Report
-// carries the stored snapshot (its URL is left for the caller to set).
+// carries the stored snapshot (links are left for the caller: SetLinks).
 // ErrNotFound when the delivery is gone.
 func (s *Store) LoadDelivery(ctx context.Context, id string) (Delivery, error) {
 	var (
@@ -432,15 +458,16 @@ func (s *Store) LoadDelivery(ctx context.Context, id string) (Delivery, error) {
 		snapshot        []byte
 	)
 	err := s.Pool.QueryRow(ctx, `
-		SELECT d.id::text, d.workspace_id::text, d.status, n.kind, n.id::text, d.channel_id::text,
+		SELECT d.id::text, d.workspace_id::text, w.slug, d.status, n.kind, n.id::text, d.channel_id::text,
 		       COALESCE(c.type, d.channel_type), c.enabled, c.config, c.secrets, n.payload, n.created_at,
 		       r.id::text, r.snapshot
 		FROM notification_deliveries d
 		JOIN notifications n ON n.id = d.notification_id
+		JOIN workspaces w ON w.id = d.workspace_id
 		LEFT JOIN notification_channels c ON c.id = d.channel_id
 		LEFT JOIN reports r ON r.id = n.report_id
 		WHERE d.id = $1
-	`, id).Scan(&d.ID, &d.WorkspaceID, &d.Status, &d.Kind, &d.NotificationID, &d.ChannelID, &d.ChannelType,
+	`, id).Scan(&d.ID, &d.WorkspaceID, &d.WorkspaceSlug, &d.Status, &d.Kind, &d.NotificationID, &d.ChannelID, &d.ChannelType,
 		&enabled, &config, &secrets, &payload, &createdAt, &reportID, &snapshot)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return d, ErrNotFound

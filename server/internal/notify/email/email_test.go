@@ -269,7 +269,7 @@ func finding(typ, sev string, kev bool) notify.Event {
 		prefix = "KEV "
 	}
 	return withState(notify.Event{
-		ID: 7, Type: typ, URL: "https://app.example/dashboard/hosts/h1/vulnerabilities?v=CVE-2024-3094",
+		ID: 7, Type: typ, URL: "https://app.example/acme/hosts/h1/vulnerabilities?v=CVE-2024-3094",
 		Alert: &notify.Alert{
 			ID: "a1", Property: "vulnerability", Subject: "pkg:xz-utils:CVE-2024-3094",
 			Title: prefix + "CVE-2024-3094 in xz-utils",
@@ -286,7 +286,7 @@ func finding(typ, sev string, kev bool) notify.Event {
 // notSeen is a host_not_seen rule's event.
 func notSeen(typ string) notify.Event {
 	return withState(notify.Event{
-		ID: 8, Type: typ, URL: "https://app.example/dashboard/alerts?host=h2",
+		ID: 8, Type: typ, URL: "https://app.example/acme/alerts?host=h2",
 		Host: &notify.Host{ID: "h2", Hostname: "db-1", Label: ptr("database")},
 		Alert: &notify.Alert{
 			ID: "a2", Property: "host_not_seen", Title: "Not seen for more than 30 minutes",
@@ -377,7 +377,7 @@ func TestSendSTARTTLSWithAuth(t *testing.T) {
 	for _, want := range []string{
 		"KEV CVE-2024-3094 in xz-utils on web-1", "Package: xz-utils 5.6.0-1 (liblzma5)",
 		"Fix: upgrade to 5.6.1-1", "Severity: high, known exploited (CISA KEV), EPSS 85.3%",
-		"Open in upkeep.sh: https://app.example/dashboard/hosts/h1/vulnerabilities?v=CVE-2024-3094", "Rule: Critical",
+		"Open in upkeep.sh: https://app.example/acme/hosts/h1/vulnerabilities?v=CVE-2024-3094", "Rule: Critical",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body lacks %q:\n%s", want, body)
@@ -601,7 +601,7 @@ func TestRender(t *testing.T) {
 	}
 	stale := Render(alert(notSeen(notify.EventAlertFiring)))
 	if stale.Subject != "Not seen for more than 30 minutes on database" || !strings.Contains(stale.Body, "Last seen: 2026-09-27 10:30 UTC") ||
-		!strings.Contains(stale.Body, "Open in upkeep.sh: https://app.example/dashboard/alerts?host=h2") {
+		!strings.Contains(stale.Body, "Open in upkeep.sh: https://app.example/acme/alerts?host=h2") {
 		t.Fatalf("stale: %+v", stale)
 	}
 	if r := Render(alert(notSeen(notify.EventAlertResolved))); r.Subject != "Resolved: Not seen for more than 30 minutes on database" {
@@ -618,9 +618,10 @@ func TestRender(t *testing.T) {
 	evs = append(evs, notSeen(notify.EventAlertFiring))
 	d := alert(evs...)
 	d.Kind, d.Summary = notify.KindDigest, "Digest: 56 firing alerts across 2 hosts"
+	d.OrgURL = "https://app.example/acme"
 	dm := Render(d)
 	if dm.Subject != d.Summary || strings.Count(dm.Body, "• ") != maxListed || !strings.Contains(dm.Body, "…and 6 more") ||
-		!strings.Contains(dm.Body, "Open in upkeep.sh: https://app.example/dashboard\n") {
+		!strings.Contains(dm.Body, "Open in upkeep.sh: https://app.example/acme\n") {
 		t.Fatalf("digest: %+v", dm)
 	}
 	one := alert(finding(notify.EventAlertFiring, "high", false))

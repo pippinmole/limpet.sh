@@ -147,9 +147,7 @@ type AlertEvaluateWorker struct {
 }
 
 func (w *AlertEvaluateWorker) Work(ctx context.Context, _ *river.Job[AlertEvaluateArgs]) error {
-	res, err := w.Store.EvaluateAlerts(ctx, w.Cfg.now(), store.AlertOptions{
-		DashboardURL: w.Cfg.DashboardURL, Enqueue: enqueueDeliveries,
-	})
+	res, err := w.Store.EvaluateAlerts(ctx, w.Cfg.now(), store.AlertOptions{Enqueue: enqueueDeliveries})
 	if err != nil {
 		return err
 	}
@@ -167,9 +165,7 @@ type AlertDigestWorker struct {
 }
 
 func (w *AlertDigestWorker) Work(ctx context.Context, _ *river.Job[AlertDigestArgs]) error {
-	res, err := w.Store.FlushDigests(ctx, w.Cfg.now(), store.AlertOptions{
-		DashboardURL: w.Cfg.DashboardURL, Enqueue: enqueueDeliveries,
-	})
+	res, err := w.Store.FlushDigests(ctx, w.Cfg.now(), store.AlertOptions{Enqueue: enqueueDeliveries})
 	if err != nil {
 		return err
 	}
@@ -271,11 +267,10 @@ func (w *AlertDeliverWorker) Work(ctx context.Context, job *river.Job[AlertDeliv
 	if !ok {
 		return fail("unknown channel type " + d.ChannelType)
 	}
-	if r := d.Notification.Report; r != nil {
-		// Built at send time: the snapshot has no URLs (the dashboard's base
-		// URL can change after a report is stored).
-		r.URL = store.ReportURL(w.Cfg.DashboardURL, r.ID)
-	}
+	// Links are built at send time: the stored snapshot and payload keep no
+	// current ones (the dashboard's base URL and the organization's slug can
+	// change after they are stored).
+	d.SetLinks(w.Cfg.DashboardURL)
 
 	start := time.Now()
 	res, sendErr := n.Send(ctx, d.Config, d.Notification)

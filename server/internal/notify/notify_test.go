@@ -2,8 +2,10 @@ package notify
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -60,5 +62,17 @@ func TestPermanent(t *testing.T) {
 	wrapped := fmt.Errorf("send: %w", Permanent(base))
 	if !IsPermanent(wrapped) || !errors.Is(wrapped, base) {
 		t.Fatal("Permanent lost through wrapping")
+	}
+}
+
+// OrgURL is for the notifiers only: it must not reach webhook bodies or the
+// stored payload.
+func TestOrgURLIsNotSerialized(t *testing.T) {
+	b, err := json.Marshal(Notification{OrgURL: "https://x.test/acme", Events: []Event{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "x.test") || strings.Contains(strings.ToLower(string(b)), "orgurl") {
+		t.Fatalf("payload carries the organization link: %s", b)
 	}
 }

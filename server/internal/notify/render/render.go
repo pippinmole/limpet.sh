@@ -182,9 +182,10 @@ func List(events []notify.Event, limit int) string {
 }
 
 // CommonURL is the link for a multi-event message: the events' URL if they
-// all share one, else the dashboard root they point into (SW_DASHBOARD_URL
-// + "/dashboard"); "" when events carry no links.
-func CommonURL(events []notify.Event) string {
+// all share one, else orgURL, the organization's root link
+// (SW_DASHBOARD_URL + "/<slug>", "" when unset); "" when events carry no
+// links.
+func CommonURL(events []notify.Event, orgURL string) string {
 	var first string
 	same := true
 	for _, e := range events {
@@ -200,10 +201,7 @@ func CommonURL(events []notify.Event) string {
 	if first == "" || same {
 		return first
 	}
-	if i := strings.Index(first, "/dashboard/"); i >= 0 {
-		return first[:i] + "/dashboard"
-	}
-	return ""
+	return orgURL
 }
 
 func otherPackages(src string, pkgs []string) string {

@@ -15,7 +15,7 @@ X-Upkeep-Delivery: 0b7c6c1e-2f0e-4d4e-9a39-5b6f1f0d7e11
 =E2=80=A2 KEV CVE-2024-3094 in xz-utils on web-1
 =E2=80=A2 Not seen for more than 30 minutes on database
 
-Open in upkeep.sh: https://app.example/dashboard
+Open in upkeep.sh: https://app.example/acme
 
 Rule: Critical
 

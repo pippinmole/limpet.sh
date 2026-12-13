@@ -443,8 +443,9 @@ and a priority (Automatic, or a fixed 1–5 that overrides the mapping).
   host name. Reports: `clipboard`, plus `kev` when there is something to
   patch now.
 - **click**: the event's dashboard link (only when `SW_DASHBOARD_URL` is
-  set); for several events, their shared link, else the `/dashboard` root.
-  For a report, its page (`/dashboard/reports/<id>`).
+  set); for several events, their shared link, else the organization's root
+  (`<SW_DASHBOARD_URL>/<slug>`). For a report, its page
+  (`/<slug>/reports/<id>`).
 - **Errors**: non-2xx fails the attempt with ntfy's error text (its JSON
   `error`, else the truncated body) in the delivery log. 408/425/429/5xx
   are retried with backoff; other 4xx (bad topic, 401/403 token) and 3xx
@@ -606,8 +607,8 @@ alerts queue (server/internal/jobs/reports.go):
                    one notification_deliveries row per enabled schedule
                    channel + alert_deliver (InsertTx)
   alert_deliver    loads the snapshot through notifications.report_id and
-                   builds the report link (SW_DASHBOARD_URL +
-                   /dashboard/reports/<id>) at send time:
+                   builds the links (SW_DASHBOARD_URL + /<slug>/reports/<id>,
+                   the slug being the organization's now) at send time:
                      webhook  the snapshot JSON (WEBHOOKS.md)
                      ntfy     summary title, headline numbers, click -> link
                      email    POST {SW_WEB_INTERNAL_URL}/api/internal/render/report
@@ -680,7 +681,8 @@ alerts queue (server/internal/jobs/reports.go):
   "Send now"), past reports per schedule at
   `/[org]/reports/schedules/<schedule id>`, and one
   report at `/[org]/reports/<report id>`. Emails and ntfy link to
-  `/dashboard/reports/<report id>`, which redirects there (see
+  `/<slug>/reports/<report id>`; the worker builds the link when it sends,
+  from the organization's slug at that moment (see
   [Addresses](MEMBERS.md#addresses)). Deliveries appear in the delivery log.
 - **Retention**: `alert_prune` deletes reports generated more than a year
   ago, but always keeps each schedule's latest report, however old (the

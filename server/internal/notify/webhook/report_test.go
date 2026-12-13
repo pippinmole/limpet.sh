@@ -45,7 +45,7 @@ func TestSendReport(t *testing.T) {
 	note := notify.Notification{
 		Version: notify.PayloadVersion, ID: "n-1", DeliveryID: "d-1", Kind: notify.KindReport,
 		CreatedAt: snap.GeneratedAt, Summary: reports.Title(snap), Events: []notify.Event{},
-		Report: &notify.Report{ID: "r-1", URL: "https://upkeep.example/dashboard/reports/r-1", Snapshot: &snap},
+		Report: &notify.Report{ID: "r-1", URL: "https://upkeep.example/acme/reports/r-1", Snapshot: &snap},
 	}
 	if _, err := n.Send(context.Background(), notify.Config{"url": srv.URL, "secret": "whsec_abc"}, note); err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func TestSendReport(t *testing.T) {
 	}
 	if got.Version != notify.PayloadVersion || got.Kind != "report" || got.Rule != nil || got.Events == nil || len(got.Events) != 0 ||
 		got.Summary != "Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting" ||
-		got.Report.ID != "r-1" || got.Report.URL != "https://upkeep.example/dashboard/reports/r-1" {
+		got.Report.ID != "r-1" || got.Report.URL != "https://upkeep.example/acme/reports/r-1" {
 		t.Fatalf("envelope: %s", body)
 	}
 	var want, sent any

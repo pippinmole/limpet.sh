@@ -27,7 +27,7 @@ func reportNotification(t *testing.T) (notify.Notification, *reports.Snapshot) {
 	return notify.Notification{
 		Version: notify.PayloadVersion, ID: "n-1", DeliveryID: "d-1", Kind: notify.KindReport,
 		Summary: reports.Title(s), Events: []notify.Event{},
-		Report: &notify.Report{ID: "r-1", URL: "https://upkeep.example/dashboard/reports/r-1", Snapshot: &s},
+		Report: &notify.Report{ID: "r-1", URL: "https://upkeep.example/acme/reports/r-1", Snapshot: &s},
 	}, &s
 }
 

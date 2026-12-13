@@ -341,7 +341,7 @@ func Render(n notify.Notification) Message {
 			subject = fmt.Sprintf("%d events", len(n.Events))
 		}
 		b.WriteString(subject + "\n\n" + render.List(n.Events, maxListed))
-		link = render.CommonURL(n.Events)
+		link = render.CommonURL(n.Events, n.OrgURL)
 	}
 	if n.Kind == notify.KindDigest && !strings.HasPrefix(subject, "Digest: ") {
 		subject = "Digest: " + subject

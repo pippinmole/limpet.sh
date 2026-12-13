@@ -194,7 +194,7 @@ func Render(topic, priority string, n notify.Notification) Message {
 		if len(n.Events) > 0 {
 			m.Tags = eventTags(n.Events[top])
 		}
-		m.Click = render.CommonURL(n.Events)
+		m.Click = render.CommonURL(n.Events, n.OrgURL)
 	}
 	if n.Kind == notify.KindDigest {
 		if !strings.HasPrefix(m.Title, "Digest: ") {
