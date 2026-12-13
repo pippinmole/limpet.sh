@@ -159,12 +159,12 @@ export function hostsTool(deps: HostsDeps = { getEstateHealth, getHosts }) {
             top_severity: isSeverity(h.topVulnSeverity) ? h.topVulnSeverity : null,
             last_seen_at: h.lastSeenAt,
             agents: h.agents.map((a) => ({ name: a.name, mode: a.mode, status: a.status })),
-            dashboard_url: ctx.dashboardUrl(`/dashboard/hosts/${h.id}`),
+            dashboard_url: ctx.dashboardUrl(`/hosts/${h.id}`),
           };
         }),
         total: matching.length,
         truncated: matching.length > args.limit,
-        dashboard_url: ctx.dashboardUrl("/dashboard/hosts"),
+        dashboard_url: ctx.dashboardUrl("/hosts"),
       };
     },
     render,

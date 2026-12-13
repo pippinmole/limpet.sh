@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { OrgLink } from "@/components/org-link";
 import { SeverityBadge, severityColorVar } from "@/components/vuln/badges";
 import { SEVERITIES, type Severity, type SeverityCounts } from "@/lib/severity";
 
@@ -23,9 +22,9 @@ export function SeverityBars({
       {SEVERITIES.map((s) => (
         <li key={s} className="flex items-center gap-3">
           {href ? (
-            <Link href={href(s)} className="w-24 shrink-0">
+            <OrgLink href={href(s)} className="w-24 shrink-0">
               <SeverityBadge severity={s} />
-            </Link>
+            </OrgLink>
           ) : (
             <span className="w-24 shrink-0">
               <SeverityBadge severity={s} />

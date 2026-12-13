@@ -21,7 +21,7 @@ const IDLE: GlobalSearchState = { data: null, loading: false, error: false };
 // the pending timer and aborts the request in flight, so answers never
 // arrive out of order. Queries under MIN_QUERY_LENGTH never leave the
 // browser. Loading is derived: the current query has no answer yet.
-export function useGlobalSearch(query: string, enabled: boolean): GlobalSearchState {
+export function useGlobalSearch(org: string, query: string, enabled: boolean): GlobalSearchState {
   const [answer, setAnswer] = useState<Answer | null>(null);
   const q = enabled ? normalizeQuery(query) : null;
 
@@ -31,7 +31,7 @@ export function useGlobalSearch(query: string, enabled: boolean): GlobalSearchSt
     const ctrl = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, {
+        const res = await fetch(`/api/search?${new URLSearchParams({ org, q })}`, {
           signal: ctrl.signal,
           headers: { Accept: "application/json" },
         });
@@ -48,7 +48,7 @@ export function useGlobalSearch(query: string, enabled: boolean): GlobalSearchSt
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [q]);
+  }, [org, q]);
 
   if (!q) return IDLE;
 

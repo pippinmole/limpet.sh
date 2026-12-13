@@ -10,7 +10,8 @@ import { Boxes, Container, FileChartColumn, RadioTower } from "lucide-react";
 
 import type { NavBadgeKey, NavBadgeTone, NavCounts, NavGroup } from "./types";
 
-// The one nav tree, read by the sidebar and the command menu. Badges mean "needs action", never totals (docs/design/ux-overhaul.md).
+// The one nav tree, read by the sidebar and the command menu. Urls are
+// inside the organization. Badges mean "needs action", never totals (docs/design/ux-overhaul.md).
 export interface NavConfigItem {
   title: string;
   url: string;
@@ -29,14 +30,14 @@ export interface NavConfigGroup {
 
 export const navConfig: NavConfigGroup[] = [
   {
-    items: [{ title: "Overview", url: "/dashboard", icon: LayoutGridIcon }],
+    items: [{ title: "Overview", url: "/", icon: LayoutGridIcon }],
   },
   {
     title: "Security",
     items: [
       {
         title: "Vulnerabilities",
-        url: "/dashboard/vulnerabilities",
+        url: "/vulnerabilities",
         icon: ShieldAlertIcon,
         keywords: ["cve", "kev", "advisories", "findings"],
         badge: { key: "vulnsUrgent", tone: "critical" },
@@ -50,22 +51,22 @@ export const navConfig: NavConfigGroup[] = [
       // §3.1, §4, Q15).
       {
         title: "Hosts",
-        url: "/dashboard/hosts",
+        url: "/hosts",
         icon: ServerIcon,
         keywords: ["servers", "machines", "vps"],
         badge: { key: "staleHosts", tone: "warning" },
       },
       {
         title: "Images",
-        url: "/dashboard/images",
+        url: "/images",
         icon: Container,
         keywords: ["docker", "containers", "registry"],
       },
-      { title: "Packages", url: "/dashboard/packages", icon: PackageIcon },
+      { title: "Packages", url: "/packages", icon: PackageIcon },
       // Last, so nothing jumps when it appears.
       {
         title: "Swarm",
-        url: "/dashboard/swarm",
+        url: "/swarm",
         icon: Boxes,
         keywords: ["docker", "services", "cluster"],
         swarmOnly: true,
@@ -77,20 +78,20 @@ export const navConfig: NavConfigGroup[] = [
     items: [
       {
         title: "Alerts",
-        url: "/dashboard/alerts",
+        url: "/alerts",
         icon: BellRingIcon,
         keywords: ["firing", "notifications", "delivery log"],
         badge: { key: "firingAlerts", tone: "warning" },
       },
       {
         title: "Reports",
-        url: "/dashboard/reports",
+        url: "/reports",
         icon: FileChartColumn,
         keywords: ["schedules", "patch list"],
       },
       {
         title: "Agents",
-        url: "/dashboard/agents",
+        url: "/agents",
         icon: RadioTower,
         keywords: ["collectors", "enroll", "install"],
         badge: { key: "staleAgents", tone: "warning" },

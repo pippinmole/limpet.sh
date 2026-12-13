@@ -10,7 +10,7 @@ import { Mcp } from "@/components/home/mcp";
 import { Navbar } from "@/components/home/navbar";
 import { Pricing } from "@/components/home/pricing";
 import { installHasUsers } from "@/lib/auth";
-import { getViewer } from "@/lib/viewer";
+import { getAccount, landingPath } from "@/lib/viewer";
 
 // The root layout's title template does not apply to a page beside it, so spell it out.
 const title = "Self-hosted security monitoring for your servers | Upkeep";
@@ -24,7 +24,9 @@ export const metadata: Metadata = {
 };
 
 export default async function Home() {
-  if (await getViewer()) redirect("/dashboard");
+  const account = await getAccount();
+
+  if (account) redirect(await landingPath(account.userId));
 
   // Sign-up only creates the first (administrator) account.
   const bootstrapping = !(await installHasUsers());

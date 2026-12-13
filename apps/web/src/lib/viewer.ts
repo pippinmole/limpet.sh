@@ -1,8 +1,10 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 
 import { API_TOKEN_PREFIX, auth, authServer } from "./auth";
 import { pool } from "./db";
+import { orgPath } from "./organizations/path";
+import { slugError } from "./organizations/slug";
 import { isUuid } from "./queries-inventory";
 import { ADMIN_ONLY_MESSAGE, canAdminister, isRole, type Role } from "./roles";
 
@@ -14,6 +16,10 @@ import { ADMIN_ONLY_MESSAGE, canAdminister, isRole, type Role } from "./roles";
 // viewer.workspaceId. Writes additionally need an owner or admin: every
 // mutating server action and route handler calls requireAdmin() before
 // touching the database. Hiding controls in the UI is only the UX layer.
+//
+// The organization is the first part of a page's address (/acme/hosts), and
+// nothing outside the page checks it: every page, layout that loads data and
+// route handler under app/[org] calls requireViewer (or getViewer) with it.
 
 export type Viewer = {
   userId: string;
@@ -95,14 +101,45 @@ export function viewerForOnlyMembership(userId: string): Promise<Viewer | null> 
   return findViewer(userId, "ORDER BY m.created_at, m.id LIMIT 1");
 }
 
-// The signed-in, enabled user, or null. React-cached: one query per request.
-export const getViewer = cache(async (): Promise<Viewer | null> => {
+// The signed-in person, whatever organizations they are in.
+export type Account = {
+  userId: string;
+  email: string;
+  name: string;
+  username: string | null;
+  mustChangePassword: boolean;
+  emailVerified: boolean;
+};
+
+// The signed-in, enabled account, or null. React-cached: one query per request.
+export const getAccount = cache(async (): Promise<Account | null> => {
   const session = await auth();
   const id = session?.user?.id;
 
   if (!id) return null;
 
-  return viewerForOnlyMembership(id);
+  const { rows } = await pool.query<Account>(
+    `SELECT id AS "userId", email, name, username,
+            must_change_password AS "mustChangePassword",
+            email_verified AS "emailVerified"
+       FROM users
+      WHERE id = $1 AND disabled_at IS NULL`,
+    [id],
+  );
+
+  return rows[0] ?? null;
+});
+
+// The signed-in account as a Viewer of the organization in the address, or
+// null: signed out, not a member, or no such organization. Callers must not
+// tell the last two apart. React-cached per slug: layout, page and
+// generateMetadata share one query.
+export const getViewer = cache(async (slug: string): Promise<Viewer | null> => {
+  if (slugError(slug)) return null;
+
+  const account = await getAccount();
+
+  return account ? viewerForMembership(account.userId, { slug }) : null;
 });
 
 // The credential an /api/mcp call was made with (docs/MCP.md#the-mcp-viewer).
@@ -202,16 +239,64 @@ export async function getMcpApiTokenViewer(token: string): Promise<McpViewer | n
   };
 }
 
-// Pages and layouts: the viewer, or a redirect to sign in (or to pick a new
-// password first, after an admin set a temporary one).
-export async function requireViewer(): Promise<Viewer> {
-  const viewer = await getViewer();
+// Pages outside an organization: the account, or a redirect to sign in (or
+// to pick a new password first, after an admin set a temporary one).
+export async function requireAccount(): Promise<Account> {
+  const account = await getAccount();
 
-  if (!viewer) redirect("/login");
+  if (!account) redirect("/login");
 
-  if (viewer.mustChangePassword) redirect("/change-password");
+  if (account.mustChangePassword) redirect("/change-password");
+
+  return account;
+}
+
+// Pages and layouts inside an organization: the viewer, or requireAccount's
+// redirects. An organization the person isn't in and one that doesn't exist
+// are the same "not found". An address that can't be an organization's is
+// "not found" for everyone, before asking anyone to sign in.
+export async function requireViewer(slug: string): Promise<Viewer> {
+  if (slugError(slug)) notFound();
+
+  await requireAccount();
+  const viewer = await getViewer(slug);
+
+  if (!viewer) notFound();
 
   return viewer;
+}
+
+// Where a signed-in person starts: the organization they used last if they
+// are still in it, else the one they have been in longest, else the page
+// that says they are in none.
+export async function landingPath(userId: string): Promise<string> {
+  const { rows } = await pool.query<{ slug: string }>(
+    `SELECT w.slug
+       FROM workspace_members m
+       JOIN workspaces w ON w.id = m.workspace_id
+       JOIN users u ON u.id = m.user_id
+      WHERE m.user_id = $1
+      ORDER BY (m.workspace_id IS NOT DISTINCT FROM u.last_workspace_id) DESC,
+               m.created_at, m.id
+      LIMIT 1`,
+    [userId],
+  );
+
+  return rows[0] ? orgPath(rows[0].slug) : NO_ORGANIZATION_PATH;
+}
+
+export const NO_ORGANIZATION_PATH = "/no-organization";
+
+// Records the organization for landingPath. Writes only when it changed:
+// the layout calls this on every page load.
+export async function rememberOrganization(
+  viewer: Pick<Viewer, "userId" | "workspaceId">,
+): Promise<void> {
+  await pool.query(
+    `UPDATE users SET last_workspace_id = $2
+      WHERE id = $1 AND last_workspace_id IS DISTINCT FROM $2`,
+    [viewer.userId, viewer.workspaceId],
+  );
 }
 
 // Thrown by requireAdmin / requireActionViewer. Server actions let it
@@ -226,12 +311,20 @@ export class ForbiddenError extends Error {
 
 // Server actions and route handlers that only read: any signed-in viewer
 // who isn't still on a temporary password.
+//
+// TEMPORARY: server actions don't say which organization they were called
+// from yet, so this acts in the person's oldest one, whatever the page shows.
+// Replace with getViewer(slug) once every action takes the organization.
 export async function requireActionViewer(): Promise<Viewer> {
-  const viewer = await getViewer();
+  const account = await getAccount();
 
-  if (!viewer) throw new ForbiddenError("You are not signed in.");
+  if (!account) throw new ForbiddenError("You are not signed in.");
 
-  if (viewer.mustChangePassword) throw new ForbiddenError("Choose a new password first.");
+  if (account.mustChangePassword) throw new ForbiddenError("Choose a new password first.");
+
+  const viewer = await viewerForOnlyMembership(account.userId);
+
+  if (!viewer) throw new ForbiddenError("You are not in an organization.");
 
   return viewer;
 }

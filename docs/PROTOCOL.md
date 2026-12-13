@@ -7,7 +7,7 @@ server never connects to it. Everything below is initiated by the agent.
 
 One-time, per **agent**. The dashboard generates a token
 (`enrollment_tokens` table, 1-hour expiry, optional `agent_name`) via the
-"Register agent" / "Add host" button (`apps/web/src/app/dashboard/actions.ts`).
+"Register agent" / "Add host" button (`apps/web/src/app/[org]/actions.ts`).
 
 ```text
 POST /v1/enroll
@@ -406,7 +406,7 @@ only.
   sizes clamped, members whose collector isn't `ok` removed; a malformed
   block is logged and stored as `{}` without failing the push.
   - `needs_restart`: processes whose `/proc/<pid>/maps` still maps a
-    deleted shared object (`*.so*`, suffixed `(deleted)`), with the
+    deleted shared object (`*.so*`, then a space and `(deleted)`), with the
     systemd unit to restart. Reading another user's maps needs
     `CAP_SYS_PTRACE`, which the agent doesn't have: those are counted in
     `unreadable_processes`, so the list is complete only when that is 0.

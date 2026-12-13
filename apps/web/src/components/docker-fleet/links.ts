@@ -1,6 +1,6 @@
 import { UNTAGGED_REPO } from "@/lib/queries-docker-fleet";
 
-// /dashboard/images/<repo path>: repository names contain slashes
+// /images/<repo path>: repository names contain slashes
 // ("ghcr.io/me/api"), so each path component is its own segment of the
 // [...repo] catch-all. '' (untagged images) maps to UNTAGGED_REPO.
 export function repoHref(
@@ -18,5 +18,5 @@ export function repoHref(
 
   const s = qs.toString();
 
-  return `/dashboard/images/${path}${s ? `?${s}` : ""}`;
+  return `/images/${path}${s ? `?${s}` : ""}`;
 }

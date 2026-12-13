@@ -25,7 +25,7 @@ export class ToolError extends Error {
 
 export type ToolContext = {
   viewer: McpViewer;
-  // Absolute dashboard link for a path ("/dashboard/hosts/…"), for the
+  // Absolute link to a page of the viewer's organization ("/hosts/…"), for the
   // dashboard_url every item carries.
   dashboardUrl: (path: string) => string;
 };

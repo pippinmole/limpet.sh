@@ -65,7 +65,7 @@ export function attentionTool(deps: AttentionDeps = { getEstateHealth, getAttent
         items: items.slice(0, limit).map((item) => mapAttentionItem(item, dashboardUrl)),
         total: items.length,
         truncated: items.length > limit,
-        dashboard_url: dashboardUrl("/dashboard"),
+        dashboard_url: dashboardUrl("/"),
       };
     },
     render(r) {

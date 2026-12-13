@@ -4,7 +4,7 @@ import { TriangleAlertIcon } from "@upkeep/ui/lib/chatcn-icons";
 import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
 import { type ReactNode, useState, useTransition } from "react";
 
-import type { ActionResult } from "@/app/dashboard/manage-actions";
+import type { ActionResult } from "@/app/[org]/manage-actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,

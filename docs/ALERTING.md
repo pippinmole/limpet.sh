@@ -179,12 +179,12 @@ rules replace them.
 
 ## UI
 
-- **Settings → Alert rules** (`/dashboard/settings/alert-rules`): rules
+- **Settings → Alert rules** (`/[org]/settings/alert-rules`): rules
   table (name, condition in words, scope, channels, delivery, firing count,
   enabled) with create / edit / enable / disable / delete. The rule dialog
   is rendered from the catalogue: property, then operator, then a value
   input by type, then options.
-- **Alerts** (`/dashboard/alerts`): the alerts list, firing and resolved,
+- **Alerts** (`/[org]/alerts`): the alerts list, firing and resolved,
   server-driven DataTable (search, state / rule / host facets, paging),
   firing first, then newest (a sort rather than a default filter, so
   "clear filters" shows everything). `?host=` is also the link in
@@ -215,7 +215,7 @@ Per workspace, like hosts and channels (migration 0023, docs/MEMBERS.md):
 - Go: `store/alertrules.go` scopes rules to hosts through
   `alertRuleHostsSQL` (the only place joining a rule's workspace to hosts).
 - Web: `apps/web/src/lib/queries-alerts.ts` (reads) and
-  `apps/web/src/app/dashboard/alert-rule-actions.ts` (writes); every statement
+  `apps/web/src/app/[org]/alert-rule-actions.ts` (writes); every statement
   filters by the viewer's workspace id. Rule actions need the admin role
   (`requireAdmin`); members get read-only pages.
 

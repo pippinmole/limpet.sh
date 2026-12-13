@@ -1,6 +1,6 @@
 import type { TableUrlOptions } from "@/components/data-table/url-params";
 
-// URL state of the Alerts list (/dashboard/alerts), shared by the Server
+// URL state of the Alerts list (/alerts), shared by the Server
 // Component (parsing, SQL allowlists) and the client table. Client-safe.
 // ?host=<id> is also the link the worker puts in alert notifications
 // (server/internal/store/alerting.go eventURL), so keep that key.
@@ -34,5 +34,5 @@ export const ALERTS_TABLE: TableUrlOptions = {
 };
 
 export function hostAlertsHref(hostId: string): string {
-  return `/dashboard/alerts?host=${encodeURIComponent(hostId)}`;
+  return `/alerts?host=${encodeURIComponent(hostId)}`;
 }

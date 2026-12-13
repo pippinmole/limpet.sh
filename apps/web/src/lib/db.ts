@@ -1,4 +1,4 @@
-import { Pool } from "pg";
+import { Pool, type QueryResultRow } from "pg";
 
 // The dashboard reads Postgres directly rather than proxying through the
 // Go ingest API — the API's job is the agent protocol and background
@@ -16,3 +16,12 @@ export const pool =
 if (process.env.NODE_ENV !== "production") {
   cache._swPool = pool;
 }
+
+// What a function that runs its own transaction needs of a PoolClient: one
+// connection, so the transaction holds.
+export type Db = {
+  query<R extends QueryResultRow = QueryResultRow>(
+    text: string,
+    values?: unknown[],
+  ): Promise<{ rows: R[] }>;
+};

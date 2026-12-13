@@ -20,7 +20,7 @@ import {
 } from "../test-utils";
 import { imageVulnerabilitiesTool } from "./image-vulnerabilities";
 
-const PAGE = `${BASE}/dashboard/images/-/${encodeURIComponent(IMAGE.key.imageId)}`;
+const PAGE = `${BASE}/images/-/${encodeURIComponent(IMAGE.key.imageId)}`;
 
 function vuln(vulnKey: string, over: Partial<ImageVulnRow> = {}): ImageVulnRow {
   return {

@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { OrgLink } from "@/components/org-link";
 import type { TrendSource } from "@/lib/overview-trends";
 import type { ServerToFix } from "@/lib/queries-overview-trends";
 
@@ -22,8 +21,8 @@ export function ServersToFix({ servers, source }: { servers: ServerToFix[]; sour
       <ul className="-mx-2 flex flex-1 flex-col justify-around">
         {servers.map((s) => (
           <li key={s.id}>
-            <Link
-              href={`/dashboard/hosts/${s.id}/vulnerabilities?kind=${kind}`}
+            <OrgLink
+              href={`/hosts/${s.id}/vulnerabilities?kind=${kind}`}
               title={`${s.name}: ${s.critical} critical, ${s.high} high`}
               className="hover:bg-chatcn-fill-hover/60 rounded-chatcn-md grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto] items-center gap-3 px-2 py-2 text-sm transition-colors"
             >
@@ -38,7 +37,7 @@ export function ServersToFix({ servers, source }: { servers: ServerToFix[]; sour
                   : {s.critical} critical, {s.high} high
                 </span>
               </span>
-            </Link>
+            </OrgLink>
           </li>
         ))}
       </ul>

@@ -68,7 +68,7 @@ export const vulnerabilities: AttentionProvider<VulnCounts> = {
         why: "Listed in CISA's KEV catalog: attackers use these now, so patch them first.",
         count: v.kev,
         // Host packages only (images: the estate provider's item).
-        href: "/dashboard/vulnerabilities?kind=package&kev=1",
+        href: "/vulnerabilities?kind=package&kev=1",
       });
     }
 
@@ -82,7 +82,7 @@ export const vulnerabilities: AttentionProvider<VulnCounts> = {
         subject: `On ${plural(v.criticalFixableHosts, "host", "hosts")}`,
         why: "A package upgrade from the distribution fixes them today.",
         count: v.criticalFixable,
-        href: "/dashboard/vulnerabilities?kind=package&severity=critical&fix=available",
+        href: "/vulnerabilities?kind=package&severity=critical&fix=available",
       });
     }
 

@@ -108,20 +108,21 @@ The dashboard resolves a `Viewer` from the session cookie (`lib/viewer.ts`). MCP
 1. Verify the credential, which gives a user id: a bearer credential starting `upk_` is an API token, checked
    by the API key plugin (`getMcpApiTokenViewer`); anything else is an OAuth access token (`requireMcpAuth`,
    then `getMcpViewer`). Both answer 401 when the credential is invalid, revoked or expired.
-2. Load the user exactly as `getViewer` does: role from `workspace_members`, `disabled_at` and
+2. Load the user as `getViewer` does: role from `workspace_members`, `disabled_at` and
    `must_change_password` from `users`, on every call. Disabled users and users without a membership are refused
    (401). A user on a temporary password gets a tool error
    telling them to sign in to the dashboard and choose a password.
-3. The workspace is the one of the user's oldest membership, as for every other request.
+3. The workspace is the one of the user's oldest membership, whichever organization they
+   opened last in the dashboard. Pages take theirs from the address instead.
 
-The cookie path and the bearer path share the lookup (`viewerForOnlyMembership(userId)`), so the two can't
-drift.
+Both paths read the membership with the same query (`findViewer`), so the two can't drift.
 
 ## Tools
 
 All read-only, all scoped to the install's workspace, all available to members and administrators. Each tool
 returns **structured content** (JSON matching a declared output schema) plus a short text rendering for clients
-that ignore structured content. Every item carries a `dashboard_url` so Claude can link the user to the page.
+that ignore structured content. Every item carries a `dashboard_url`, inside that workspace's organization
+(`/<slug>/…`), so Claude can link the user to the page.
 
 Hosts are addressed by id or hostname; an ambiguous hostname returns an error listing the candidates. Images
 are addressed by id (or the 12-character short id), digest or reference (`nginx:1.27`, `repo@sha256:…`, or a bare

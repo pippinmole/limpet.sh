@@ -1,11 +1,11 @@
-import { MEMBER_ERRORS } from "@/app/dashboard/settings/members/validation";
+import type { Db } from "@/lib/db";
 import { isRole, type Role } from "@/lib/roles";
 import type { Viewer } from "@/lib/viewer";
 
+import { MEMBER_ERRORS } from "./member-input";
 import {
   actorError,
   assertEnabledOwnerRemains,
-  type Db,
   inTransaction,
   lockMemberships,
   lockUsers,

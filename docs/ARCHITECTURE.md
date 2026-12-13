@@ -382,7 +382,7 @@ alerts queue:
   ./internal/notify/notifiers -update` writes
   `apps/web/src/lib/notifier-types.json` (a golden test fails when it is stale);
   the channel dialog renders any type from it, with a per-type override map
-  in `apps/web/src/app/dashboard/settings/channels/channel-forms.tsx` for
+  in `apps/web/src/app/[org]/settings/channels/channel-forms.tsx` for
   forms that need more.
 - **Secrets**: fields declared secret live in `notification_channels.secrets`,
   which dashboard queries never select; generated ones (the webhook
@@ -676,11 +676,12 @@ alerts queue (server/internal/jobs/reports.go):
 - **Channels**: [WEBHOOKS.md](WEBHOOKS.md#report-notifications),
   "ntfy channel" and "Email (SMTP) channel" above. Only report emails
   are HTML; alert emails stay plain text rendered in Go.
-- **Dashboard**: schedules and recent reports at `/dashboard/reports` (with
+- **Dashboard**: schedules and recent reports at `/[org]/reports` (with
   "Send now"), past reports per schedule at
-  `/dashboard/reports/schedules/<schedule id>`, and one
-  report at `/dashboard/reports/<report id>` (the link in emails and
-  ntfy). Deliveries appear in the delivery log.
+  `/[org]/reports/schedules/<schedule id>`, and one
+  report at `/[org]/reports/<report id>`. Emails and ntfy link to
+  `/dashboard/reports/<report id>`, which redirects there (see
+  [Addresses](MEMBERS.md#addresses)). Deliveries appear in the delivery log.
 - **Retention**: `alert_prune` deletes reports generated more than a year
   ago, but always keeps each schedule's latest report, however old (the
   next run compares against it). A pruned report's

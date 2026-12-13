@@ -80,7 +80,7 @@ describe("list_resolved arguments", () => {
     expect(out).toMatchObject({
       since: "2026-09-27T12:00:00.000Z",
       host: null,
-      dashboard_url: `${BASE}/dashboard/vulnerabilities?status=resolved`,
+      dashboard_url: `${BASE}/vulnerabilities?status=resolved`,
     });
   });
 
@@ -89,9 +89,7 @@ describe("list_resolved arguments", () => {
     const { calls, out } = await call({ since: "2026-10-01T12:00:00+02:00", host: "web-01" });
 
     expect(calls[0]).toEqual({ since: "2026-10-01T10:00:00.000Z", hostId: HOST.id, limit: 15 });
-    expect(out!.dashboard_url).toBe(
-      `${BASE}/dashboard/hosts/${HOST.id}/vulnerabilities?status=resolved`,
-    );
+    expect(out!.dashboard_url).toBe(`${BASE}/hosts/${HOST.id}/vulnerabilities?status=resolved`);
   });
 
   test.each([
@@ -139,7 +137,7 @@ describe("list_resolved results", () => {
       kev: true,
       image: null,
       host: { id: HOST.id, hostname: "web-01" },
-      dashboard_url: `${BASE}/dashboard/hosts/${HOST.id}/vulnerabilities?status=resolved&v=CVE-2024-1`,
+      dashboard_url: `${BASE}/hosts/${HOST.id}/vulnerabilities?status=resolved&v=CVE-2024-1`,
     });
     expect(out!.items[1]).toMatchObject({
       kind: "image",
@@ -147,9 +145,9 @@ describe("list_resolved results", () => {
         id: "sha256:abc",
         platform: "linux/amd64",
         refs: ["nginx:1.27"],
-        dashboard_url: `${BASE}/dashboard/images/-/sha256%3Aabc?platform=linux%2Famd64&tab=vulnerabilities`,
+        dashboard_url: `${BASE}/images/-/sha256%3Aabc?platform=linux%2Famd64&tab=vulnerabilities`,
       },
-      dashboard_url: `${BASE}/dashboard/hosts/${HOST.id}/vulnerabilities?status=resolved&v=CVE-2023-4911&kind=image`,
+      dashboard_url: `${BASE}/hosts/${HOST.id}/vulnerabilities?status=resolved&v=CVE-2023-4911&kind=image`,
     });
     expect(resultText(res)).toContain(
       "CVE-2023-4911 [high] glibc 3.0.13-0ubuntu3.1 on image nginx:1.27 on web-01",

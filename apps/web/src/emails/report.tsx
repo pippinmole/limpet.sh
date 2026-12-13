@@ -217,5 +217,5 @@ export default function ReportEmail({ snapshot, reportUrl }: ReportEmailProps) {
 
 ReportEmail.PreviewProps = {
   snapshot: example as ReportSnapshot,
-  reportUrl: "http://localhost:3000/dashboard/reports/00000000-0000-0000-0000-000000000000",
+  reportUrl: "http://localhost:3000/acme/reports/00000000-0000-0000-0000-000000000000",
 } satisfies ReportEmailProps;

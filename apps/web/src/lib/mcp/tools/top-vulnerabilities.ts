@@ -148,14 +148,14 @@ export function topVulnPath(f: FleetVulnFilters, hostId: string | null): string 
 
   if (f.fix) qs.set("fix", f.fix.join(","));
 
-  const base = hostId ? `/dashboard/hosts/${hostId}/vulnerabilities` : "/dashboard/vulnerabilities";
+  const base = hostId ? `/hosts/${hostId}/vulnerabilities` : "/vulnerabilities";
   const s = qs.toString();
 
   return s ? `${base}?${s}` : base;
 }
 
 export function vulnPath(vulnKey: string): string {
-  return `/dashboard/vulnerabilities/${encodeURIComponent(vulnKey)}`;
+  return `/vulnerabilities/${encodeURIComponent(vulnKey)}`;
 }
 
 type ImageInfo = NonNullable<FleetVulnRow["image"]>;
@@ -234,7 +234,7 @@ function hostItem(r: FindingRow, i: number, host: ResolvedHost, ctx: ToolContext
     ],
     image: r.image ? imageOf(r.image, r.vulnKey, ctx, host.id) : null,
     description: untrusted(r.description, DESCRIPTION_SOURCE, { cutAt: HOST_DESCRIPTION_CUT }),
-    dashboard_url: ctx.dashboardUrl(`/dashboard/hosts/${host.id}/vulnerabilities?${qs}`),
+    dashboard_url: ctx.dashboardUrl(`/hosts/${host.id}/vulnerabilities?${qs}`),
   };
 }
 
@@ -321,7 +321,7 @@ export function topVulnerabilitiesTool(
             id: host.id,
             hostname: host.hostname,
             label: host.label,
-            dashboard_url: ctx.dashboardUrl(`/dashboard/hosts/${host.id}`),
+            dashboard_url: ctx.dashboardUrl(`/hosts/${host.id}`),
           },
           items: rows.map((r, i) => hostItem(r, i, host, ctx)),
           total,

@@ -1,9 +1,9 @@
 "use client";
 
 import { SettingsIcon } from "@upkeep/ui/lib/chatcn-icons";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { OrgLink, useOrgPath } from "@/components/org-link";
 import {
   SidebarMenu,
   SidebarMenuButton,
@@ -19,16 +19,17 @@ import { SETTINGS_URL, settingsSections } from "./settings-sections";
 export function NavSettings() {
   const { setOpenMobile } = useSidebar();
   const pathname = usePathname();
-  const active = checkIsActive(pathname, { url: SETTINGS_URL }, [SETTINGS_URL]);
+  const settings = useOrgPath()(SETTINGS_URL);
+  const active = checkIsActive(pathname, { url: settings }, [settings]);
 
   return (
     <SidebarMenu>
       <SidebarMenuItem>
         <SidebarMenuButton asChild isActive={active} tooltip="Settings">
-          <Link href={settingsSections[0].url} onClick={() => setOpenMobile(false)}>
+          <OrgLink href={settingsSections[0].url} onClick={() => setOpenMobile(false)}>
             <SettingsIcon />
             <span>Settings</span>
-          </Link>
+          </OrgLink>
         </SidebarMenuButton>
       </SidebarMenuItem>
     </SidebarMenu>

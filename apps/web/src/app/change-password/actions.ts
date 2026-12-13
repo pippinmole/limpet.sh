@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { authServer } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { safeReturnPath } from "@/lib/oauth-query";
-import { getViewer } from "@/lib/viewer";
+import { getAccount, landingPath } from "@/lib/viewer";
 
 export type ChangePasswordState = { error: string | null };
 
@@ -19,9 +19,9 @@ export async function changePassword(
   _prev: ChangePasswordState,
   formData: FormData,
 ): Promise<ChangePasswordState> {
-  const viewer = await getViewer();
+  const account = await getAccount();
 
-  if (!viewer) redirect("/login");
+  if (!account) redirect("/login");
 
   const currentPassword = String(formData.get("currentPassword") ?? "");
   const newPassword = String(formData.get("newPassword") ?? "");
@@ -57,8 +57,10 @@ export async function changePassword(
 
   await pool.query(
     `UPDATE users SET must_change_password = false, updated_at = now() WHERE id = $1`,
-    [viewer.userId],
+    [account.userId],
   );
   // Back to the OAuth consent page when an MCP sign-in sent the user here.
-  redirect(safeReturnPath(String(formData.get("next") ?? "")) ?? "/dashboard");
+  redirect(
+    safeReturnPath(String(formData.get("next") ?? "")) ?? (await landingPath(account.userId)),
+  );
 }
