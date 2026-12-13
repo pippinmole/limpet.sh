@@ -4,11 +4,12 @@ import { CircleCheckIcon, EllipsisIcon, PlusIcon, SendIcon } from "@upkeep/ui/li
 import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
 import { useState, useTransition } from "react";
 
+import { ActionDialog } from "@/components/action-dialog";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { dataTableColumnHelper } from "@/components/data-table/features";
 import { reportHref, scheduleReportsHref } from "@/components/notifications/links";
-import { ConfirmDialog, EnabledBadge } from "@/components/notifications/shared";
+import { EnabledBadge, useRowAction } from "@/components/notifications/shared";
 import { OrgLink } from "@/components/org-link";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,7 +31,7 @@ import type { ChannelRow } from "@/lib/queries-notifications";
 import type { ScheduleRow } from "@/lib/queries-reports";
 import { cadenceSummary, formatRunAt, NEXT_RUN_PENDING } from "@/lib/report-schedules";
 import { formatDateTime, relativeTime } from "@/lib/time";
-import { adminOnly } from "@/components/viewer-context";
+import { adminOnly, useViewer } from "@/components/viewer-context";
 
 import {
   deleteReportSchedule,
@@ -99,6 +100,7 @@ function SendNowDialog({
 // "Send now" state and its result dialog, for the table's menu and the
 // past reports page's button.
 export function useSendNow(schedule: Pick<ScheduleRow, "id" | "channels">) {
+  const { slug } = useViewer();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startSend] = useTransition();
@@ -106,7 +108,7 @@ export function useSendNow(schedule: Pick<ScheduleRow, "id" | "channels">) {
     setError(null);
     setOpen(true);
     startSend(async () => {
-      const res = await sendReportNow(schedule.id);
+      const res = await sendReportNow(slug, schedule.id);
       setError(res.ok ? null : res.error);
     });
   }
@@ -137,9 +139,10 @@ function SendNowButtonControl({ schedule }: { schedule: Pick<ScheduleRow, "id" |
 type Ctx = { channels: ChannelRow[] };
 
 function ScheduleActionsControl({ schedule, ctx }: { schedule: ScheduleRow; ctx: Ctx }) {
+  const { slug } = useViewer();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [, startToggle] = useTransition();
+  const toggle = useRowAction();
   const { send, dialog } = useSendNow(schedule);
   return (
     <>
@@ -159,9 +162,7 @@ function ScheduleActionsControl({ schedule, ctx }: { schedule: ScheduleRow; ctx:
           <MenuItem onClick={() => setEditing(true)}>Edit</MenuItem>
           <MenuItem
             onClick={() =>
-              startToggle(async () => {
-                await setReportScheduleEnabled(schedule.id, !schedule.enabled);
-              })
+              toggle.run(() => setReportScheduleEnabled(slug, schedule.id, !schedule.enabled))
             }
           >
             {schedule.enabled ? "Disable" : "Enable"}
@@ -181,7 +182,8 @@ function ScheduleActionsControl({ schedule, ctx }: { schedule: ScheduleRow; ctx:
           channels={ctx.channels}
         />
       )}
-      <ConfirmDialog
+      {toggle.dialog}
+      <ActionDialog
         open={deleting}
         onOpenChange={setDeleting}
         title={`Delete ${schedule.name}?`}
@@ -190,10 +192,9 @@ function ScheduleActionsControl({ schedule, ctx }: { schedule: ScheduleRow; ctx:
             ? `Its ${schedule.reportCount} past ${schedule.reportCount === 1 ? "report is" : "reports are"} deleted too, and links to them in emails and notifications stop working. The delivery log is kept.`
             : "The delivery log is kept."
         }
-        confirmLabel="Delete"
-        onConfirm={async () => {
-          await deleteReportSchedule(schedule.id);
-        }}
+        actionLabel="Delete"
+        destructive
+        run={() => deleteReportSchedule(slug, schedule.id)}
       />
       {dialog}
     </>

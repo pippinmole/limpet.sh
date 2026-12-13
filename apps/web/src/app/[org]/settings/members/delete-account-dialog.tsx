@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionDialog } from "@/components/action-dialog";
+import { useViewer } from "@/components/viewer-context";
 import type { AccountRow } from "@/lib/queries-members";
 
 import { deleteMemberAccount } from "./actions";
@@ -16,6 +17,7 @@ export function DeleteAccountDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { slug } = useViewer();
   const who = account.username ?? account.email;
   return (
     <ActionDialog
@@ -26,7 +28,7 @@ export function DeleteAccountDialog({
       actionLabel="Delete account"
       destructive
       confirmText={who}
-      run={() => deleteMemberAccount(account.id)}
+      run={() => deleteMemberAccount(slug, account.id)}
     />
   );
 }

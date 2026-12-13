@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { ActionDialog } from "@/components/action-dialog";
 import { Button } from "@/components/ui/button";
+import { useViewer } from "@/components/viewer-context";
 import type { ConnectedAppRow } from "@/lib/queries-integrations";
 
 import { revokeConnectedApp } from "../actions";
@@ -11,6 +12,7 @@ import { revokeConnectedApp } from "../actions";
 // Revoke one connected app, after a confirm. The page revalidates on
 // success, so the row goes away.
 export function RevokeAppButton({ app, isOwn }: { app: ConnectedAppRow; isOwn: boolean }) {
+  const { slug } = useViewer();
   const [open, setOpen] = useState(false);
   const who = app.username ?? app.email ?? "this user";
 
@@ -35,7 +37,7 @@ export function RevokeAppButton({ app, isOwn }: { app: ConnectedAppRow; isOwn: b
         }
         actionLabel="Revoke"
         destructive
-        run={() => revokeConnectedApp(app.id)}
+        run={() => revokeConnectedApp(slug, app.id)}
       />
     </>
   );

@@ -7,11 +7,12 @@ import { detachHost } from "@/app/[org]/manage-actions";
 import { ActionDialog } from "@/components/action-dialog";
 import { Button } from "@/components/ui/button";
 import type { AgentHostRow, AgentWithHosts } from "@/lib/queries";
-import { adminOnly } from "@/components/viewer-context";
+import { adminOnly, useViewer } from "@/components/viewer-context";
 
 // Remove an inactive (revoked or stale) agent's assignment to a host, e.g.
 // the old agent left on a host after a reinstall was merged into it.
 function DetachHostButtonControl({ agent, host }: { agent: AgentWithHosts; host: AgentHostRow }) {
+  const { slug } = useViewer();
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -41,7 +42,7 @@ function DetachHostButtonControl({ agent, host }: { agent: AgentWithHosts; host:
           </>
         }
         actionLabel="Detach"
-        run={() => detachHost(agent.id, host.hostId)}
+        run={() => detachHost(slug, agent.id, host.hostId)}
       />
     </>
   );

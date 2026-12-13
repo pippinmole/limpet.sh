@@ -114,16 +114,21 @@ An organization's pages live under its slug: `/acme/hosts`, files in
   navigation between its pages. `src/org-pages.test.ts` fails for one that
   doesn't. Signed out goes to `/login`. An organization the person isn't in
   and one that doesn't exist give the same 404.
-- **Server side** (the actual control): every mutating server action calls
-  `requireAdmin()` (`apps/web/src/lib/viewer.ts`) before touching the database:
-  `app/[org]/actions.ts`, `manage-actions.ts`,
-  `notification-actions.ts` and `settings/members/actions.ts`. The role is
-  read from the `workspace_members` row on every request, not from the session, so a
-  role change or a disable applies immediately. Actions don't say which
-  organization they were called from yet: they act in the person's oldest
-  one. There are no mutating
-  route handlers under `app/[org]` today; any new one must call
-  `requireAdmin()` too. The one user-facing route handler outside Better
+- **Server side** (the actual control): every server action under `app/[org]`
+  takes the organization's address as its first argument, `org`, and passes
+  it to `requireAdmin(org)` (`apps/web/src/lib/viewer.ts`) before touching
+  the database. The Integrations actions, which members use too, call
+  `requireActionViewer(org)` and check whose app or token it is.
+  `requireOwner(org)` is for what only an owner may do.
+  `src/server-actions.test.ts` fails for an action that doesn't take `org`.
+  The role is read from the `workspace_members` row on every call, not from
+  the session, so a role change, a removal or a disable applies immediately.
+  An organization the person isn't in and one that doesn't exist are refused
+  with the same message. An id in a request is only looked up together with
+  that organization's workspace id, except an API token's or a connected
+  app's: those belong to a person, not yet to an organization. There are no mutating route handlers
+  under `app/[org]` today; any new one must check for an administrator of its
+  organization too. The one user-facing route handler outside Better
   Auth, `GET /api/search` (the command menu's search), only reads, so any
   member of the organization in its `org` parameter may call it: 401 when
   signed out, 403 while on a temporary password, 404 for any other
@@ -155,8 +160,8 @@ An organization's pages live under its slug: `/acme/hosts`, files in
   disabled user as signed out.
 - **Temporary passwords**: `users.must_change_password`, set on admin
   create and reset. `requireViewer()` redirects to
-  `/change-password`, and `requireActionViewer()` / `requireAdmin()`
-  refuse actions until the user has chosen a password.
+  `/change-password`, and `requireActionViewer()`, `requireAdmin()` and
+  `requireOwner()` refuse actions until the user has chosen a password.
 - **Guard rails** (`apps/web/src/lib/organizations/`: `membership.ts` for
   who is in the organization, `accounts.ts` for the accounts): the actions
   in `settings/members/actions.ts` only check who is signed in and what the
@@ -235,8 +240,9 @@ id to the workspace's), the composite tenant foreign keys keep protecting
 cross-links, the Go integration tests keep their per-test tenants (each
 test creates its own workspace), and a second workspace stays possible
 later without another schema rewrite. Since 0029 a user's workspace comes
-from their membership; the app still uses only one, the oldest
-(`viewerForOnlyMembership()`).
+from their membership of the organization in the address. Only `/api/mcp`
+still uses the oldest one (`viewerForOnlyMembership()`), because a token or
+an OAuth grant doesn't name an organization yet.
 
 **Enrollment tokens** belong to the workspace; `created_by` records the
 admin who issued one, and the agent enrolled with it inherits the
@@ -248,10 +254,10 @@ and the agent.
 - Hidden buttons are UX only; `requireAdmin()` in each action is the
   control. Direct calls to every write action with a member's session were
   checked end to end (see the PR's test plan).
-- Server action errors from `requireAdmin()` are thrown in
-  `notification-actions.ts` and `actions.ts` (production masks the message
-  as a digest) and returned as `{ ok: false }` in the manage and members
-  actions.
+- Server actions return a refusal as `{ ok: false, error }`, which the
+  dialogs show. The enrollment ones in `app/[org]/actions.ts` return
+  something else, so they throw (production masks the message as a digest)
+  and the install panel shows its own message.
 - A member can still call Better Auth's own user endpoints for their own
   account (`update-user` for name/image, `change-password`).
   `must_change_password` and `disabled_at` aren't Better Auth fields, so

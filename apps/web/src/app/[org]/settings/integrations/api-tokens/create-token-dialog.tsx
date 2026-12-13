@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useViewer } from "@/components/viewer-context";
 import { formatDate } from "@/lib/time";
 
 import { createApiToken } from "../actions";
@@ -60,6 +61,7 @@ function CopyField({ id, label, value }: { id: string; label: string; value: str
 // Two steps: the form (name, expiry), then the token, shown once: only its
 // hash is stored. The same checks run here and in the server action.
 export function CreateTokenButton({ mcpUrl }: { mcpUrl: string }) {
+  const { slug } = useViewer();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [expiry, setExpiry] = useState<TokenExpiry>(DEFAULT_TOKEN_EXPIRY);
@@ -90,7 +92,7 @@ export function CreateTokenButton({ mcpUrl }: { mcpUrl: string }) {
       return;
     }
     startTransition(async () => {
-      const res = await createApiToken(parsed.data);
+      const res = await createApiToken(slug, parsed.data);
       if (res.ok) {
         setCreated({ token: res.token, name: res.name, expiresAt: res.expiresAt });
         return;

@@ -1,10 +1,10 @@
 "use server";
 
 import { randomBytes } from "crypto";
-import { revalidatePath } from "next/cache";
 
 import { pool } from "@/lib/db";
 import { channelType, validateChannelValues } from "@/lib/notifiers";
+import { refreshOrganization } from "@/lib/organizations/refresh";
 import {
   type CleanSchedule,
   resetsNextRun,
@@ -12,7 +12,7 @@ import {
   validateSchedule,
 } from "@/lib/report-schedules";
 import { enqueueAlertDelivery, enqueueReportSendNow } from "@/lib/river";
-import { requireAdmin } from "@/lib/viewer";
+import { orRefusal, requireAdmin } from "@/lib/viewer";
 
 // Notification channels (/settings/channels) and report
 // schedules (/reports): notification_channels, report_schedules
@@ -31,10 +31,6 @@ const isUuid = (v: unknown): v is string => typeof v === "string" && UUID_RE.tes
 // Every action here writes (including "Send test" and "Send now", which
 // create deliveries), so every one needs an admin; the workspace id scopes
 // every statement.
-async function adminWorkspaceId(): Promise<string> {
-  return (await requireAdmin()).workspaceId;
-}
-
 const allowPrivate = () =>
   ["1", "true", "t", "yes"].includes(
     (process.env.SW_NOTIFY_ALLOW_PRIVATE_NETWORKS ?? "").toLowerCase(),
@@ -50,14 +46,6 @@ function generateSecret(): string {
   return `whsec_${randomBytes(32).toString("base64url")}`;
 }
 
-// Rules and schedules list their channels, and tests land in the delivery
-// log, so every area is refreshed after any change.
-function refresh() {
-  revalidatePath("/[org]/alerts", "layout");
-  revalidatePath("/[org]/settings", "layout");
-  revalidatePath("/[org]/reports", "layout");
-}
-
 // ---- Channels ----
 
 export type ChannelInput = {
@@ -67,9 +55,12 @@ export type ChannelInput = {
 };
 
 export async function createChannel(
+  org: string,
   input: ChannelInput,
 ): Promise<ActionResult<{ id: string; generated: Record<string, string> }>> {
-  const workspaceId = await adminWorkspaceId();
+  const viewer = await orRefusal(requireAdmin(org));
+  if ("ok" in viewer) return viewer;
+  const { workspaceId } = viewer;
   const spec = channelType(String(input?.type));
   if (!spec) return { ok: false, error: "Unknown channel type." };
   const name = cleanName(input.name);
@@ -86,15 +77,18 @@ export async function createChannel(
      VALUES ($1, $2, $3, $4, $5) RETURNING id`,
     [workspaceId, name, spec.type, v.config, { ...v.secrets, ...generated }],
   );
-  refresh();
+  refreshOrganization();
   return { ok: true, id: rows[0].id, generated };
 }
 
 export async function updateChannel(
+  org: string,
   id: string,
   input: Omit<ChannelInput, "type">,
 ): Promise<ActionResult> {
-  const workspaceId = await adminWorkspaceId();
+  const viewer = await orRefusal(requireAdmin(org));
+  if ("ok" in viewer) return viewer;
+  const { workspaceId } = viewer;
   if (!isUuid(id)) return { ok: false, error: "Channel not found." };
   const { rows } = await pool.query<{ type: string; secret_keys: string[] }>(
     `SELECT type, ARRAY(SELECT jsonb_object_keys(secrets)) AS secret_keys
@@ -121,15 +115,18 @@ export async function updateChannel(
      WHERE id = $1 AND workspace_id = $2`,
     [id, workspaceId, name, v.config, v.secrets],
   );
-  refresh();
+  refreshOrganization();
   return { ok: true };
 }
 
 export async function rotateChannelSecret(
+  org: string,
   id: string,
   key: string,
 ): Promise<ActionResult<{ secret: string }>> {
-  const workspaceId = await adminWorkspaceId();
+  const viewer = await orRefusal(requireAdmin(org));
+  if ("ok" in viewer) return viewer;
+  const { workspaceId } = viewer;
   if (!isUuid(id)) return { ok: false, error: "Channel not found." };
   const { rows } = await pool.query<{ type: string }>(
     `SELECT type FROM notification_channels WHERE id = $1 AND workspace_id = $2`,
@@ -145,24 +142,32 @@ export async function rotateChannelSecret(
      WHERE id = $1 AND workspace_id = $2`,
     [id, workspaceId, key, secret],
   );
-  refresh();
+  refreshOrganization();
   return { ok: true, secret };
 }
 
-export async function setChannelEnabled(id: string, enabled: boolean): Promise<ActionResult> {
-  const workspaceId = await adminWorkspaceId();
+export async function setChannelEnabled(
+  org: string,
+  id: string,
+  enabled: boolean,
+): Promise<ActionResult> {
+  const viewer = await orRefusal(requireAdmin(org));
+  if ("ok" in viewer) return viewer;
+  const { workspaceId } = viewer;
   if (!isUuid(id)) return { ok: false, error: "Channel not found." };
   const r = await pool.query(
     `UPDATE notification_channels SET enabled = $3, updated_at = now() WHERE id = $1 AND workspace_id = $2`,
     [id, workspaceId, enabled === true],
   );
   if (r.rowCount === 0) return { ok: false, error: "Channel not found." };
-  refresh();
+  refreshOrganization();
   return { ok: true };
 }
 
-export async function deleteChannel(id: string): Promise<ActionResult> {
-  const workspaceId = await adminWorkspaceId();
+export async function deleteChannel(org: string, id: string): Promise<ActionResult> {
+  const viewer = await orRefusal(requireAdmin(org));
+  if ("ok" in viewer) return viewer;
+  const { workspaceId } = viewer;
   if (!isUuid(id)) return { ok: false, error: "Channel not found." };
   // Rule links cascade; the delivery log keeps its rows (channel_id -> NULL).
   const r = await pool.query(
@@ -170,7 +175,7 @@ export async function deleteChannel(id: string): Promise<ActionResult> {
     [id, workspaceId],
   );
   if (r.rowCount === 0) return { ok: false, error: "Channel not found." };
-  refresh();
+  refreshOrganization();
   return { ok: true };
 }
 
@@ -182,8 +187,13 @@ export type TestResult = {
 
 // "Send test": queue a one-attempt test delivery for the worker (the same
 // Notifier path real alerts take) and wait briefly for its outcome.
-export async function sendTestNotification(id: string): Promise<ActionResult<TestResult>> {
-  const workspaceId = await adminWorkspaceId();
+export async function sendTestNotification(
+  org: string,
+  id: string,
+): Promise<ActionResult<TestResult>> {
+  const viewer = await orRefusal(requireAdmin(org));
+  if ("ok" in viewer) return viewer;
+  const { workspaceId } = viewer;
   if (!isUuid(id)) return { ok: false, error: "Channel not found." };
   const client = await pool.connect();
   let deliveryId: string;
@@ -237,13 +247,11 @@ export async function sendTestNotification(id: string): Promise<ActionResult<Tes
     };
     if (last.status === "delivered" || last.status === "failed") break;
   }
-  refresh();
+  refreshOrganization();
   return { ok: true, ...last };
 }
 
 // ---- Report schedules ----
-
-const refreshReports = refresh;
 
 async function validateScheduleFor(
   workspaceId: string,
@@ -347,34 +355,43 @@ async function writeSchedule(
 }
 
 export async function createReportSchedule(
+  org: string,
   input: ScheduleInput,
 ): Promise<ActionResult<{ id: string }>> {
-  const workspaceId = await adminWorkspaceId();
+  const viewer = await orRefusal(requireAdmin(org));
+  if ("ok" in viewer) return viewer;
+  const { workspaceId } = viewer;
   const { schedule, fieldErrors } = await validateScheduleFor(workspaceId, input);
   if (!schedule) return { ok: false, error: "Please fix the highlighted fields.", fieldErrors };
   const id = await writeSchedule(workspaceId, null, schedule);
-  refreshReports();
+  refreshOrganization();
   return id ? { ok: true, id } : { ok: false, error: "Could not create the schedule." };
 }
 
 export async function updateReportSchedule(
+  org: string,
   id: string,
   input: ScheduleInput,
 ): Promise<ActionResult> {
-  const workspaceId = await adminWorkspaceId();
+  const viewer = await orRefusal(requireAdmin(org));
+  if ("ok" in viewer) return viewer;
+  const { workspaceId } = viewer;
   if (!isUuid(id)) return { ok: false, error: "Schedule not found." };
   const { schedule, fieldErrors } = await validateScheduleFor(workspaceId, input);
   if (!schedule) return { ok: false, error: "Please fix the highlighted fields.", fieldErrors };
   const done = await writeSchedule(workspaceId, id, schedule);
-  refreshReports();
+  refreshOrganization();
   return done ? { ok: true } : { ok: false, error: "Schedule not found." };
 }
 
 export async function setReportScheduleEnabled(
+  org: string,
   id: string,
   enabled: boolean,
 ): Promise<ActionResult> {
-  const workspaceId = await adminWorkspaceId();
+  const viewer = await orRefusal(requireAdmin(org));
+  if ("ok" in viewer) return viewer;
+  const { workspaceId } = viewer;
   if (!isUuid(id)) return { ok: false, error: "Schedule not found." };
   // Enabling a disabled schedule resets next_run_at (see resetsNextRun);
   // the right-hand side reads the old row. Disabling leaves it alone.
@@ -386,12 +403,14 @@ export async function setReportScheduleEnabled(
     [id, workspaceId, enabled === true],
   );
   if (r.rowCount === 0) return { ok: false, error: "Schedule not found." };
-  refreshReports();
+  refreshOrganization();
   return { ok: true };
 }
 
-export async function deleteReportSchedule(id: string): Promise<ActionResult> {
-  const workspaceId = await adminWorkspaceId();
+export async function deleteReportSchedule(org: string, id: string): Promise<ActionResult> {
+  const viewer = await orRefusal(requireAdmin(org));
+  if ("ok" in viewer) return viewer;
+  const { workspaceId } = viewer;
   if (!isUuid(id)) return { ok: false, error: "Schedule not found." };
   // Channel links and past reports cascade; the delivery log keeps its rows
   // (notifications.report_id -> NULL).
@@ -400,7 +419,7 @@ export async function deleteReportSchedule(id: string): Promise<ActionResult> {
     workspaceId,
   ]);
   if (r.rowCount === 0) return { ok: false, error: "Schedule not found." };
-  refreshReports();
+  refreshOrganization();
   return { ok: true };
 }
 
@@ -408,8 +427,10 @@ export async function deleteReportSchedule(id: string): Promise<ActionResult> {
 // It is stored, delivered to the schedule's channels and becomes the
 // previous report for the next comparison. Disabled schedules can still be
 // sent by hand. Doesn't wait: building and delivering take a few seconds.
-export async function sendReportNow(id: string): Promise<ActionResult> {
-  const workspaceId = await adminWorkspaceId();
+export async function sendReportNow(org: string, id: string): Promise<ActionResult> {
+  const viewer = await orRefusal(requireAdmin(org));
+  if ("ok" in viewer) return viewer;
+  const { workspaceId } = viewer;
   if (!isUuid(id)) return { ok: false, error: "Schedule not found." };
   const client = await pool.connect();
   try {

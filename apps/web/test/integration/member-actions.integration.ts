@@ -43,7 +43,7 @@ const newMember = () => ({
   password: "temporary-password",
 });
 
-let workspace: { id: string };
+let workspace: { id: string; slug: string };
 
 beforeEach(async () => {
   workspace = await createWorkspace();
@@ -71,15 +71,19 @@ async function state(user: TestUser) {
 
 const unchanged = { role: "admin", disabled: false, must_change_password: false };
 const CHANGES: [string, (id: string) => Promise<{ ok: boolean }>, object | undefined][] = [
-  ["role", (id) => setMemberRole(id, "member"), { ...unchanged, role: "member" }],
+  ["role", (id) => setMemberRole(workspace.slug, id, "member"), { ...unchanged, role: "member" }],
   [
     "password",
-    (id) => resetMemberPassword(id, "another-password"),
+    (id) => resetMemberPassword(workspace.slug, id, "another-password"),
     { ...unchanged, must_change_password: true },
   ],
-  ["disable", (id) => setMemberDisabled(id, true), { ...unchanged, disabled: true }],
-  ["remove", removeMember, { ...unchanged, role: null }],
-  ["delete", deleteMemberAccount, undefined],
+  [
+    "disable",
+    (id) => setMemberDisabled(workspace.slug, id, true),
+    { ...unchanged, disabled: true },
+  ],
+  ["remove", (id) => removeMember(workspace.slug, id), { ...unchanged, role: null }],
+  ["delete", (id) => deleteMemberAccount(workspace.slug, id), undefined],
 ];
 
 test.each(CHANGES)("does what it says for an administrator: %s", async (_name, change, after) => {
@@ -114,7 +118,7 @@ test("an administrator deletes no owner's account, nor one used where they run n
     [shared, MEMBER_ERRORS.sharedAccount],
     [outsider, MEMBER_ERRORS.notFound],
   ] as const) {
-    expect(await deleteMemberAccount(user.id)).toEqual({ ok: false, error });
+    expect(await deleteMemberAccount(workspace.slug, user.id)).toEqual({ ok: false, error });
     expect(await state(user)).toMatchObject({ id: user.id });
   }
 });
@@ -122,11 +126,15 @@ test("an administrator deletes no owner's account, nor one used where they run n
 test("only administrators add accounts, new or existing", async () => {
   const existing = await createUser();
   actAs(await signIn(await person("member")));
-  expect(await createMember(newMember())).toMatchObject({ ok: false });
-  expect(await addExistingMember(existing.username, "member")).toMatchObject({ ok: false });
+  expect(await createMember(workspace.slug, newMember())).toMatchObject({ ok: false });
+  expect(await addExistingMember(workspace.slug, existing.username, "member")).toMatchObject({
+    ok: false,
+  });
   actAs(await signIn(await person("owner")));
-  expect(await createMember(newMember())).toEqual({ ok: true });
-  expect(await addExistingMember(existing.username, "member")).toEqual({ ok: true });
+  expect(await createMember(workspace.slug, newMember())).toEqual({ ok: true });
+  expect(await addExistingMember(workspace.slug, existing.username, "member")).toEqual({
+    ok: true,
+  });
   expect(await state(existing)).toMatchObject({ role: "member" });
 });
 
@@ -135,18 +143,20 @@ test("a problem with a field names the field", async () => {
   const target = await person("member");
   actAs(await signIn(await person("admin")));
   const error = "An account with that email already exists.";
-  expect(await createMember({ ...newMember(), email: taken.email })).toEqual({
+  expect(await createMember(workspace.slug, { ...newMember(), email: taken.email })).toEqual({
     ok: false,
     error,
     fieldErrors: { email: error },
   });
-  expect(await createMember({ ...newMember(), username: taken.username })).toMatchObject({
+  expect(
+    await createMember(workspace.slug, { ...newMember(), username: taken.username }),
+  ).toMatchObject({
     fieldErrors: { username: "That username is taken." },
   });
-  expect(await createMember({ ...newMember(), role: "superuser" })).toMatchObject({
+  expect(await createMember(workspace.slug, { ...newMember(), role: "superuser" })).toMatchObject({
     fieldErrors: { role: "Pick a role." },
   });
-  expect(await resetMemberPassword(target.id, "short")).toMatchObject({
+  expect(await resetMemberPassword(workspace.slug, target.id, "short")).toMatchObject({
     fieldErrors: { password: "Use at least 8 characters." },
   });
 });
@@ -160,7 +170,7 @@ test("creating an account needs only one connection at a time", async () => {
     Array.from({ length: pool.options.max - 1 }, () => pool.connect()),
   );
   try {
-    expect(await createMember(newMember())).toEqual({ ok: true });
+    expect(await createMember(workspace.slug, newMember())).toEqual({ ok: true });
   } finally {
     for (const client of others) client.release();
   }

@@ -42,7 +42,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { HostListRow } from "@/lib/queries";
-import { adminOnly } from "@/components/viewer-context";
+import { adminOnly, useViewer } from "@/components/viewer-context";
 
 type DialogKind = "rename" | "archive" | "unarchive" | "merge" | "dismiss" | "delete";
 
@@ -53,6 +53,7 @@ const display = (h: { hostname: string; label: string | null }) =>
 // archive / unarchive, resolve a duplicate flag (merge / not a duplicate),
 // delete. Every action is a server action re-checking ownership.
 function HostRowActionsControl({ host }: { host: HostListRow }) {
+  const { slug } = useViewer();
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const set = (d: DialogKind) => (open: boolean) => setDialog(open ? d : null);
   const archived = !!host.archivedAt;
@@ -141,7 +142,7 @@ function HostRowActionsControl({ host }: { host: HostListRow }) {
           </>
         }
         actionLabel="Archive"
-        run={() => setHostArchived(host.id, true)}
+        run={() => setHostArchived(slug, host.id, true)}
       />
       <ActionDialog
         open={dialog === "unarchive"}
@@ -149,7 +150,7 @@ function HostRowActionsControl({ host }: { host: HostListRow }) {
         title={`Unarchive ${display(host)}?`}
         description={<p>The host shows up in lists and fleet views again.</p>}
         actionLabel="Unarchive"
-        run={() => setHostArchived(host.id, false)}
+        run={() => setHostArchived(slug, host.id, false)}
       />
 
       {host.duplicateOf && (
@@ -172,7 +173,7 @@ function HostRowActionsControl({ host }: { host: HostListRow }) {
               </>
             }
             actionLabel="Merge"
-            run={() => mergeHost(host.id, host.duplicateOf!.id)}
+            run={() => mergeHost(slug, host.id, host.duplicateOf!.id)}
           />
           <ActionDialog
             open={dialog === "dismiss"}
@@ -187,7 +188,7 @@ function HostRowActionsControl({ host }: { host: HostListRow }) {
               </p>
             }
             actionLabel="Keep separate"
-            run={() => dismissDuplicate(host.id)}
+            run={() => dismissDuplicate(slug, host.id)}
           />
         </>
       )}
@@ -215,7 +216,7 @@ function HostRowActionsControl({ host }: { host: HostListRow }) {
         actionLabel="Delete host"
         destructive
         confirmText={host.hostname}
-        run={(typed) => deleteHost(host.id, typed)}
+        run={(typed) => deleteHost(slug, host.id, typed)}
       />
     </>
   );
@@ -230,6 +231,7 @@ function RenameDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { slug } = useViewer();
   const [label, setLabel] = useState(host.label ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -245,7 +247,7 @@ function RenameDialog({
     e.preventDefault();
     setError(null);
     startTransition(async () => {
-      const res = await renameHost(host.id, label);
+      const res = await renameHost(slug, host.id, label);
       if (res.ok) change(false);
       else setError(res.error);
     });

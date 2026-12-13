@@ -1,15 +1,14 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-
 import { pool } from "@/lib/db";
+import { refreshOrganization } from "@/lib/organizations/refresh";
 import { isUuid } from "@/lib/queries-inventory";
 import { getRemoteTarget, type RemoteTarget } from "@/lib/queries-remote";
-import { ForbiddenError, requireAdmin, type Viewer } from "@/lib/viewer";
+import { orRefusal, requireAdmin } from "@/lib/viewer";
 
 // Agent and host management (DOMAIN_MODEL.md §4.3 "Management"). Every
 // mutation is one call to a mgmt_* SQL function (server/migrations/0011), which
-// scopes every row it touches by the workspace's id (only admins get here); the Go
+// scopes every row it touches by the viewer's workspace id (only admins get here); the Go
 // integration tests call the same functions, cross-tenant cases included.
 // Arguments are bound parameters; the function name is from the fixed
 // union below, never from input.
@@ -48,17 +47,8 @@ const fail = (error: string) => ({ ok: false, error }) as const;
 
 // Every action here writes, so every one needs an admin (docs/MEMBERS.md).
 // A refusal comes back as a result the dialogs show, like any other error.
-async function admin(): Promise<Viewer | { ok: false; error: string }> {
-  try {
-    return await requireAdmin();
-  } catch (err) {
-    if (err instanceof ForbiddenError) return fail(err.message);
-    throw err;
-  }
-}
-
-async function call(fn: MgmtFn, args: unknown[]): Promise<ActionResult> {
-  const viewer = await admin();
+async function call(org: string, fn: MgmtFn, args: unknown[]): Promise<ActionResult> {
+  const viewer = await orRefusal(requireAdmin(org));
   if ("ok" in viewer) return viewer;
   const params = args.map((_, i) => `$${i + 2}`).join(", ");
   try {
@@ -72,64 +62,87 @@ async function call(fn: MgmtFn, args: unknown[]): Promise<ActionResult> {
     console.error(`${fn}:`, err);
     return fail("Something went wrong. Please try again.");
   }
-  revalidatePath("/[org]", "layout");
+  refreshOrganization();
   return { ok: true };
 }
 
 const bad = fail("Invalid request.");
 const ids = (...v: unknown[]) => v.every((x) => typeof x === "string" && isUuid(x));
 
-export async function revokeAgent(agentId: string): Promise<ActionResult> {
+export async function revokeAgent(org: string, agentId: string): Promise<ActionResult> {
   if (!ids(agentId)) return bad;
-  return call("mgmt_revoke_agent", [agentId]);
+  return call(org, "mgmt_revoke_agent", [agentId]);
 }
 
-export async function requestAgentRotation(agentId: string): Promise<ActionResult> {
+export async function requestAgentRotation(org: string, agentId: string): Promise<ActionResult> {
   if (!ids(agentId)) return bad;
-  return call("mgmt_request_rotation", [agentId]);
+  return call(org, "mgmt_request_rotation", [agentId]);
 }
 
-export async function renameHost(hostId: string, label: string): Promise<ActionResult> {
+export async function renameHost(
+  org: string,
+  hostId: string,
+  label: string,
+): Promise<ActionResult> {
   if (!ids(hostId) || typeof label !== "string" || label.length > 100) return bad;
-  return call("mgmt_rename_host", [hostId, label]);
+  return call(org, "mgmt_rename_host", [hostId, label]);
 }
 
-export async function setHostArchived(hostId: string, archived: boolean): Promise<ActionResult> {
+export async function setHostArchived(
+  org: string,
+  hostId: string,
+  archived: boolean,
+): Promise<ActionResult> {
   if (!ids(hostId) || typeof archived !== "boolean") return bad;
-  return call("mgmt_set_host_archived", [hostId, archived]);
+  return call(org, "mgmt_set_host_archived", [hostId, archived]);
 }
 
-export async function deleteHost(hostId: string, confirmHostname: string): Promise<ActionResult> {
+export async function deleteHost(
+  org: string,
+  hostId: string,
+  confirmHostname: string,
+): Promise<ActionResult> {
   if (!ids(hostId) || typeof confirmHostname !== "string") return bad;
-  return call("mgmt_delete_host", [hostId, confirmHostname]);
+  return call(org, "mgmt_delete_host", [hostId, confirmHostname]);
 }
 
-export async function dismissDuplicate(hostId: string): Promise<ActionResult> {
+export async function dismissDuplicate(org: string, hostId: string): Promise<ActionResult> {
   if (!ids(hostId)) return bad;
-  return call("mgmt_dismiss_duplicate", [hostId]);
+  return call(org, "mgmt_dismiss_duplicate", [hostId]);
 }
 
-export async function mergeHost(duplicateId: string, originalId: string): Promise<ActionResult> {
+export async function mergeHost(
+  org: string,
+  duplicateId: string,
+  originalId: string,
+): Promise<ActionResult> {
   if (!ids(duplicateId, originalId)) return bad;
-  return call("mgmt_merge_host", [duplicateId, originalId]);
+  return call(org, "mgmt_merge_host", [duplicateId, originalId]);
 }
 
-export async function detachHost(agentId: string, hostId: string): Promise<ActionResult> {
+export async function detachHost(
+  org: string,
+  agentId: string,
+  hostId: string,
+): Promise<ActionResult> {
   if (!ids(agentId, hostId)) return bad;
-  return call("mgmt_detach_host", [agentId, hostId]);
+  return call(org, "mgmt_detach_host", [agentId, hostId]);
 }
 
 // Remote (ssh) hosts, migration 0012.
 
 export type AddRemoteHostResult = { ok: true; hostId: string } | { ok: false; error: string };
 
-export async function addRemoteHost(input: {
-  agentId: string;
-  address: string;
-  port: number;
-  username: string;
-  label: string;
-}): Promise<AddRemoteHostResult> {
+export async function addRemoteHost(
+  org: string,
+  input: {
+    agentId: string;
+    address: string;
+    port: number;
+    username: string;
+    label: string;
+  },
+): Promise<AddRemoteHostResult> {
   const { agentId, address, port, username, label } = input ?? {};
   if (
     !ids(agentId) ||
@@ -143,7 +156,7 @@ export async function addRemoteHost(input: {
   ) {
     return bad;
   }
-  const viewer = await admin();
+  const viewer = await orRefusal(requireAdmin(org));
   if ("ok" in viewer) return viewer;
   let status: string | undefined;
   try {
@@ -158,33 +171,39 @@ export async function addRemoteHost(input: {
   }
   const hostId = status?.startsWith("ok:") ? status.slice(3) : null;
   if (!hostId) return fail(MESSAGES[status ?? ""] ?? "Something went wrong.");
-  revalidatePath("/[org]", "layout");
+  refreshOrganization();
   return { ok: true, hostId };
 }
 
 // key is the pending key the user was shown; the function refuses if the
 // host has presented a different one since.
 export async function confirmHostKey(
+  org: string,
   agentId: string,
   hostId: string,
   key: string,
 ): Promise<ActionResult> {
   if (!ids(agentId, hostId) || typeof key !== "string" || key.length > 4096) return bad;
-  return call("mgmt_confirm_host_key", [agentId, hostId, key]);
+  return call(org, "mgmt_confirm_host_key", [agentId, hostId, key]);
 }
 
-export async function removeRemoteTarget(agentId: string, hostId: string): Promise<ActionResult> {
+export async function removeRemoteTarget(
+  org: string,
+  agentId: string,
+  hostId: string,
+): Promise<ActionResult> {
   if (!ids(agentId, hostId)) return bad;
-  return call("mgmt_remove_remote_target", [agentId, hostId]);
+  return call(org, "mgmt_remove_remote_target", [agentId, hostId]);
 }
 
 // Polled by the setup dialog while it's open.
 export async function fetchRemoteTarget(
+  org: string,
   agentId: string,
   hostId: string,
 ): Promise<RemoteTarget | null> {
   if (!ids(agentId, hostId)) return null;
-  const viewer = await admin();
+  const viewer = await orRefusal(requireAdmin(org));
   if ("ok" in viewer) return null;
   return getRemoteTarget(viewer.workspaceId, agentId, hostId);
 }

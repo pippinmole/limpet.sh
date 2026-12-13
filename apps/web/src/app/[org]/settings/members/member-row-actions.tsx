@@ -27,7 +27,7 @@ export function MemberRowActions({
   member: MemberRow;
   onChanged?: (id: string) => void;
 }) {
-  const { isOwner } = useViewer();
+  const { isOwner, slug } = useViewer();
   const [dialog, setDialog] = useState<Dialog>(null);
   const who = member.username ?? member.email;
   const changes = roleChanges(who, member.role, isOwner);
@@ -71,7 +71,7 @@ export function MemberRowActions({
           description={c.description}
           actionLabel={c.actionLabel}
           destructive={c.destructive}
-          run={() => changed(setMemberRole(member.id, c.role))}
+          run={() => changed(setMemberRole(slug, member.id, c.role))}
         />
       ))}
       <ResetPasswordDialog
@@ -91,7 +91,7 @@ export function MemberRowActions({
         }
         actionLabel={member.disabled ? "Enable account" : "Disable account"}
         destructive={!member.disabled}
-        run={() => changed(setMemberDisabled(member.id, !member.disabled))}
+        run={() => changed(setMemberDisabled(slug, member.id, !member.disabled))}
       />
       <ActionDialog
         open={dialog === "remove"}
@@ -101,7 +101,7 @@ export function MemberRowActions({
         actionLabel="Remove from organization"
         destructive
         confirmText={who}
-        run={() => removeMember(member.id)}
+        run={() => removeMember(slug, member.id)}
       />
       <DeleteAccountDialog account={member} open={dialog === "delete"} onOpenChange={close} />
     </>

@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useViewer } from "@/components/viewer-context";
 import {
   firstInvalidField,
   generateTemporaryPassword,
@@ -42,6 +43,7 @@ function focusField(fieldErrors: Record<string, string>) {
 // Two steps: the form, then the sign-in details to pass on (shown once).
 // The same checks run here, before the round trip, and on the server.
 export function AddMemberButton() {
+  const { slug } = useViewer();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<NewMemberForm>(empty);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -85,7 +87,7 @@ export function AddMemberButton() {
       return;
     }
     startTransition(async () => {
-      const res = await createMember(form);
+      const res = await createMember(slug, form);
       if (res.ok) {
         setCreated({ username: member.username, password: member.password });
         return;
