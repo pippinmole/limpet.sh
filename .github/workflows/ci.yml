@@ -2,20 +2,16 @@
 # Job `name:`s (emoji included) are the check names that branch protection
 # requires, so keep them stable. Actions are pinned by commit SHA (tag in the comment).
 name: CI
-
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
-
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
-
 permissions:
   contents: read
-
 jobs:
   agent:
     name: 🧪 Agent (Go)
@@ -44,7 +40,6 @@ jobs:
         run: go vet ./...
       - name: 🧪 go test
         run: go test ./...
-
   server:
     name: 🧪 Server (Go)
     runs-on: ubuntu-24.04
@@ -109,12 +104,25 @@ jobs:
             echo "integration tests skipped for lack of a database" >&2
             exit 1
           fi
-
   web:
     name: 🧪 Web (Next.js)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:19.0-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: upkeep_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d upkeep_ci" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
+      # The integration tests (test/integration) run against this migrated
+      # database; they fail without it rather than skip.
+      SW_TEST_DATABASE_URL: postgres://ci:ci@localhost:5432/upkeep_ci?sslmode=disable
       # Same build-time stubs as apps/web/Dockerfile: nothing connects during
       # the build, but some libraries validate env at import time.
       DATABASE_URL: postgres://build:build@localhost:5432/build
@@ -147,7 +155,20 @@ jobs:
         run: bun run test
       - name: 🏗️ Build
         run: bun run build
-
+      # The integration tests expect a fully migrated database; apply
+      # server/migrations as the server job does.
+      - name: ⚙️ Apply migrations
+        run: |
+          docker run --rm --network host \
+            -v "$PWD/server/migrations:/migrations:ro" \
+            migrate/migrate:v4.20.1 \
+            -path /migrations -database "$SW_TEST_DATABASE_URL" up
+      - name: 🧪 Integration tests (with Postgres)
+        # Better Auth needs a secret and public URL at runtime; the job's
+        # build-time placeholder secret is enough.
+        env:
+          BETTER_AUTH_URL: http://localhost:3000
+        run: bun run test:integration
   docker:
     name: 🐳 Docker build (${{ matrix.image }})
     runs-on: ubuntu-24.04

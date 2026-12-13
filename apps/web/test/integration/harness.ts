@@ -1,0 +1,100 @@
+// Integration tests against a real, migrated Postgres (SW_TEST_DATABASE_URL).
+// Import this module first: it points the app's pool at the test database and
+// mocks next/headers before any app module loads.
+import { randomUUID } from "node:crypto";
+
+import { mock } from "bun:test";
+import { Pool } from "pg";
+
+const url = process.env.SW_TEST_DATABASE_URL;
+
+if (!url) throw new Error("SW_TEST_DATABASE_URL is required");
+
+process.env.DATABASE_URL = url;
+process.env.BETTER_AUTH_SECRET ??= "integration-test-secret-not-for-production";
+process.env.BETTER_AUTH_URL ??= "http://localhost:3000";
+
+export const testPool = new Pool({ connectionString: url, max: 2 });
+
+let cookie: string | null = null;
+
+// What next/headers returns to code called in-process. cookies() fails the
+// way Next does outside a request, which Better Auth's nextCookies() plugin
+// treats as "nothing to set".
+mock.module("next/headers", () => ({
+  headers: async () => {
+    const h = new Headers();
+
+    if (cookie) h.set("cookie", cookie);
+
+    return h;
+  },
+  cookies: async () => {
+    throw new Error("`cookies` was called outside a request scope.");
+  },
+}));
+
+export function actAs(next: string | null): void {
+  cookie = next;
+}
+
+export type TestUser = { id: string; email: string; username: string; password: string };
+
+const userIds: string[] = [];
+const workspaceIds: string[] = [];
+
+export async function createUser(
+  opts: { email?: string; username?: string; password?: string } = {},
+): Promise<TestUser> {
+  const { asAdminAccountCreation, authServer } = await import("@/lib/auth");
+  const tag = randomUUID().slice(0, 8);
+  const email = opts.email ?? `user-${tag}@test.example`;
+  const username = opts.username ?? `user_${tag}`;
+  const password = opts.password ?? `pw-${randomUUID()}`;
+  const res = await asAdminAccountCreation(() =>
+    authServer.api.signUpEmail({ body: { email, password, name: username, username } }),
+  );
+
+  userIds.push(res.user.id);
+
+  return { id: res.user.id, email, username, password };
+}
+
+export async function createWorkspace(name = `Workspace ${randomUUID().slice(0, 8)}`) {
+  const { rows } = await testPool.query<{ id: string }>(
+    `INSERT INTO workspaces (name) VALUES ($1) RETURNING id`,
+    [name],
+  );
+
+  workspaceIds.push(rows[0].id);
+
+  return { id: rows[0].id };
+}
+
+// A real session's Cookie header, from a username + password sign-in.
+export async function signIn(user: Pick<TestUser, "username" | "password">): Promise<string> {
+  const { authServer } = await import("@/lib/auth");
+  const res = await authServer.api.signInUsername({
+    body: { username: user.username, password: user.password },
+    returnHeaders: true,
+  });
+
+  return res.headers
+    .getSetCookie()
+    .map((c) => c.split(";")[0])
+    .join("; ");
+}
+
+// Deletes the rows this process created (users take their sessions and
+// accounts with them), also after a test failed halfway.
+export async function cleanup(): Promise<void> {
+  actAs(null);
+  const users = userIds.splice(0);
+  const workspaces = workspaceIds.splice(0);
+
+  if (users.length) await testPool.query(`DELETE FROM users WHERE id = ANY($1::uuid[])`, [users]);
+
+  if (workspaces.length) {
+    await testPool.query(`DELETE FROM workspaces WHERE id = ANY($1::uuid[])`, [workspaces]);
+  }
+}
