@@ -35,7 +35,7 @@ Self-hosting stays fully supported.
 
 - One organization sees or changes another's data. This is the worst outcome; everything else yields to it.
 - An organization admin takes over an account that also belongs to someone else's organization.
-- Upgrading a self-hosted install loses data, locks people out, or makes agents enroll again.
+- Upgrading an existing install loses data or locks people out.
 - A self-hosted install needs email or a hosted service to keep working.
 
 ## Constraints
@@ -47,8 +47,9 @@ Self-hosting stays fully supported.
 - Next.js reads Postgres directly (about 150 query sites). Top-level tenant tables have a `workspace_id`. Several
   others (`snapshots`, `host_software`, `host_images`, `findings`, `agent_hosts`) are scoped only through their host
   or agent, and API tokens and OAuth tables only through their user.
-- Deployed agents must keep working without an upgrade.
-- CI is unavailable, so every PR is verified locally as `CLAUDE.md` describes.
+- **[Decided]** Agents may be upgraded alongside the server, so old agent versions don't need to keep working. A PR
+  that needs a newer agent says so.
+- Every PR passes the local checks in `CLAUDE.md` and GitHub Actions.
 
 ## Approaches
 
