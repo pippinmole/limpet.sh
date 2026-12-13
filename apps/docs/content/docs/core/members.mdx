@@ -41,6 +41,7 @@ Open the menu at the end of the person's row in **Settings > Members**:
 - **Disable** signs them out everywhere and blocks sign-in. **Enable** lets them back in with the same password.
 - **Remove from organization** ends their access but keeps their account. Hosts, agents and everything else they set up
   stay.
+- **Delete account** deletes the account for good, so they can't be added back. What they set up stays.
 
 You can't do any of this to your own account. Another administrator has to, or another owner if you're an owner.
 
@@ -60,6 +61,7 @@ them with the role you pick, and **Delete account** deletes the account for good
 | Reset password           | Refused until they choose a new password, then they work again |
 | Disable                  | Refused until you enable the account, then they work again     |
 | Remove from organization | Deleted                                                        |
+| Delete account           | Deleted                                                        |
 
 Connected apps, such as Claude Code, are refused in the same cases and may need to sign in again afterward.
 
@@ -71,14 +73,17 @@ If you reset a password because someone else may have it, also revoke the accoun
 Click your name at the bottom of the sidebar, then **Change password**. You need your current password, and the new one
 must be at least 8 characters. This signs you out everywhere else, but your API tokens keep working.
 
-## Keep a second administrator
+## Keep a second owner
 
 <Callout type="warn" title="A lost password can't be recovered by email">
 
-The sign-in page has no "forgot password" link. Only another administrator can reset your password, so if you're the
-only one and lose it, nobody can reset it from the dashboard.
+The sign-in page has no "forgot password" link. Only another owner can reset an owner's password, so if you're the only
+owner and lose it, nobody can reset it from the dashboard. An administrator can't.
 
 </Callout>
 
-Add a second administrator account now, even if you work alone, and store its password somewhere safe. Sign in to it
-once to replace the temporary password.
+Add a second owner now, even if you work alone:
+
+1. [Add an account](#add-someone) with either role.
+2. Open the menu at the end of its row and choose **Make owner**.
+3. Sign in to it once to replace the temporary password, and store the new one somewhere safe.

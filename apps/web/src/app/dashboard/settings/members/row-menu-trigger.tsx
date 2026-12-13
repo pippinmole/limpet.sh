@@ -16,6 +16,6 @@ export function RowMenuTrigger({ label }: { label: string }) {
   );
 }
 
-// For a menu's last item, the one that takes something away.
+// For a menu's last items, the ones that take something away.
 export const DESTRUCTIVE_ITEM =
   "text-chatcn-red data-[highlighted]:text-chatcn-red [&>svg]:text-chatcn-red!";

@@ -9,12 +9,13 @@ import type { MemberRow } from "@/lib/queries-members";
 import type { Role } from "@/lib/roles";
 
 import { type MemberActionResult, removeMember, setMemberDisabled, setMemberRole } from "./actions";
+import { DeleteAccountDialog } from "./delete-account-dialog";
 import { ResetPasswordDialog } from "./reset-password-dialog";
 import { roleChanges } from "./role-change";
 import { DESTRUCTIVE_ITEM, RowMenuTrigger } from "./row-menu-trigger";
 
 // A role: changing to that one.
-type Dialog = Role | "reset" | "disable" | "remove" | null;
+type Dialog = Role | "reset" | "disable" | "remove" | "delete" | null;
 
 // Row menu for owners and admins. The server refuses changes to your own
 // account, and an admin's changes to an owner. onChanged runs
@@ -57,6 +58,9 @@ export function MemberRowActions({
           <MenuSeparator />
           <MenuItem className={DESTRUCTIVE_ITEM} onClick={() => setDialog("remove")}>
             Remove from organization…
+          </MenuItem>
+          <MenuItem className={DESTRUCTIVE_ITEM} onClick={() => setDialog("delete")}>
+            Delete account…
           </MenuItem>
         </MenuContent>
       </Menu>
@@ -102,6 +106,7 @@ export function MemberRowActions({
         confirmText={who}
         run={() => removeMember(member.id)}
       />
+      <DeleteAccountDialog account={member} open={dialog === "delete"} onOpenChange={close} />
     </>
   );
 }

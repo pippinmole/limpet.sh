@@ -44,8 +44,8 @@ accounts. Below, "administrator" includes owners unless it says otherwise.
 6. *As an administrator*, I can promote a member to administrator, demote
    an administrator, reset someone's password (a new temporary one; they
    are signed out everywhere), disable or re-enable an account (disabled
-   accounts are signed out and can't sign in) and remove someone from the
-   organization, which keeps their account.
+   accounts are signed out and can't sign in), remove someone from the
+   organization, which keeps their account, and delete an account.
 7. *As an administrator*, I can't lock myself out: I can't change my own
    role, disable, remove or reset myself from the Members page, and the
    organization always keeps at least one enabled owner.
@@ -84,9 +84,9 @@ concerns the one organization, so only the role there counts.
 
 Removing someone deletes their membership, their connected apps (OAuth
 consents and tokens), their API tokens and their pending invitations to the
-organization. The Members page has no action for deleting a member's
-account directly: remove them, then an owner deletes the account under
-"Accounts in no organization".
+organization. Their account stays, and an owner can add it back. Deleting
+an account, from the member's row or from "Accounts in no organization",
+can't be undone.
 
 ## Enforcement
 
