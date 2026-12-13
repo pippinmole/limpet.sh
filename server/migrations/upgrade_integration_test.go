@@ -76,6 +76,15 @@ func newDatabaseAt28(t *testing.T) (*pgx.Conn, string) {
 func migrateTo(t *testing.T, dsn string, v uint) {
 	t.Helper()
 
+	if err := tryMigrateTo(t, dsn, v); err != nil {
+		t.Fatalf("migrate to %d: %v", v, err)
+	}
+}
+
+// tryMigrateTo is migrateTo for a migration that may be refused.
+func tryMigrateTo(t *testing.T, dsn string, v uint) error {
+	t.Helper()
+
 	src, err := iofs.New(files, ".")
 	if err != nil {
 		t.Fatal(err)
@@ -89,15 +98,17 @@ func migrateTo(t *testing.T, dsn string, v uint) {
 	defer func() { _, _ = m.Close() }()
 
 	if err := m.Migrate(v); err != nil && !errors.Is(err, migrate.ErrNoChange) {
-		t.Fatalf("migrate to %d: %v", v, err)
+		return err
 	}
+
+	return nil
 }
 
-func queryString(t *testing.T, db *pgx.Conn, sql string, args ...any) string {
+func queryString(t *testing.T, db *pgx.Conn, sql string) string {
 	t.Helper()
 
 	var s string
-	if err := db.QueryRow(context.Background(), sql, args...).Scan(&s); err != nil {
+	if err := db.QueryRow(context.Background(), sql).Scan(&s); err != nil {
 		t.Fatalf("%s: %v", sql, err)
 	}
 
@@ -118,6 +129,7 @@ func TestUpgradeToOrganizations(t *testing.T) {
 		{"Acme Ltd.", "acme-ltd"},
 		{"  ", "default"},
 		{"API", "default"},
+		{"No organization", "default"},
 		{"ab", "default"},
 		{"Über Café", "ber-caf"},
 		{strings.Repeat("a", 60), strings.Repeat("a", 40)},
@@ -318,4 +330,85 @@ func TestUpgradeToOrganizationsMembers(t *testing.T) {
 	mustExec(t, db, `DELETE FROM workspaces WHERE name IN ('a', 'b')`)
 	migrateTo(t, dsn, 29)
 	assertRoles(roles())
+}
+
+// Nobody could be given a membership, and dropping users.role would lose who
+// the administrators were.
+func TestUpgradeToOrganizationsNeedsWorkspace(t *testing.T) {
+	db, dsn := newDatabaseAt28(t)
+	mustExec(t, db, `DELETE FROM workspaces`)
+	mustExec(t, db, `INSERT INTO users (email, role) VALUES ('admin@test.invalid', 'admin')`)
+
+	err := tryMigrateTo(t, dsn, 29)
+	if err == nil {
+		t.Fatal("migrated users without a workspace to put them in")
+	}
+
+	if !strings.Contains(err.Error(), "there are users but no workspace") {
+		t.Errorf("error = %v, want it to say there is no workspace", err)
+	}
+
+	if role := queryString(t, db, `SELECT role FROM users`); role != "admin" {
+		t.Errorf("role = %q after the refused upgrade, want admin", role)
+	}
+
+	// The way out that the message gives.
+	mustExec(t, db, `INSERT INTO workspaces (name) VALUES ('Default workspace')`)
+	mustExec(t, db, `UPDATE schema_migrations SET version = 28, dirty = false`)
+	migrateTo(t, dsn, 29)
+
+	if role := queryString(t, db, `SELECT role FROM workspace_members`); role != "owner" {
+		t.Errorf("role = %q after the repaired upgrade, want owner", role)
+	}
+}
+
+// Without users there is nothing to lose.
+func TestUpgradeToOrganizationsEmptyInstall(t *testing.T) {
+	db, dsn := newDatabaseAt28(t)
+	mustExec(t, db, `DELETE FROM workspaces`)
+	migrateTo(t, dsn, 29)
+}
+
+// Version 28 shows the workspace to every enabled account, so rolling back
+// disables the ones that had no membership.
+func TestDowngradeFromOrganizationsDisablesNonMembers(t *testing.T) {
+	db, dsn := newDatabaseAt28(t)
+	ctx := context.Background()
+	disabledAt := time.Date(2026, 2, 3, 4, 5, 6, 0, time.UTC)
+
+	mustExec(t, db, `INSERT INTO users (email, role) VALUES
+		('admin@test.invalid', 'admin'), ('member@test.invalid', 'member'), ('removed@test.invalid', 'admin')`)
+	mustExec(t, db, `INSERT INTO users (email, disabled_at) VALUES ('removed-off@test.invalid', $1)`, disabledAt)
+	migrateTo(t, dsn, 29)
+	mustExec(t, db, `DELETE FROM workspace_members m USING users u
+		WHERE u.id = m.user_id AND u.email LIKE 'removed%'`)
+	migrateTo(t, dsn, 28)
+
+	disabled := func(email string) *time.Time {
+		t.Helper()
+
+		var at *time.Time
+		if err := db.QueryRow(ctx, `SELECT disabled_at FROM users WHERE email = $1`, email).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+
+		return at
+	}
+	for _, email := range []string{"admin@test.invalid", "member@test.invalid"} {
+		if at := disabled(email); at != nil {
+			t.Errorf("%s was disabled at %v, want it left enabled", email, at)
+		}
+	}
+
+	if disabled("removed@test.invalid") == nil {
+		t.Error("an account with no membership is enabled after down")
+	}
+
+	if at := disabled("removed-off@test.invalid"); at == nil || !at.Equal(disabledAt) {
+		t.Errorf("disabled_at = %v, want the original %v", at, disabledAt)
+	}
+
+	if role := queryString(t, db, `SELECT role FROM users WHERE email = 'removed@test.invalid'`); role != "member" {
+		t.Errorf("role without a membership = %q, want member", role)
+	}
 }
