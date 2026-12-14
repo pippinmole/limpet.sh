@@ -3,6 +3,7 @@ import { cache } from "react";
 
 import { API_TOKEN_PREFIX, auth, authServer } from "./auth";
 import { pool } from "./db";
+import { mayCreateOrganization } from "./organizations/manage";
 import { orgPath } from "./organizations/path";
 import { slugError } from "./organizations/slug";
 import { isUuid } from "./queries-inventory";
@@ -277,8 +278,8 @@ export async function requireViewer(slug: string): Promise<Viewer> {
 }
 
 // Where a signed-in person starts: the organization they used last if they
-// are still in it, else the one they have been in longest, else the page
-// that says they are in none.
+// are still in it, else their oldest membership. With none, offer creation
+// only where permitted.
 export async function landingPath(userId: string): Promise<string> {
   const { rows } = await pool.query<{ slug: string }>(
     `SELECT w.slug
@@ -292,9 +293,12 @@ export async function landingPath(userId: string): Promise<string> {
     [userId],
   );
 
-  return rows[0] ? orgPath(rows[0].slug) : NO_ORGANIZATION_PATH;
+  if (rows[0]) return orgPath(rows[0].slug);
+
+  return (await mayCreateOrganization({ userId })) ? NEW_ORGANIZATION_PATH : NO_ORGANIZATION_PATH;
 }
 
+export const NEW_ORGANIZATION_PATH = "/new";
 export const NO_ORGANIZATION_PATH = "/no-organization";
 
 // Records the organization for landingPath. Writes only when it changed:

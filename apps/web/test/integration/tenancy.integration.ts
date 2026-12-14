@@ -20,6 +20,7 @@ const { TOOL_CASES, PAGE_PARAMS, ACTION_CASES, ROUTE_CASES } = await import("./t
 // Account and session flows have no organization argument. Keep their exact
 // locations explicit so a new entry point outside [org] still needs review.
 const ACCOUNT_ACTIONS = {
+  "app/new/actions.ts#createNewOrganization": "account",
   "app/change-password/actions.ts#changePassword": "account",
   "app/login/actions.ts#signInWithPassword": "session",
   "app/signup/actions.ts#signUp": "account",
@@ -34,6 +35,7 @@ test("only known public and account pages live outside [org]", () => {
     "/change-password",
     "/dashboard",
     "/login",
+    "/new",
     "/no-organization",
     "/oauth/consent",
     "/oauth/organization",
@@ -90,11 +92,13 @@ function hasIdParam(page: string) {
 // by CVE, so assert its seeded key instead of a host label.
 function expectContent(page: string, body: string, org: Organization) {
   const expected =
-    page === "/settings/integrations"
-      ? "Without a browser"
-      : page === "/vulnerabilities"
-        ? "CVE-2026-12345"
-        : org.marker;
+    page === "/settings/general"
+      ? org.slug
+      : page === "/settings/integrations"
+        ? "Without a browser"
+        : page === "/vulnerabilities"
+          ? "CVE-2026-12345"
+          : org.marker;
 
   expect(body.includes(expected), page + " should show " + expected).toBe(true);
 }
@@ -114,8 +118,8 @@ test.each(pages())("page %s", async (page) => {
       [own, bravo],
       [control, alpha],
     ] as const) {
-      expect(response.location).toBe("/dashboard/" + org.slug + "/settings/alert-rules");
-      expect((await get(response.location!, org.cookie)).body).toContain(org.marker);
+      expect(response.location).toBe("/dashboard/" + org.slug + "/settings/general");
+      expect((await get(response.location!, org.cookie)).body).toContain(org.slug);
     }
 
     return;
@@ -197,7 +201,9 @@ test.each(Object.entries(ACTION_CASES))("action %s", async (name, c) => {
   } else {
     expect(result).toMatchObject({
       ok: false,
-      error: expect.stringMatching(/not found|no longer (in this organization|connected|exists)/i),
+      error: expect.stringMatching(
+        /not found|no longer (has this address|in this organization|connected|exists)/i,
+      ),
     });
   }
 });
