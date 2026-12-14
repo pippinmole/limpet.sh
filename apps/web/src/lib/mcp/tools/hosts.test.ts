@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 import type { HostListRow } from "@/lib/queries";
 import type { EstateHealth, HostHealth } from "@/lib/queries-overview";
 
-import { BASE, resultText, testCtx, testDeps, WORKSPACE } from "../test-utils";
+import { DASHBOARD, resultText, testCtx, testDeps, WORKSPACE } from "../test-utils";
 import { hostsTool } from "./hosts";
 
 function health(
@@ -143,7 +143,7 @@ describe("list_hosts", () => {
         top_severity: "critical",
         last_seen_at: "2026-10-04T10:00:00.000Z",
         agents: [{ name: "agent-1", mode: "local", status: "online" }],
-        dashboard_url: `${BASE}/hosts/web-01`,
+        dashboard_url: `${DASHBOARD}/hosts/web-01`,
       },
     ]);
     expect(resultText(res)).toContain(

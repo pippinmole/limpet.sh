@@ -421,3 +421,36 @@ func TestUpgradeImageSBOMRemovedPublisher(t *testing.T) {
 		t.Fatalf("sweep %+v, %v", keys, err)
 	}
 }
+
+func TestUpgradeMCPOrganizations(t *testing.T) {
+	db, dsn := newDatabaseAt28(t)
+	mustExec(t, db, `INSERT INTO users(email) VALUES ('member@test.invalid');
+		INSERT INTO api_tokens(user_id, key) SELECT id, 'key' FROM users;
+		INSERT INTO oauth_clients(client_id, redirect_uris) VALUES ('client', '[]');
+		INSERT INTO oauth_consents(user_id, client_id, scopes) SELECT id, 'client', '[]' FROM users;
+		INSERT INTO oauth_refresh_tokens(user_id, client_id, scopes, token, expires_at)
+			SELECT id, 'client', '[]', 'refresh', now() FROM users;
+		INSERT INTO oauth_access_tokens(user_id, client_id, scopes, token, expires_at)
+			SELECT id, 'client', '[]', 'access', now() FROM users`)
+	workspace := queryString(t, db, `SELECT id::text FROM workspaces`)
+	migrateTo(t, dsn, 32)
+	for _, query := range []string{
+		"SELECT workspace_id::text FROM api_tokens",
+		"SELECT reference_id FROM oauth_consents",
+		"SELECT reference_id FROM oauth_refresh_tokens",
+		"SELECT reference_id FROM oauth_access_tokens",
+	} {
+		if got := queryString(t, db, query); got != workspace {
+			t.Errorf("%s = %q, want %q", query, got, workspace)
+		}
+	}
+	migrateTo(t, dsn, 31)
+	if got := queryString(t, db, "SELECT count(*)::text FROM oauth_consents WHERE reference_id IS NULL"); got != "1" {
+		t.Error("downgrade did not restore the original consent")
+	}
+	migrateTo(t, dsn, 32)
+	mustExec(t, db, "DELETE FROM workspaces")
+	if got := queryString(t, db, "SELECT count(*)::text FROM api_tokens"); got != "0" {
+		t.Error("deleting a workspace left an API token")
+	}
+}

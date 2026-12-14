@@ -9,7 +9,7 @@ import type { ImageEcosystemCount } from "@/lib/queries-image-list";
 import type { ImageVulnFilters, ImageVulnRow } from "@/lib/queries-image-vulns";
 
 import {
-  BASE,
+  DASHBOARD,
   expectImageErrors,
   fakeResolveImage,
   IMAGE,
@@ -20,7 +20,7 @@ import {
 } from "../test-utils";
 import { imageVulnerabilitiesTool } from "./image-vulnerabilities";
 
-const PAGE = `${BASE}/images/-/${encodeURIComponent(IMAGE.key.imageId)}`;
+const PAGE = `${DASHBOARD}/images/-/${encodeURIComponent(IMAGE.key.imageId)}`;
 
 function vuln(vulnKey: string, over: Partial<ImageVulnRow> = {}): ImageVulnRow {
   return {

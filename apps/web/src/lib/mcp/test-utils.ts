@@ -33,6 +33,8 @@ export const testViewer: McpViewer = {
 
 export const BASE = "https://upkeep.example.com";
 
+export const DASHBOARD = BASE + "/acme";
+
 export const testCtx: ToolContext = {
   viewer: testViewer,
   dashboardUrl: (p) => `${BASE}${p}`,

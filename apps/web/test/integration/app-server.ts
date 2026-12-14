@@ -14,6 +14,7 @@ const DIR = join(import.meta.dir, "../../.next/standalone/apps/web");
 const START_TIMEOUT_MS = 30_000;
 
 export type AppServer = {
+  origin: string;
   // A GET as the holder of this Cookie header. Redirects aren't followed.
   get: (path: string, cookie?: string | null) => Promise<Response>;
   stop: () => Promise<void>;
@@ -73,6 +74,7 @@ export async function startApp(): Promise<AppServer> {
     await Bun.sleep(100);
   }
   return {
+    origin,
     get: (path, cookie) =>
       fetch(`${origin}${path}`, { redirect: "manual", headers: cookie ? { cookie } : {} }),
     stop,

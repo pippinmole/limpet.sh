@@ -105,39 +105,39 @@ async function disable(user: TestUser): Promise<void> {
 }
 
 // Connects an app (consent, access and refresh token) and creates an API token.
-async function connectApps(user: TestUser): Promise<void> {
+async function connectApps(user: TestUser, workspaceId = workspace.id): Promise<void> {
   const client = `https://client.example/${user.id}`;
   await testPool.query(
-    `INSERT INTO oauth_clients (client_id, user_id, redirect_uris) VALUES ($1, $2, '[]')`,
+    `INSERT INTO oauth_clients (client_id, user_id, redirect_uris) VALUES ($1, $2, '[]') ON CONFLICT (client_id) DO NOTHING`,
     [client, user.id],
   );
   await testPool.query(
-    `INSERT INTO oauth_consents (client_id, user_id, scopes) VALUES ($1, $2, '["mcp:read"]')`,
-    [client, user.id],
+    `INSERT INTO oauth_consents (client_id, user_id, reference_id, scopes) VALUES ($1, $2, $3, '["mcp:read"]')`,
+    [client, user.id, workspaceId],
   );
   const { rows } = await testPool.query<{ id: string }>(
-    `INSERT INTO oauth_refresh_tokens (token, client_id, user_id, scopes, expires_at)
-     VALUES ($1, $2, $3, '["mcp:read"]', now() + interval '1 day') RETURNING id`,
-    [`refresh-${user.id}`, client, user.id],
+    `INSERT INTO oauth_refresh_tokens (token, client_id, user_id, reference_id, scopes, expires_at)
+     VALUES ($1, $2, $3, $4, '["mcp:read"]', now() + interval '1 day') RETURNING id`,
+    [`refresh-${user.id}-${workspaceId}`, client, user.id, workspaceId],
   );
   await testPool.query(
-    `INSERT INTO oauth_access_tokens (token, client_id, user_id, refresh_id, scopes, expires_at)
-     VALUES ($1, $2, $3, $4, '["mcp:read"]', now() + interval '1 hour')`,
-    [`access-${user.id}`, client, user.id, rows[0].id],
+    `INSERT INTO oauth_access_tokens (token, client_id, user_id, refresh_id, reference_id, scopes, expires_at)
+     VALUES ($1, $2, $3, $4, $5, '["mcp:read"]', now() + interval '1 hour')`,
+    [`access-${user.id}-${workspaceId}`, client, user.id, rows[0].id, workspaceId],
   );
-  await testPool.query(`INSERT INTO api_tokens (name, key, user_id) VALUES ('ci', $1, $2)`, [
-    `hash-${user.id}`,
-    user.id,
+  await testPool.query(`INSERT INTO api_tokens (name, key, user_id, workspace_id) VALUES ('ci', $1, $2, $3)`, [
+    `hash-${user.id}-${workspaceId}`,
+    user.id, workspaceId,
   ]);
 }
 
-async function credentials(user: TestUser) {
+async function credentials(user: TestUser, workspaceId = workspace.id) {
   const { rows } = await testPool.query(
-    `SELECT (SELECT count(*)::int FROM oauth_consents WHERE user_id = $1) AS consents,
-            (SELECT count(*)::int FROM oauth_access_tokens WHERE user_id = $1) AS access,
-            (SELECT count(*)::int FROM oauth_refresh_tokens WHERE user_id = $1) AS refresh,
-            (SELECT count(*)::int FROM api_tokens WHERE user_id = $1) AS api`,
-    [user.id],
+    `SELECT (SELECT count(*)::int FROM oauth_consents WHERE user_id = $1 AND reference_id = $2) AS consents,
+            (SELECT count(*)::int FROM oauth_access_tokens WHERE user_id = $1 AND reference_id = $2) AS access,
+            (SELECT count(*)::int FROM oauth_refresh_tokens WHERE user_id = $1 AND reference_id = $2) AS refresh,
+            (SELECT count(*)::int FROM api_tokens WHERE user_id = $1 AND workspace_id = $2::uuid) AS api`,
+    [user.id, workspaceId],
   );
   return rows[0];
 }
@@ -584,11 +584,13 @@ describe("losing a membership", () => {
     const [target, bystander] = [await person("member"), await person("owner")];
     await addMember(elsewhere, target.id, "member");
     await connectApps(target);
+    await connectApps(target, elsewhere);
     await connectApps(bystander);
     const before = await state(target);
     expect(await run((db) => end(db, target))).toEqual(OK);
     expect(await state(target)).toEqual({ ...before, memberships: [[elsewhere, "member"]] });
     expect(await credentials(target)).toEqual(NO_CREDENTIALS);
+    expect(await credentials(target, elsewhere)).toEqual(ALL_CREDENTIALS);
     expect(await credentials(bystander)).toEqual(ALL_CREDENTIALS);
   });
 

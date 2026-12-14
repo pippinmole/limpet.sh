@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 import type { ImageScore } from "@/lib/image-score";
 import type { ImageListQuery, ImageListRow } from "@/lib/queries-image-list";
 
-import { BASE, resultText, testCtx, testDeps, WORKSPACE } from "../test-utils";
+import { DASHBOARD, resultText, testCtx, testDeps, WORKSPACE } from "../test-utils";
 import { imagesTool } from "./images";
 
 const ok = (over: Partial<ImageScore> = {}): ImageScore => ({
@@ -81,7 +81,7 @@ describe("list_images", () => {
         platform: "linux/amd64",
         refs: ["nginx:1"],
         more_refs: 0,
-        dashboard_url: `${BASE}/images/-/sha256%3Anginx?platform=linux%2Famd64&tab=vulnerabilities`,
+        dashboard_url: `${DASHBOARD}/images/-/sha256%3Anginx?platform=linux%2Famd64&tab=vulnerabilities`,
       },
       scan_state: "vulnerable",
       scan_note: null,
@@ -104,7 +104,7 @@ describe("list_images", () => {
             id: "h1",
             hostname: "web-01",
             label: null,
-            dashboard_url: `${BASE}/hosts/h1`,
+            dashboard_url: `${DASHBOARD}/hosts/h1`,
           },
           running_containers: ["api", "worker"],
           more_containers: 0,
@@ -114,7 +114,7 @@ describe("list_images", () => {
             id: "h2",
             hostname: "web-02",
             label: "eu",
-            dashboard_url: `${BASE}/hosts/h2`,
+            dashboard_url: `${DASHBOARD}/hosts/h2`,
           },
           running_containers: [],
           more_containers: 0,

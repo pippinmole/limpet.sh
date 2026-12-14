@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 import type { AttentionItem } from "@/lib/attention";
 import type { EstateHealth } from "@/lib/queries-overview";
 
-import { BASE, resultText, testCtx, testDeps, WORKSPACE } from "../test-utils";
+import { DASHBOARD, resultText, testCtx, testDeps, WORKSPACE } from "../test-utils";
 import { attentionTool } from "./attention";
 
 const estate: EstateHealth = {
@@ -57,7 +57,7 @@ describe("list_attention_items", () => {
           subject: "web-01, web-02",
           why: "kev why",
           count: 1,
-          dashboard_url: `${BASE}/kev`,
+          dashboard_url: `${DASHBOARD}/kev`,
         },
         {
           key: "stale",
@@ -66,12 +66,12 @@ describe("list_attention_items", () => {
           subject: null,
           why: "stale why",
           count: null,
-          dashboard_url: `${BASE}/stale`,
+          dashboard_url: `${DASHBOARD}/stale`,
         },
       ],
       total: 2,
       truncated: false,
-      dashboard_url: `${BASE}/`,
+      dashboard_url: DASHBOARD,
     });
     expect(logged[0]).toMatchObject({ arguments: { limit: 15 }, resultItems: 2 });
     expect(resultText(res)).toContain("- [critical] kev title (web-01, web-02): kev why");

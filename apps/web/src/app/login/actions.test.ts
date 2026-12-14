@@ -23,9 +23,15 @@ mock.module("next/navigation", () => ({
     throw new Redirect(url);
   },
 }));
-mock.module("@/lib/auth", () => ({ authServer: { api: { signInUsername, oauth2Consent } } }));
+mock.module("@/lib/auth", () => ({
+  authServer: { api: { signInUsername, oauth2Consent } },
+  auth: async () => ({ session: { id: "session", activeOrganizationId: "alpha" } }),
+}));
+mock.module("@/lib/db", () => ({
+  pool: { query: async () => ({ rows: [{ id: "alpha" }, { id: "bravo" }] }) },
+}));
 mock.module("@/lib/viewer", () => ({
-  getAccount: async () => ({ mustChangePassword: false }),
+  getAccount: async () => ({ userId: "ada", mustChangePassword: false }),
   landingPath: async (userId: string) => `/organization-of-${userId}`,
 }));
 
@@ -110,8 +116,17 @@ describe("signInWithPassword", () => {
 });
 
 describe("decideConsent", () => {
-  const decide = () =>
-    decideConsent({ error: null }, form({ oauth_query: OAUTH_QUERY, decision: "allow" }));
+  const decide = (organizationId = "alpha") =>
+    decideConsent({ error: null }, form({ oauth_query: OAUTH_QUERY, decision: "allow", organizationId }));
+
+  test("the organization must match the consent page before calling Better Auth", async () => {
+    for (const id of ["bravo", ""]) {
+      expect((await decide(id)).error).toBe(
+        "You chose a different organization in another tab. Start the connection again from your app.",
+      );
+    }
+    expect(oauth2Consent).not.toHaveBeenCalled();
+  });
 
   test("an expired request, thrown", async () => {
     answer = thrown("BAD_REQUEST", { error: "invalid_signature" });
