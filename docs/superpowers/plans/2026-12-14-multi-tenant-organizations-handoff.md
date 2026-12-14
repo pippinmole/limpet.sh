@@ -39,12 +39,12 @@ PRs 1 and 2 cover Tasks 1–10. Start PR 3 at Task 11.
 
 - Use `export MISE_ACTIVATE_AGGRESSIVE=1` and `mise exec --` for pinned tools. Keep hooks enabled.
 - This worktree used the disposable Postgres container `upkeep-saithe-test-pg` on `127.0.0.1:55432`,
-  with separate databases `upkeep_ci` for Go and `upkeep_web` for web, both migrated to 0031.
+  with separate databases `upkeep_ci` for Go and `upkeep_web_isolate` for web, both migrated to 0031.
   Use `SW_TEST_DATABASE_URL` for the relevant database. From `server/`, run
   `DATABASE_URL="$SW_TEST_DATABASE_URL" mise exec -- go run ./cmd/migrate` on disposable databases only.
 - Build from the repository root before running `bun run --cwd apps/web test:integration`. The tests launch
   the standalone app. Use `bun run test` for the web unit suite so Bun isolates module mocks across files.
-  Keep the harness secret consistent across runs on a reused database. A different build placeholder
+  Keep the same local `BETTER_AUTH_SECRET` for integration runs. A build placeholder
   passed through to tests prevents Better Auth from decrypting existing signing keys.
 - Run Go vet and tests in both modules, plus `go test -tags integration -p 1 -count=1 ./...` in `server/`.
   Run the root Bun typecheck, lint, format:check, test, and build commands and `hk check --all`.
