@@ -66,17 +66,23 @@ export async function createToken(
 // yours" from "gone".
 export async function revokeToken(
   db: Db,
-  viewer: Pick<Viewer, "userId" | "isAdmin">,
+  viewer: Pick<Viewer, "userId" | "isAdmin" | "workspaceId">,
   tokenId: unknown,
 ): Promise<RevokeResult> {
   if (typeof tokenId !== "string" || !isUuid(tokenId)) {
     return { ok: false, error: TOKEN_ERRORS.notFound };
   }
   const { rows } = await db.query<{ id: string }>(
-    `DELETE FROM api_tokens WHERE id = $1 AND ($2::uuid IS NULL OR user_id = $2) RETURNING id`,
-    [tokenId, viewer.isAdmin ? null : viewer.userId],
+    `DELETE FROM api_tokens WHERE id = $1 AND ($2::uuid IS NULL OR user_id = $2)
+        AND user_id IN (SELECT user_id FROM workspace_members WHERE workspace_id = $3)
+      RETURNING id`,
+    [tokenId, viewer.isAdmin ? null : viewer.userId, viewer.workspaceId],
   );
   if (rows.length > 0) return { ok: true };
-  const { rows: exists } = await db.query(`SELECT 1 FROM api_tokens WHERE id = $1`, [tokenId]);
+  const { rows: exists } = await db.query(
+    `SELECT 1 FROM api_tokens WHERE id = $1
+       AND user_id IN (SELECT user_id FROM workspace_members WHERE workspace_id = $2)`,
+    [tokenId, viewer.workspaceId],
+  );
   return { ok: false, error: exists.length > 0 ? TOKEN_ERRORS.forbidden : TOKEN_ERRORS.notFound };
 }

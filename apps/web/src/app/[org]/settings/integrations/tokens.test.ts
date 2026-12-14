@@ -16,8 +16,9 @@ const MEMBER_TOKEN = "11111111-1111-4111-8111-111111111111";
 const OTHER_TOKEN = "22222222-2222-4222-8222-222222222222";
 const UNKNOWN = "99999999-9999-4999-8999-999999999999";
 
-const member = { userId: MEMBER, isAdmin: false };
-const admin = { userId: ADMIN, isAdmin: true };
+const workspaceId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const member = { workspaceId, userId: MEMBER, isAdmin: false };
+const admin = { workspaceId, userId: ADMIN, isAdmin: true };
 
 describe("createToken", () => {
   let calls: Parameters<CreateKey>[0][];
