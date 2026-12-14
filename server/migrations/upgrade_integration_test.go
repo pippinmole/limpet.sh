@@ -369,10 +369,10 @@ func TestUpgradeImageSBOMSharing(t *testing.T) {
 		INSERT INTO image_sbom_state(image_id,os,arch,variant,status,source,generated_at)
 			SELECT image_id,os,arch,variant,'ok','attestation',now() FROM container_images`)
 	migrateTo(t, dsn, 31)
-	if got := queryString(t, db, `SELECT image_id FROM image_sbom_state WHERE owner_workspace_id=(SELECT id FROM workspaces)`); got != "mixed" {
+	if got := queryString(t, db, `SELECT string_agg(image_id, ',' ORDER BY image_id) FROM image_sbom_state WHERE owner_workspace_id=(SELECT id FROM workspaces)`); got != "mixed,official" {
 		t.Errorf("owned %q", got)
 	}
-	if got := queryString(t, db, `SELECT image_id FROM image_sbom_state WHERE owner_workspace_id IS NULL`); got != "official" {
+	if got := queryString(t, db, `SELECT count(*)::text FROM image_sbom_state WHERE owner_workspace_id IS NULL`); got != "0" {
 		t.Errorf("shared %q", got)
 	}
 	s, err := store.Open(t.Context(), dsn)
@@ -381,11 +381,43 @@ func TestUpgradeImageSBOMSharing(t *testing.T) {
 	}
 	defer s.Close()
 	keys, err := s.ImageSBOMSweep(t.Context(), 10, true)
-	if err != nil || len(keys) != 1 || keys[0].ImageID != "mixed" {
+	if err != nil || len(keys) != 2 || keys[0].ImageID != "mixed" || keys[1].ImageID != "official" {
 		t.Fatalf("sweep %+v, %v", keys, err)
 	}
 	migrateTo(t, dsn, 30)
-	if got := queryString(t, db, `SELECT count(*)::text FROM image_sbom_state`); got != "1" {
+	if got := queryString(t, db, `SELECT count(*)::text FROM image_sbom_state`); got != "0" {
 		t.Errorf("downgrade kept %s rows", got)
+	}
+}
+
+// The only remaining report names an official image, but the old list
+// could have come from the other workspace's removed repository.
+func TestUpgradeImageSBOMRemovedPublisher(t *testing.T) {
+	db, dsn := newDatabaseAt28(t)
+	migrateTo(t, dsn, 30)
+	mustExec(t, db, `INSERT INTO hosts(workspace_id, hostname) SELECT id, 'removed' FROM workspaces;
+		INSERT INTO workspaces(name, slug) VALUES ('Current', 'current');
+		INSERT INTO hosts(workspace_id, hostname) SELECT id, 'current' FROM workspaces WHERE slug='current';
+		INSERT INTO container_images(image_id, os, arch) VALUES ('image', 'linux', 'amd64');
+		INSERT INTO host_images(host_id, image_id, repo_digests, os, arch, variant, row_key, row_hash,
+			detail_hash, live_hash, first_seen_at, removed_at)
+		SELECT id, 'image', ARRAY[CASE hostname WHEN 'removed' THEN 'docker.io/evil/x@sha256:' || repeat('a',64)
+			ELSE 'docker.io/library/postgres@sha256:' || repeat('b',64) END],
+			'linux', 'amd64', '', 'image', '', '', '', now() - interval '1 day',
+			CASE WHEN hostname='removed' THEN now() END FROM hosts;
+		INSERT INTO image_sbom_state(image_id, os, arch, variant, status, source, generated_at)
+			VALUES ('image', 'linux', 'amd64', '', 'ok', 'attestation', now() - interval '1 hour')`)
+	migrateTo(t, dsn, 31)
+	if got := queryString(t, db, `SELECT count(*)::text FROM image_sbom_state WHERE image_id='image'`); got != "0" {
+		t.Fatalf("kept %s lists with unknown publisher", got)
+	}
+	s, err := store.Open(t.Context(), dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	keys, err := s.ImageSBOMSweep(t.Context(), 10, true)
+	if err != nil || len(keys) != 1 || keys[0].ImageID != "image" {
+		t.Fatalf("sweep %+v, %v", keys, err)
 	}
 }
