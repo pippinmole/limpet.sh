@@ -38,6 +38,7 @@ test("so do the components they share", () => {
 
   expect(plain.filter((f) => !f.startsWith("components/home/")).sort()).toEqual([
     "components/layout/nav-user.tsx", // change-password
+    "components/layout/organization-switcher.tsx", // changes organizations or opens /new
     "components/org-link.tsx",
     "components/ui/pagination.tsx", // given whole addresses by pager.tsx
   ]);

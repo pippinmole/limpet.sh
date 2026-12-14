@@ -13,7 +13,7 @@ export type GlobalSearchState = {
   error: boolean;
 };
 
-type Answer = { q: string; data: SearchResponse | null; error: boolean };
+type Answer = { org: string; q: string; data: SearchResponse | null; error: boolean };
 
 const IDLE: GlobalSearchState = { data: null, loading: false, error: false };
 
@@ -38,9 +38,11 @@ export function useGlobalSearch(org: string, query: string, enabled: boolean): G
 
         if (!res.ok) throw new Error(`search: HTTP ${res.status}`);
 
-        setAnswer({ q, data: (await res.json()) as SearchResponse, error: false });
+        const data = (await res.json()) as SearchResponse;
+
+        if (!ctrl.signal.aborted) setAnswer({ org, q, data, error: false });
       } catch {
-        if (!ctrl.signal.aborted) setAnswer({ q, data: null, error: true });
+        if (!ctrl.signal.aborted) setAnswer({ org, q, data: null, error: true });
       }
     }, SEARCH_DEBOUNCE_MS);
 
@@ -50,9 +52,20 @@ export function useGlobalSearch(org: string, query: string, enabled: boolean): G
     };
   }, [org, q]);
 
+  return searchState(org, q, answer);
+}
+
+export function searchState(
+  org: string,
+  q: string | null,
+  answer: Answer | null,
+): GlobalSearchState {
   if (!q) return IDLE;
 
-  const loading = answer?.q !== q;
+  // Derive visibility during render, before an effect can clear the old answer.
+  if (answer?.org !== org) return { data: null, loading: true, error: false };
 
-  return { data: answer?.data ?? null, loading, error: !loading && !!answer?.error };
+  const loading = answer.q !== q;
+
+  return { data: answer.data, loading, error: !loading && answer.error };
 }

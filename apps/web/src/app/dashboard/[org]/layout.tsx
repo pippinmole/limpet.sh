@@ -6,6 +6,8 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 import { Header } from "@/components/layout/header";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { ViewerProvider } from "@/components/viewer-context";
+import { mayCreateOrganization } from "@/lib/organizations/manage";
+import { getOrganizationsFor } from "@/lib/queries-organizations";
 import { getNavCounts } from "@/lib/queries-nav";
 import { cn } from "@/lib/utils";
 import { rememberOrganization, requireViewer } from "@/lib/viewer";
@@ -31,13 +33,22 @@ export default async function OrganizationLayout({ children, params }: Props) {
     email: viewer.email,
     role: viewer.role,
   };
-  const counts = await getNavCounts(viewer.workspaceId);
+  const [counts, organizations, canCreate] = await Promise.all([
+    getNavCounts(viewer.workspaceId),
+    getOrganizationsFor(viewer.userId),
+    mayCreateOrganization(viewer),
+  ]);
 
   return (
     <ViewerProvider slug={viewer.slug} role={viewer.role}>
       <div className="border-grid flex flex-1 flex-col">
         <SidebarProvider defaultOpen={sidebarDefaultOpen}>
-          <AppSidebar user={user} counts={counts} />
+          <AppSidebar
+            user={user}
+            counts={counts}
+            organizations={organizations}
+            canCreate={canCreate}
+          />
           <div
             id="content"
             className={cn(
