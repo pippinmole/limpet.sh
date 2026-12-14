@@ -167,7 +167,12 @@ export type McpViewer = Viewer & { credential: McpCredential };
 
 // The verified claims of an OAuth access token as requireMcpAuth hands them
 // over (signature, issuer, audience and expiry already checked).
-export type McpAccessTokenClaims = { sub?: string; azp?: unknown; scope?: unknown };
+export type McpAccessTokenClaims = {
+  sub?: string;
+  azp?: unknown;
+  upkeep_org?: unknown;
+  scope?: unknown;
+};
 
 // /api/mcp: the Viewer behind a verified bearer credential, or null (the
 // route answers 401, so the client signs in again) when the user has no
@@ -182,15 +187,19 @@ export async function getMcpViewer(claims: McpAccessTokenClaims): Promise<McpVie
 
   if (!userId || !isUuid(userId) || !clientId) return null;
 
+  const workspaceId = claims.upkeep_org;
+
+  if (typeof workspaceId !== "string" || !isUuid(workspaceId)) return null;
+
   const [viewer, client] = await Promise.all([
-    viewerForOnlyMembership(userId),
+    viewerForMembership(userId, { workspaceId }),
     pool.query<{ id: string; name: string | null }>(
       `SELECT c.id, c.name
          FROM oauth_clients c
         WHERE c.client_id = $1 AND NOT coalesce(c.disabled, false)
           AND EXISTS (SELECT 1 FROM oauth_consents oc
-                       WHERE oc.client_id = c.client_id AND oc.user_id = $2)`,
-      [clientId, userId],
+                       WHERE oc.client_id = c.client_id AND oc.user_id = $2 AND oc.reference_id = $3)`,
+      [clientId, userId, workspaceId],
     ),
   ]);
   const c = client.rows[0];

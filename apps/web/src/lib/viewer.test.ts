@@ -189,7 +189,12 @@ describe.each([
 });
 
 describe("getMcpViewer", () => {
-  const claims = { sub: USER, azp: CLIENT, scope: "mcp:read offline_access" };
+  const claims = {
+    sub: USER,
+    azp: CLIENT,
+    upkeep_org: WORKSPACE,
+    scope: "mcp:read offline_access",
+  };
 
   test("resolves the user and the OAuth client", async () => {
     expect(await getMcpViewer(claims)).toMatchObject({
@@ -228,6 +233,7 @@ describe("getMcpViewer", () => {
   test("null for claims without a uuid subject or a client", async () => {
     expect(await getMcpViewer({ ...claims, sub: "not-a-uuid" })).toBeNull();
     expect(await getMcpViewer({ ...claims, sub: undefined })).toBeNull();
+    expect(await getMcpViewer({ ...claims, upkeep_org: undefined })).toBeNull();
     expect(await getMcpViewer({ ...claims, azp: undefined })).toBeNull();
   });
 });

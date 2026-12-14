@@ -22,6 +22,7 @@ const ACCOUNT_ACTIONS = {
   "app/change-password/actions.ts#changePassword": "account",
   "app/login/actions.ts#signInWithPassword": "session",
   "app/signup/actions.ts#signUp": "account",
+  "app/oauth/organization/actions.ts#chooseOrganization": "OAuth",
   "app/oauth/consent/actions.ts#decideConsent": "OAuth",
   "components/layout/actions.ts#logOut": "session",
 };
@@ -34,6 +35,7 @@ test("only known public and account pages live outside [org]", () => {
     "/login",
     "/no-organization",
     "/oauth/consent",
+    "/oauth/organization",
     "/signup",
   ]);
 });
