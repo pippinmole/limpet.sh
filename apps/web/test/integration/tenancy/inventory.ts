@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MCP_TOOLS } from "@/lib/mcp/server";
 
-const app = join(import.meta.dir, "../../../src/app");
+const src = join(import.meta.dir, "../../../src");
+const app = join(src, "app");
 const org = join(app, "[org]");
 
 function paths(root: string, file: string) {
@@ -12,15 +13,19 @@ function paths(root: string, file: string) {
 }
 
 export const pages = () => paths(org, "page");
+export const globalPages = () =>
+  paths(app, "page").filter((p) => p !== "/[org]" && !p.startsWith("/[org]/"));
 export const routeHandlers = () => paths(app, "route");
 export const mcpTools = () => MCP_TOOLS.map((tool) => tool.name).sort();
 
 export function serverActions() {
   const names: string[] = [];
 
-  for (const file of new Bun.Glob("**/*.{ts,tsx,js,jsx}").scanSync(org)) {
-    const source = readFileSync(join(org, file), "utf8");
-    const directives = source.match(/["']use server["']/g);
+  for (const file of new Bun.Glob("**/*.{ts,tsx,js,jsx}").scanSync({ cwd: src, dot: true })) {
+    if (/\.(test|spec)\.[jt]sx?$/.test(file)) continue;
+
+    const source = readFileSync(join(src, file), "utf8");
+    const directives = source.match(/(?:^|[;{])\s*["']use server["']/gm);
 
     if (!directives) continue;
 
@@ -30,7 +35,8 @@ export function serverActions() {
 
     const parser = new Bun.Transpiler({ loader: file.endsWith("x") ? "tsx" : "ts" });
 
-    names.push(...parser.scan(source).exports);
+    for (const name of parser.scan(source).exports)
+      names.push(file.startsWith("app/[org]/") ? name : file + "#" + name);
   }
 
   if (names.length !== new Set(names).size)

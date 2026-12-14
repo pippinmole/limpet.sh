@@ -13,15 +13,36 @@ import {
 } from "./tenancy/fixture";
 
 mock.module("next/cache", () => ({ revalidatePath: () => {} }));
-const { pages, routeHandlers, serverActions } = await import("./tenancy/inventory");
+const { pages, globalPages, routeHandlers, serverActions } = await import("./tenancy/inventory");
 const { PAGE_PARAMS, ACTION_CASES, ROUTE_CASES } = await import("./tenancy/cases");
+
+// Account and session flows have no organization argument. Keep their exact
+// locations explicit so a new entry point outside [org] still needs review.
+const ACCOUNT_ACTIONS = {
+  "app/change-password/actions.ts#changePassword": "account",
+  "app/login/actions.ts#signInWithPassword": "session",
+  "app/signup/actions.ts#signUp": "account",
+  "app/oauth/consent/actions.ts#decideConsent": "OAuth",
+  "components/layout/actions.ts#logOut": "session",
+};
+
+test("only known public and account pages live outside [org]", () => {
+  expect(globalPages()).toEqual([
+    "/",
+    "/change-password",
+    "/login",
+    "/no-organization",
+    "/oauth/consent",
+    "/signup",
+  ]);
+});
 
 function uncovered() {
   const missing = (names: string[], cases: object) => names.filter((n) => !Object.hasOwn(cases, n));
 
   return [
     ...missing(pages(), PAGE_PARAMS),
-    ...missing(serverActions(), ACTION_CASES),
+    ...missing(serverActions(), { ...ACTION_CASES, ...ACCOUNT_ACTIONS }),
     ...missing(routeHandlers(), ROUTE_CASES),
   ];
 }
@@ -60,6 +81,19 @@ function hasIdParam(page: string) {
   return typeof PAGE_PARAMS[page] === "string";
 }
 
+// The integrations guide is static. The fleet vulnerability table groups
+// by CVE, so assert its seeded key instead of a host label.
+function expectContent(page: string, body: string, org: Organization) {
+  const expected =
+    page === "/settings/integrations"
+      ? "Without a browser"
+      : page === "/vulnerabilities"
+        ? "CVE-2026-12345"
+        : org.marker;
+
+  expect(body.includes(expected), page + " should show " + expected).toBe(true);
+}
+
 test.each(pages())("page %s", async (page) => {
   const theirs = await get(fill(page, alpha.slug, alpha.ids), bravo.cookie);
 
@@ -83,7 +117,7 @@ test.each(pages())("page %s", async (page) => {
   }
 
   expect(control.status).toBe(200);
-  expect(control.body).toContain(alpha.marker);
+  expectContent(page, control.body, alpha);
 
   if (page === "/settings/integrations/api-tokens") expect(control.body).toContain(alpha.ids.token);
 
@@ -92,7 +126,7 @@ test.each(pages())("page %s", async (page) => {
 
   expect(own.status).toBe(hasIdParam(page) ? 404 : 200);
 
-  if (!hasIdParam(page)) expect(own.body).toContain(bravo.marker);
+  if (!hasIdParam(page)) expectContent(page, own.body, bravo);
 });
 
 test.each(Object.entries(ROUTE_CASES))("handler %s", async (name, c) => {
@@ -115,7 +149,8 @@ test.each(Object.entries(ROUTE_CASES))("handler %s", async (name, c) => {
 
     expect(body).not.toContain(viewer === alpha ? bravo.marker : alpha.marker);
 
-    if (c.marker && status === 200) expect(body).toContain(viewer.marker);
+    if (c.marker && status === 200)
+      expect(body).toContain(name === "/api/auth/[...all]" ? viewer.owner.email : viewer.marker);
 
     if (name === "/dashboard/[[...path]]")
       expect(res.headers.get("location")).toBe(`/${viewer.slug}/hosts/${alpha.ids.host}`);
