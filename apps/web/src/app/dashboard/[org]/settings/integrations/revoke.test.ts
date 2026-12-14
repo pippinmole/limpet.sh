@@ -101,8 +101,9 @@ beforeEach(() => {
 });
 
 const ids = (rows: Row[]) => rows.map((r) => r.id).sort();
-const member = { userId: MEMBER, isAdmin: false };
-const admin = { userId: ADMIN, isAdmin: true };
+const workspaceId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const member = { workspaceId, userId: MEMBER, isAdmin: false };
+const admin = { workspaceId, userId: ADMIN, isAdmin: true };
 
 describe("revokeConsent", () => {
   test("a member revokes their own: consent and that client's tokens go, nothing else", async () => {

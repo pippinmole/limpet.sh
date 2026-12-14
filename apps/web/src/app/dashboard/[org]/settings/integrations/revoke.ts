@@ -20,7 +20,7 @@ export type RevokeResult = { ok: true } | { ok: false; error: string };
 
 export async function revokeConsent(
   db: Db,
-  viewer: Pick<Viewer, "userId" | "isAdmin">,
+  viewer: Pick<Viewer, "userId" | "isAdmin" | "workspaceId">,
   consentId: unknown,
 ): Promise<RevokeResult> {
   if (typeof consentId !== "string" || !isUuid(consentId)) {
@@ -31,8 +31,10 @@ export async function revokeConsent(
 
   try {
     const { rows } = await db.query<{ client_id: string; user_id: string | null }>(
-      `SELECT client_id, user_id FROM oauth_consents WHERE id = $1 FOR UPDATE`,
-      [consentId],
+      `SELECT client_id, user_id FROM oauth_consents
+        WHERE id = $1 AND user_id IN (SELECT user_id FROM workspace_members WHERE workspace_id = $2)
+        FOR UPDATE`,
+      [consentId, viewer.workspaceId],
     );
     const consent = rows[0];
 

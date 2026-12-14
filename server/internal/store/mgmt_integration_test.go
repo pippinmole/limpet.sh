@@ -6,6 +6,7 @@ package store
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,7 +71,7 @@ func (f *agentFixture) cleanSoftware() {
 	})
 }
 
-// Every mutation is scoped by user id: another user's agent or host looks
+// Every mutation is scoped by workspace id: another workspace's agent or host looks
 // exactly like a missing one, and nothing changes.
 func TestMgmtCrossTenant(t *testing.T) {
 	f := newAgentFixture(t)
@@ -85,6 +86,10 @@ func TestMgmtCrossTenant(t *testing.T) {
 	}
 
 	other := f.otherUser()
+	remote := f.addRemote(a, "db.internal")
+	f.reportStatus(a, StatusReport{Targets: []TargetStatus{{
+		Ref: remote, ErrorCode: TargetHostKeyUnconfirmed, PresentedHostKey: testHostKey,
+	}}})
 
 	calls := []struct {
 		q    string
@@ -98,11 +103,36 @@ func TestMgmtCrossTenant(t *testing.T) {
 		{`SELECT mgmt_dismiss_duplicate($1, $2)`, []any{other, dup}},
 		{`SELECT mgmt_merge_host($1, $2, $3)`, []any{other, dup, h}},
 		{`SELECT mgmt_detach_host($1, $2, $3)`, []any{other, b, dup}},
+		{`SELECT mgmt_add_remote_host($1, $2, 'new.internal', 22, 'upkeep', '')`, []any{other, a}},
+		{`SELECT mgmt_confirm_host_key($1, $2, $3, $4)`, []any{other, a, remote, testHostKey}},
+		{`SELECT mgmt_remove_remote_target($1, $2, $3)`, []any{other, a, remote}},
 	}
+	// This predicate takes only timestamps and an interval, with no tenant data.
+	const predicate = "mgmt_agent_active"
+	t.Run(predicate, TestMgmtAgentActiveMatchesGo)
+	covered := []string{predicate}
+
 	for _, c := range calls {
+		name, _, _ := strings.Cut(strings.TrimPrefix(c.q, "SELECT "), "(")
+		covered = append(covered, name)
+
 		if st := f.mgmt(c.q, c.args...); st != "not_found" {
-			t.Errorf("%s as other user = %q, want not_found", c.q, st)
+			t.Errorf("%s as other workspace = %q, want not_found", c.q, st)
 		}
+	}
+	// EXCEPT ALL leaves an uncovered entry for each new overload too.
+	var missing []string
+	if err := f.s.Pool.QueryRow(t.Context(), `
+		SELECT ARRAY(
+			SELECT proname::text FROM pg_proc WHERE prokind = 'f' AND starts_with(proname, 'mgmt_')
+			EXCEPT ALL SELECT unnest($1::text[])
+			ORDER BY 1
+		)`, covered).Scan(&missing); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, name := range missing {
+		t.Errorf("missing cross-tenant case for %s", name)
 	}
 
 	if n := f.count(`SELECT count(*) FROM agents WHERE id = $1 AND revoked_at IS NULL`, a); n != 1 {
@@ -123,6 +153,14 @@ func TestMgmtCrossTenant(t *testing.T) {
 
 	if n := f.count(`SELECT count(*) FROM agent_hosts WHERE agent_id = $1 AND host_id = $2`, b, dup); n != 1 {
 		t.Error("host detached by another user")
+	}
+
+	if n := f.count(`SELECT count(*) FROM agent_hosts WHERE agent_id = $1 AND mode = 'ssh'`, a); n != 1 {
+		t.Error("remote assignments changed by another workspace")
+	}
+
+	if key, pending, _ := f.target(a, remote); key != nil || str(pending) != testHostKey {
+		t.Error("remote key confirmed by another workspace")
 	}
 	// A host id of another tenant can't be named as the merge target either.
 	otherHost, err := f.s.CreateHost(context.Background(), other, "theirs")

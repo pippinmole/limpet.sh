@@ -1,0 +1,40 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { MCP_TOOLS } from "@/lib/mcp/server";
+
+const app = join(import.meta.dir, "../../../src/app");
+const org = join(app, "[org]");
+
+function paths(root: string, file: string) {
+  return [...new Bun.Glob("**/" + file + ".{ts,tsx,js,jsx}").scanSync({ cwd: root, dot: true })]
+    .map((path) => "/" + path.slice(0, path.lastIndexOf("/") + 1).replace(/\/$/, ""))
+    .sort();
+}
+
+export const pages = () => paths(org, "page");
+export const routeHandlers = () => paths(app, "route");
+export const mcpTools = () => MCP_TOOLS.map((tool) => tool.name).sort();
+
+export function serverActions() {
+  const names: string[] = [];
+
+  for (const file of new Bun.Glob("**/*.{ts,tsx,js,jsx}").scanSync(org)) {
+    const source = readFileSync(join(org, file), "utf8");
+    const directives = source.match(/["']use server["']/g);
+
+    if (!directives) continue;
+
+    // Do not silently skip a new inline action: it needs a callable case.
+    if (directives.length !== 1 || !/^\s*["']use server["']/.test(source))
+      throw new Error("Check inline actions in " + file);
+
+    const parser = new Bun.Transpiler({ loader: file.endsWith("x") ? "tsx" : "ts" });
+
+    names.push(...parser.scan(source).exports);
+  }
+
+  if (names.length !== new Set(names).size)
+    throw new Error("Action names must identify unique cases");
+
+  return names.sort();
+}
