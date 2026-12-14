@@ -112,7 +112,7 @@ The web tests use a fake pool today. Locking and tenant separation can't be prov
   - `actAs(cookie: string | null): void`, what the mocked `next/headers` returns to code called in-process.
   - `cleanup(): Promise<void>`, deletes only rows this process created.
 
-- [ ] **Step 1: Write the failing test** in `harness.integration.ts`:
+- [x] **Step 1: Write the failing test** in `harness.integration.ts`:
 
 ```ts
 test("a real session resolves to its user", async () => {
@@ -124,15 +124,15 @@ test("a real session resolves to its user", async () => {
 });
 ```
 
-- [ ] **Step 2: Run** web integration `harness`. Expected: FAIL, `harness.ts` not found.
-- [ ] **Step 3: Implement** `harness.ts`, and the script `test:integration`, which runs each
+- [x] **Step 2: Run** web integration `harness`. Expected: FAIL, `harness.ts` not found.
+- [x] **Step 3: Implement** `harness.ts`, and the script `test:integration`, which runs each
   `test/integration/*.integration.ts` in its own `bun test` process (module mocks leak between files) and stops at the
   first failure. The suffix keeps them out of plain `bun test`.
-- [ ] **Step 4: Run** again, expect PASS. Run `bun test`, expect the same test count as before.
-- [ ] **Step 5: Add to CI.** Give the web job the server job's Postgres service, migration step and
+- [x] **Step 4: Run** again, expect PASS. Run `bun test`, expect the same test count as before.
+- [x] **Step 5: Add to CI.** Give the web job the server job's Postgres service, migration step and
   `SW_TEST_DATABASE_URL`, then run `test:integration` after the build. `DATABASE_URL` stays the build stub for the
   build step.
-- [ ] **Step 6: Commit** `test(web): run integration tests against real Postgres`
+- [x] **Step 6: Commit** `test(web): run integration tests against real Postgres`
 
 ### Task 2: Migration 0029, organizations
 
@@ -154,7 +154,7 @@ test("a real session resolves to its user", async () => {
   - `users.role` dropped.
   - `ROLES = ["owner","admin","member"] as const`; `Role`; `isRole`; `canAdminister(role: Role): boolean`.
 
-- [ ] **Step 1: Write the failing test.** `TestUpgradeToOrganizations` creates an empty database next to the test one,
+- [x] **Step 1: Write the failing test.** `TestUpgradeToOrganizations` creates an empty database next to the test one,
   migrates it to 28, seeds it, migrates to 29, checks, migrates down and up again, and drops the database in
   `t.Cleanup`. Table cases for the resulting slug:
 
@@ -167,12 +167,12 @@ test("a real session resolves to its user", async () => {
   It also asserts: an admin becomes `owner`, a member stays `member`, a disabled admin becomes `owner` with
   `disabled_at` unchanged, and after the down migration `users.role` is `admin` for owners and admins.
 
-- [ ] **Step 2: Run** go test `migrations TestUpgradeToOrganizations`. Expected: FAIL, no migration 29.
-- [ ] **Step 3: Implement.** Slug: lowercase, each run of anything outside `a-z0-9` becomes one hyphen, trim hyphens,
+- [x] **Step 2: Run** go test `migrations TestUpgradeToOrganizations`. Expected: FAIL, no migration 29.
+- [x] **Step 3: Implement.** Slug: lowercase, each run of anything outside `a-z0-9` becomes one hyphen, trim hyphens,
   cut to 40, trim again. Use `default` if it is then under 3 characters, reserved (Task 5's list, repeated in the SQL)
   or `default-workspace`.
-- [ ] **Step 4: Run** go test `migrations .` and `internal/... .`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(server): add organizations and memberships to the schema`
+- [x] **Step 4: Run** go test `migrations .` and `internal/... .`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(server): add organizations and memberships to the schema`
 
 ### Task 3: Roles from membership
 
@@ -195,7 +195,7 @@ test("a real session resolves to its user", async () => {
     Tasks 7 and 13.
   - `organizationPlugin`, exported from `auth.ts`.
   - `getWorkspaceId()` is deleted.
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 ```ts
 // auth-organization.test.ts
@@ -215,14 +215,14 @@ test("no organization endpoint is reachable over HTTP", async () => {
   gives null. `bootstrap.integration.ts`: the first account becomes owner of the seeded workspace, a second sign-up is
   refused with `SIGN_UP_CLOSED`, and two first sign-ups at once leave exactly one owner.
 
-- [ ] **Step 2: Run** them. Expected: FAIL.
-- [ ] **Step 3: Implement.** Register `organization()` before `nextCookies`, mapped to the three tables and
+- [x] **Step 2: Run** them. Expected: FAIL.
+- [x] **Step 3: Implement.** Register `organization()` before `nextCookies`, mapped to the three tables and
   `active_workspace_id`, uuid ids, teams and dynamic roles off. Build `disabledPaths` from the plugin's own endpoint
   list, so an upgrade can't expose a new one. The user-create hook inserts a membership in the seeded workspace:
   `owner` for the oldest user, else `member`, and nothing inside `asAdminAccountCreation`, whose caller adds the
   membership.
-- [ ] **Step 4: Run** them, `bun test` and `bun run typecheck`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(web): read roles from organization memberships`
+- [x] **Step 4: Run** them, `bun test` and `bun run typecheck`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(web): read roles from organization memberships`
 
 ### Task 4: Separate members from accounts
 
@@ -245,7 +245,7 @@ test("no organization endpoint is reachable over HTTP", async () => {
   - `createAccount`, `resetPassword`, `setAccountDisabled`, `deleteAccount`, each `(db, actor: Viewer, …) =>
     Promise<Result>`
   - `getMembers(workspaceId: string)` and `getAccountsWithoutOrganization()`
-- [ ] **Step 1: Write the failing tests**, one per line:
+- [x] **Step 1: Write the failing tests**, one per line:
   - An admin cannot change or remove an owner, or make anyone an owner. An owner can.
   - The only owner cannot leave, step down, or be disabled. With a second owner who is disabled, still refused.
   - Two owners demoting each other at once: exactly one succeeds. Run it 20 times.
@@ -256,13 +256,13 @@ test("no organization endpoint is reachable over HTTP", async () => {
   - Removing a member leaves the account, and deletes that person's OAuth consents, OAuth tokens and API tokens. (Task
     13 limits this to the organization.)
   - Adding an existing account by username, and by email in another case, creates only a membership.
-- [ ] **Step 2: Run** web integration `members`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Lock order everywhere: user rows by id, then workspace rows by id, then memberships.
+- [x] **Step 2: Run** web integration `members`. Expected: FAIL.
+- [x] **Step 3: Implement.** Lock order everywhere: user rows by id, then workspace rows by id, then memberships.
   Nobody manages their own account through the members page, as today. The page lists members, then "Accounts in no
   organization" for owners, with Add back and Delete.
-- [ ] **Step 4: Run** it, web test `src/app/dashboard/settings/members` and `bun run typecheck`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(web): separate organization members from accounts`
-- [ ] **Step 6: Open PR 1** after the pre-PR checks.
+- [x] **Step 4: Run** it, web test `src/app/dashboard/settings/members` and `bun run typecheck`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(web): separate organization members from accounts`
+- [x] **Step 6: Open PR 1** after the pre-PR checks.
 
 ---
 
@@ -284,7 +284,7 @@ Branch `organization-addresses`. Until PR 3, MCP uses the person's only membersh
   - `orgPath(slug: string, path?: string): string`: `orgPath("acme", "/hosts?q=a")` is `/acme/hosts?q=a`,
     `orgPath("acme")` is `/acme`
 
-- [ ] **Step 1: Write the failing tests.** Valid: `abc`, `a1b`, `acme-ltd`, 40 characters. Invalid: `ab`, 41
+- [x] **Step 1: Write the failing tests.** Valid: `abc`, `a1b`, `acme-ltd`, 40 characters. Invalid: `ab`, 41
   characters, `-abc`, `abc-`, `a--b`, `Acme`, `a_b`, `аcme` (Cyrillic а), empty. Plus:
 
 ```ts
@@ -296,12 +296,12 @@ test("every top-level route is reserved", () => {
 });
 ```
 
-- [ ] **Step 2: Run** web test `src/lib/organizations`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Reserved: `account admin api app assets auth billing blog change-password contact
+- [x] **Step 2: Run** web test `src/lib/organizations`. Expected: FAIL.
+- [x] **Step 3: Implement.** Reserved: `account admin api app assets auth billing blog change-password contact
   dashboard docs forgot-password help invite legal login logout new oauth pricing privacy public reset-password
   security settings signup static status support terms verify-email well-known www`.
-- [ ] **Step 4: Run.** Expected: PASS.
-- [ ] **Step 5: Commit** `feat(web): add organization slug rules`
+- [x] **Step 4: Run.** Expected: PASS.
+- [x] **Step 5: Commit** `feat(web): add organization slug rules`
 
 ### Task 6: Move the pages and gate them by slug
 
@@ -331,7 +331,7 @@ test("every top-level route is reserved", () => {
   - `rememberOrganization(viewer: Viewer): Promise<void>`
   - Client: `useViewer()` gains `slug` and `isOwner`; `<OrgLink href="/hosts">`; `useOrgPath(): (path: string) =>
     string`.
-- [ ] **Step 1: Write the failing tests.** `addresses.integration.ts` starts the built app (`next start` on a free
+- [x] **Step 1: Write the failing tests.** `addresses.integration.ts` starts the built app (`next start` on a free
   port, stopped in `afterAll`):
   - Signed out, `/acme/hosts` redirects to `/login`. On a temporary password, it redirects to `/change-password`.
   - A member gets 200. A non-member of a real organization and anyone on a made-up slug get 404 with the same body,
@@ -343,8 +343,8 @@ test("every top-level route is reserved", () => {
 
   `no-dashboard-links.test.ts` scans `src/**/*.{ts,tsx}` for string literals starting `/dashboard`, allowing only
   `app/dashboard/` and tests.
-- [ ] **Step 2: Run** them. Expected: FAIL.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run** them. Expected: FAIL.
+- [x] **Step 3: Implement.**
   - `requireViewer` runs in order: an invalid slug is `notFound()`, signed out goes to `/login`, a temporary password
     to `/change-password`, no membership is `notFound()`.
   - Every page calls the gate itself with `(await params).org`. The layout's check is not enough.
@@ -352,8 +352,8 @@ test("every top-level route is reserved", () => {
     redirects.
   - The layout calls `rememberOrganization` inside `after()`, updating only when the value changes.
   - Server code uses `orgPath(viewer.slug, …)`, client code `OrgLink` or `useOrgPath`.
-- [ ] **Step 4: Run** them, `bun test`, `bun run typecheck`, `bun run build`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(web): put the organization in the address`
+- [x] **Step 4: Run** them, `bun test`, `bun run typecheck`, `bun run build`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(web): put the organization in the address`
 
 ### Task 7: Server actions take the organization
 
@@ -368,19 +368,19 @@ test("every top-level route is reserved", () => {
 - Produces: every exported action under `app/[org]` takes `org: string` first. `requireActionViewer(slug)`,
   `requireAdmin(slug)`, `requireOwner(slug)`, each `Promise<Viewer>`, throwing `ForbiddenError`.
   `refreshOrganization(): void`, which is `revalidatePath("/[org]", "layout")`.
-- [ ] **Step 1: Write the failing tests.** `server-actions.test.ts` parses every `"use server"` file under `app/[org]`
+- [x] **Step 1: Write the failing tests.** `server-actions.test.ts` parses every `"use server"` file under `app/[org]`
   and fails if an exported function's first parameter isn't `org: string`, or if the file mentions `referer`,
   `last_workspace_id` or `landingPath`. `actions.integration.ts`:
   - Renaming a host with the slug of an organization the caller isn't in is refused, and the label is unchanged.
   - In two organizations, admin in one and member in the other: the write works in the first only.
   - **Review Focus 2:** call an action successfully, demote the caller in the database, call again with the same
     cookie. Refused, with no change. Repeat with removal.
-- [ ] **Step 2: Run** them. Expected: FAIL.
-- [ ] **Step 3: Implement.** Client components pass `useViewer().slug`. The refresh clears pages for all
+- [x] **Step 2: Run** them. Expected: FAIL.
+- [x] **Step 3: Implement.** Client components pass `useViewer().slug`. The refresh clears pages for all
   organizations, which is safe because no page data is cached across requests. A thrown `ForbiddenError` becomes the
   existing `{ ok: false, error }` result. Remove `viewerForOnlyMembership` everywhere except the two MCP viewers.
-- [ ] **Step 4: Run** them and `bun run typecheck`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(web): make every server action name its organization`
+- [x] **Step 4: Run** them and `bun run typecheck`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(web): make every server action name its organization`
 
 ### Task 8: Alert and report links include the organization
 
@@ -395,14 +395,14 @@ test("every top-level route is reserved", () => {
 - Produces: `eventURL(base, slug string, ev notify.Event) string`; `ImageFindingURL(base, slug, imageID, hostID,
   vulnKey string) string`; `ReportURL(base, slug, reportID string) string`; `CommonURL(events []notify.Event, orgURL
   string) string`, which returns `orgURL` when the events' links differ; `Delivery.WorkspaceSlug string`.
-- [ ] **Step 1: Write the failing tests.** Links are `https://x.test/acme/hosts/<id>/vulnerabilities?v=CVE-2026-1`,
+- [x] **Step 1: Write the failing tests.** Links are `https://x.test/acme/hosts/<id>/vulnerabilities?v=CVE-2026-1`,
   `https://x.test/acme/alerts?host=<id>` and `https://x.test/acme/reports/<id>`. `TestDeliveryUsesCurrentSlug`: create
   the notification, change the slug, deliver, and expect the new slug. An empty base still gives no link.
-- [ ] **Step 2: Run** go test `internal/jobs TestDeliveryUsesCurrentSlug`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Links are built when a delivery is sent, from the ids in the stored payload, replacing
+- [x] **Step 2: Run** go test `internal/jobs TestDeliveryUsesCurrentSlug`. Expected: FAIL.
+- [x] **Step 3: Implement.** Links are built when a delivery is sent, from the ids in the stored payload, replacing
   any stored link. `createNotifications` stops storing them. `LoadDelivery` joins `workspaces` for the slug.
-- [ ] **Step 4: Run** `go vet ./... && go test ./...` in `server/`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(server): include the organization in alert and report links`
+- [x] **Step 4: Run** `go vet ./... && go test ./...` in `server/`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(server): include the organization in alert and report links`
 
 ### Task 9: Stop one organization's package list reaching another
 
@@ -421,7 +421,7 @@ test("every top-level route is reserved", () => {
   - `type ReportedDigest struct { WorkspaceID, Digest string }`
   - `(*Store).ReportedImageDigests(ctx, key ImageKey) ([]ReportedDigest, error)`, replacing `ImageRepoDigests`
   - `SBOMReasonPublishedPrivate = "published package list is private to the organizations that use this repository"`
-- [ ] **Step 1: Write the failing tests** with two workspaces and the fake registry:
+- [x] **Step 1: Write the failing tests** with two workspaces and the fake registry:
   - Workspace A reports image X from `docker.io/evil/x` with a false list. Workspace B reports X from its own
     repository with none. B's `image_sbom_effective` never returns A's list.
   - The same image from `docker.io/library/postgres` gives one shared list that both see.
@@ -430,14 +430,14 @@ test("every top-level route is reserved", () => {
   - `docker.io/library/../evil`, `docker.io/libraryx/y` and `evil.io/library/x` are not trusted.
   - Upgrade: an existing shared, untrusted published list becomes the one workspace's own list, and the sweep returns
     its key again.
-- [ ] **Step 2: Run** go test `internal/jobs ImageSBOM`. Expected: FAIL, B sees A's list.
-- [ ] **Step 3: Implement.** Trusted digests are tried first and stored shared. Otherwise each workspace's own digests
+- [x] **Step 2: Run** go test `internal/jobs ImageSBOM`. Expected: FAIL, B sees A's list.
+- [x] **Step 3: Implement.** Trusted digests are tried first and stored shared. Otherwise each workspace's own digests
   are tried and stored with that workspace as owner. If any reporting workspace still has no list, the key goes to the
   scanner as today. If all have one, the server row is `unavailable` with the new reason and no retry.
   `ImageKeysForSBOMTx` also returns keys for which the pushing workspace has neither a shared nor an own list. The
   migration allows `attestation` rows with an owner.
-- [ ] **Step 4: Run** `go vet ./... && go test ./...`. Expected: PASS.
-- [ ] **Step 5: Commit** `fix(server): keep untrusted published package lists private to their organization`
+- [x] **Step 4: Run** `go vet ./... && go test ./...`. Expected: PASS.
+- [x] **Step 5: Commit** `fix(server): keep untrusted published package lists private to their organization`
 
 ### Task 10: The two-organization suite
 
@@ -459,7 +459,7 @@ The proof the spec requires before public sign-up. Later PRs add cases.
     `MCP_TOOLS`.
   - `cases.ts`: `PAGE_PARAMS`, `ACTION_CASES` and `ROUTE_CASES`, keyed by inventory name.
 
-- [ ] **Step 1: Write the suite.** `get` fetches a path from the built app with a cookie, `fill` puts a slug and ids
+- [x] **Step 1: Write the suite.** `get` fetches a path from the built app with a cookie, `fill` puts a slug and ids
   into a route using `PAGE_PARAMS`, `hasIdParam` is true for routes with a dynamic part besides `[org]`, and `uncovered`
   lists inventory entries without a case:
 
@@ -480,15 +480,15 @@ test("every page, action and route handler has a case", () => {
   `snapshotOf(alpha)`, a hash of all alpha's rows, must not change. Also check that each page shows alpha its own
   marker, so a broken page can't pass by showing nothing.
 
-- [ ] **Step 2: Extend `TestMgmtCrossTenant`** to read all `mgmt_%` functions from `pg_proc` and fail for any without
+- [x] **Step 2: Extend `TestMgmtCrossTenant`** to read all `mgmt_%` functions from `pg_proc` and fail for any without
   a case.
-- [ ] **Step 3: Run** web integration `tenancy` and go test `internal/store TestMgmtCrossTenant`. Expected: every
+- [x] **Step 3: Run** web integration `tenancy` and go test `internal/store TestMgmtCrossTenant`. Expected: every
   failure is a missing case or a real leak. Add the cases. Fix leaks in the query, never in the test.
-- [ ] **Step 4: Prove the suite works.** Remove `AND workspace_id = $2` from one query in `lib/queries.ts`, see it
+- [x] **Step 4: Prove the suite works.** Remove `AND workspace_id = $2` from one query in `lib/queries.ts`, see it
   fail, and restore it. Add an empty `[org]/zzz/page.tsx`, see the coverage test fail, and delete it.
-- [ ] **Step 5: Run** both again. Expected: PASS.
-- [ ] **Step 6: Commit** `test(web): prove organizations can't reach each other`
-- [ ] **Step 7: Open PR 2.**
+- [x] **Step 5: Run** both again. Expected: PASS.
+- [x] **Step 6: Commit** `test(web): prove organizations can't reach each other`
+- [x] **Step 7: Open PR 2.**
 
 ---
 
