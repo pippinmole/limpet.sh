@@ -201,3 +201,28 @@ export const ROUTE_CASES: Record<string, Route> = {
   },
   "/api/mcp": { path: () => "/api/mcp", post: true, status: 401 },
 };
+
+// Shared names must resolve locally. Private IDs and tags must not resolve.
+export const TOOL_CASES: Record<
+  string,
+  (org: Organization) => Record<string, string | undefined>[]
+> = {
+  get_workspace_summary: () => [{}],
+  list_attention_items: () => [{}],
+  list_top_vulnerabilities: ({ ids }) => [{}, { host: ids.host }],
+  get_vulnerability: () => [{ id: "CVE-2026-12345" }],
+  list_hosts: () => [{}],
+  get_host: ({ ids }) => [{ host: ids.host }, { host: "web-1" }, { host: "db-1" }],
+  get_host_remediation: ({ ids }) => [{ host: ids.host }, { host: "web-1" }, { host: "db-1" }],
+  list_images: ({ ids }) => [{}, { query: ids.image }],
+  get_image_vulnerabilities: ({ ids, marker }) => [
+    { image: ids.image },
+    { image: "acme/web:" + marker },
+  ],
+  find_package: () => [{ name: "openssl" }],
+  get_finding_status: ({ ids }) => [
+    { host: ids.host, package: "openssl" },
+    { image: ids.image, package: "openssl" },
+  ],
+  list_resolved: ({ ids }) => [{}, { host: ids.host }],
+};

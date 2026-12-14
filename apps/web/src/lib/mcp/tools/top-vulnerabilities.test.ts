@@ -154,7 +154,7 @@ describe("list_top_vulnerabilities arguments", () => {
       kev_only: false,
       fixable_only: false,
     });
-    expect(out?.dashboard_url).toBe(`${BASE}/vulnerabilities`);
+    expect(out?.dashboard_url).toBe(`${BASE}/dashboard/acme/vulnerabilities`);
   });
 
   test.each([
@@ -222,7 +222,9 @@ describe("list_top_vulnerabilities matches the dashboard", () => {
     expect(hostId).toBe(HOST.id);
     const { page: _p, pageSize: _s, ...queried } = f;
 
-    expect(out!.dashboard_url).toStartWith(`${BASE}/hosts/${HOST.id}/vulnerabilities`);
+    expect(out!.dashboard_url).toStartWith(
+      `${BASE}/dashboard/acme/hosts/${HOST.id}/vulnerabilities`,
+    );
     expect(queried as unknown).toEqual(dashboardFilters(out!.dashboard_url));
   });
 
@@ -292,7 +294,7 @@ describe("list_top_vulnerabilities results", () => {
       fix: { available: true, requires_ubuntu_pro: false, missing: false },
       packages: [{ name: "openssl", installed_version: null, fixed_version: null }],
       image: null,
-      dashboard_url: `${BASE}/vulnerabilities/CVE-2024-3094`,
+      dashboard_url: `${BASE}/dashboard/acme/vulnerabilities/CVE-2024-3094`,
     });
     expect(out!.items[1]).toMatchObject({
       kind: "image",
@@ -308,7 +310,7 @@ describe("list_top_vulnerabilities results", () => {
         id: "sha256:abc",
         platform: "linux/amd64",
         refs: ["nginx:1.27"],
-        dashboard_url: `${BASE}/images/-/sha256%3Aabc?platform=linux%2Famd64&tab=vulnerabilities&q=CVE-2023-4911`,
+        dashboard_url: `${BASE}/dashboard/acme/images/-/sha256%3Aabc?platform=linux%2Famd64&tab=vulnerabilities&q=CVE-2023-4911`,
       },
     });
     expect(resultText(res)).toContain("glibc 2.36-9 -> 2.36-9+deb12u3");
@@ -324,7 +326,7 @@ describe("list_top_vulnerabilities results", () => {
     expect(out!.items[0]).toMatchObject({
       packages: [{ name: "openssl", installed_version: "3.0.13-0ubuntu3.1", fixed_version: null }],
       fix: { available: false, missing: true },
-      dashboard_url: `${BASE}/hosts/${HOST.id}/vulnerabilities?v=CVE-2024-1`,
+      dashboard_url: `${BASE}/dashboard/acme/hosts/${HOST.id}/vulnerabilities?v=CVE-2024-1`,
     });
   });
 

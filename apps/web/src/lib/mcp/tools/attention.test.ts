@@ -60,7 +60,7 @@ describe("list_attention_items", () => {
           subject: "web-01, web-02",
           why: "kev why",
           count: 1,
-          dashboard_url: `${BASE}/kev`,
+          dashboard_url: `${BASE}/dashboard/acme/kev`,
         },
         {
           key: "stale",
@@ -69,12 +69,12 @@ describe("list_attention_items", () => {
           subject: null,
           why: "stale why",
           count: null,
-          dashboard_url: `${BASE}/stale`,
+          dashboard_url: `${BASE}/dashboard/acme/stale`,
         },
       ],
       total: 2,
       truncated: false,
-      dashboard_url: `${BASE}/`,
+      dashboard_url: `${BASE}/dashboard/acme`,
     });
     expect(logged[0]).toMatchObject({ arguments: { limit: 15 }, resultItems: 2 });
     expect(resultText(res)).toContain("- [critical] kev title (web-01, web-02): kev why");
