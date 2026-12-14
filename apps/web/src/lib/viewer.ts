@@ -210,7 +210,12 @@ export async function getMcpApiTokenViewer(token: string): Promise<McpViewer | n
   const res = await authServer.api.verifyApiKey({ body: { key: token } });
   const key = res.valid ? res.key : null;
   if (!key || !isUuid(key.referenceId)) return null;
-  const viewer = await viewerForOnlyMembership(key.referenceId);
+  const viewer = await findViewer(
+    key.referenceId,
+    `AND EXISTS (SELECT 1 FROM api_tokens t WHERE t.id = $2
+                 AND t.user_id = m.user_id AND t.workspace_id = m.workspace_id)`,
+    [key.id],
+  );
   if (!viewer) return null;
   return {
     ...viewer,

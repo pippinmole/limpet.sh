@@ -2,8 +2,7 @@ import { pool } from "./db";
 import type { Viewer } from "./viewer";
 
 // Settings > Integrations > Connected apps (docs/MCP.md#settings--integrations):
-// Until credentials carry their own workspace id, scope them through
-// the owner's membership. Administrators see the organization's credentials,
+// Administrators see the organization's credentials,
 // members only their own. Last use comes from this workspace's call log.
 export type ConnectedAppRow = {
   id: string; // oauth_consents.id
@@ -48,9 +47,8 @@ export async function getConnectedApps(viewer: Viewer): Promise<ConnectedAppRow[
                 AND m.oauth_client_id = c.id) AS last_used_at
        FROM oauth_consents oc
        JOIN oauth_clients c ON c.client_id = oc.client_id
-       JOIN workspace_members wm ON wm.user_id = oc.user_id AND wm.workspace_id = $1
        JOIN users u ON u.id = oc.user_id
-      WHERE $2::uuid IS NULL OR oc.user_id = $2
+      WHERE oc.reference_id = $1::uuid::text AND ($2::uuid IS NULL OR oc.user_id = $2)
       ORDER BY oc.created_at DESC, oc.id`,
     [viewer.workspaceId, viewer.isAdmin ? null : viewer.userId],
   );
@@ -110,9 +108,8 @@ export async function getApiTokens(viewer: Viewer): Promise<ApiTokenRow[]> {
                  WHEN t.expires_at > now() THEN 'expiring'
                  ELSE 'expired' END AS state
        FROM api_tokens t
-       JOIN workspace_members wm ON wm.user_id = t.user_id AND wm.workspace_id = $3
        JOIN users u ON u.id = t.user_id
-      WHERE $1::uuid IS NULL OR t.user_id = $1
+      WHERE t.workspace_id = $3 AND ($1::uuid IS NULL OR t.user_id = $1)
       ORDER BY t.created_at DESC, t.id`,
     [viewer.isAdmin ? null : viewer.userId, EXPIRING_SOON_DAYS, viewer.workspaceId],
   );

@@ -37,7 +37,7 @@ export async function createApiToken(org: string, input: unknown): Promise<Creat
   if ("ok" in viewer) return viewer;
   let res: CreateTokenResult;
   try {
-    res = await createToken((body) => authServer.api.createApiKey({ body }), viewer, input);
+    res = await createToken((body) => authServer.api.createApiKey({ body }), pool, viewer, input);
   } catch (err) {
     if (isAPIError(err)) return { ok: false, error: err.message || "Couldn't create the token." };
     throw err;

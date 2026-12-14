@@ -47,6 +47,8 @@ const db = {
       return { rows: [] };
     }
     if (sql.startsWith("SELECT client_id, user_id FROM oauth_consents")) {
+      expect(sql).toContain("reference_id = $2");
+      if (params[1] !== workspaceId) return { rows: [] };
       return { rows: tables.consents.filter((c) => c.id === params[0]) as never[] };
     }
     const table = sql.startsWith("DELETE FROM oauth_access_tokens")
@@ -57,6 +59,10 @@ const db = {
           ? "consents"
           : null;
     if (!table) throw new Error(`unexpected query: ${sql}`);
+    if (table !== "consents") {
+      expect(sql).toContain("reference_id = $3");
+      expect(params[2]).toBe(workspaceId);
+    }
     const keep =
       table === "consents"
         ? (r: Row) => r.id !== params[0]
@@ -118,6 +124,13 @@ describe("revokeConsent", () => {
     expect(tables.consents.map((c) => c.id)).not.toContain(OTHER_CONSENT);
     expect(ids(tables.access)).toEqual(["a1", "a2", "a4"]);
     expect(ids(tables.refresh)).toEqual(["r1", "r3"]);
+  });
+
+  test("another organization's admin cannot revoke", async () => {
+    expect(await revokeConsent(db, { ...admin, workspaceId: UNKNOWN }, MEMBER_CONSENT)).toEqual({
+      ok: false,
+      error: REVOKE_ERRORS.notFound,
+    });
   });
 
   test("an unknown consent is not found, for admins too", async () => {
