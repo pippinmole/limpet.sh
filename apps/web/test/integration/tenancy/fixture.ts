@@ -11,8 +11,8 @@ const markers: string[] = [];
 async function seed(label: string) {
   const marker = label + randomUUID().slice(0, 8);
   markers.push(marker);
-  const { id: workspaceId, slug } = await createWorkspace(marker);
-  const owner = await createUser({ username: marker, email: marker + "@test.example" });
+  const { id: workspaceId, slug } = await createWorkspace();
+  const owner = await createUser();
   const member = await createUser({
     username: marker + "_member",
     email: marker + "-member@test.example",
@@ -60,6 +60,11 @@ async function seed(label: string) {
     marker,
     remote,
   ]);
+  await testPool.query(
+    `INSERT INTO host_inventory_state (host_id,ecosystem,confirmed_at,changed_at)
+     VALUES ($1,'deb',now(),now())`,
+    [host],
+  );
   const software = await one(
     `INSERT INTO software_versions (ecosystem,distro,release,name,version,arch)
     VALUES ('deb','ubuntu','jammy','openssl',$1,'amd64') RETURNING id`,
@@ -108,6 +113,18 @@ async function seed(label: string) {
     VALUES ($1,$2,'{"property":"reboot_required","operator":"is_true"}') RETURNING id`,
     workspaceId,
     marker,
+  );
+  await testPool.query(
+    `INSERT INTO alert_instances (workspace_id,rule_id,rule_name,host_id,property,condition,state,title,fired_at,updated_at)
+     SELECT workspace_id,id,name,$2,'reboot_required',condition,'firing',name,now(),now()
+     FROM alert_rules WHERE id=$1`,
+    [rule, host],
+  );
+  await testPool.query(
+    `WITH note AS (INSERT INTO notifications (workspace_id,kind) VALUES ($1,'test') RETURNING id)
+     INSERT INTO notification_deliveries (workspace_id,notification_id,channel_id,channel_name,channel_type)
+     SELECT $1,note.id,c.id,c.name,c.type FROM note,notification_channels c WHERE c.id=$2`,
+    [workspaceId, channel],
   );
   const schedule = await one(
     `INSERT INTO report_schedules (workspace_id,name,cadence,weekday,hour,timezone)
