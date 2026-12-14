@@ -110,3 +110,9 @@ func ParseRepoDigest(s string) (Ref, error) {
 	}
 	return Ref{Domain: domain, Host: host, Repository: path, Digest: digest}, nil
 }
+
+// IsTrustedPublisher reports whether the repository is a Docker Official Image.
+func (r Ref) IsTrustedPublisher() bool {
+	name, ok := strings.CutPrefix(r.Repository, "library/")
+	return r.IsDockerHub() && ok && pathComponentRE.MatchString(name)
+}

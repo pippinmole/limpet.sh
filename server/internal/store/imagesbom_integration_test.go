@@ -300,8 +300,8 @@ func TestImageSBOMValidation(t *testing.T) {
 	f := newSBOMFixture(t)
 	key := f.image("v")
 	for _, in := range []ImageSBOMInput{
-		{Key: key, Source: SBOMSourceAgentSyft},                              // agent list without owner
-		{Key: key, Source: SBOMSourceAttestation, OwnerWorkspaceID: f.userA}, // server list with owner
+		{Key: key, Source: SBOMSourceAgentSyft},                             // agent list without owner
+		{Key: key, Source: SBOMSourceServerSyft, OwnerWorkspaceID: f.userA}, // server list with owner
 		{Key: key, Source: "scout"},
 	} {
 		if _, err := f.s.WriteImageSBOM(context.Background(), in); err == nil {

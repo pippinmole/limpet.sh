@@ -225,14 +225,16 @@ func TestImageScanFailures(t *testing.T) {
 		t.Errorf("ok list overwritten: %+v", st)
 	}
 
-	// An attestation list is never rescanned.
-	att, d := reg.pushImage(t, f.tag+"-att", true)
-	f.pushHost(att, d)
+	// A trusted attestation list is never rescanned.
+	att, _ := reg.pushImage(t, f.tag+"-att", true)
+	f.pushHost(att, "docker.io/library/postgres@"+att)
+	trusted := fetcher(imagescan.Config{})
+	trusted.Cfg.Registry = reg.hub()
 	attKey := store.ImageKey{ImageID: att, OS: "linux", Arch: "amd64"}
-	if out, err := fetcher(imagescan.Config{}).Run(ctx, attKey); err != nil || out.Status != store.SBOMStatusOK || out.Scan {
+	if out, err := trusted.Run(ctx, attKey); err != nil || out.Status != store.SBOMStatusOK || out.Scan {
 		t.Fatalf("attestation: %+v %v", out, err)
 	}
-	if out, err := fetcher(imagescan.Config{}).Scan(ctx, attKey); err != nil || out.Status != imagesbom.StatusSkipped {
+	if out, err := trusted.Scan(ctx, attKey); err != nil || out.Status != imagesbom.StatusSkipped {
 		t.Errorf("scan of an attestation list: %+v %v", out, err)
 	}
 }

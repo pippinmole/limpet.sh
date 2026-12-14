@@ -48,9 +48,8 @@ type ImagePackage struct {
 // ImageSBOMInput is one complete package list for an image key.
 type ImageSBOMInput struct {
 	Key ImageKey
-	// OwnerWorkspaceID is "" for a list the server obtained itself
-	// (attestation, server-syft: fleet-wide) and the user's id for an
-	// agent's list (agent-syft).
+	// OwnerWorkspaceID is empty for trusted attestations and server scans.
+	// Agent scans and other attestations belong to one workspace.
 	OwnerWorkspaceID string
 	Source           string
 	ToolName         string
@@ -90,7 +89,9 @@ func (r ImageSBOMResult) RematchSoftwareIDs() []int64 {
 
 func (in ImageSBOMInput) validate() error {
 	switch in.Source {
-	case SBOMSourceAttestation, SBOMSourceServerSyft:
+	case SBOMSourceAttestation:
+		// Only trusted publishers can be shared.
+	case SBOMSourceServerSyft:
 		if in.OwnerWorkspaceID != "" {
 			return fmt.Errorf("image sbom: source %s is fleet-wide, owner must be empty", in.Source)
 		}
