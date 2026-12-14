@@ -20,9 +20,10 @@ import (
 //
 // and the agent round trip the SBOMReasonPrivate ones.
 const (
-	SBOMReasonNoAttestation = "registry has no SBOM attestation for this image"
-	SBOMReasonPrivate       = "private or local image, needs the agent"
-	SBOMReasonFetchDisabled = "image fetching disabled on this server"
+	SBOMReasonPublishedPrivate = "published package list is private to the organizations that use this repository"
+	SBOMReasonNoAttestation    = "registry has no SBOM attestation for this image"
+	SBOMReasonPrivate          = "private or local image, needs the agent"
+	SBOMReasonFetchDisabled    = "image fetching disabled on this server"
 )
 
 // ImageSBOMState is the attempt bookkeeping of one list.
@@ -54,45 +55,47 @@ func (s *Store) ServerImageSBOMState(ctx context.Context, key ImageKey) (*ImageS
 	return &st, err
 }
 
-// ImageRepoDigests returns the repo digests any host currently reports for
-// the image key ("postgres@sha256:…"), sorted and de-duplicated.
-func (s *Store) ImageRepoDigests(ctx context.Context, key ImageKey) ([]string, error) {
+// ReportedDigest ties a repository digest to the workspace reporting it.
+type ReportedDigest struct{ WorkspaceID, Digest string }
+
+// ReportedImageDigests returns current reports, deduplicated per workspace.
+func (s *Store) ReportedImageDigests(ctx context.Context, key ImageKey) ([]ReportedDigest, error) {
 	rows, err := s.Pool.Query(ctx, `
-		SELECT DISTINCT d
-		FROM host_images hi, unnest(hi.repo_digests) AS d
+		SELECT DISTINCT h.workspace_id::text, d
+		FROM host_images hi JOIN hosts h ON h.id = hi.host_id, unnest(hi.repo_digests) AS d
 		WHERE hi.image_id = $1 AND hi.removed_at IS NULL
 		  AND hi.os = $2 AND hi.arch = $3 AND hi.variant = $4
-		ORDER BY d
+		ORDER BY d, 1
 	`, key.ImageID, key.OS, key.Arch, key.Variant)
 	if err != nil {
 		return nil, err
 	}
 
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[ReportedDigest])
 }
 
-// ImageKeysForSBOMTx returns the image keys whose host_images ranges
-// snapshotID opened on hostID with a repo digest, and that need a server
-// package list attempt: no server row yet, or a failed one that isn't on a
-// retry timer (e.g. "private or local image") while this range brings a
-// repo digest no other host (or this host before) reported for the key.
-// Keys with an ok list are never returned, and keys on a timer are left
-// to the sweep. Runs in the snapshot transaction (ingest).
+// ImageKeysForSBOMTx returns newly reported keys without a shared list
+// when the pushing workspace lacks a list or brings a new digest.
+// Keys on a retry timer are left to the sweep.
 func ImageKeysForSBOMTx(ctx context.Context, tx pgx.Tx, hostID, snapshotID string) ([]ImageKey, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT DISTINCT hi.image_id, hi.os, hi.arch, hi.variant
-		FROM host_images hi
+		FROM host_images hi JOIN hosts h ON h.id = hi.host_id
 		LEFT JOIN image_sbom_state s ON s.owner_workspace_id IS NULL
 			AND s.image_id = hi.image_id AND s.os = hi.os AND s.arch = hi.arch AND s.variant = hi.variant
 		WHERE hi.host_id = $1 AND hi.first_seen_snapshot_id = $2 AND hi.removed_at IS NULL
 		  AND hi.os IS NOT NULL AND cardinality(hi.repo_digests) > 0
-		  AND (s.id IS NULL OR (s.status <> 'ok' AND s.next_attempt_at IS NULL AND EXISTS (
+		  AND (s.id IS NULL OR (s.status <> 'ok' AND s.next_attempt_at IS NULL AND (
+				NOT EXISTS (SELECT 1 FROM image_sbom_state own
+					WHERE own.owner_workspace_id = h.workspace_id AND own.status = 'ok'
+					  AND own.image_id = hi.image_id AND own.os = hi.os AND own.arch = hi.arch AND own.variant = hi.variant)
+				OR EXISTS (
 				SELECT unnest(hi.repo_digests)
 				EXCEPT
 				SELECT unnest(o.repo_digests) FROM host_images o
 				WHERE o.image_id = hi.image_id AND o.os = hi.os AND o.arch = hi.arch AND o.variant = hi.variant
 				  AND NOT (o.host_id = hi.host_id AND o.first_seen_at = hi.first_seen_at)
-				  AND (o.removed_at IS NULL OR o.host_id = hi.host_id))))
+				  AND (o.removed_at IS NULL OR o.host_id = hi.host_id)))))
 		ORDER BY 1, 2, 3, 4
 	`, hostID, snapshotID)
 	if err != nil {
@@ -105,7 +108,8 @@ func ImageKeysForSBOMTx(ctx context.Context, tx pgx.Tx, hostID, snapshotID strin
 // ImageSBOMSweep returns up to limit image keys the image_sbom worker
 // should (re)try: server rows whose retry time has come, image keys some
 // host reports with a repo digest but that have no server row (a lost
-// enqueue), and, when retryDisabled, rows recorded while image fetching
+// enqueue), private lists missing for a reporting workspace, and,
+// when retryDisabled, rows recorded while image fetching
 // was disabled (it has been enabled since).
 func (s *Store) ImageSBOMSweep(ctx context.Context, limit int, retryDisabled bool) ([]ImageKey, error) {
 	rows, err := s.Pool.Query(ctx, `
@@ -114,12 +118,17 @@ func (s *Store) ImageSBOMSweep(ctx context.Context, limit int, retryDisabled boo
 		   AND (next_attempt_at <= now() OR ($2 AND reason = $3 AND next_attempt_at IS NULL)))
 		UNION
 		(SELECT hi.image_id, hi.os, hi.arch, hi.variant FROM host_images hi
+		 JOIN hosts h ON h.id = hi.host_id
+		 LEFT JOIN image_sbom_state s ON s.owner_workspace_id IS NULL
+			AND s.image_id = hi.image_id AND s.os = hi.os AND s.arch = hi.arch AND s.variant = hi.variant
 		 WHERE hi.removed_at IS NULL AND hi.os IS NOT NULL AND cardinality(hi.repo_digests) > 0
-		   AND NOT EXISTS (SELECT 1 FROM image_sbom_state s WHERE s.owner_workspace_id IS NULL
-			AND s.image_id = hi.image_id AND s.os = hi.os AND s.arch = hi.arch AND s.variant = hi.variant))
+		   AND (s.id IS NULL OR (s.reason = $4 AND NOT EXISTS (
+				SELECT 1 FROM image_sbom_state own
+				WHERE own.owner_workspace_id = h.workspace_id AND own.status = 'ok'
+				  AND own.image_id = hi.image_id AND own.os = hi.os AND own.arch = hi.arch AND own.variant = hi.variant))))
 		ORDER BY 1, 2, 3, 4
 		LIMIT $1
-	`, limit, retryDisabled, SBOMReasonFetchDisabled)
+	`, limit, retryDisabled, SBOMReasonFetchDisabled, SBOMReasonPublishedPrivate)
 	if err != nil {
 		return nil, err
 	}

@@ -50,7 +50,7 @@ func (f *Fetcher) Scan(ctx context.Context, key store.ImageKey) (Outcome, error)
 		return f.fail(ctx, out, st, failure{status: store.SBOMStatusUnavailable, reason: store.SBOMReasonNoAttestation})
 	}
 
-	if out.Digests, err = f.Store.ImageRepoDigests(ctx, key); err != nil {
+	if out.Digests, err = f.Store.ReportedImageDigests(ctx, key); err != nil {
 		return out, err
 	}
 
@@ -60,7 +60,12 @@ func (f *Fetcher) Scan(ctx context.Context, key store.ImageKey) (Outcome, error)
 
 	var fails []failure
 
-	for _, d := range out.Digests {
+	for i, report := range out.Digests {
+		d := report.Digest
+		if i > 0 && out.Digests[i-1].Digest == d {
+			continue
+		}
+
 		ref, err := registry.ParseRepoDigest(d)
 		if err != nil {
 			fails = append(fails, classify(&registry.Error{Kind: registry.KindDenied, Err: err}))
@@ -82,7 +87,7 @@ func (f *Fetcher) Scan(ctx context.Context, key store.ImageKey) (Outcome, error)
 		doc := sbom.FromEntries(res.ToolName, res.ToolVersion, time.Now().UTC(), res.OS, res.Packages)
 
 		doc.Skipped += res.NoPURL
-		if err := f.store(ctx, &out, doc, store.SBOMSourceServerSyft); err != nil {
+		if err := f.store(ctx, &out, doc, store.SBOMSourceServerSyft, ""); err != nil {
 			return out, err
 		}
 
