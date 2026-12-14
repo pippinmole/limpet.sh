@@ -27,3 +27,13 @@ export type Db = {
     values?: unknown[],
   ): Promise<{ rows: R[] }>;
 };
+
+// Run a transaction-owning operation on one connection.
+export async function withConnection<T>(change: (db: Db) => Promise<T>): Promise<T> {
+  const db = await pool.connect();
+  try {
+    return await change(db);
+  } finally {
+    db.release();
+  }
+}

@@ -2,6 +2,7 @@ import * as enrollment from "@/app/[org]/actions";
 import * as rules from "@/app/[org]/alert-rule-actions";
 import * as manage from "@/app/[org]/manage-actions";
 import * as notify from "@/app/[org]/notification-actions";
+import * as general from "@/app/[org]/settings/general/actions";
 import * as integrations from "@/app/[org]/settings/integrations/actions";
 import * as members from "@/app/[org]/settings/members/actions";
 
@@ -35,6 +36,7 @@ export const PAGE_PARAMS: Record<string, keyof Ids | null | { shared: string }> 
   "/reports/[id]": "report",
   "/reports/schedules/[scheduleId]": "schedule",
   "/settings": null,
+  "/settings/general": null,
   "/settings/alert-rules": null,
   "/settings/channels": null,
   "/settings/integrations": null,
@@ -75,6 +77,11 @@ type Case = { run: Action; local?: true; missing?: object | null };
 // Only actions with no private subject may succeed at Bravo's address.
 // Updates use valid Bravo references so validation reaches the foreign row.
 export const ACTION_CASES: Record<string, Case> = {
+  saveOrganization: {
+    run: (o, a) => general.saveOrganization(o, a.workspaceId, { name: "New name", slug: a.slug }),
+  },
+  leaveCurrentOrganization: { run: (o, a) => general.leaveCurrentOrganization(o, a.workspaceId) },
+  removeOrganization: { run: (o, a) => general.removeOrganization(o, a.workspaceId, a.marker) },
   createEnrollmentToken: { local: true, run: (o) => enrollment.createEnrollmentToken(o, "agent") },
   issueEnrollmentToken: { local: true, run: (o) => enrollment.issueEnrollmentToken(o, "agent") },
   getEnrollmentStatus: {

@@ -3,7 +3,6 @@
 # This is separate from agent/docker-compose.example.yml, which is what
 # gets deployed on each *monitored* host.
 name: upkeep-sh
-
 services:
   postgres:
     image: postgres:18.6-alpine
@@ -19,7 +18,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-
   # Applies the SQL migrations (server/migrations, embedded in the server
   # image) and exits; a no-op when the schema is already current. api and
   # worker start only after it succeeds, and refuse to start against a
@@ -34,7 +32,6 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-swuser}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-security_whatnot}?sslmode=disable
     restart: "no"
-
   api:
     build:
       context: ./server
@@ -49,7 +46,6 @@ services:
       - "8080"
     # In Dokploy, point a domain at this service (port 8080) instead of
     # publishing a host port here.
-
   # Background jobs on River (Postgres-backed queue): OSV advisory sync
   # (hourly incremental, weekly full), CISA KEV + FIRST EPSS (daily), and
   # the matcher trigger. Same image as api; no ports. Needs ~1 GB of free
@@ -80,7 +76,6 @@ services:
       # Same two values as on web below.
       SW_WEB_INTERNAL_URL: ${SW_WEB_INTERNAL_URL:-http://web:3000}
       SW_INTERNAL_RENDER_SECRET: "${SW_INTERNAL_RENDER_SECRET:?generate with 'openssl rand -base64 32'}"
-
   web:
     build:
       context: .
@@ -98,6 +93,7 @@ services:
       # Auth requests are only accepted from PUBLIC_WEB_URL's origin. List
       # any other origins serving this app here, comma-separated.
       BETTER_AUTH_TRUSTED_ORIGINS: "${BETTER_AUTH_TRUSTED_ORIGINS:-}"
+      SW_MULTIPLE_ORGANIZATIONS: "${SW_MULTIPLE_ORGANIZATIONS:-false}"
       # The report render route (/api/internal/render/report) only answers
       # requests addressed to this host, never the public domain, and with
       # the shared secret. Must match the worker's values above.
@@ -106,6 +102,5 @@ services:
     expose:
       - "3000"
     # In Dokploy, point your primary domain at this service (port 3000).
-
 volumes:
   pgdata:

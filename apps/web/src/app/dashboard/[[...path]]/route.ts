@@ -7,7 +7,7 @@
 // host. It always starts with the organization's own path, so whatever
 // follows /dashboard can't name another host.
 
-import { getAccount, landingPath, NO_ORGANIZATION_PATH } from "@/lib/viewer";
+import { getAccount, landingPath, NEW_ORGANIZATION_PATH, NO_ORGANIZATION_PATH } from "@/lib/viewer";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,8 @@ export async function GET(request: Request) {
   if (!account) return redirectTo("/login");
   if (account.mustChangePassword) return redirectTo("/change-password");
   const landing = await landingPath(account.userId);
-  if (landing === NO_ORGANIZATION_PATH) return redirectTo(landing);
+  if (landing === NO_ORGANIZATION_PATH || landing === NEW_ORGANIZATION_PATH)
+    return redirectTo(landing);
 
   // Both taken from the address without decoding. (Next has already
   // re-encoded the query by now: "%20" may be "+", with the same values.)
