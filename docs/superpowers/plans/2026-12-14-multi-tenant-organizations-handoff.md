@@ -2,7 +2,7 @@
 
 Start with the [implementation plan](2026-12-13-multi-tenant-organizations.md) and
 [approved design](../specs/2026-12-13-multi-tenant-organizations-design.md).
-The previous session stopped at PR 2 by request. Tasks 1–10 are implemented. No PR 3 branch or changes were made.
+PRs 1 and 2 cover Tasks 1–10. Start PR 3 at Task 11.
 
 ## Stack and next step
 
@@ -11,18 +11,19 @@ The previous session stopped at PR 2 by request. Tasks 1–10 are implemented. N
 | Tasks 1–4, memberships | `organizations-memberships` | `main` | [#69](https://github.com/pippinmole/upkeep.sh/pull/69) |
 | Tasks 5–10, organization addresses | `organization-addresses` | `organizations-memberships` | [#70](https://github.com/pippinmole/upkeep.sh/pull/70) |
 
-1. Check `git status -sb`, `gh stack view`, and `gh pr checks 70`. Resolve outstanding CI failures or review
-   requests before starting the next PR. Leave the user's unrelated `mise.lock` edits alone.
-2. When asked to continue, start **PR 3, Task 11**. If the stack is unchanged, start from
-   `organization-addresses` and run `gh stack add organization-mcp`. Keep the existing stack and merge bottom-up.
-3. Follow `CLAUDE.md`, `apps/web/AGENTS.md`, and the plan's global constraints. The local Superpowers
-   `subagent-driven-development` ledger is in
-   `.superpowers/sdd/2026-12-13-multi-tenant-organizations/progress.md` in the original worktree.
-   It is ignored by Git. Keep agent context and reviews focused to limit usage. Pause after each PR.
+1. Run `git status -sb` and leave the user's unrelated `mise.lock` edits alone. The local
+   `organization-mcp` branch already exists above `organization-addresses`. Switch to it with
+   `git switch organization-mcp`. Keep the existing stack and merge bottom-up.
+2. Follow `CLAUDE.md`, `apps/web/AGENTS.md`, and the plan's global constraints. **Work sequentially in
+   this session without subagents or delegation.** Read Tasks 11–13 together, then implement, test and
+   commit each task before starting the next. Start with Task 11, then Task 12, then Task 13.
+3. Start from the clean PR 3 branch. Earlier drafts of the migration and tests are saved separately in
+   a local stash (`f5a758f`). Leave it aside. Both disposable databases are back at 0031.
+   Stop after PR 3.
 
 ## What PR 3 needs to change
 
-- Read Tasks 11–13 together. Migration 0032 must bind API tokens, consents and refresh tokens to organizations.
+- Migration 0032 must bind API tokens, consents and refresh tokens to organizations.
   PR 2 restricts credential listings and revocation through the credential owner's membership. That only works
   while users have one organization. Replace this temporary scope before enabling multiple organizations.
 - Check `apps/web/src/lib/viewer.ts` for `viewerForOnlyMembership`. Replace both MCP callers and remove the helper.
@@ -42,8 +43,9 @@ The previous session stopped at PR 2 by request. Tasks 1–10 are implemented. N
   Use `SW_TEST_DATABASE_URL` for the relevant database. From `server/`, run
   `DATABASE_URL="$SW_TEST_DATABASE_URL" mise exec -- go run ./cmd/migrate` on disposable databases only.
 - Build from the repository root before running `bun run --cwd apps/web test:integration`. The tests launch
-  the standalone app. Keep the harness secret consistent across runs on a reused database. A different build
-  placeholder passed through to tests prevents Better Auth from decrypting existing signing keys.
+  the standalone app. Use `bun run test` for the web unit suite so Bun isolates module mocks across files.
+  Keep the harness secret consistent across runs on a reused database. A different build placeholder
+  passed through to tests prevents Better Auth from decrypting existing signing keys.
 - Run Go vet and tests in both modules, plus `go test -tags integration -p 1 -count=1 ./...` in `server/`.
   Run the root Bun typecheck, lint, format:check, test, and build commands and `hk check --all`.
   The latter reported existing YAML formatting problems outside PR 2. Check the branch separately with
@@ -58,8 +60,7 @@ The previous session stopped at PR 2 by request. Tasks 1–10 are implemented. N
 - Browser checks confirmed that an administrator demoted after opening a dialog cannot enable, disable or
   delete another account. Email fixtures require CRLF for byte comparison and have a targeted whitespace exception.
 
-## Verification at handoff
+## OAuth test setup
 
-GitHub confirmed stack #71 with #70 above #69. Both were open when the stack was submitted.
-Local checks passed for Go vet and tests, Go integration, root typecheck, lint, formatting, unit tests and builds,
-259 web integration tests including 87 tenancy checks, and hooks on the PR diff. See the repo-wide exception above.
+When seeding an OAuth client directly for the HTTP tests, link it to the MCP resource in
+`oauth_client_resources`. Without that link the provider returns `invalid_target` before reaching consent.

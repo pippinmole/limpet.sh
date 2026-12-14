@@ -1,7 +1,7 @@
 # Organizations and Hosted upkeep.sh Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
-> superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> For PR 3, work through Tasks 11–13 sequentially in one session without subagents.
+> Implement, verify and commit each task before starting the next.
 
 **Goal:** Let strangers use a central, free upkeep.sh with their own organizations, while self-hosted installs keep
 working and gain organizations too.
