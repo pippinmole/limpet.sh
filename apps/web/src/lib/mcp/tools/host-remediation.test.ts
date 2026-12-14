@@ -120,7 +120,7 @@ describe("get_host_remediation arguments", () => {
     const { calls, logged, out } = await call({ host: "web-01" });
     expect(calls).toEqual([[HOST.id, { severities: null, kev: false }]]);
     expect(logged[0].arguments).toEqual({ host: "web-01", kev_only: false, limit: 15 });
-    expect(out?.dashboard_url).toBe(`${BASE}/hosts/${HOST.id}/vulnerabilities?kind=package`);
+    expect(out?.dashboard_url).toBe(`${BASE}/acme/hosts/${HOST.id}/vulnerabilities?kind=package`);
   });
 
   test.each([
@@ -174,7 +174,7 @@ describe("get_host_remediation results", () => {
       kev_count: 1,
       cves_cleared: 2,
       cves_unfixed: 1,
-      dashboard_url: `${BASE}/hosts/${HOST.id}/vulnerabilities?kind=package&q=openssl`,
+      dashboard_url: `${BASE}/acme/hosts/${HOST.id}/vulnerabilities?kind=package&q=openssl`,
     });
     expect((out!.upgrades[0].cves as unknown[])[0]).toEqual({
       id: "CVE-2024-1",
@@ -182,7 +182,7 @@ describe("get_host_remediation results", () => {
       kev: true,
       fix: "standard",
       fixed_version: "3.0.13-0ubuntu3.4",
-      dashboard_url: `${BASE}/hosts/${HOST.id}/vulnerabilities?v=CVE-2024-1`,
+      dashboard_url: `${BASE}/acme/hosts/${HOST.id}/vulnerabilities?v=CVE-2024-1`,
     });
     expect(out!.upgrades[1]).toMatchObject({ package: "linux", kernel: true });
     expect(out!.upgrades[2]).toMatchObject({

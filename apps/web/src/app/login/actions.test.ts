@@ -23,7 +23,13 @@ mock.module("next/navigation", () => ({
     throw new Redirect(url);
   },
 }));
-mock.module("@/lib/auth", () => ({ authServer: { api: { signInUsername, oauth2Consent } } }));
+mock.module("@/lib/db", () => ({
+  pool: { query: async () => ({ rows: [{ id: "alpha" }, { id: "bravo" }] }) },
+}));
+mock.module("@/lib/auth", () => ({
+  auth: async () => ({ session: { activeOrganizationId: "alpha" } }),
+  authServer: { api: { signInUsername, oauth2Consent } },
+}));
 mock.module("@/lib/viewer", () => ({
   getAccount: async () => ({ mustChangePassword: false }),
   landingPath: async (userId: string) => `/organization-of-${userId}`,
@@ -111,8 +117,19 @@ describe("signInWithPassword", () => {
 
 describe("decideConsent", () => {
   const decide = () =>
-    decideConsent({ error: null }, form({ oauth_query: OAUTH_QUERY, decision: "allow" }));
+    decideConsent(
+      { error: null },
+      form({ oauth_query: OAUTH_QUERY, decision: "allow", workspaceId: "alpha" }),
+    );
 
+  test("a stale choice is refused before asking the provider", async () => {
+    const result = await decideConsent(
+      { error: null },
+      form({ oauth_query: OAUTH_QUERY, decision: "allow", workspaceId: "bravo" }),
+    );
+    expect(result.error).toContain("another tab");
+    expect(oauth2Consent).not.toHaveBeenCalled();
+  });
   test("an expired request, thrown", async () => {
     answer = thrown("BAD_REQUEST", { error: "invalid_signature" });
     expect((await decide()).error).toBe(

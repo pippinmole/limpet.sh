@@ -96,7 +96,6 @@ const {
   requireOwner,
   requireViewer,
   viewerForMembership,
-  viewerForOnlyMembership,
 } = await import("./viewer");
 
 const member = (over: Partial<MembershipRow> = {}): MembershipRow => ({
@@ -135,10 +134,8 @@ beforeEach(() => {
   verifyApiKey.mockClear();
 });
 
-describe.each([
-  ["viewerForMembership", (id: string) => viewerForMembership(id, { workspaceId: WORKSPACE })],
-  ["viewerForOnlyMembership", viewerForOnlyMembership],
-])("%s", (_name, viewerFor) => {
+describe("viewerForMembership", () => {
+  const viewerFor = (id: string) => viewerForMembership(id, { workspaceId: WORKSPACE });
   test("an enabled member, with the organization and the account's flags", async () => {
     expect(await viewerFor(USER)).toEqual({
       userId: USER,

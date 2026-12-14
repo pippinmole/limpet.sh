@@ -1,3 +1,4 @@
+import { orgPath } from "@/lib/organizations/path";
 import type { McpViewer } from "@/lib/viewer";
 
 import type { McpCallRecord } from "./log";
@@ -35,7 +36,7 @@ export const BASE = "https://upkeep.example.com";
 
 export const testCtx: ToolContext = {
   viewer: testViewer,
-  dashboardUrl: (p) => `${BASE}${p}`,
+  dashboardUrl: (p) => `${BASE}${orgPath(testViewer.slug, p)}`,
 };
 
 export function testDeps() {

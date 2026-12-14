@@ -187,16 +187,21 @@ test("selection, concurrent consent, refresh and revocation stay with the chosen
   const refused = await hosts(legacy.token);
   expect(refused.status).toBe(401);
   expect(await refused.text()).toContain("Invalid or revoked credential");
-  const { revokeConsent } = await import("@/app/[org]/settings/integrations/revoke");
+  const { revokeConsent, REVOKE_ERRORS } = await import("@/app/[org]/settings/integrations/revoke");
+  const { viewerForMembership } = await import("@/lib/viewer");
+  const { getConnectedApps } = await import("@/lib/queries-integrations");
+  const admin = await viewerForMembership(user.id, { workspaceId: alpha.id });
+  if (!admin) throw new Error("Missing Alpha membership");
+  const grants = await consents();
+  const grantId = (id: string) => grants.find((c) => c.reference_id === id).id;
+  expect((await getConnectedApps(admin)).map((c) => c.id)).toEqual([grantId(alpha.id)]);
   const db = await testPool.connect();
   try {
-    expect(
-      await revokeConsent(
-        db,
-        { workspaceId: alpha.id, userId: user.id, isAdmin: true },
-        (await consents()).find((c) => c.reference_id === alpha.id).id,
-      ),
-    ).toEqual({ ok: true });
+    expect(await revokeConsent(db, admin, grantId(bravo.id))).toEqual({
+      ok: false,
+      error: REVOKE_ERRORS.notFound,
+    });
+    expect(await revokeConsent(db, admin, grantId(alpha.id))).toEqual({ ok: true });
   } finally {
     db.release();
   }

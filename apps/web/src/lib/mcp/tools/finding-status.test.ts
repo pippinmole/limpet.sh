@@ -185,12 +185,12 @@ describe("get_finding_status results", () => {
       push_interval_seconds: 900,
       next_snapshot_expected_by: "2026-10-04T10:15:00.000Z",
       awaiting_rematch: false,
-      dashboard_url: `${BASE}/hosts/${HOST.id}/vulnerabilities?kind=package&q=CVE-2024-1`,
+      dashboard_url: `${BASE}/acme/hosts/${HOST.id}/vulnerabilities?kind=package&q=CVE-2024-1`,
     });
     expect(out!.findings[0]).toMatchObject({
       status: "resolved",
       resolved_at: "2026-10-04T10:00:30.000Z",
-      dashboard_url: `${BASE}/hosts/${HOST.id}/vulnerabilities?status=resolved&v=CVE-2024-1`,
+      dashboard_url: `${BASE}/acme/hosts/${HOST.id}/vulnerabilities?status=resolved&v=CVE-2024-1`,
     });
     expect(resultText(res)).toContain(
       "CVE-2024-1 on web-01: resolved (1 finding(s)), as of the snapshot collected at 2026-10-04T10:00:00.000Z.",

@@ -143,7 +143,7 @@ describe("list_hosts", () => {
         top_severity: "critical",
         last_seen_at: "2026-10-04T10:00:00.000Z",
         agents: [{ name: "agent-1", mode: "local", status: "online" }],
-        dashboard_url: `${BASE}/hosts/web-01`,
+        dashboard_url: `${BASE}/acme/hosts/web-01`,
       },
     ]);
     expect(resultText(res)).toContain(

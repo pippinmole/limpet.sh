@@ -13,8 +13,9 @@ import {
 } from "./tenancy/fixture";
 
 mock.module("next/cache", () => ({ revalidatePath: () => {} }));
-const { pages, globalPages, routeHandlers, serverActions } = await import("./tenancy/inventory");
-const { PAGE_PARAMS, ACTION_CASES, ROUTE_CASES } = await import("./tenancy/cases");
+const { mcpTools, pages, globalPages, routeHandlers, serverActions } =
+  await import("./tenancy/inventory");
+const { TOOL_CASES, PAGE_PARAMS, ACTION_CASES, ROUTE_CASES } = await import("./tenancy/cases");
 
 // Account and session flows have no organization argument. Keep their exact
 // locations explicit so a new entry point outside [org] still needs review.
@@ -42,13 +43,14 @@ test("only known public and account pages live outside [org]", () => {
 function uncovered() {
   const missing = (names: string[], cases: object) => names.filter((n) => !Object.hasOwn(cases, n));
   return [
+    ...missing(mcpTools(), TOOL_CASES),
     ...missing(pages(), PAGE_PARAMS),
     ...missing(serverActions(), { ...ACTION_CASES, ...ACCOUNT_ACTIONS }),
     ...missing(routeHandlers(), ROUTE_CASES),
   ];
 }
 
-test("every page, action and route handler has a case", () => {
+test("every MCP tool, page, action and route handler has a case", () => {
   expect(uncovered()).toEqual([]);
 });
 
@@ -188,3 +190,53 @@ test.each(["revokeApiToken", "revokeConnectedApp"])("%s within Bravo", async (na
   expect(await snapshotOf(alpha)).toBe(before);
   expect(await snapshotOf(bravo)).not.toBe(localBefore);
 });
+
+test("every MCP tool stays inside the API token's organization", async () => {
+  const { createApiToken } = await import("@/app/[org]/settings/integrations/actions");
+  const { appBaseUrl } = await import("@/lib/auth");
+  actAs(bravo.cookie);
+  const key = await createApiToken(bravo.slug, { name: "tenancy", expiry: "30" });
+  if (!key.ok) throw new Error(key.error);
+  const base = appBaseUrl() + "/" + bravo.slug;
+  for (const name of mcpTools()) {
+    for (const args of TOOL_CASES[name](alpha)) {
+      const res = await fetch(app.origin + "/api/mcp", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + key.token,
+          accept: "application/json, text/event-stream",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name, arguments: args },
+        }),
+      });
+      expect(res.status, name).toBe(200);
+      const body = await res.text();
+      // The SDK can use a single SSE message for older protocol clients.
+      const { result, error } = JSON.parse(body.match(/^data: (.+)$/m)?.[1] ?? body);
+      expect(error, name).toBeUndefined();
+      if (args.host === "web-1") {
+        expect(result.isError, name).toBe(true);
+        expect(body, name).toContain(bravo.marker);
+        expect(body, name).not.toContain(alpha.marker);
+        continue;
+      }
+      if (args.host === alpha.ids.host || args.image) {
+        expect(result.isError, name).toBe(true);
+        continue;
+      }
+      expect(result.isError, name).not.toBe(true);
+      expect(JSON.stringify(result), name).not.toContain(alpha.marker);
+      const urls = Array.from(
+        JSON.stringify(result.structuredContent).matchAll(/"dashboard_url":"([^"]+)"/g),
+        (m) => m[1],
+      );
+      expect(urls.length, name).toBeGreaterThan(0);
+      for (const url of urls) expect(url === base || url.startsWith(base + "/"), url).toBe(true);
+    }
+  }
+}, 30000);

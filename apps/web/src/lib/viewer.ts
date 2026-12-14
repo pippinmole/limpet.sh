@@ -94,13 +94,6 @@ export function viewerForMembership(
     : findViewer(userId, "AND w.id = $2", [by.workspaceId]);
 }
 
-// The user as a Viewer of their oldest membership. Temporary, and only for
-// the two MCP viewers below: a token or an OAuth grant doesn't name an
-// organization yet.
-export function viewerForOnlyMembership(userId: string): Promise<Viewer | null> {
-  return findViewer(userId, "ORDER BY m.created_at, m.id LIMIT 1");
-}
-
 // The signed-in person, whatever organizations they are in.
 export type Account = {
   userId: string;
