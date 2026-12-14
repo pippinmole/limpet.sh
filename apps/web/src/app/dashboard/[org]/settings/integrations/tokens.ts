@@ -27,7 +27,7 @@ export type CreateKey = (body: {
   name: string;
   expiresIn: number | null;
   userId: string;
-}) => Promise<{ key: string; expiresAt: Date | string | null }>;
+}) => Promise<{ id: string; key: string; expiresAt: Date | string | null }>;
 
 export type CreateTokenResult =
   | { ok: true; token: string; name: string; expiresAt: string | null }
@@ -35,7 +35,8 @@ export type CreateTokenResult =
 
 export async function createToken(
   createKey: CreateKey,
-  viewer: Pick<Viewer, "userId">,
+  db: Db,
+  viewer: Pick<Viewer, "userId" | "workspaceId">,
   input: unknown,
 ): Promise<CreateTokenResult> {
   const parsed = newTokenSchema.safeParse(input);
@@ -59,6 +60,24 @@ export async function createToken(
     userId: viewer.userId,
   });
 
+  try {
+    const { rows } = await db.query(
+      `UPDATE api_tokens SET workspace_id = $2
+      WHERE id = $1 AND user_id = $3 AND workspace_id IS NULL
+      AND EXISTS (SELECT 1 FROM workspace_members WHERE user_id = $3 AND workspace_id = $2 FOR KEY SHARE)
+      RETURNING id`,
+      [created.id, viewer.workspaceId, viewer.userId],
+    );
+
+    if (!rows.length) throw new Error("Could not bind token to organization.");
+  } catch (error) {
+    await db.query(
+      "DELETE FROM api_tokens WHERE id = $1 AND user_id = $2 AND workspace_id IS NULL",
+      [created.id, viewer.userId],
+    );
+    throw error;
+  }
+
   return {
     ok: true,
     token: created.key,
@@ -81,7 +100,7 @@ export async function revokeToken(
 
   const { rows } = await db.query<{ id: string }>(
     `DELETE FROM api_tokens WHERE id = $1 AND ($2::uuid IS NULL OR user_id = $2)
-        AND user_id IN (SELECT user_id FROM workspace_members WHERE workspace_id = $3)
+        AND workspace_id = $3
       RETURNING id`,
     [tokenId, viewer.isAdmin ? null : viewer.userId, viewer.workspaceId],
   );
@@ -90,7 +109,7 @@ export async function revokeToken(
 
   const { rows: exists } = await db.query(
     `SELECT 1 FROM api_tokens WHERE id = $1
-       AND user_id IN (SELECT user_id FROM workspace_members WHERE workspace_id = $2)`,
+       AND workspace_id = $2`,
     [tokenId, viewer.workspaceId],
   );
 

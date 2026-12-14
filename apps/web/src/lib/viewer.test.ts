@@ -25,6 +25,7 @@ const TOKEN = "upk_aBcDeFgHiJkLmNoPqRsTuVwXyZ";
 const TOKEN_ID = "44444444-4444-4444-8444-444444444444";
 
 // By user id; a user without one has no membership.
+let tokenWorkspace: string | null;
 let memberships: Record<string, MembershipRow>;
 let accounts: Record<string, Account>; // enabled ones, by user id
 let signedInAs: string | null;
@@ -33,6 +34,12 @@ let clients: { clientId: string; userId: string; id: string; name: string }[];
 const query = mock(async (sql: string, params: unknown[] = []) => {
   if (sql.includes("FROM workspace_members")) {
     const m = memberships[String(params[0])];
+
+    if (
+      sql.includes("FROM api_tokens") &&
+      (params[1] !== TOKEN_ID || tokenWorkspace !== m?.workspace_id)
+    )
+      return { rows: [] };
 
     return { rows: m ? [m] : [] };
   }
@@ -124,6 +131,7 @@ const account = (over: Partial<Account> = {}): Account => ({
 });
 
 beforeEach(() => {
+  tokenWorkspace = WORKSPACE;
   memberships = { [USER]: member() };
   accounts = { [USER]: account() };
   signedInAs = USER;
@@ -258,6 +266,10 @@ describe("getMcpApiTokenViewer", () => {
       },
     });
     expect(verifyApiKey).toHaveBeenCalledWith({ body: { key: TOKEN } });
+  });
+
+  test("a token cannot fall back to another membership", async () => {
+    for (tokenWorkspace of [null, USER]) expect(await getMcpApiTokenViewer(TOKEN)).toBeNull();
   });
 
   test("a never-expiring token and one expiring later both resolve", async () => {

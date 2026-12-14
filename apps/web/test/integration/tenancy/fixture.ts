@@ -153,14 +153,16 @@ async function seed(label: string) {
     [marker, member.id],
   );
   const consent = await one(
-    `INSERT INTO oauth_consents (client_id,user_id,scopes) VALUES ($1,$2,'["read"]') RETURNING id`,
+    `INSERT INTO oauth_consents (client_id,user_id,reference_id,scopes) VALUES ($1,$2,$3,'["read"]') RETURNING id`,
     marker,
     member.id,
+    workspaceId,
   );
   const token = await one(
-    `INSERT INTO api_tokens (user_id,name,key) VALUES ($1,$2,$2) RETURNING id`,
+    `INSERT INTO api_tokens (user_id,name,key,workspace_id) VALUES ($1,$2,$2,$3) RETURNING id`,
     member.id,
     marker,
+    workspaceId,
   );
 
   await testPool.query(
