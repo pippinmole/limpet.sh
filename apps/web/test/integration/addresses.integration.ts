@@ -31,8 +31,8 @@ const MADE_UP = "org-000000000000";
 // starting the server can take longer than bun's 5 s default
 beforeAll(async () => {
   user = await createUser();
-  first = await createWorkspace();
-  second = await createWorkspace();
+  first = await createWorkspace("Northwind");
+  second = await createWorkspace("Acme");
   foreign = await createWorkspace();
   await addMember(first.id, user.id, "owner");
   await addMember(second.id, user.id, "member");
@@ -43,6 +43,23 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.stop();
   await cleanup();
+});
+
+test("the switcher lists only this person's memberships, sorted by name", async () => {
+  const { getOrganizationsFor } = await import("@/lib/queries-organizations");
+  expect(await getOrganizationsFor(user.id)).toEqual([
+    { name: "Acme", slug: second.slug, role: "member" },
+    { name: "Northwind", slug: first.slug, role: "owner" },
+  ]);
+  const path = "/" + first.slug + "/hosts";
+  const html = await (await app.get(path, cookie)).text();
+  expect(html).toContain("Switch organization, current organization Northwind");
+  expect(html).not.toContain(foreign.slug);
+  const member = await signedIn({ member: true });
+  const single = await (await app.get(path, member.cookie)).text();
+  expect(single).toContain("Northwind");
+  expect(single).not.toContain("Switch organization, current organization");
+  expect(single).not.toContain(second.slug);
 });
 
 async function setLast(userId: string, workspaceId: string | null) {
