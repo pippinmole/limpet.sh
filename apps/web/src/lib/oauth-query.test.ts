@@ -17,7 +17,8 @@ describe("oauthQueryFrom", () => {
 });
 
 describe("safeReturnPath", () => {
-  test("only the consent page", () => {
+  test("only the OAuth pages", () => {
+    expect(safeReturnPath("/oauth/organization?sig=x")).toBe("/oauth/organization?sig=x");
     expect(safeReturnPath("/oauth/consent?client_id=x")).toBe("/oauth/consent?client_id=x");
     expect(safeReturnPath("/dashboard")).toBeNull();
     expect(safeReturnPath("https://evil.example/oauth/consent?")).toBeNull();

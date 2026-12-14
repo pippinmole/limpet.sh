@@ -11,6 +11,7 @@ import { jwt, organization, username } from "better-auth/plugins";
 import bcrypt from "bcryptjs";
 import { headers } from "next/headers";
 
+import { oauthChoice, oauthOrganizations, selectedOrganization } from "./oauth-organization";
 import { pool } from "./db";
 
 // Self-hosted auth (docs/decisions/auth-self-hosted.md): Better Auth with
@@ -271,8 +272,8 @@ const disabledApiKeyPaths = [
 // Organizations (docs/MEMBERS.md): the plugin's organization, member and
 // invitation are workspaces, workspace_members and workspace_invitations
 // (server/migrations/0029_organizations). Teams and dynamic roles are off.
-// activeOrganizationId only remembers the last organization used; it never
-// decides access (lib/viewer.ts does, from the membership).
+// activeOrganizationId records the OAuth selection. Dashboard access
+// always uses the membership at the requested address.
 export const organizationPlugin = organization({
   teams: { enabled: false },
   dynamicAccessControl: { enabled: false },
@@ -306,7 +307,12 @@ export const authServer = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
   trustedOrigins: extraOrigins,
-  disabledPaths: [...disabledApiKeyPaths, ...disabledOrganizationPaths],
+  disabledPaths: [
+    ...disabledApiKeyPaths,
+    ...disabledOrganizationPaths,
+    "/oauth2/consent",
+    "/oauth2/continue",
+  ],
   database: pool,
   advanced: {
     database: { generateId: "uuid" },
@@ -430,6 +436,20 @@ export const authServer = betterAuth({
     jwt({ schema: jwtSchema }),
     mcp({
       loginPage: "/login",
+      postLogin: {
+        page: "/oauth/organization",
+        // The provider re-enters authorize on continuation. Only the server
+        // action that just checked a selection can skip this prompt.
+        shouldRedirect: async ({ user }) =>
+          !oauthChoice.getStore() && (await oauthOrganizations(user.id)).length !== 1,
+        consentReferenceId: async ({ user, session }) => {
+          const org = await selectedOrganization(user.id, session.activeOrganizationId);
+          const expected = oauthChoice.getStore();
+          if (!org || (expected && expected !== org.id)) throw new APIError("FORBIDDEN");
+          return org.id;
+        },
+      },
+      customAccessTokenClaims: ({ referenceId }) => ({ upkeep_org: referenceId }),
       consentPage: "/oauth/consent",
       resource: mcpResourceUrl(),
       scopes: [...MCP_SCOPES],

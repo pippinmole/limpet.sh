@@ -1,3 +1,5 @@
+import { auth } from "@/lib/auth";
+import { selectedOrganization } from "@/lib/oauth-organization";
 import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { CheckIcon } from "@upkeep/ui/lib/chatcn-icons";
 import type { Metadata } from "next";
@@ -65,6 +67,11 @@ export default async function ConsentPage({
     redirect(`/change-password?next=${encodeURIComponent(`/oauth/consent?${oauthQuery}`)}`);
   }
 
+  const org = await selectedOrganization(
+    account.userId,
+    (await auth())?.session.activeOrganizationId,
+  );
+  if (!org) return <Expired />;
   const q = new URLSearchParams(oauthQuery);
   const clientId = q.get("client_id") ?? "";
   const { rows } = await pool.query<{ name: string | null; uri: string | null }>(
@@ -82,7 +89,7 @@ export default async function ConsentPage({
   return (
     <AuthShell
       title={`Connect ${name}?`}
-      description={`${name}${from ? ` (${from})` : ""} wants to access upkeep.sh as ${
+      description={`${name}${from ? ` (${from})` : ""} wants to access ${org.name} on upkeep.sh as ${
         account.username ?? account.email
       }.`}
       footer={<LogOutButton />}
@@ -102,7 +109,7 @@ export default async function ConsentPage({
             Read-only: it can't change anything in upkeep.sh. You can revoke access at any time.
           </p>
         </div>
-        <ConsentForm oauthQuery={oauthQuery} />
+        <ConsentForm workspaceId={org.id} oauthQuery={oauthQuery} />
       </div>
     </AuthShell>
   );

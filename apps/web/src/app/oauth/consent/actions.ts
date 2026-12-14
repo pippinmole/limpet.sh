@@ -4,7 +4,8 @@ import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { authServer } from "@/lib/auth";
+import { oauthChoice, selectedOrganization } from "@/lib/oauth-organization";
+import { auth, authServer } from "@/lib/auth";
 import { jsonHeaders, oauthRedirectUrl, oauthRequest } from "@/lib/oauth-query";
 import { getAccount } from "@/lib/viewer";
 
@@ -26,14 +27,25 @@ export async function decideConsent(
     redirect(`/change-password?next=${encodeURIComponent(`/oauth/consent?${oauthQuery}`)}`);
   }
 
+  const org = await selectedOrganization(
+    account.userId,
+    (await auth())?.session.activeOrganizationId,
+  );
+  if (!org || org.id !== formData.get("workspaceId"))
+    return {
+      error:
+        "You chose a different organization in another tab. Start the connection again from your app.",
+    };
   let result: unknown;
   try {
     const h = jsonHeaders(await headers());
-    result = await authServer.api.oauth2Consent({
-      body: { accept, oauth_query: oauthQuery },
-      headers: h,
-      request: oauthRequest("/oauth2/consent", h),
-    });
+    result = await oauthChoice.run(org.id, () =>
+      authServer.api.oauth2Consent({
+        body: { accept, oauth_query: oauthQuery },
+        headers: h,
+        request: oauthRequest("/oauth2/consent", h),
+      }),
+    );
   } catch (err) {
     if (isAPIError(err)) {
       console.warn("oauth consent refused", err.body);
