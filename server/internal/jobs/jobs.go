@@ -169,6 +169,7 @@ func (w *EPSSSyncWorker) Work(ctx context.Context, _ *river.Job[EPSSSyncArgs]) e
 
 // Config is the worker process's River setup.
 type Config struct {
+	Hosted bool
 	// PeriodicSyncs registers the scheduled syncs. When false the workers
 	// still run (so manually inserted jobs are processed) but nothing is
 	// scheduled — for tests and dev stacks that shouldn't hit the network.
@@ -222,6 +223,7 @@ func NewClient(pool *pgxpool.Pool, st *store.Store, syncer *feeds.Syncer, cfg Co
 	river.AddWorker(workers, &ReconcileHostWorker{Store: st})
 	river.AddWorker(workers, &FindingsRerankWorker{Store: st})
 	river.AddWorker(workers, &CredentialCleanupWorker{Store: st})
+	river.AddWorker(workers, &UnverifiedSignupsWorker{Store: st, Hosted: cfg.Hosted})
 	imageWorkers(workers, st)
 	imageWorkerCount, scanWorkerCount, imagePeriodic := addImageWorkers(workers, st, cfg.Images)
 

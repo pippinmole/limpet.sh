@@ -215,6 +215,13 @@ test.each(Object.entries(ACTION_CASES))("action %s", async (name, c) => {
 
   expect(await snapshotOf(alpha)).toBe(before);
 
+  if (process.env.SW_HOSTED === "true" && c.hostedRefusal) {
+    expect(await snapshotOf(bravo)).toBe(localBefore);
+    expect(result).toMatchObject({ ok: false, error: c.hostedRefusal });
+
+    return;
+  }
+
   if (!c.local) expect(await snapshotOf(bravo)).toBe(localBefore);
 
   if (c.local) {

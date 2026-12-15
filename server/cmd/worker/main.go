@@ -243,6 +243,7 @@ func main() {
 	}
 
 	jcfg := jobs.Config{
+		Hosted:           hosted,
 		PeriodicSyncs:    envBool("SW_FEED_SYNC_ENABLED", true),
 		OSVEcosystems:    strings.Split(envOr("SW_OSV_ECOSYSTEMS", strings.Join(feeds.OSVEcosystems, ",")), ","),
 		OSVInterval:      envDuration("SW_OSV_SYNC_INTERVAL", time.Hour),

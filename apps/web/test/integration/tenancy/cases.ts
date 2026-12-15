@@ -73,7 +73,9 @@ const schedule = (ids: Ids) => ({
 });
 
 type Action = (org: string, alpha: Organization, bravo: Bravo) => Promise<unknown>;
-type Case = { run: Action; local?: true; missing?: object | null };
+type Case = { run: Action; local?: true; missing?: object | null; hostedRefusal?: string };
+const hostedAccountPolicy = "People manage their own accounts in hosted mode.";
+
 // Only actions with no private subject may succeed at Bravo's address.
 // Updates use valid Bravo references so validation reaches the foreign row.
 export const ACTION_CASES: Record<string, Case> = {
@@ -153,6 +155,7 @@ export const ACTION_CASES: Record<string, Case> = {
   cancelInvitation: { run: (o, a) => members.cancelInvitation(o, a.ids.invitation) },
   resendInvitation: { run: (o, a) => members.resendInvitation(o, a.ids.invitation) },
   createMember: {
+    hostedRefusal: hostedAccountPolicy,
     local: true,
     run: (o, _a, b) =>
       members.createMember(o, {
@@ -164,16 +167,24 @@ export const ACTION_CASES: Record<string, Case> = {
       }),
   },
   addExistingMember: {
+    hostedRefusal: "Invite people by email in hosted mode.",
     local: true,
     run: (o, _a, b) => members.addExistingMember(o, b.existingLogin, "member"),
   },
   setMemberRole: { run: (o, a) => members.setMemberRole(o, a.ids.member, "admin") },
   removeMember: { run: (o, a) => members.removeMember(o, a.ids.member) },
   resetMemberPassword: {
+    hostedRefusal: hostedAccountPolicy,
     run: (o, a) => members.resetMemberPassword(o, a.ids.member, "test-password"),
   },
-  setMemberDisabled: { run: (o, a) => members.setMemberDisabled(o, a.ids.member, true) },
-  deleteMemberAccount: { run: (o, a) => members.deleteMemberAccount(o, a.ids.member) },
+  setMemberDisabled: {
+    hostedRefusal: hostedAccountPolicy,
+    run: (o, a) => members.setMemberDisabled(o, a.ids.member, true),
+  },
+  deleteMemberAccount: {
+    hostedRefusal: hostedAccountPolicy,
+    run: (o, a) => members.deleteMemberAccount(o, a.ids.member),
+  },
 };
 
 type Route = {
