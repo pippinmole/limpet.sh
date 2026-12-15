@@ -3,7 +3,6 @@
 # This is separate from agent/docker-compose.example.yml, which is what
 # gets deployed on each *monitored* host.
 name: upkeep-sh
-
 services:
   postgres:
     image: postgres:19.0-alpine
@@ -19,7 +18,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-
   # Applies the SQL migrations (server/migrations, embedded in the server
   # image) and exits; a no-op when the schema is already current. api and
   # worker start only after it succeeds, and refuse to start against a
@@ -34,7 +32,6 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-swuser}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-security_whatnot}?sslmode=disable
     restart: "no"
-
   api:
     build:
       context: ./server
@@ -80,7 +77,6 @@ services:
       # Same two values as on web below.
       SW_WEB_INTERNAL_URL: ${SW_WEB_INTERNAL_URL:-http://web:3000}
       SW_INTERNAL_RENDER_SECRET: "${SW_INTERNAL_RENDER_SECRET:?generate with 'openssl rand -base64 32'}"
-
   web:
     build:
       context: .

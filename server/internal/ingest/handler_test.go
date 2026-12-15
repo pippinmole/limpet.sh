@@ -157,12 +157,18 @@ func TestEnrollAndPushHTTP(t *testing.T) {
 	}
 
 	auth := map[string]string{"X-Agent-ID": creds.AgentID, "Authorization": "Bearer " + creds.AgentSecret}
-
 	v1 := map[string]any{
 		"schema_version": 1, "collected_at": time.Now().UTC().Format(time.RFC3339),
 		"os": map[string]any{"id": "ubuntu", "version_id": "22.04", "codename": "jammy"},
 	}
+
 	for i := range 2 {
+		if i == 1 {
+			if _, err := s.Pool.Exec(ctx, "UPDATE workspaces SET slug = $2 WHERE id = $1", workspaceID, tag); err != nil {
+				t.Fatal(err)
+			}
+		}
+
 		if rec := do(h.Snapshot, v1, auth); rec.Code != http.StatusAccepted {
 			t.Fatalf("push %d: %d %s", i, rec.Code, rec.Body)
 		}
@@ -190,5 +196,21 @@ func TestEnrollAndPushHTTP(t *testing.T) {
 
 	if rec := do(h.Snapshot, v1, auth); rec.Code != http.StatusUnauthorized {
 		t.Errorf("revoked agent: %d", rec.Code)
+	}
+
+	if _, err := s.Pool.Exec(ctx, "UPDATE agents SET revoked_at = NULL WHERE id = $1", creds.AgentID); err != nil {
+		t.Fatal(err)
+	}
+
+	if rec := do(h.Snapshot, v1, auth); rec.Code != http.StatusAccepted {
+		t.Fatalf("restored agent: %d", rec.Code)
+	}
+
+	if _, err := s.Pool.Exec(ctx, "DELETE FROM workspaces WHERE id = $1", workspaceID); err != nil {
+		t.Fatal(err)
+	}
+
+	if rec := do(h.Snapshot, v1, auth); rec.Code != http.StatusUnauthorized {
+		t.Errorf("deleted organization: %d", rec.Code)
 	}
 }

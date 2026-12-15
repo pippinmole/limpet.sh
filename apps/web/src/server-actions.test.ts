@@ -193,6 +193,7 @@ describe("the server actions under app/dashboard/[org]", () => {
       "alert-rule-actions.ts",
       "manage-actions.ts",
       "notification-actions.ts",
+      "settings/general/actions.ts",
       "settings/integrations/actions.ts",
       "settings/members/actions.ts",
     ]);

@@ -32,6 +32,9 @@ let signedInAs: string | null;
 let clients: { clientId: string; userId: string; id: string; name: string }[];
 
 const query = mock(async (sql: string, params: unknown[] = []) => {
+  // mayCreateOrganization: how many organizations the user owns. None here.
+  if (sql.includes("AS owned FROM workspace_members")) return { rows: [{ owned: 0 }] };
+
   if (sql.includes("FROM workspace_members")) {
     const m = memberships[String(params[0])];
 
