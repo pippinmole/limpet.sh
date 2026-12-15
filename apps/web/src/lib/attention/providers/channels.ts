@@ -37,7 +37,7 @@ export const channels: AttentionProvider<ChannelData> = {
                 ? "Alerts only show here: add email, a webhook or ntfy to be told when one fires."
                 : "Alerts only show here: enable a channel to be told when one fires.",
             count: null,
-            href: "/dashboard/settings/channels",
+            href: "/settings/channels",
           },
         ],
 };

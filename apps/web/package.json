@@ -11,7 +11,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "bun test",
+    "test": "bun test --isolate",
     "test:integration": "for f in test/integration/*.integration.ts; do bun test \"./$f\" || exit 1; done",
     "email": "email dev --dir src/emails --port 3001"
   },

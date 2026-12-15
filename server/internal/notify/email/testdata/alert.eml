@@ -17,8 +17,8 @@ Fix: upgrade to 5.6.1-1
 Severity: high, known exploited (CISA KEV), EPSS 85.3%
 Firing since 2026-09-27 11:00 UTC.
 
-Open in upkeep.sh: https://app.example/dashboard/hosts/h1/vulnerabilities?v=
-=3DCVE-2024-3094
+Open in upkeep.sh: https://app.example/acme/hosts/h1/vulnerabilities?v=3DCV=
+E-2024-3094
 
 Rule: Critical
 

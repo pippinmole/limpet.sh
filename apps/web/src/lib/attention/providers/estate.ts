@@ -34,7 +34,7 @@ export const criticalImages = fromEstate("images", ({ signals }) =>
           title: "Images in use with critical vulnerabilities",
           why: "Rebuild or re-pull these images: a host upgrade doesn't fix them.",
           count: signals.criticalImages,
-          href: "/dashboard/images",
+          href: "/images",
         },
       ]
     : [],
@@ -51,7 +51,7 @@ export const firingAlerts = fromEstate("alerts", ({ signals }) =>
           title: signals.firingAlerts === 1 ? "Alert firing" : "Alerts firing",
           why: "A condition your alert rules watch for is true right now.",
           count: signals.firingAlerts,
-          href: "/dashboard/alerts",
+          href: "/alerts",
         },
       ]
     : [],
@@ -70,7 +70,7 @@ export const staleHosts = fromEstate("stale", ({ hosts }) => {
       icon: "stale",
       title: stale.length === 1 ? "Host not reporting" : "Hosts not reporting",
       why: "Their agent went quiet: everything shown for them is getting older.",
-      ...hostList(stale, "/dashboard/agents"),
+      ...hostList(stale, "/agents"),
     },
   ];
 });
@@ -88,7 +88,7 @@ export const rebootRequired = fromEstate("reboot", ({ hosts }) => {
       icon: "reboot",
       title: "Reboot required",
       why: "Installed updates (often the kernel) only take effect after a reboot.",
-      ...hostList(reboot, "/dashboard/hosts"),
+      ...hostList(reboot, "/hosts"),
     },
   ];
 });
@@ -104,7 +104,7 @@ export const failedDeliveries = fromEstate("deliveries", ({ signals }) =>
           title: "Failed notification deliveries in the last 7 days",
           why: "Alerts didn't reach you: check the channel's settings in the delivery log.",
           count: signals.failedDeliveries,
-          href: "/dashboard/alerts/log",
+          href: "/alerts/log",
         },
       ]
     : [],
@@ -125,7 +125,7 @@ export const neverConnected = fromEstate("never", ({ signals }) => {
       subject: nameList(names),
       why: "Registered but never pushed: finish the install, or revoke the agent.",
       count: names.length,
-      href: "/dashboard/agents",
+      href: "/agents",
     },
   ];
 });
@@ -143,7 +143,7 @@ export const waitingHosts = fromEstate("waiting", ({ hosts }) => {
       icon: "waiting",
       title: "Waiting for a first report",
       why: "Added but no snapshot yet: check the agent can reach the server.",
-      ...hostList(waiting, "/dashboard/hosts"),
+      ...hostList(waiting, "/hosts"),
     },
   ];
 });

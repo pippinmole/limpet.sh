@@ -1,8 +1,10 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 
 import { API_TOKEN_PREFIX, auth, authServer } from "./auth";
 import { pool } from "./db";
+import { orgPath } from "./organizations/path";
+import { slugError } from "./organizations/slug";
 import { isUuid } from "./queries-inventory";
 import { ADMIN_ONLY_MESSAGE, canAdminister, isRole, type Role } from "./roles";
 
@@ -12,8 +14,14 @@ import { ADMIN_ONLY_MESSAGE, canAdminister, isRole, type Role } from "./roles";
 // membership of it (workspace_members): members read its hosts, agents,
 // channels, rules and reports, and every query is scoped by
 // viewer.workspaceId. Writes additionally need an owner or admin: every
-// mutating server action and route handler calls requireAdmin() before
-// touching the database. Hiding controls in the UI is only the UX layer.
+// mutating server action calls requireAdmin before touching the database.
+// Hiding controls in the UI is only the UX layer.
+//
+// The organization is the part of a page's address after /dashboard
+// (/dashboard/acme/hosts), and nothing outside the page checks it: every
+// page, layout that loads data and route handler under app/dashboard/[org]
+// calls requireViewer (or getViewer) with it, and every server action there
+// takes it as its first argument.
 
 export type Viewer = {
   userId: string;
@@ -89,20 +97,52 @@ export function viewerForMembership(
     : findViewer(userId, "AND w.id = $2", [by.workspaceId]);
 }
 
-// The user as a Viewer of their oldest membership. Temporary: for callers
-// that don't say which organization they mean yet.
+// The user as a Viewer of their oldest membership. Temporary, and only for
+// the two MCP viewers below: a token or an OAuth grant doesn't name an
+// organization yet.
 export function viewerForOnlyMembership(userId: string): Promise<Viewer | null> {
   return findViewer(userId, "ORDER BY m.created_at, m.id LIMIT 1");
 }
 
-// The signed-in, enabled user, or null. React-cached: one query per request.
-export const getViewer = cache(async (): Promise<Viewer | null> => {
+// The signed-in person, whatever organizations they are in.
+export type Account = {
+  userId: string;
+  email: string;
+  name: string;
+  username: string | null;
+  mustChangePassword: boolean;
+  emailVerified: boolean;
+};
+
+// The signed-in, enabled account, or null. React-cached: one query per request.
+export const getAccount = cache(async (): Promise<Account | null> => {
   const session = await auth();
   const id = session?.user?.id;
 
   if (!id) return null;
 
-  return viewerForOnlyMembership(id);
+  const { rows } = await pool.query<Account>(
+    `SELECT id AS "userId", email, name, username,
+            must_change_password AS "mustChangePassword",
+            email_verified AS "emailVerified"
+       FROM users
+      WHERE id = $1 AND disabled_at IS NULL`,
+    [id],
+  );
+
+  return rows[0] ?? null;
+});
+
+// The signed-in account as a Viewer of the organization in the address, or
+// null: signed out, not a member, or no such organization. Callers must not
+// tell the last two apart. React-cached per slug: layout, page and
+// generateMetadata share one query.
+export const getViewer = cache(async (slug: string): Promise<Viewer | null> => {
+  if (slugError(slug)) return null;
+
+  const account = await getAccount();
+
+  return account ? viewerForMembership(account.userId, { slug }) : null;
 });
 
 // The credential an /api/mcp call was made with (docs/MCP.md#the-mcp-viewer).
@@ -202,21 +242,69 @@ export async function getMcpApiTokenViewer(token: string): Promise<McpViewer | n
   };
 }
 
-// Pages and layouts: the viewer, or a redirect to sign in (or to pick a new
-// password first, after an admin set a temporary one).
-export async function requireViewer(): Promise<Viewer> {
-  const viewer = await getViewer();
+// Pages outside an organization: the account, or a redirect to sign in (or
+// to pick a new password first, after an admin set a temporary one).
+export async function requireAccount(): Promise<Account> {
+  const account = await getAccount();
 
-  if (!viewer) redirect("/login");
+  if (!account) redirect("/login");
 
-  if (viewer.mustChangePassword) redirect("/change-password");
+  if (account.mustChangePassword) redirect("/change-password");
+
+  return account;
+}
+
+// Pages and layouts inside an organization: the viewer, or requireAccount's
+// redirects. An organization the person isn't in and one that doesn't exist
+// are the same "not found". An address that can't be an organization's is
+// "not found" for everyone, before asking anyone to sign in.
+export async function requireViewer(slug: string): Promise<Viewer> {
+  if (slugError(slug)) notFound();
+
+  await requireAccount();
+  const viewer = await getViewer(slug);
+
+  if (!viewer) notFound();
 
   return viewer;
 }
 
-// Thrown by requireAdmin / requireActionViewer. Server actions let it
-// propagate (the UI never offers these actions to members) or turn it into
-// their own { ok: false } result.
+// Where a signed-in person starts: the organization they used last if they
+// are still in it, else the one they have been in longest, else the page
+// that says they are in none.
+export async function landingPath(userId: string): Promise<string> {
+  const { rows } = await pool.query<{ slug: string }>(
+    `SELECT w.slug
+       FROM workspace_members m
+       JOIN workspaces w ON w.id = m.workspace_id
+       JOIN users u ON u.id = m.user_id
+      WHERE m.user_id = $1
+      ORDER BY (m.workspace_id IS NOT DISTINCT FROM u.last_workspace_id) DESC,
+               m.created_at, m.id
+      LIMIT 1`,
+    [userId],
+  );
+
+  return rows[0] ? orgPath(rows[0].slug) : NO_ORGANIZATION_PATH;
+}
+
+export const NO_ORGANIZATION_PATH = "/no-organization";
+
+// Records the organization for landingPath. Writes only when it changed:
+// the layout calls this on every page load.
+export async function rememberOrganization(
+  viewer: Pick<Viewer, "userId" | "workspaceId">,
+): Promise<void> {
+  await pool.query(
+    `UPDATE users SET last_workspace_id = $2
+      WHERE id = $1 AND last_workspace_id IS DISTINCT FROM $2`,
+    [viewer.userId, viewer.workspaceId],
+  );
+}
+
+// Thrown by requireActionViewer, requireAdmin and requireOwner. Next hides a
+// thrown message from the browser in production, so server actions that
+// return a result turn it into one with orRefusal.
 export class ForbiddenError extends Error {
   constructor(message = ADMIN_ONLY_MESSAGE) {
     super(message);
@@ -224,23 +312,60 @@ export class ForbiddenError extends Error {
   }
 }
 
-// Server actions and route handlers that only read: any signed-in viewer
-// who isn't still on a temporary password.
-export async function requireActionViewer(): Promise<Viewer> {
-  const viewer = await getViewer();
+// Server actions: the signed-in person as a Viewer of the organization they
+// name, unless they are still on a temporary password. The slug comes from
+// the network, so it can be anything, whatever its type says. One that can't
+// be an organization's, one that doesn't exist and one the person isn't in
+// are refused alike.
+export async function requireActionViewer(slug: string): Promise<Viewer> {
+  const account = await getAccount();
 
-  if (!viewer) throw new ForbiddenError("You are not signed in.");
+  if (!account) throw new ForbiddenError("You are not signed in.");
 
-  if (viewer.mustChangePassword) throw new ForbiddenError("Choose a new password first.");
+  if (account.mustChangePassword) throw new ForbiddenError("Choose a new password first.");
+
+  const viewer =
+    typeof slug === "string" && !slugError(slug)
+      ? await viewerForMembership(account.userId, { slug })
+      : null;
+
+  if (!viewer) {
+    throw new ForbiddenError("This organization doesn't exist, or you are not in it.");
+  }
 
   return viewer;
 }
 
-// Every server action or route handler that writes: an owner or admin, or throws.
-export async function requireAdmin(): Promise<Viewer> {
-  const viewer = await requireActionViewer();
+// Every server action that writes: an owner or admin of the organization.
+export async function requireAdmin(slug: string): Promise<Viewer> {
+  const viewer = await requireActionViewer(slug);
 
   if (!viewer.isAdmin) throw new ForbiddenError();
 
   return viewer;
+}
+
+// Writes only an owner makes: the organization's name, address and deletion.
+export async function requireOwner(slug: string): Promise<Viewer> {
+  const viewer = await requireActionViewer(slug);
+
+  if (!viewer.isOwner) throw new ForbiddenError("Only owners can do this.");
+
+  return viewer;
+}
+
+// The viewer one of the above lets through, or its refusal as the result
+// for the server action to return:
+//   const viewer = await orRefusal(requireAdmin(org));
+//   if ("ok" in viewer) return viewer;
+export async function orRefusal(
+  gate: Promise<Viewer>,
+): Promise<Viewer | { ok: false; error: string }> {
+  try {
+    return await gate;
+  } catch (err) {
+    if (err instanceof ForbiddenError) return { ok: false, error: err.message };
+
+    throw err;
+  }
 }

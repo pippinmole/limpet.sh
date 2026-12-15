@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -21,6 +22,7 @@ import (
 	"github.com/pippinmole/upkeep.sh/server/internal/feeds"
 	"github.com/pippinmole/upkeep.sh/server/internal/hostfacts"
 	"github.com/pippinmole/upkeep.sh/server/internal/imagesbom"
+	"github.com/pippinmole/upkeep.sh/server/internal/imagescan"
 	"github.com/pippinmole/upkeep.sh/server/internal/netguard"
 	"github.com/pippinmole/upkeep.sh/server/internal/registry"
 	"github.com/pippinmole/upkeep.sh/server/internal/store"
@@ -87,12 +89,17 @@ func (r *testRegistry) guard() *netguard.Guard {
 	return &netguard.Guard{AllowPrivate: true, TLSConfig: &tls.Config{RootCAs: pool}}
 }
 
+// Include the registry address to keep the shared config digest local to this fixture.
+func (r *testRegistry) config() []byte {
+	return []byte(`{"architecture":"amd64","os":"linux","test":"` + r.srv.URL + `"}`)
+}
+
 // pushImage pushes a one-platform (linux/amd64) index, with a BuildKit
 // SPDX attestation holding the real postgres:17 document when withSBOM.
 // tag makes the index digest unique per test run. Returns the index
 // digest (the image id on the containerd store) and the repo digest.
 func (r *testRegistry) pushImage(t *testing.T, tag string, withSBOM bool) (imageID, repoDigest string) {
-	cfg, cfgSize := r.put(t, []byte(`{"architecture":"amd64","os":"linux"}`))
+	cfg, cfgSize := r.put(t, r.config())
 	man, manSize := r.put(t, map[string]any{
 		"schemaVersion": 2, "mediaType": registry.MediaTypeOCIManifest,
 		"config": map[string]any{"mediaType": "application/vnd.oci.image.config.v1+json", "digest": cfg, "size": cfgSize},
@@ -284,12 +291,12 @@ func TestImageSBOMJobEndToEnd(t *testing.T) {
 
 		time.Sleep(100 * time.Millisecond)
 
-		if ref, err = f.s.EffectiveImageSBOM(ctx, "", key); err != nil {
+		if ref, err = f.s.EffectiveImageSBOM(ctx, f.workspaceID, key); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	if ref.Source != store.SBOMSourceAttestation || ref.OwnerWorkspaceID != "" {
+	if ref.Source != store.SBOMSourceAttestation || ref.OwnerWorkspaceID != f.workspaceID {
 		t.Errorf("list = %+v", ref)
 	}
 
@@ -445,5 +452,156 @@ func TestImageSBOMFailures(t *testing.T) {
 
 	if st := state(priv); st.Status != store.SBOMStatusUnavailable || st.Reason != store.SBOMReasonPrivate {
 		t.Errorf("private: %+v", st)
+	}
+}
+
+// Route Docker Hub names to the local registry after publisher classification.
+type localHub struct {
+	client   *registry.Client
+	host     string
+	requests []string
+}
+
+func (r *testRegistry) hub() *localHub {
+	return &localHub{client: registry.New(registry.Config{Guard: r.guard()}), host: strings.TrimPrefix(r.srv.URL, "https://")}
+}
+
+func (h *localHub) FetchSBOM(ctx context.Context, ref registry.Ref, platform registry.Platform, id string) (*registry.SBOM, error) {
+	h.requests = append(h.requests, ref.Repository)
+	ref.Host = h.host
+
+	return h.client.FetchSBOM(ctx, ref, platform, id)
+}
+
+func TestImageSBOMWorkspaceIsolation(t *testing.T) {
+	ctx := t.Context()
+	a, b := newImageFixture(t), newImageFixture(t)
+	reg := newTestRegistry(t)
+	hub := reg.hub()
+	f := imagesbom.Fetcher{Store: a.s, Cfg: imagesbom.Config{Enabled: true, Registry: hub, Scanner: imagescan.New(imagescan.Config{Registry: hub.client, Dir: t.TempDir()})}}
+	// Both indexes refer to the same config digest, only one has a list.
+	id, _ := reg.put(t, reg.config())
+	published, _ := reg.pushImage(t, a.tag, true)
+	bare, _ := reg.pushImage(t, b.tag, false)
+	key := store.ImageKey{ImageID: id, OS: "linux", Arch: "amd64"}
+	a.pushHost(id, "docker.io/evil/x@"+published)
+	b.pushHost(id, "docker.io/own/x@"+bare)
+
+	out, err := f.Run(ctx, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if ref, err := a.s.EffectiveImageSBOM(ctx, b.workspaceID, key); err != nil || ref != nil {
+		t.Fatalf("B sees A's package list: %+v, %v", ref, err)
+	}
+
+	if ref, err := a.s.EffectiveImageSBOM(ctx, a.workspaceID, key); err != nil || ref == nil || ref.OwnerWorkspaceID != a.workspaceID {
+		t.Fatalf("A list: %+v, %v", ref, err)
+	}
+
+	if !out.Scan || out.Reason != store.SBOMReasonNoAttestation {
+		t.Fatalf("missing scan handover: %+v", out)
+	}
+}
+
+func TestImageSBOMLaterWorkspace(t *testing.T) {
+	ctx := t.Context()
+	a, c := newImageFixture(t), newImageFixture(t)
+	reg := newTestRegistry(t)
+	hub := reg.hub()
+	f := imagesbom.Fetcher{Store: a.s, Cfg: imagesbom.Config{Enabled: true, Registry: hub}}
+	id, _ := reg.pushImage(t, a.tag, true)
+	digest := "docker.io/evil/x@" + id
+	key := store.ImageKey{ImageID: id, OS: "linux", Arch: "amd64"}
+	run := func() {
+		t.Helper()
+
+		out, err := f.Run(ctx, key)
+		if err != nil || out.Status != store.SBOMStatusUnavailable || out.Reason != store.SBOMReasonPublishedPrivate || out.NextAttemptAt != nil || out.Scan {
+			t.Fatalf("private lists: %+v, %v", out, err)
+		}
+	}
+
+	a.pushHost(id, digest)
+	run()
+
+	if _, err := a.s.Pool.Exec(ctx, `DELETE FROM river_job WHERE kind='image_sbom' AND args->>'image_id'=$1`, id); err != nil {
+		t.Fatal(err)
+	}
+
+	c.pushHost(id, digest)
+
+	if n := a.jobs(id); n != 1 {
+		t.Errorf("later workspace queued %d jobs", n)
+	}
+
+	keys, err := a.s.ImageSBOMSweep(ctx, 10000, true)
+	if err != nil || !slices.Contains(keys, key) {
+		t.Fatalf("lost enqueue not recovered: %v", err)
+	}
+
+	run()
+
+	if len(hub.requests) != 2 {
+		t.Errorf("refetched existing list: %v", hub.requests)
+	}
+
+	for _, w := range []string{a.workspaceID, c.workspaceID} {
+		if ref, err := a.s.EffectiveImageSBOM(ctx, w, key); err != nil || ref == nil || ref.OwnerWorkspaceID != w {
+			t.Errorf("own list: %+v, %v", ref, err)
+		}
+	}
+
+	keys, err = a.s.ImageSBOMSweep(ctx, 10000, true)
+	if err != nil || slices.Contains(keys, key) {
+		t.Fatalf("private list swept again: %v", err)
+	}
+}
+
+func TestImageSBOMShared(t *testing.T) {
+	ctx := t.Context()
+	a, b := newImageFixture(t), newImageFixture(t)
+	reg := newTestRegistry(t)
+	hub := reg.hub()
+	cfg := scanConfig(t, reg, imagescan.Config{Registry: hub.client})
+	f := imagesbom.Fetcher{Store: a.s, Cfg: imagesbom.Config{Enabled: true, Registry: hub, Scanner: imagescan.New(cfg.Scanner)}}
+
+	for _, source := range []string{store.SBOMSourceAttestation, store.SBOMSourceServerSyft} {
+		var id, digest string
+		if source == store.SBOMSourceAttestation {
+			id, _ = reg.pushImage(t, a.tag, true)
+			digest = "docker.io/library/postgres@" + id
+			a.pushHost(id, "docker.io/evil/x@"+id)
+		} else {
+			id, digest = reg.pushScannable(t, b.tag)
+			a.pushHost(id, digest)
+		}
+
+		b.pushHost(id, digest)
+		key := store.ImageKey{ImageID: id, OS: "linux", Arch: "amd64"}
+
+		out, err := f.Run(ctx, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if source == store.SBOMSourceServerSyft {
+			if !out.Scan {
+				t.Fatalf("no scan: %+v", out)
+			}
+
+			if _, err = f.Scan(ctx, key); err != nil {
+				t.Fatal(err)
+			}
+		} else if !slices.Equal(hub.requests, []string{"library/postgres"}) {
+			t.Errorf("requests: %v", hub.requests)
+		}
+
+		for _, w := range []string{a.workspaceID, b.workspaceID} {
+			if ref, err := a.s.EffectiveImageSBOM(ctx, w, key); err != nil || ref == nil || ref.OwnerWorkspaceID != "" || ref.Source != source {
+				t.Errorf("shared %s: %+v, %v", source, ref, err)
+			}
+		}
 	}
 }

@@ -1,17 +1,13 @@
 import { isAPIError } from "better-auth/api";
 
-import {
-  type CleanMember,
-  MEMBER_ERRORS,
-  validatePassword,
-} from "@/app/dashboard/settings/members/validation";
 import { asAdminAccountCreation, authServer } from "@/lib/auth";
+import type { Db } from "@/lib/db";
 import type { Viewer } from "@/lib/viewer";
 
+import { type CleanMember, MEMBER_ERRORS, validatePassword } from "./member-input";
 import {
   actorError,
   assertEnabledOwnerRemains,
-  type Db,
   inTransaction,
   lockMemberships,
   lockUsers,

@@ -2,9 +2,9 @@
 
 import { CircleCheckIcon, CircleIcon } from "@upkeep/ui/lib/chatcn-icons";
 import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
-import Link from "next/link";
 import { useSyncExternalStore } from "react";
 
+import { OrgLink } from "@/components/org-link";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -38,39 +38,39 @@ const STEPS: Step[] = [
     key: "agent",
     title: "Install an agent",
     description: "A small service that reports read-only facts about its machine, outbound only.",
-    action: { label: "Add host", href: "/dashboard/hosts" },
+    action: { label: "Add host", href: "/hosts" },
   },
   {
     key: "hostReported",
     title: "First host reported",
     description: "The agent sends its first snapshot within a minute of starting.",
-    action: { label: "View hosts", href: "/dashboard/hosts" },
+    action: { label: "View hosts", href: "/hosts" },
   },
   {
     key: "docker",
     title: "Collect Docker",
     description: "Let the agent read the Docker socket to score your container images.",
-    action: { label: "Set up Docker", href: "/dashboard/hosts" },
+    action: { label: "Set up Docker", href: "/hosts" },
     optional: true,
   },
   {
     key: "channel",
     title: "Add a notification channel",
     description: "Where alerts and reports go: email, a webhook, ntfy and more.",
-    action: { label: "Add channel", href: "/dashboard/settings/channels" },
+    action: { label: "Add channel", href: "/settings/channels" },
   },
   {
     key: "rule",
     title: "Send an alert rule to a channel",
     description:
       "Rules watch host state (open ports, packages, vulnerabilities, hosts gone quiet). The default SSH rule is waiting for a channel.",
-    action: { label: "Alert rules", href: "/dashboard/settings/alert-rules" },
+    action: { label: "Alert rules", href: "/settings/alert-rules" },
   },
   {
     key: "report",
     title: "Schedule a report",
     description: "A weekly or monthly summary of what to patch first.",
-    action: { label: "Schedule report", href: "/dashboard/reports" },
+    action: { label: "Schedule report", href: "/reports" },
   },
 ];
 
@@ -174,7 +174,7 @@ export function GettingStarted({ state }: { state: OnboardingState }) {
                   {!isDone && <p className="text-chatcn-fg-muted text-sm">{s.description}</p>}
                   {isNext && !inProgress && (
                     <Button asChild size="sm" className="mt-1 self-start">
-                      <Link href={s.action.href}>{s.action.label}</Link>
+                      <OrgLink href={s.action.href}>{s.action.label}</OrgLink>
                     </Button>
                   )}
                 </div>

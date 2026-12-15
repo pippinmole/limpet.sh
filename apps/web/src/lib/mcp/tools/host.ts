@@ -228,7 +228,7 @@ export function hostTool(
       if (!host) throw new ToolError(`The host ${JSON.stringify(args.host)} no longer exists.`);
 
       const snap = host.latestSnapshot;
-      const vulns = `/dashboard/hosts/${host.id}/vulnerabilities`;
+      const vulns = `/hosts/${host.id}/vulnerabilities`;
 
       return {
         host: hostRefOf(host, ctx),

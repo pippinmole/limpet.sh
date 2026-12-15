@@ -4,7 +4,7 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import { describe, expect, test } from "bun:test";
 
-import { dockerRunCommand } from "@/app/dashboard/agents/register-agent-dialog";
+import { dockerRunCommand } from "@/app/dashboard/[org]/agents/register-agent-dialog";
 import { DEFAULT_AGENT_IMAGE, resolveAgentImage } from "./agent-image";
 
 describe("agent image pin", () => {

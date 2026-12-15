@@ -63,14 +63,14 @@ export async function createUser(
 }
 
 export async function createWorkspace(name = `Workspace ${randomUUID().slice(0, 8)}`) {
-  const { rows } = await testPool.query<{ id: string }>(
-    `INSERT INTO workspaces (name) VALUES ($1) RETURNING id`,
+  const { rows } = await testPool.query<{ id: string; slug: string }>(
+    `INSERT INTO workspaces (name) VALUES ($1) RETURNING id, slug`,
     [name],
   );
 
   workspaceIds.push(rows[0].id);
 
-  return { id: rows[0].id };
+  return rows[0];
 }
 
 export async function addMember(workspaceId: string, userId: string, role: Role): Promise<void> {

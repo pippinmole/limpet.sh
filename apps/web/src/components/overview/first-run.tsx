@@ -1,10 +1,10 @@
 import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
 import { ShieldCheckIcon } from "@upkeep/ui/lib/chatcn-icons";
 import { Container, Radar } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { AddHostDialog } from "@/app/dashboard/hosts/add-host-dialog";
+import { AddHostDialog } from "@/app/dashboard/[org]/hosts/add-host-dialog";
+import { OrgLink } from "@/components/org-link";
 import { Button } from "@/components/ui/button";
 import type { CollectorAgent } from "@/lib/queries-remote";
 
@@ -94,7 +94,7 @@ export function ConnectFirstServer({
       <div className="flex flex-wrap items-center gap-2">
         <AddHostDialog serverUrl={serverUrl} agents={agents} />
         <Button asChild variant="ghost">
-          <Link href="/dashboard/agents">What&apos;s an agent?</Link>
+          <OrgLink href="/agents">What&apos;s an agent?</OrgLink>
         </Button>
       </div>
     </OverBlankTrends>
@@ -122,7 +122,7 @@ export function WaitingForFirstReport({ names }: { names: string[] }) {
         </Intro>
       </div>
       <Button asChild variant="outline" className="self-start">
-        <Link href="/dashboard/agents">Check agents</Link>
+        <OrgLink href="/agents">Check agents</OrgLink>
       </Button>
     </OverBlankTrends>
   );

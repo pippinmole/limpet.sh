@@ -9,7 +9,7 @@
 //
 //	image key ── repo digests (host_images, any host) ──> registry.FetchSBOM
 //	  ── sbom.Parse ──> purl.Map (image OS, distro_releases) ──> store.WriteImageSBOM
-//	                                                             (source attestation, owner NULL)
+//	                                                             (trusted publisher shared, otherwise per workspace)
 //
 // Without an attestation, Run hands the key over to the scan (Outcome.Scan;
 // jobs enqueues image_scan, whose Fetcher.Scan pulls the image and runs
@@ -24,6 +24,8 @@ package imagesbom
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -48,7 +50,9 @@ type Config struct {
 	// store.SBOMReasonFetchDisabled and nothing is contacted.
 	Enabled bool
 	// Registry is the shared registry client (required when Enabled).
-	Registry *registry.Client
+	Registry interface {
+		FetchSBOM(context.Context, registry.Ref, registry.Platform, string) (*registry.SBOM, error)
+	}
 	// Scanner pulls and scans images without an attestation (nil =
 	// server-side scanning off, SW_IMAGE_SCAN_ENABLED=false: such images
 	// stay unavailable with store.SBOMReasonNoAttestation).
@@ -76,7 +80,7 @@ type Outcome struct {
 	Status string
 	Reason string
 	// Digests are the repo digests the attempt considered.
-	Digests []string
+	Digests []store.ReportedDigest
 	// Set when ok.
 	Ref                   string // the repo digest the SBOM came from
 	Via                   string // registry.ViaAttestationManifest | ViaReferrers | ViaPull
@@ -124,7 +128,7 @@ func (f *Fetcher) Run(ctx context.Context, key store.ImageKey) (Outcome, error) 
 		return f.fail(ctx, out, st, failure{status: store.SBOMStatusUnavailable, reason: store.SBOMReasonFetchDisabled})
 	}
 
-	if out.Digests, err = f.Store.ImageRepoDigests(ctx, key); err != nil {
+	if out.Digests, err = f.Store.ReportedImageDigests(ctx, key); err != nil {
 		return out, err
 	}
 
@@ -133,9 +137,82 @@ func (f *Fetcher) Run(ctx context.Context, key store.ImageKey) (Outcome, error) 
 		return f.fail(ctx, out, st, failure{status: store.SBOMStatusUnavailable, reason: store.SBOMReasonPrivate})
 	}
 
+	// A trusted attestation can satisfy every workspace. Otherwise only
+	// try the untrusted repositories reported by each workspace itself.
+	var trusted []string
+
+	private := make(map[string][]string)
+
+	for _, r := range out.Digests {
+		ref, err := registry.ParseRepoDigest(r.Digest)
+		if err == nil && ref.IsTrustedPublisher() {
+			trusted = append(trusted, r.Digest)
+			if _, ok := private[r.WorkspaceID]; !ok {
+				private[r.WorkspaceID] = nil
+			}
+		} else {
+			private[r.WorkspaceID] = append(private[r.WorkspaceID], r.Digest)
+		}
+	}
+
+	ok, fails, err := f.tryDigests(ctx, &out, "", slices.Compact(trusted))
+	if err != nil {
+		return out, err
+	}
+
+	if ok {
+		out.Status = store.SBOMStatusOK
+		return out, nil
+	}
+
+	missing := 0
+
+	for _, owner := range slices.Sorted(maps.Keys(private)) {
+		existing, err := f.Store.EffectiveImageSBOM(ctx, owner, key)
+		if err != nil {
+			return out, err
+		}
+
+		if existing != nil {
+			continue
+		}
+
+		found, failed, err := f.tryDigests(ctx, &out, owner, private[owner])
+		if err != nil {
+			return out, err
+		}
+
+		if !found {
+			missing++
+
+			fails = append(fails, failed...)
+		}
+	}
+
+	if missing == 0 {
+		return f.fail(ctx, out, st, failure{status: store.SBOMStatusUnavailable, reason: store.SBOMReasonPublishedPrivate})
+	}
+
+	fl := worst(fails)
+	// A partial result still needs a shared scan for uncovered workspaces.
+	if missing < len(private) && f.Cfg.Scanner != nil {
+		fl = failure{status: store.SBOMStatusUnavailable, reason: store.SBOMReasonNoAttestation}
+	}
+
+	if fl.reason == store.SBOMReasonNoAttestation && f.Cfg.Scanner != nil {
+		fl.handover, out.Scan = true, true
+	}
+
+	return f.fail(ctx, out, st, fl)
+}
+
+// tryDigests writes the first readable list, or returns all failures.
+func (f *Fetcher) tryDigests(ctx context.Context, out *Outcome, owner string, digests []string) (bool, []failure, error) {
+	key := out.Key
+
 	var fails []failure
 
-	for _, d := range out.Digests {
+	for _, d := range digests {
 		ref, err := registry.ParseRepoDigest(d)
 		if err != nil {
 			fails = append(fails, classify(&registry.Error{Kind: registry.KindDenied, Err: err}))
@@ -145,7 +222,7 @@ func (f *Fetcher) Run(ctx context.Context, key store.ImageKey) (Outcome, error) 
 		s, err := f.Cfg.Registry.FetchSBOM(ctx, ref, registry.Platform{OS: key.OS, Architecture: key.Arch, Variant: key.Variant}, key.ImageID)
 		if err != nil {
 			if ctx.Err() != nil {
-				return out, ctx.Err() // shutting down or timed out: River retries
+				return false, nil, ctx.Err() // shutting down or timed out: River retries
 			}
 
 			fails = append(fails, classify(err))
@@ -165,32 +242,25 @@ func (f *Fetcher) Run(ctx context.Context, key store.ImageKey) (Outcome, error) 
 			continue
 		}
 
-		if err := f.store(ctx, &out, doc, store.SBOMSourceAttestation); err != nil {
-			return out, err
+		if err := f.store(ctx, out, doc, store.SBOMSourceAttestation, owner); err != nil {
+			return false, nil, err
 		}
 
-		out.Status = store.SBOMStatusOK
-
-		return out, nil
+		return true, nil, nil
 	}
 
-	fl := worst(fails)
-	if fl.reason == store.SBOMReasonNoAttestation && f.Cfg.Scanner != nil {
-		fl.handover, out.Scan = true, true
-	}
-
-	return f.fail(ctx, out, st, fl)
+	return false, fails, nil
 }
 
 // store maps and writes one package list.
-func (f *Fetcher) store(ctx context.Context, out *Outcome, doc *sbom.Document, source string) error {
+func (f *Fetcher) store(ctx context.Context, out *Outcome, doc *sbom.Document, source, owner string) error {
 	ix, err := f.Store.DistroReleaseIndex(ctx)
 	if err != nil {
 		return err
 	}
 
 	in := store.ImageSBOMInput{
-		Key: out.Key, Source: source,
+		Key: out.Key, Source: source, OwnerWorkspaceID: owner,
 		ToolName: doc.ToolName, ToolVersion: doc.ToolVersion, GeneratedAt: doc.Created,
 		OS: doc.OS, AfterWrite: f.AfterWrite,
 	}

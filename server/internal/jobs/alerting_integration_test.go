@@ -121,6 +121,10 @@ func newAlertFixture(t *testing.T) *alertFixture {
 		t.Fatal(err)
 	}
 
+	if _, err := s.Pool.Exec(ctx, `UPDATE workspaces SET slug = $1 WHERE id = $2`, f.tag, f.workspaceID); err != nil {
+		t.Fatal(err)
+	}
+
 	if f.hostID, err = s.CreateHost(ctx, f.workspaceID, "web-"+f.tag); err != nil {
 		t.Fatal(err)
 	}
@@ -398,7 +402,7 @@ func TestListeningPortRule(t *testing.T) {
 
 	var enqueued []string
 
-	opt := store.AlertOptions{DashboardURL: "https://upkeep.example", Enqueue: func(_ context.Context, _ pgx.Tx, ids []string) error {
+	opt := store.AlertOptions{Enqueue: func(_ context.Context, _ pgx.Tx, ids []string) error {
 		enqueued = append(enqueued, ids...)
 		return nil
 	}}
@@ -422,7 +426,7 @@ func TestListeningPortRule(t *testing.T) {
 
 	ev := n.Events[0]
 	if ev.Type != notify.EventAlertFiring || ev.Alert == nil || ev.Alert.Property != "listening_port" || ev.Alert.Subject != "tcp/22" ||
-		ev.Alert.State != "firing" || ev.Host == nil || ev.Host.ID != h || ev.URL != "https://upkeep.example/dashboard/alerts?host="+h {
+		ev.Alert.State != "firing" || ev.Host == nil || ev.Host.ID != h || ev.URL != "" {
 		t.Fatalf("event: %s", payload)
 	}
 
@@ -916,7 +920,7 @@ func TestAlertPipelineEndToEnd(t *testing.T) {
 		ev.Alert == nil || ev.Alert.Property != "vulnerability" || ev.Alert.State != "firing" ||
 		ev.Finding == nil || ev.Finding.VulnKey != cve || ev.Finding.Severity != "high" || ev.Finding.Status != "open" ||
 		ev.Host == nil || ev.Host.ID != f.hostID ||
-		ev.URL != "https://upkeep.example/dashboard/hosts/"+f.hostID+"/vulnerabilities?v="+cve {
+		ev.URL != "https://upkeep.example/dashboard/"+f.tag+"/hosts/"+f.hostID+"/vulnerabilities?v="+cve {
 		t.Fatalf("firing notification: %+v / %+v", n, ev)
 	}
 
@@ -1075,6 +1079,67 @@ func TestDeliverWorker(t *testing.T) {
 
 	if n := f.count(`SELECT count(*) FROM notification_delivery_attempts a JOIN notification_deliveries d ON d.id = a.delivery_id WHERE d.workspace_id = $1`, f.workspaceID); n != 7 {
 		t.Fatalf("attempt rows = %d, want 7", n)
+	}
+}
+
+// Links are built when a delivery is sent, from the workspace's slug as it
+// is then, so a renamed organization (or an old payload that stored a
+// /dashboard link) still gets working links, and none without a base.
+func TestDeliveryUsesCurrentSlug(t *testing.T) {
+	f := newAlertFixture(t)
+	ctx := context.Background()
+	fake := &fakeNotifier{}
+	ch := f.channel("fake", "fake", map[string]string{"room": "r"}, map[string]string{"token": "x"})
+	h2 := "00000000-0000-4000-8000-000000000002"
+	payload := `{"version":1,"kind":"alert","summary":"s","events":[` +
+		`{"id":1,"type":"alert.firing","url":"https://upkeep.example/dashboard/alerts?host=` + f.hostID + `","host":{"id":"` + f.hostID + `"}},` +
+		`{"id":2,"type":"alert.firing","url":"https://upkeep.example/dashboard/alerts?host=` + h2 + `","host":{"id":"` + h2 + `"}}]}`
+	newDelivery := func() string {
+		var nid, did string
+		if err := f.s.Pool.QueryRow(ctx, `INSERT INTO notifications (workspace_id, kind, payload) VALUES ($1, 'alert', $2) RETURNING id`,
+			f.workspaceID, payload).Scan(&nid); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := f.s.Pool.QueryRow(ctx, `
+			INSERT INTO notification_deliveries (workspace_id, notification_id, channel_id, channel_name, channel_type)
+			SELECT $1, $2, id, name, type FROM notification_channels WHERE id = $3 RETURNING id
+		`, f.workspaceID, nid, ch).Scan(&did); err != nil {
+			t.Fatal(err)
+		}
+
+		return did
+	}
+	deliver := func(base, id string) notify.Notification {
+		t.Helper()
+
+		w := &AlertDeliverWorker{Store: f.s, Cfg: AlertingConfig{Notifiers: notify.NewRegistry(fake), DashboardURL: base}}
+
+		job := &river.Job[AlertDeliverArgs]{JobRow: &rivertype.JobRow{Attempt: 1, MaxAttempts: 1}, Args: AlertDeliverArgs{DeliveryID: id}}
+		if err := w.Work(ctx, job); err != nil {
+			t.Fatal(err)
+		}
+
+		got := fake.all()
+
+		return got[len(got)-1]
+	}
+
+	id := newDelivery()
+	renamed := f.tag + "-renamed"
+	f.exec(`UPDATE workspaces SET slug = $1 WHERE id = $2`, renamed, f.workspaceID)
+
+	n := deliver("https://upkeep.example/", id)
+
+	root := "https://upkeep.example/dashboard/" + renamed
+	if n.Events[0].URL != root+"/alerts?host="+f.hostID || n.Events[1].URL != root+"/alerts?host="+h2 || n.OrgURL != root {
+		t.Fatalf("links after the rename: %+v / %q", n.Events, n.OrgURL)
+	}
+
+	// No base: the stale links stored in the payload are cleared.
+	n = deliver("", newDelivery())
+	if n.Events[0].URL != "" || n.Events[1].URL != "" || n.OrgURL != "" {
+		t.Fatalf("links without a base: %+v / %q", n.Events, n.OrgURL)
 	}
 }
 

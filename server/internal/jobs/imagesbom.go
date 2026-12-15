@@ -190,7 +190,7 @@ func (w *ImageSBOMWorker) Work(ctx context.Context, job *river.Job[ImageSBOMArgs
 	}
 	// A host may have reported another repo digest for the key while this
 	// ran; its enqueue was dropped as a duplicate of this job, so go again.
-	now, err := w.Store.ImageRepoDigests(ctx, job.Args.key())
+	now, err := w.Store.ReportedImageDigests(ctx, job.Args.key())
 	if err != nil {
 		return err
 	}
@@ -318,10 +318,12 @@ func ImagesFetcherConfig(cfg ImagesConfig) imagesbom.Config {
 		return icfg
 	}
 
-	icfg.Registry = registry.New(cfg.Registry)
+	client := registry.New(cfg.Registry)
+	icfg.Registry = client
+
 	if cfg.Scan {
 		scfg := cfg.Scanner
-		scfg.Registry = icfg.Registry
+		scfg.Registry = client
 		icfg.Scanner = imagescan.New(scfg)
 	}
 

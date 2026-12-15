@@ -36,7 +36,7 @@ export function nameList(names: string[], total = names.length, max = MAX_NAMES)
 
 // One host: its page. Several: the list where they are.
 export function hostHref(count: number, firstId: string | null, many: string): string {
-  return count === 1 && firstId ? `/dashboard/hosts/${firstId}` : many;
+  return count === 1 && firstId ? `/hosts/${firstId}` : many;
 }
 
 export function plural(n: number, one: string, many: string): string {

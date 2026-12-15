@@ -86,9 +86,9 @@ describe("helpers", () => {
   });
 
   test("hostHref links one host to its page, several to the list", () => {
-    expect(hostHref(1, "h1", "/dashboard/hosts")).toBe("/dashboard/hosts/h1");
-    expect(hostHref(2, "h1", "/dashboard/hosts")).toBe("/dashboard/hosts");
-    expect(hostHref(1, null, "/dashboard/hosts")).toBe("/dashboard/hosts");
+    expect(hostHref(1, "h1", "/hosts")).toBe("/hosts/h1");
+    expect(hostHref(2, "h1", "/hosts")).toBe("/hosts");
+    expect(hostHref(1, null, "/hosts")).toBe("/hosts");
   });
 
   test("ownership is one column, bound to $1", () => {
@@ -123,9 +123,7 @@ describe("providers", () => {
     expect(items[0].title).toBe("Known-exploited vulnerabilities on 2 hosts");
     expect(items[0].subject).toBe("3 with a fix available");
     expect(items[1].subject).toBe("On 1 host");
-    expect(items[1].href).toBe(
-      "/dashboard/vulnerabilities?kind=package&severity=critical&fix=available",
-    );
+    expect(items[1].href).toBe("/vulnerabilities?kind=package&severity=critical&fix=available");
   });
 
   test("collectors: exposed sockets and failing collectors are separate items", () => {
@@ -136,8 +134,8 @@ describe("providers", () => {
     const items = collectors.map(hosts);
 
     expect(items.map((i) => [i.key, i.severity, i.count, i.href])).toEqual([
-      ["host-sockets", "critical", 1, "/dashboard/hosts/a"],
-      ["collectors", "medium", 1, "/dashboard/hosts/b"],
+      ["host-sockets", "critical", 1, "/hosts/a"],
+      ["collectors", "medium", 1, "/hosts/b"],
     ]);
     expect(items[1].subject).toBe("db-1 (deb_packages, tcp_listeners)");
     expect(collectors.map([])).toEqual([]);
@@ -150,8 +148,8 @@ describe("providers", () => {
     });
 
     expect(items.map((i) => [i.key, i.severity, i.count, i.href])).toEqual([
-      ["eol", "high", 5, "/dashboard/hosts"],
-      ["eol-soon", "low", 1, "/dashboard/hosts/d"],
+      ["eol", "high", 5, "/hosts"],
+      ["eol-soon", "low", 1, "/hosts/d"],
     ]);
     expect(items[0].subject).toBe("a (Ubuntu 20.04), b (Debian 11), c (Debian 11) and 2 more");
   });
@@ -162,7 +160,7 @@ describe("providers", () => {
       key: "duplicates",
       count: 2,
       subject: "x, y",
-      href: "/dashboard/hosts",
+      href: "/hosts",
     });
     expect(channels.map({ total: 2, enabled: 1 })).toEqual([]);
     expect(channels.map({ total: 0, enabled: 0 })[0]).toMatchObject({
@@ -187,7 +185,7 @@ describe("providers", () => {
     expect(staleHosts.map(e)[0]).toMatchObject({
       count: 1,
       subject: "a",
-      href: "/dashboard/hosts/id-a",
+      href: "/hosts/id-a",
     });
     expect(waitingHosts.map(e)[0]).toMatchObject({ count: 1, subject: "b" });
     expect(rebootRequired.map(e)[0]).toMatchObject({ count: 1, severity: "medium" });

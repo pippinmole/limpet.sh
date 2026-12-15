@@ -2,11 +2,9 @@ import { pool } from "./db";
 import type { Viewer } from "./viewer";
 
 // Settings > Integrations > Connected apps (docs/MCP.md#settings--integrations):
-// the OAuth consents users gave MCP clients. Users all belong to the install's
-// one workspace (docs/MEMBERS.md), so consents are listed from oauth_consents
-// directly; administrators see everyone's, members only their own (enforced
-// here, not in the UI). Last used comes from the call log, which is
-// workspace data, so it is read for the viewer's workspace.
+// Until credentials carry their own workspace id, scope them through
+// the owner's membership. Administrators see the organization's credentials,
+// members only their own. Last use comes from this workspace's call log.
 export type ConnectedAppRow = {
   id: string; // oauth_consents.id
   clientName: string; // oauth_clients.name, or the client_id when it has none
@@ -51,7 +49,8 @@ export async function getConnectedApps(viewer: Viewer): Promise<ConnectedAppRow[
                 AND m.oauth_client_id = c.id) AS last_used_at
        FROM oauth_consents oc
        JOIN oauth_clients c ON c.client_id = oc.client_id
-       LEFT JOIN users u ON u.id = oc.user_id
+       JOIN workspace_members wm ON wm.user_id = oc.user_id AND wm.workspace_id = $1
+       JOIN users u ON u.id = oc.user_id
       WHERE $2::uuid IS NULL OR oc.user_id = $2
       ORDER BY oc.created_at DESC, oc.id`,
     [viewer.workspaceId, viewer.isAdmin ? null : viewer.userId],
@@ -72,8 +71,8 @@ export async function getConnectedApps(viewer: Viewer): Promise<ConnectedAppRow[
 
 // Settings > Integrations > API tokens: the tokens users created for
 // headless MCP clients (api_tokens, written by Better Auth's API key
-// plugin). Administrators see everyone's, members only their own (enforced
-// here, not in the UI). Never the hash: only the first characters (start).
+// plugin). The same membership rules apply as for connected apps. Only the
+// first characters (start) are shown.
 export type ApiTokenState = "active" | "expiring" | "expired";
 
 export type ApiTokenRow = {
@@ -113,10 +112,11 @@ export async function getApiTokens(viewer: Viewer): Promise<ApiTokenRow[]> {
                  WHEN t.expires_at > now() THEN 'expiring'
                  ELSE 'expired' END AS state
        FROM api_tokens t
+       JOIN workspace_members wm ON wm.user_id = t.user_id AND wm.workspace_id = $3
        JOIN users u ON u.id = t.user_id
       WHERE $1::uuid IS NULL OR t.user_id = $1
       ORDER BY t.created_at DESC, t.id`,
-    [viewer.isAdmin ? null : viewer.userId, EXPIRING_SOON_DAYS],
+    [viewer.isAdmin ? null : viewer.userId, EXPIRING_SOON_DAYS, viewer.workspaceId],
   );
 
   return rows.map((r) => ({

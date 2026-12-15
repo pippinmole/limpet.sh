@@ -2,6 +2,8 @@
 
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
+import type { Account } from "./viewer";
+
 // The viewer lookups against a fake pool: the SQL is the real module's, the
 // rows are the test's. test/integration/viewer.integration.ts runs the SQL.
 type MembershipRow = {
@@ -24,6 +26,8 @@ const TOKEN_ID = "44444444-4444-4444-8444-444444444444";
 
 // By user id; a user without one has no membership.
 let memberships: Record<string, MembershipRow>;
+let accounts: Record<string, Account>; // enabled ones, by user id
+let signedInAs: string | null;
 let clients: { clientId: string; userId: string; id: string; name: string }[];
 
 const query = mock(async (sql: string, params: unknown[] = []) => {
@@ -31,6 +35,12 @@ const query = mock(async (sql: string, params: unknown[] = []) => {
     const m = memberships[String(params[0])];
 
     return { rows: m ? [m] : [] };
+  }
+
+  if (/\bFROM users\b/.test(sql)) {
+    const a = accounts[String(params[0])];
+
+    return { rows: a ? [a] : [] };
   }
 
   if (sql.includes("FROM oauth_clients")) {
@@ -68,14 +78,24 @@ const verifyApiKey = mock(async ({ body }: { body: { key: string } }) => {
 mock.module("./db", () => ({ pool: { query } }));
 mock.module("./auth", () => ({
   API_TOKEN_PREFIX: "upk_",
-  auth: async () => null,
+  auth: async () => (signedInAs ? { user: { id: signedInAs } } : null),
   authServer: { api: { verifyApiKey } },
 }));
 
 const {
   bearerApiToken,
+  getAccount,
   getMcpApiTokenViewer,
   getMcpViewer,
+  getViewer,
+  ForbiddenError,
+  landingPath,
+  orRefusal,
+  requireAccount,
+  requireActionViewer,
+  requireAdmin,
+  requireOwner,
+  requireViewer,
   viewerForMembership,
   viewerForOnlyMembership,
 } = await import("./viewer");
@@ -93,8 +113,21 @@ const member = (over: Partial<MembershipRow> = {}): MembershipRow => ({
   ...over,
 });
 
+const account = (over: Partial<Account> = {}): Account => ({
+  userId: USER,
+  email: "m@example.com",
+  name: "M",
+  username: "m",
+  mustChangePassword: false,
+  emailVerified: false,
+  ...over,
+});
+
 beforeEach(() => {
   memberships = { [USER]: member() };
+  accounts = { [USER]: account() };
+  signedInAs = USER;
+  query.mockClear();
   clients = [{ clientId: CLIENT, userId: USER, id: "client-row-id", name: "Claude Code" }];
   tokens = {
     [TOKEN]: { id: TOKEN_ID, referenceId: USER, name: "nightly", enabled: true, expiresAt: null },
@@ -263,5 +296,172 @@ describe("getMcpApiTokenViewer", () => {
   test("the role comes from the membership on every call", async () => {
     memberships[USER] = member({ role: "admin" });
     expect((await getMcpApiTokenViewer(TOKEN))?.isAdmin).toBe(true);
+  });
+});
+
+// What redirect() and notFound() throw: the address, or "not found".
+async function outcome(run: Promise<unknown>): Promise<unknown> {
+  try {
+    return await run;
+  } catch (err) {
+    const digest = String((err as { digest?: string }).digest);
+
+    if (digest === "NEXT_HTTP_ERROR_FALLBACK;404") return "not found";
+
+    if (digest.startsWith("NEXT_REDIRECT;")) return digest.split(";")[2];
+
+    throw err;
+  }
+}
+
+describe("getAccount", () => {
+  test("the signed-in person, without any membership", async () => {
+    memberships = {};
+    expect(await getAccount()).toEqual(account());
+  });
+
+  test("null signed out, or when the account is disabled or gone", async () => {
+    signedInAs = null;
+    expect(await getAccount()).toBeNull();
+    signedInAs = USER;
+    accounts = {};
+    expect(await getAccount()).toBeNull();
+  });
+});
+
+describe("getViewer", () => {
+  test("looks the organization up by slug and person", async () => {
+    expect(await getViewer("acme")).toMatchObject({ userId: USER, slug: "acme" });
+    expect(query.mock.lastCall?.[1]).toEqual([USER, "acme"]);
+  });
+
+  test("null signed out and without a membership", async () => {
+    memberships = {};
+    expect(await getViewer("acme")).toBeNull();
+    signedInAs = null;
+    expect(await getViewer("acme")).toBeNull();
+  });
+
+  test("an address that can't be an organization's asks the database nothing", async () => {
+    expect(await getViewer("Not_A_Slug")).toBeNull();
+    expect(await getViewer("login")).toBeNull();
+    expect(query).not.toHaveBeenCalled();
+  });
+});
+
+describe("requireViewer", () => {
+  test("the viewer, for a member", async () => {
+    expect(await outcome(requireViewer("acme"))).toMatchObject({ userId: USER, slug: "acme" });
+  });
+
+  test("an impossible address is not found, even signed out", async () => {
+    signedInAs = null;
+    expect(await outcome(requireViewer("Not_A_Slug"))).toBe("not found");
+  });
+
+  test("signed out goes to sign-in, whatever the organization", async () => {
+    signedInAs = null;
+    expect(await outcome(requireViewer("acme"))).toBe("/login");
+    expect(await outcome(requireViewer("no-such-org"))).toBe("/login");
+  });
+
+  test("a temporary password comes before membership", async () => {
+    accounts[USER] = account({ mustChangePassword: true });
+    memberships = {};
+    expect(await outcome(requireViewer("acme"))).toBe("/change-password");
+  });
+
+  test("no membership is not found", async () => {
+    memberships = {};
+    expect(await outcome(requireViewer("acme"))).toBe("not found");
+  });
+});
+
+// What a server action's caller can send as the organization.
+const NOT_ORGANIZATIONS: unknown[] = [
+  undefined,
+  null,
+  42,
+  "",
+  "Not_A_Slug",
+  "login",
+  "x".repeat(10_000),
+  ["acme"],
+  { slug: "acme" },
+  { toString: () => "acme", length: 4 },
+];
+
+describe.each([
+  ["requireActionViewer", requireActionViewer, ["owner", "admin", "member"]],
+  ["requireAdmin", requireAdmin, ["owner", "admin"]],
+  ["requireOwner", requireOwner, ["owner"]],
+])("%s", (_name, gate, allowed) => {
+  const refusal = (slug: unknown) =>
+    gate(slug as string).then(
+      () => null,
+      (err: unknown) => (err instanceof ForbiddenError ? err.message : Promise.reject(err)),
+    );
+  const NOT_IN_IT = "This organization doesn't exist, or you are not in it.";
+
+  test.each(["owner", "admin", "member"])("the role decides: %s", async (role) => {
+    memberships[USER] = member({ role });
+
+    if (!allowed.includes(role)) return expect(await refusal("acme")).toMatch(/^Only /);
+
+    expect(await gate("acme")).toMatchObject({ userId: USER, slug: "acme", role });
+    expect(query.mock.lastCall?.[1]).toEqual([USER, "acme"]);
+  });
+
+  test("signed out, or a temporary password, comes first", async () => {
+    memberships = {};
+    accounts[USER] = account({ mustChangePassword: true });
+    expect(await refusal("acme")).toBe("Choose a new password first.");
+    expect(await refusal(42)).toBe("Choose a new password first.");
+    signedInAs = null;
+    expect(await refusal("acme")).toBe("You are not signed in.");
+    expect(await refusal(42)).toBe("You are not signed in.");
+  });
+
+  test("no membership", async () => {
+    memberships = {};
+    expect(await refusal("acme")).toBe(NOT_IN_IT);
+  });
+
+  test("anything that can't be an organization's address reaches no query", async () => {
+    memberships[USER] = member({ role: "owner" });
+
+    for (const slug of NOT_ORGANIZATIONS) expect(await refusal(slug)).toBe(NOT_IN_IT);
+
+    for (const [, params] of query.mock.calls) expect(params).toEqual([USER]);
+  });
+});
+
+describe("orRefusal", () => {
+  test("a refusal becomes a result, any other error stays one", async () => {
+    expect(await orRefusal(requireAdmin("acme"))).toEqual({
+      ok: false,
+      error: expect.stringMatching(/^Only /),
+    });
+    expect(await orRefusal(requireActionViewer("acme"))).toMatchObject({ userId: USER });
+    await expect(orRefusal(Promise.reject(new Error("boom")))).rejects.toThrow("boom");
+  });
+});
+
+describe("requireAccount", () => {
+  test("the account, or a redirect", async () => {
+    memberships = {};
+    expect(await outcome(requireAccount())).toEqual(account());
+    accounts[USER] = account({ mustChangePassword: true });
+    expect(await outcome(requireAccount())).toBe("/change-password");
+    signedInAs = null;
+    expect(await outcome(requireAccount())).toBe("/login");
+  });
+});
+
+describe("landingPath", () => {
+  test("the organization's home, or the page for people in none", async () => {
+    expect(await landingPath(USER)).toBe("/dashboard/acme");
+    memberships = {};
+    expect(await landingPath(USER)).toBe("/no-organization");
   });
 });
