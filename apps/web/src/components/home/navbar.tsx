@@ -13,8 +13,7 @@ const links = [
   { href: "#pricing", label: "Pricing" },
 ];
 
-/** `bootstrapping`: the install has no users yet, so sign-up (which creates the admin) is open. */
-export function Navbar({ bootstrapping }: { bootstrapping: boolean }) {
+export function Navbar({ canSignUp }: { canSignUp: boolean }) {
   return (
     <header className="sticky top-0 z-40 border-b border-chatcn-border bg-chatcn-bg/80 backdrop-blur-md">
       <nav
@@ -45,20 +44,20 @@ export function Navbar({ bootstrapping }: { bootstrapping: boolean }) {
             target="_blank"
             rel="noopener noreferrer"
             aria-label="upkeep.sh on GitHub (opens in a new tab)"
-            className={buttonVariants({ variant: "ghost", size: "icon-md" })}
+            className={`${buttonVariants({ variant: "ghost", size: "icon-md" })} hidden sm:inline-flex`}
           >
             <GithubIcon aria-hidden="true" />
           </a>
           <Link
             href="/login"
             className={buttonVariants({
-              variant: bootstrapping ? "ghost" : "solid",
+              variant: canSignUp ? "ghost" : "solid",
               size: "md",
             })}
           >
             Log in
           </Link>
-          {bootstrapping ? (
+          {canSignUp ? (
             <Link href="/signup" className={buttonVariants({ variant: "solid", size: "md" })}>
               Sign up
             </Link>

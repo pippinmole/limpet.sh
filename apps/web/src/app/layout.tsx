@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     template: "%s | Upkeep",
   },
   description:
-    "Lightweight security monitoring for self-hosted VPSes: exploitable CVEs, newly exposed ports, and pending reboots.",
+    "Lightweight security monitoring for your servers: exploitable CVEs, newly exposed ports, and pending reboots.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -34,7 +34,7 @@ const steps = [
   },
 ];
 
-export function Cli() {
+export function Cli({ hosted }: { hosted: boolean }) {
   return (
     <section id="cli" aria-labelledby="cli-heading" className="scroll-mt-14 bg-chatcn-bg-subtle">
       <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
@@ -43,7 +43,7 @@ export function Cli() {
             id="cli-heading"
             className="chatcn-text-40 font-semibold tracking-tight text-chatcn-fg"
           >
-            Up and running from the terminal
+            {hosted ? "Run upkeep.sh on your own server" : "Up and running from the terminal"}
           </h2>
           <p className="mt-3 chatcn-text-16 text-chatcn-fg-muted">
             Three commands from an empty box to a ranked patch list. The platform ships as signed

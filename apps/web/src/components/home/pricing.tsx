@@ -2,26 +2,40 @@ import { buttonVariants } from "@upkeep/ui/components/chatcn/button";
 import { cn } from "@/lib/utils";
 import { CheckIcon } from "@upkeep/ui/lib/chatcn-icons";
 
-const tiers = [
-  {
-    name: "Self-hosted",
-    price: "$0",
-    period: "forever, MIT licensed",
-    blurb: "Run the whole platform on your own box. No seat or host limits.",
-    features: [
-      "Unlimited hosts and members",
-      "OSV, CISA KEV and EPSS feeds",
-      "Container image scanning",
-      "Alerts, reports and the MCP server",
-      "Signed images with SBOM and provenance",
-    ],
-    cta: "Get started",
-    href: "#cli",
-    featured: true,
-  },
-];
+const hostedTier = {
+  name: "Hosted",
+  price: "Free, 5 servers per organization",
+  blurb: "Create an account and connect your servers to upkeep.sh.",
+  features: [
+    "Own up to 3 organizations",
+    "Invite teammates to your organizations",
+    "Vulnerability monitoring, alerts, reports and MCP",
+  ],
+  cta: "Sign up for free",
+  href: "/signup",
+  featured: true,
+};
 
-export function Pricing() {
+const selfHostedTier = {
+  name: "Self-hosted",
+  price: "Free, unlimited servers",
+  blurb: "Your host data stays on infrastructure you control.",
+  features: [
+    "Unlimited hosts and members",
+    "OSV, CISA KEV and EPSS feeds",
+    "Container image scanning",
+    "Alerts, reports and the MCP server",
+    "Signed images with SBOM and provenance",
+  ],
+  cta: "Install upkeep.sh",
+  href: "#cli",
+};
+
+export function Pricing({ hosted }: { hosted: boolean }) {
+  const tiers = hosted
+    ? [hostedTier, { ...selfHostedTier, featured: false }]
+    : [{ ...selfHostedTier, featured: true }];
+
   return (
     <section
       id="pricing"
@@ -34,13 +48,18 @@ export function Pricing() {
             id="pricing-heading"
             className="chatcn-text-40 font-semibold tracking-tight text-chatcn-fg"
           >
-            Free, and yours to run
+            {hosted ? "Choose how you run upkeep.sh" : "Free, and yours to run"}
           </h2>
           <p className="mt-3 chatcn-text-16 text-chatcn-fg-muted">
-            upkeep.sh is open source. Your host data stays on infrastructure you control.
+            upkeep.sh is open source under the MIT license.
           </p>
         </div>
-        <ul className="mx-auto mt-12 grid max-w-md gap-4">
+        <ul
+          className={cn(
+            "mx-auto mt-12 grid gap-4",
+            hosted ? "max-w-4xl md:grid-cols-2" : "max-w-md",
+          )}
+        >
           {tiers.map((tier) => (
             <li
               key={tier.name}
@@ -51,22 +70,14 @@ export function Pricing() {
                   : "border-chatcn-border shadow-chatcn-xs",
               )}
             >
-              <div className="flex items-center justify-between">
-                <h3 className="chatcn-text-18 font-medium text-chatcn-fg">{tier.name}</h3>
-                {tier.featured ? (
-                  <span className="rounded-full border border-chatcn-blue-border bg-chatcn-blue-bg px-2 py-0.5 chatcn-text-12 font-medium text-chatcn-blue">
-                    Open source
-                  </span>
-                ) : null}
-              </div>
+              <h3 className="chatcn-text-18 font-medium text-chatcn-fg">{tier.name}</h3>
               <p className="mt-1 chatcn-text-14 text-chatcn-fg-muted">{tier.blurb}</p>
               <p className="mt-6 flex items-baseline gap-1.5">
-                <span className="chatcn-text-40 font-semibold tracking-tight text-chatcn-fg">
+                <span className="chatcn-text-24 font-semibold tracking-tight text-chatcn-fg">
                   {tier.price}
                 </span>
-                <span className="chatcn-text-13 text-chatcn-fg-subtle">{tier.period}</span>
               </p>
-              <ul className="mt-6 flex flex-col gap-2.5">
+              <ul className="my-6 flex flex-1 flex-col gap-2.5">
                 {tier.features.map((feature) => (
                   <li
                     key={feature}
@@ -84,7 +95,7 @@ export function Pricing() {
                     variant: tier.featured ? "solid" : "outline",
                     size: "lg",
                   }),
-                  "mt-8 w-full",
+                  "w-full",
                 )}
               >
                 {tier.cta}

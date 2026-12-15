@@ -10,41 +10,48 @@ import { Mcp } from "@/components/home/mcp";
 import { Navbar } from "@/components/home/navbar";
 import { Pricing } from "@/components/home/pricing";
 import { installHasUsers } from "@/lib/auth";
+import { isHosted } from "@/lib/settings";
 import { getAccount, landingPath } from "@/lib/viewer";
 
 // The root layout's title template does not apply to a page beside it, so spell it out.
-const title = "Self-hosted security monitoring for your servers | Upkeep";
+
 const description =
   "Know which packages to patch, which ports are really exposed and which container images carry known CVEs, ranked by what attackers are exploiting.";
 
-export const metadata: Metadata = {
-  title: { absolute: title },
-  description,
-  openGraph: { title, description, siteName: "upkeep.sh", type: "website" },
-};
+export function generateMetadata(): Metadata {
+  const title = isHosted()
+    ? "Security monitoring for your servers | Upkeep"
+    : "Self-hosted security monitoring for your servers | Upkeep";
+
+  return {
+    title: { absolute: title },
+    description,
+    openGraph: { title, description, siteName: "upkeep.sh", type: "website" },
+  };
+}
 
 export default async function Home() {
   const account = await getAccount();
 
   if (account) redirect(await landingPath(account.userId));
 
-  // Sign-up only creates the first (administrator) account.
-  const bootstrapping = !(await installHasUsers());
+  const hosted = isHosted();
+  const canSignUp = hosted || !(await installHasUsers());
 
   return (
     <div id="top" className="bg-chatcn-bg text-chatcn-fg relative min-h-svh">
       <FrameRails />
-      <Navbar bootstrapping={bootstrapping} />
+      <Navbar canSignUp={canSignUp} />
       <main>
-        <Hero />
+        <Hero hosted={hosted} />
         <FrameDivider />
-        <Cli />
+        <Cli hosted={hosted} />
         <FrameDivider />
         <Features />
         <FrameDivider />
         <Mcp />
         <FrameDivider />
-        <Pricing />
+        <Pricing hosted={hosted} />
       </main>
       <FrameDivider />
       <Footer />
