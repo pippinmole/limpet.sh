@@ -4,7 +4,6 @@ import { ArrowRightIcon, EyeIcon, HistoryIcon, KeyRoundIcon } from "@upkeep/ui/l
 import { AgentSession } from "@/components/home/agent-session";
 import { AgentStack } from "@/components/home/agent-stack";
 import { AsciiField } from "@/components/home/ascii-field";
-import Link from "next/link";
 
 const CONNECT_COMMAND = "claude mcp add --transport http upkeep https://upkeep.example.com/api/mcp";
 
@@ -76,10 +75,13 @@ export function Mcp() {
               <CopyButton value={CONNECT_COMMAND} label="Copy the connect command" />
             </div>
 
-            <Link href="/docs/mcp" className={buttonVariants({ variant: "outline", size: "md" })}>
+            <a
+              href="https://github.com/pippinmole/upkeep.sh/blob/main/docs/MCP.md"
+              className={buttonVariants({ variant: "outline", size: "md" })}
+            >
               See how it works
               <ArrowRightIcon aria-hidden="true" />
-            </Link>
+            </a>
           </div>
         </div>
 
