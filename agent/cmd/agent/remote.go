@@ -232,7 +232,7 @@ func (r *remoteRunner) run(ctx context.Context, creds storedCredentials, t *remo
 	snap := r.collect.Collect(ctx, conn)
 	logCollectorErrors(conn, snap)
 
-	res, err := r.client.PushSnapshot(creds.AgentID, creds.AgentSecret, snap)
+	res, err := r.client.PushSnapshot(creds.AgentID, creds.AgentSecret, &snap)
 	if err != nil {
 		st.ErrorCode, st.Error = "push_failed", err.Error()
 		log.Printf("[%s] push failed: %v", t.cfg.Ref, err)
