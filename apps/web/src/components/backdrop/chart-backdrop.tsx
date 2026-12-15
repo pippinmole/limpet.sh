@@ -60,7 +60,7 @@ const LISTENERS = [
   { port: "9100/tcp", process: "node_exporter", bind: "10.0.1.4", exposed: false },
 ];
 
-const IMAGES = [
+export const IMAGES = [
   { name: "nginx:1.25", critical: 2, high: 9 },
   { name: "postgres:15.4", critical: 1, high: 7 },
   { name: "node:18-alpine", critical: 0, high: 6 },
@@ -95,7 +95,8 @@ function line(values: number[], max: number) {
   return values.map((v, i) => `${x(i, values.length)},${H - (v / max) * H}`).join(" ");
 }
 
-function StackedArea() {
+/** The stacked severity areas alone; also drawn on the homepage. */
+export function SeverityArea({ className }: { className?: string }) {
   const days = OPEN.critical.length;
   const totals = Array.from({ length: days }, (_, i) =>
     SEVERITY.reduce((sum, s) => sum + OPEN[s.key][i], 0),
@@ -115,64 +116,77 @@ function StackedArea() {
 
     return { ...s, area: `M${line(top, max)} L${base} Z`, edge: line(top, max) };
   });
-  const latest = days - 1;
 
   return (
-    <>
-      <Legend series={SEVERITY.map((s) => ({ ...s, value: OPEN[s.key][latest] }))} />
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-44 w-full">
-        {[0.25, 0.5, 0.75, 1].map((f) => (
-          <line
-            key={f}
-            x1={0}
-            x2={W}
-            y1={H * f}
-            y2={H * f}
-            stroke="var(--chatcn-gray-200)"
+    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className={cn("w-full", className)}>
+      {[0.25, 0.5, 0.75, 1].map((f) => (
+        <line
+          key={f}
+          x1={0}
+          x2={W}
+          y1={H * f}
+          y2={H * f}
+          stroke="var(--chatcn-gray-200)"
+          vectorEffect="non-scaling-stroke"
+        />
+      ))}
+      {layers.map((l) => (
+        <g key={l.key}>
+          <path d={l.area} fill={l.color} fillOpacity={0.28} />
+          <polyline
+            points={l.edge}
+            fill="none"
+            stroke={l.color}
+            strokeWidth={1.5}
             vectorEffect="non-scaling-stroke"
           />
-        ))}
-        {layers.map((l) => (
-          <g key={l.key}>
-            <path d={l.area} fill={l.color} fillOpacity={0.28} />
-            <polyline
-              points={l.edge}
-              fill="none"
-              stroke={l.color}
-              strokeWidth={1.5}
-              vectorEffect="non-scaling-stroke"
-            />
-          </g>
-        ))}
-      </svg>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+function StackedArea() {
+  return (
+    <>
+      <Legend series={SEVERITY.map((s) => ({ ...s, value: OPEN[s.key].at(-1) }))} />
+      <SeverityArea className="h-44" />
       <Axis labels={["Nov 17", "Nov 24", "Dec 1", "Dec 8", "Dec 15"]} />
     </>
   );
 }
 
-function WeeklyBars() {
+const FLOW = [
+  { key: "opened", label: "New", color: "var(--chart-opened)" },
+  { key: "fixed", label: "Fixed", color: "var(--chart-fixed)" },
+] as const;
+
+/** The new and fixed columns alone; also drawn on the homepage. */
+export function WeeklyColumns({ className }: { className?: string }) {
   const max = Math.max(...WEEKS.flatMap((w) => [w.opened, w.fixed]));
-  const bars = [
-    { key: "opened", label: "New", color: "var(--chart-opened)" },
-    { key: "fixed", label: "Fixed", color: "var(--chart-fixed)" },
-  ] as const;
 
   return (
+    <div className={cn("flex items-end justify-between", className)}>
+      {WEEKS.map((w) => (
+        <div key={w.week} className="flex h-full flex-1 items-end justify-center gap-0.5">
+          {FLOW.map((b) => (
+            <span
+              key={b.key}
+              className="w-2 rounded-t"
+              style={{ height: `${(w[b.key] / max) * 100}%`, backgroundColor: b.color }}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function WeeklyBars() {
+  return (
     <>
-      <Legend series={bars.map(({ label, color }) => ({ label, color }))} />
-      <div className="flex h-32 items-end justify-between gap-2">
-        {WEEKS.map((w) => (
-          <div key={w.week} className="flex h-full flex-1 items-end justify-center gap-0.5">
-            {bars.map((b) => (
-              <span
-                key={b.key}
-                className="w-2 rounded-t"
-                style={{ height: `${(w[b.key] / max) * 100}%`, backgroundColor: b.color }}
-              />
-            ))}
-          </div>
-        ))}
-      </div>
+      <Legend series={FLOW.map(({ label, color }) => ({ label, color }))} />
+      <WeeklyColumns className="h-32 gap-2" />
       <Axis labels={[WEEKS[0].week, WEEKS[4].week, WEEKS[9].week]} />
     </>
   );
@@ -235,7 +249,7 @@ function Panel({
   );
 }
 
-function Bar({ value, of, color }: { value: number; of: number; color: string }) {
+export function Bar({ value, of, color }: { value: number; of: number; color: string }) {
   return (
     <span
       className="h-full rounded-full"

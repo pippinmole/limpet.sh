@@ -7,36 +7,51 @@ import {
   ShieldAlertIcon,
 } from "@upkeep/ui/lib/chatcn-icons";
 
+import {
+  AskPreview,
+  FixedPreview,
+  ImagesPreview,
+  PortsPreview,
+  ServersPreview,
+  TrendPreview,
+} from "@/components/home/feature-previews";
+
 const features = [
   {
     icon: ShieldAlertIcon,
+    preview: ServersPreview,
     title: "Patch what's being exploited",
     body: "Packages are matched against OSV with real dpkg version comparison, then ranked by CISA KEV and EPSS. CVSS only breaks ties.",
   },
   {
     icon: NetworkIcon,
+    preview: PortsPreview,
     title: "See what's really exposed",
     body: "Listening sockets checked against ufw and Docker's published ports, so you learn that Docker skips ufw for port 5432.",
   },
   {
     icon: RefreshCwIcon,
+    preview: FixedPreview,
     title: "Know the patch took",
     body: "Pending reboots and services still running old library versions after an upgrade.",
   },
   {
     icon: BoxIcon,
+    preview: ImagesPreview,
     title: "Look inside your containers",
     body: "Containers, images, networks and Swarm services per host, plus known CVEs in the packages inside each image.",
   },
   {
     icon: BellRingIcon,
+    preview: TrendPreview,
     title: "Alerts and estate reports",
     body: "Hear when something changes, and get a weekly or monthly patch list by email, webhook or ntfy.",
   },
   {
     icon: BotIcon,
+    preview: AskPreview,
     title: "Ask Claude about your estate",
-    body: "Coming soon: a read-only MCP server lets Claude Code find what to fix first, patch it with your approval, and confirm it landed.",
+    body: "A read-only MCP server lets Claude Code find what to fix first, patch it with your approval, and confirm it landed.",
   },
 ];
 
@@ -60,19 +75,21 @@ export function Features() {
         </p>
       </div>
       <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {features.map(({ icon: Icon, title, body }) => (
+        {features.map(({ icon: Icon, preview: Preview, title, body }) => (
           <li
             key={title}
-            className="rounded-chatcn-xl border border-chatcn-border bg-chatcn-card gloss p-6 shadow-chatcn-md"
+            className="rounded-chatcn-xl border border-chatcn-border bg-chatcn-card gloss p-5 shadow-chatcn-md"
           >
-            <span className="grid size-9 place-items-center rounded-chatcn-md bg-chatcn-fill text-chatcn-fg">
-              <Icon aria-hidden="true" className="size-4" />
-            </span>
-            <h3 className="mt-4 chatcn-text-16 font-medium text-chatcn-fg">{title}</h3>
+            <Preview />
+            <h3 className="flex items-center gap-2 chatcn-text-16 font-medium text-chatcn-fg">
+              <Icon aria-hidden="true" className="size-4 shrink-0 text-chatcn-fg-muted" />
+              {title}
+            </h3>
             <p className="mt-1.5 chatcn-text-14 text-chatcn-fg-muted">{body}</p>
           </li>
         ))}
       </ul>
+      <p className="mt-4 chatcn-text-13 text-chatcn-fg-subtle">Previews show example data.</p>
     </section>
   );
 }
