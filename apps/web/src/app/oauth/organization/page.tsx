@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { LogOutButton } from "@/components/layout/log-out-button";
 import { oauthOrganizations } from "@/lib/oauth-organization";
 import { oauthQueryFrom, type PageSearchParams } from "@/lib/oauth-query";
-import { getAccount } from "@/lib/viewer";
+import { getAccount, needsVerification } from "@/lib/viewer";
 import { AuthShell } from "../../login/auth-shell";
 import { OrganizationForm } from "./organization-form";
 
@@ -16,6 +16,7 @@ export default async function OrganizationPage({
 }) {
   const query = oauthQueryFrom(await searchParams);
   const account = await getAccount();
+  if (account && needsVerification(account)) redirect("/verify-email");
   if (!account) redirect(query ? `/login?${query}` : "/login");
   if (account.mustChangePassword)
     redirect(`/change-password?next=${encodeURIComponent("/oauth/organization?" + (query ?? ""))}`);

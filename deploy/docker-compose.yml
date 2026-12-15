@@ -61,6 +61,8 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
+      SW_HOSTED: "${SW_HOSTED:-false}"
+      SW_NOTIFY_ALLOW_PRIVATE_NETWORKS: "${SW_NOTIFY_ALLOW_PRIVATE_NETWORKS:-false}"
       DATABASE_URL: *database-url
       SW_SECRETS_KEY: "${SW_SECRETS_KEY:-}"
       SW_SECRETS_KEY_PREVIOUS: "${SW_SECRETS_KEY_PREVIOUS:-}"
@@ -79,6 +81,8 @@ services:
     depends_on:
       - api
     environment:
+      SW_HOSTED: "${SW_HOSTED:-false}"
+      SW_NOTIFY_ALLOW_PRIVATE_NETWORKS: "${SW_NOTIFY_ALLOW_PRIVATE_NETWORKS:-false}"
       DATABASE_URL: *database-url
       NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:?}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}

@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 
 import { API_TOKEN_PREFIX, auth, authServer } from "./auth";
+import { isHosted } from "./settings";
 import { pool } from "./db";
 import { mayCreateOrganization } from "./organizations/manage";
 import { orgPath } from "./organizations/path";
@@ -54,13 +55,14 @@ async function findViewer(
     role: string;
     must_change_password: boolean;
     disabled: boolean;
+    email_verified: boolean;
     email: string;
     name: string;
     username: string | null;
   }>(
     `SELECT w.id AS workspace_id, w.slug, w.name AS organization_name, m.role,
             u.must_change_password, u.disabled_at IS NOT NULL AS disabled,
-            u.email, u.name, u.username
+            u.email, u.name, u.username, u.email_verified
        FROM workspace_members m
        JOIN workspaces w ON w.id = m.workspace_id
        JOIN users u ON u.id = m.user_id
@@ -68,7 +70,7 @@ async function findViewer(
     [userId, ...params],
   );
   const v = rows[0];
-  if (!v || v.disabled || !isRole(v.role)) return null;
+  if (!v || v.disabled || (isHosted() && !v.email_verified) || !isRole(v.role)) return null;
   return {
     userId,
     workspaceId: v.workspace_id,
@@ -232,9 +234,14 @@ export async function getMcpApiTokenViewer(token: string): Promise<McpViewer | n
 
 // Pages outside an organization: the account, or a redirect to sign in (or
 // to pick a new password first, after an admin set a temporary one).
+export function needsVerification(account: Pick<Account, "emailVerified">): boolean {
+  return isHosted() && !account.emailVerified;
+}
+
 export async function requireAccount(): Promise<Account> {
   const account = await getAccount();
   if (!account) redirect("/login");
+  if (needsVerification(account)) redirect("/verify-email");
   if (account.mustChangePassword) redirect("/change-password");
   return account;
 }
@@ -255,6 +262,13 @@ export async function requireViewer(slug: string): Promise<Viewer> {
 // are still in it, else their oldest membership. With none, offer creation
 // only where permitted.
 export async function landingPath(userId: string): Promise<string> {
+  if (isHosted()) {
+    const { rows } = await pool.query<{ email_verified: boolean }>(
+      "SELECT email_verified FROM users WHERE id = $1 AND disabled_at IS NULL",
+      [userId],
+    );
+    if (!rows[0]?.email_verified) return "/verify-email";
+  }
   const { rows } = await pool.query<{ slug: string }>(
     `SELECT w.slug
        FROM workspace_members m
@@ -303,6 +317,7 @@ export class ForbiddenError extends Error {
 export async function requireActionViewer(slug: string): Promise<Viewer> {
   const account = await getAccount();
   if (!account) throw new ForbiddenError("You are not signed in.");
+  if (needsVerification(account)) throw new ForbiddenError("Verify your email address first.");
   if (account.mustChangePassword) throw new ForbiddenError("Choose a new password first.");
   const viewer =
     typeof slug === "string" && !slugError(slug)

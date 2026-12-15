@@ -22,9 +22,11 @@ type Dialog = Role | "reset" | "disable" | "remove" | "delete" | null;
 // after a change succeeds (the table highlights the row).
 export function MemberRowActions({
   member,
+  hosted = false,
   onChanged,
 }: {
   member: MemberRow;
+  hosted?: boolean;
   onChanged?: (id: string) => void;
 }) {
   const { isOwner, slug } = useViewer();
@@ -48,17 +50,23 @@ export function MemberRowActions({
               {c.menuLabel}
             </MenuItem>
           ))}
-          <MenuItem onClick={() => setDialog("reset")}>Reset password…</MenuItem>
-          <MenuItem onClick={() => setDialog("disable")}>
-            {member.disabled ? "Enable…" : "Disable…"}
-          </MenuItem>
+          {!hosted && (
+            <>
+              <MenuItem onClick={() => setDialog("reset")}>Reset password…</MenuItem>
+              <MenuItem onClick={() => setDialog("disable")}>
+                {member.disabled ? "Enable…" : "Disable…"}
+              </MenuItem>
+            </>
+          )}
           <MenuSeparator />
           <MenuItem className={DESTRUCTIVE_ITEM} onClick={() => setDialog("remove")}>
             Remove from organization…
           </MenuItem>
-          <MenuItem className={DESTRUCTIVE_ITEM} onClick={() => setDialog("delete")}>
-            Delete account…
-          </MenuItem>
+          {!hosted && (
+            <MenuItem className={DESTRUCTIVE_ITEM} onClick={() => setDialog("delete")}>
+              Delete account…
+            </MenuItem>
+          )}
         </MenuContent>
       </Menu>
 

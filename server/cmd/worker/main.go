@@ -126,6 +126,11 @@ func main() {
 		return
 	}
 
+	hosted := os.Getenv("SW_HOSTED") == "true"
+	guard := netguard.FromEnv()
+	if problems := hostedProblems(hosted, guard.AllowPrivate, os.Getenv("SW_SECRETS_KEY")); len(problems) > 0 {
+		log.Fatal(strings.Join(problems, "\n"))
+	}
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
 		log.Fatal("DATABASE_URL is required")
@@ -192,7 +197,6 @@ func main() {
 		return
 	}
 
-	guard := netguard.FromEnv()
 	if guard.AllowPrivate {
 		log.Printf("WARNING: %s=true: notifications may reach private/loopback addresses over plain http. Dev only; never set this in production.",
 			netguard.EnvAllowPrivate)

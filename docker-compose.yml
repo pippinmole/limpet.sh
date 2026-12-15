@@ -61,6 +61,8 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
+      SW_HOSTED: "${SW_HOSTED:-false}"
+      SW_NOTIFY_ALLOW_PRIVATE_NETWORKS: "${SW_NOTIFY_ALLOW_PRIVATE_NETWORKS:-false}"
       DATABASE_URL: postgres://${POSTGRES_USER:-swuser}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-security_whatnot}?sslmode=disable
       SW_SECRETS_KEY: "${SW_SECRETS_KEY:-}"
       SW_SECRETS_KEY_PREVIOUS: "${SW_SECRETS_KEY_PREVIOUS:-}"
@@ -86,6 +88,8 @@ services:
     depends_on:
       - api
     environment:
+      SW_HOSTED: "${SW_HOSTED:-false}"
+      SW_NOTIFY_ALLOW_PRIVATE_NETWORKS: "${SW_NOTIFY_ALLOW_PRIVATE_NETWORKS:-false}"
       DATABASE_URL: postgres://${POSTGRES_USER:-swuser}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-security_whatnot}?sslmode=disable
       NEXT_PUBLIC_API_URL: "${PUBLIC_API_URL:?e.g. https://api.yourdomain.com}"
       # Better Auth. An .env from before Better Auth still works: the old
