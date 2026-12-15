@@ -1,0 +1,28 @@
+{
+  "jsPlugins": ["@stylistic/eslint-plugin"],
+  "rules": {
+    "@stylistic/padding-line-between-statements": [
+      "error",
+      {
+        "blankLine": "always",
+        "prev": ["const", "let"],
+        "next": "*"
+      },
+      {
+        "blankLine": "any",
+        "prev": ["const", "let"],
+        "next": ["const", "let"]
+      },
+      {
+        "blankLine": "always",
+        "prev": "*",
+        "next": ["return", "if", "for", "block-like"]
+      },
+      {
+        "blankLine": "always",
+        "prev": ["if", "for", "block-like"],
+        "next": "*"
+      }
+    ]
+  }
+}
