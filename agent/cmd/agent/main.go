@@ -125,7 +125,7 @@ func main() {
 func pushLocal(ctx context.Context, client *transport.Client, collect *snapshot.Collector, t target.Target, creds storedCredentials) bool {
 	snap := collect.Collect(ctx, t)
 	logCollectorErrors(t, snap)
-	res, err := client.PushSnapshot(creds.AgentID, creds.AgentSecret, snap)
+	res, err := client.PushSnapshot(creds.AgentID, creds.AgentSecret, &snap)
 	if err != nil {
 		log.Printf("[%s] push failed: %v", t.Ref(), err)
 		return false

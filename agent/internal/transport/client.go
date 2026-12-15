@@ -11,10 +11,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"time"
 
 	"github.com/pippinmole/upkeep.sh/agent/internal/collector"
+	"github.com/pippinmole/upkeep.sh/agent/internal/snapshot"
 )
 
 type Client struct {
@@ -84,12 +86,15 @@ type PushResult struct {
 }
 
 // PushSnapshot sends a fact snapshot for an already-enrolled agent.
-func (c *Client) PushSnapshot(agentID, agentSecret string, snap collector.Snapshot) (PushResult, error) {
-	body, err := json.Marshal(snap)
+func (c *Client) PushSnapshot(agentID, agentSecret string, snap *collector.Snapshot) (PushResult, error) {
+	body, dropped, err := snapshot.Fit(snap, snapshot.MaxBytes)
 	if err != nil {
 		return PushResult{}, err
 	}
-	resp, err := c.post("/v1/snapshots", agentID, agentSecret, body)
+	if len(dropped) > 0 {
+		log.Printf("[%s] snapshot too large: left out %v", snap.Host.Ref, dropped)
+	}
+	resp, err := c.post("/v1/snapshots", agentID, agentSecret, body, snap.Host.Ref)
 	if err != nil {
 		return PushResult{}, err
 	}
@@ -107,7 +112,7 @@ func (c *Client) PushSnapshot(agentID, agentSecret string, snap collector.Snapsh
 // persist the new secret before using it, and may retry with the old one
 // if persisting fails.
 func (c *Client) RotateCredentials(agentID, agentSecret string) (*EnrollResponse, error) {
-	resp, err := c.post("/v1/agent/rotate", agentID, agentSecret, nil)
+	resp, err := c.post("/v1/agent/rotate", agentID, agentSecret, nil, "")
 	if err != nil {
 		return nil, err
 	}
@@ -127,10 +132,13 @@ func (c *Client) RotateCredentials(agentID, agentSecret string) (*EnrollResponse
 }
 
 // post sends an authenticated agent request.
-func (c *Client) post(path, agentID, agentSecret string, body []byte) (*http.Response, error) {
+func (c *Client) post(path, agentID, agentSecret string, body []byte, ref string) (*http.Response, error) {
 	req, err := http.NewRequest(http.MethodPost, c.BaseURL+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
+	}
+	if ref != "" {
+		req.Header.Set("X-Upkeep-Host-Ref", ref)
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -223,7 +231,7 @@ func (c *Client) ReportStatus(agentID, agentSecret string, rep StatusReport) err
 	if err != nil {
 		return err
 	}
-	resp, err := c.post("/v1/agent/status", agentID, agentSecret, body)
+	resp, err := c.post("/v1/agent/status", agentID, agentSecret, body, "")
 	if err != nil {
 		return err
 	}
