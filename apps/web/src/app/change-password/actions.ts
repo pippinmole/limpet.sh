@@ -4,7 +4,7 @@ import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { authServer } from "@/lib/auth";
+import { authServer, passwordChanged } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { safeReturnPath } from "@/lib/oauth-query";
 import { getAccount, landingPath } from "@/lib/viewer";
@@ -51,6 +51,7 @@ export async function changePassword(
     `UPDATE users SET must_change_password = false, updated_at = now() WHERE id = $1`,
     [account.userId],
   );
+  passwordChanged(account.email);
   // Back to the OAuth consent page when an MCP sign-in sent the user here.
   redirect(
     safeReturnPath(String(formData.get("next") ?? "")) ?? (await landingPath(account.userId)),

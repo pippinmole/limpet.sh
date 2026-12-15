@@ -345,6 +345,11 @@ export const authServer = betterAuth({
     ...disabledApiKeyPaths,
     ...disabledOrganizationPaths,
     // Account forms enforce availability and use only our own redirect targets.
+    "/update-user",
+    "/change-password",
+    "/change-email",
+    "/delete-user",
+    "/delete-user/callback",
     "/request-password-reset",
     "/reset-password",
     "/send-verification-email",

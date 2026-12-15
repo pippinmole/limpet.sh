@@ -2,7 +2,7 @@ import { isAPIError } from "better-auth/api";
 
 import { asAdminAccountCreation, authServer } from "@/lib/auth";
 import type { Db } from "@/lib/db";
-import type { Viewer } from "@/lib/viewer";
+import type { Account, Viewer } from "@/lib/viewer";
 
 import { type CleanMember, MEMBER_ERRORS, validatePassword } from "./member-input";
 import {
@@ -249,5 +249,63 @@ async function undoCreation(db: Db, userId: string): Promise<void> {
     await db.query(`DELETE FROM users WHERE id = $1`, [userId]);
   } catch (err) {
     console.error("members: could not delete an account left without a membership", userId, err);
+  }
+}
+
+// A self-delete spans every membership. After locking the user, take the
+// organization locks in the same order as membership and account changes.
+// Re-read owners only after those locks have been granted.
+export async function deleteOwnAccount(
+  db: Db,
+  account: Account,
+): Promise<{ ok: true } | { ok: false; error: string; solelyOwned: string[] }> {
+  const { userId } = account;
+  await db.query("BEGIN");
+  try {
+    await lockUsers(db, [userId]);
+    const { rows } = await db.query<{ workspace_id: string }>(
+      "SELECT workspace_id FROM workspace_members WHERE user_id=$1",
+      [userId],
+    );
+    await lockMemberships(
+      db,
+      rows.map((row) => row.workspace_id),
+      [userId],
+    );
+    const owned = await db.query<{ name: string }>(
+      `SELECT w.name FROM workspace_members me
+         JOIN workspaces w ON w.id = me.workspace_id
+        WHERE me.user_id = $1 AND me.role = 'owner' AND NOT EXISTS (
+          SELECT 1 FROM workspace_members other JOIN users u ON other.user_id = u.id
+           WHERE other.workspace_id = w.id AND other.user_id <> $1
+             AND other.role = 'owner' AND u.disabled_at IS NULL)
+        ORDER BY lower(w.name), w.id`,
+      [userId],
+    );
+    if (owned.rows.length) {
+      await db.query("ROLLBACK");
+      return {
+        ok: false,
+        error: "Make someone else an owner or delete these organizations first.",
+        solelyOwned: owned.rows.map((row) => row.name),
+      };
+    }
+    const deleted = await db.query(
+      "DELETE FROM users WHERE id=$1 AND disabled_at IS NULL AND NOT must_change_password RETURNING id",
+      [userId],
+    );
+    if (!deleted.rows.length) {
+      await db.query("ROLLBACK");
+      return { ok: false, error: "Sign in again to delete this account.", solelyOwned: [] };
+    }
+    await db.query(
+      "DELETE FROM verifications WHERE (identifier LIKE 'reset-password:%' AND value=$1) OR identifier LIKE 'change-email:'||$1||':%'",
+      [userId],
+    );
+    await db.query("COMMIT");
+    return { ok: true };
+  } catch (err) {
+    await db.query("ROLLBACK").catch(() => {});
+    throw err;
   }
 }

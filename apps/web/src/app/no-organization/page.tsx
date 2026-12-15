@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { LogOutButton } from "@/components/layout/log-out-button";
@@ -18,7 +19,12 @@ export default async function NoOrganizationPage() {
     <AuthShell
       title="You're not in an organization"
       description={`Signed in as ${account.username ?? account.email}.`}
-      footer={<LogOutButton />}
+      footer={
+        <div className="flex gap-4">
+          <Link href="/account">Account</Link>
+          <LogOutButton />
+        </div>
+      }
     >
       <p className="text-chatcn-fg-muted text-sm">
         Hosts and reports belong to an organization, and this account isn&apos;t in one. Ask an
