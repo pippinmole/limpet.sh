@@ -9,7 +9,7 @@
 # README's "Agent security model".
 set -eu
 
-DEFAULT_VERSION="0.1.2"
+DEFAULT_VERSION="0.2.0"
 RELEASE_URL=${UPKEEP_RELEASE_URL:-https://github.com/pippinmole/upkeep.sh/releases/download}
 BIN=/usr/local/bin/upkeep-agent
 ETC=/etc/upkeep-agent

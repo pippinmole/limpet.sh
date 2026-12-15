@@ -22,7 +22,7 @@ curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/p
 It keeps your data, and changes only `UPKEEP_VERSION` in an existing `.env`. If the new images can't be downloaded, it
 stops before changing anything.
 
-To choose the version, replace `sudo sh` with `sudo UPKEEP_VERSION=0.1.2 sh`, using the version you want. If you
+To choose the version, replace `sudo sh` with `sudo UPKEEP_VERSION=0.2.0 sh`, using the version you want. If you
 installed outside `/opt/upkeep`, set `UPKEEP_DIR` the same way.
 
 </Tab>
@@ -32,7 +32,7 @@ Open a root shell with `sudo -i`. Set `version` to the one you want, then downlo
 
 ```sh
 cd /opt/upkeep
-version=0.1.2
+version=0.2.0
 curl -fsSLO "https://raw.githubusercontent.com/pippinmole/upkeep.sh/v$version/deploy/docker-compose.yml" \
   && sed -i "s/^UPKEEP_VERSION=.*/UPKEEP_VERSION=$version/" .env \
   && docker compose pull
