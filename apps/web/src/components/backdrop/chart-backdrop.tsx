@@ -253,14 +253,15 @@ export function ChartBackdrop() {
       aria-hidden
       inert
       className="pointer-events-none fixed inset-0 -z-10 hidden overflow-hidden select-none sm:block"
+      style={{
+        // Clear in the middle, where the form is, and fading out towards the
+        // bottom so the wall never ends at a hard edge.
+        maskImage:
+          "radial-gradient(ellipse 50% 55% at 50% 50%, transparent 25%, rgb(0 0 0 / 0.55) 60%, #000 100%), linear-gradient(to bottom, #000 55%, transparent 95%)",
+        maskComposite: "intersect",
+      }}
     >
-      <div
-        className="absolute top-1/2 left-1/2 grid w-[80rem] -translate-x-1/2 -translate-y-1/2 grid-flow-dense grid-cols-4 gap-4 opacity-40 dark:opacity-25"
-        style={{
-          maskImage:
-            "radial-gradient(ellipse 50% 55% at 50% 50%, transparent 25%, rgb(0 0 0 / 0.55) 60%, #000 100%)",
-        }}
-      >
+      <div className="absolute top-16 left-1/2 grid w-[80rem] -translate-x-1/2 grid-flow-dense grid-cols-4 gap-4 opacity-40 blur-[3px] dark:opacity-30">
         <Panel
           title="Open vulnerabilities"
           description="By severity, last 4 weeks"
