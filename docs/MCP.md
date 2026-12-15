@@ -1,6 +1,6 @@
 # MCP server
 
-Spec, 2026-10-04. Status: **planned**. The build plan and the PR stack are in
+Spec, 2026-10-04. Status: **built**. The build plan and the PR stack are in
 [tasks/mcp-server.md](tasks/mcp-server.md); the reasoning behind the main choices is in
 [decisions/mcp-server-in-web.md](decisions/mcp-server-in-web.md) and
 [decisions/mcp-auth.md](decisions/mcp-auth.md). Where this doc and the code disagree, the code wins.
@@ -28,8 +28,8 @@ first, what to upgrade on a host, where a vulnerable package sits inside an imag
 1. *As an administrator or member*, under **Settings → Integrations → Connect** I copy one command,
    `claude mcp add --transport http upkeep https://upkeep.example.com/api/mcp`, with my instance's URL already
    filled in. I run `/mcp` in Claude Code, pick `upkeep`, and a browser opens on upkeep.sh.
-2. *If I'm not signed in*, I sign in first. A consent page then names the client ("Claude Code"), says what it
-   will be able to do ("read your workspace's hosts, images and vulnerabilities") and offers Allow / Deny.
+2. *If I'm not signed in*, I sign in first. If I belong to several organizations, I choose one for this
+   connection. The consent page names the client and organization and offers Allow / Deny.
 3. *As a user*, I ask Claude "what are the top 15 vulnerabilities I should fix, and how?". Claude calls
    `list_top_vulnerabilities` and `get_host_remediation` and answers with packages, current and fixed versions,
    affected hosts and dashboard links.
@@ -44,10 +44,10 @@ first, what to upgrade on a host, where a vulnerable package sits inside an imag
 7. *As a user*, under **API tokens** I create a token for a headless agent: a name and an expiry (30, 90 or 365
    days, or never; 90 by default). The token is shown once. The list shows its prefix, creation date, last use
    and expiry, and I can revoke it.
-8. *As an administrator*, I see every user's connected apps and tokens and can revoke any of them, and I see
-   every user's calls under **Activity**. A member sees only their own.
+8. *As an administrator*, I see connected apps, tokens and calls for my organization, and I can revoke its
+   credentials. A member sees only their own.
 9. *As an administrator*, when I disable an account, change a role or remove a member, it applies to that
-   person's MCP access on the next call: roles are read from `users` on every call, never stored in a token.
+   person's MCP access on the next call: roles are read from `workspace_members` on every call.
 
 ## Clients
 
@@ -74,13 +74,13 @@ documents (RFC 8414 authorization server metadata, RFC 9728 protected resource m
 token issuance and refresh, and the `WWW-Authenticate` challenge a client gets when it calls without a token.
 
 - **Login page:** the existing `/login`, which returns to the authorization request afterwards.
-- **Consent page:** a new `/oauth/consent`: client name and the host of its metadata URL or redirect URI, the
-  requested scopes in plain words, Allow / Deny. A user on a temporary password is sent to `/change-password`
-  first.
+- **Organization selection.** `/oauth/organization` handles users with multiple memberships. The selection
+  is required even if an app already has consent for another organization.
+- **Consent page.** `/oauth/consent` names the organization, the client and the requested scopes. A user on a temporary
+  password is sent to `/change-password` first.
 - **Scopes:** `mcp:read` (every tool today). `mcp:write` is reserved for the later write tools and will
   additionally require the admin role at call time.
-- **Client registration:** CIMD. Dynamic Client Registration stays off unless Claude Code still needs it when
-  PR 3 is built (checked then; see the task list).
+- **Client registration.** CIMD. Dynamic Client Registration is disabled.
 - **Tokens:** short-lived access tokens bound to the `/api/mcp` resource, plus refresh tokens
   (`offline_access`) so Claude Code stays connected without signing in every hour.
 
@@ -89,8 +89,8 @@ token issuance and refresh, and the `WWW-Authenticate` challenge a client gets w
 For `claude -p` in cron or CI, the Agent SDK, or any client that can't do a browser sign-in. Sent as
 `Authorization: Bearer upk_…`, so `claude mcp add` takes it with `--header`.
 
-- Created under **Settings → Integrations → API tokens** with a name and an expiry: 30, 90 or 365 days, or
-  never. 90 days is the default. The list warns 7 days before a token expires.
+- Create a token under the chosen organization's **Settings → Integrations → API tokens**. Give it a name and
+  an expiry of 30, 90 or 365 days, or choose never. 90 days is the default. The list warns 7 days before a token expires.
 - Shown once. Only a hash is stored; the list shows the `upk_` prefix plus the first few characters.
 - Carries `mcp:read` only, like OAuth grants. When write tools exist, a token's scopes are chosen at creation,
   and only an administrator can create a write token.
@@ -112,14 +112,15 @@ The dashboard resolves a `Viewer` from the session cookie (`lib/viewer.ts`). MCP
    `must_change_password` from `users`, on every call. Disabled users and users without a membership are refused
    (401). A user on a temporary password gets a tool error
    telling them to sign in to the dashboard and choose a password.
-3. The workspace is the one of the user's oldest membership, whichever organization they
-   opened last in the dashboard. Pages take theirs from the address instead.
+3. For OAuth, use the signed `upkeep_org` claim and confirm consent for that client, account and organization.
+   For API tokens, use the saved `workspace_id`. The credential's organization determines which membership and
+   data the request can access. A suspended organization is refused, as is an unverified account in hosted mode.
 
 Both paths read the membership with the same query (`findViewer`), so the two can't drift.
 
 ## Tools
 
-All read-only, all scoped to the install's workspace, all available to members and administrators. Each tool
+All tools are read-only and scoped to the organization associated with the credential. Each tool
 returns **structured content** (JSON matching a declared output schema) plus a short text rendering for clients
 that ignore structured content. Every item carries a `dashboard_url`, inside that workspace's organization
 (`/dashboard/<slug>/…`), so Claude can link the user to the page.

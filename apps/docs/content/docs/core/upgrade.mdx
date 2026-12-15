@@ -60,6 +60,17 @@ If that happens, run the upgrade again with the newer version. To return to the 
 
 </Callout>
 
+## Upgrade from the single-organization release
+
+The migration gives your existing data an organization address and turns existing administrators into owners. Existing
+members keep their roles. Pages move to `/dashboard/<address>/…`, so bookmarks of older `/dashboard/…` pages no longer
+open; `/dashboard` itself still takes you to your last-used organization or the first one you joined. Existing API
+tokens and connected apps are assigned to the original organization. Existing organizations keep their unlimited server
+capacity unless the operator sets a limit.
+
+Upgrade agents with the platform when upgrading to the version with upload limits. The newer agent reduces oversized
+snapshots and identifies the server in the upload header so that refusals appear on the dashboard.
+
 ## Upgrade an agent
 
 Use the method you installed with. The agent stays enrolled.

@@ -6,10 +6,12 @@
   "pages": [
     "---Get started---",
     "index",
+    "hosted",
     "install-platform",
     "reverse-proxy",
     "install-agent",
     "---Use upkeep.sh---",
+    "organizations",
     "hosts",
     "vulnerabilities",
     "container-images",

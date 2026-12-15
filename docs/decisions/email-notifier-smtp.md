@@ -26,4 +26,7 @@ only) — see [ARCHITECTURE.md § Email (SMTP) channel](../ARCHITECTURE.md#email
 
 The web app sends account emails through a separate, install-wide SMTP server
 configured with `SW_SMTP_*`. Leaving `SW_SMTP_HOST` empty disables account
-emails. These settings never supply credentials for notification channels.
+emails on self-hosted installs. Hosted mode requires them. Account SMTP handles verification, invitations,
+password recovery and security notices. Alert and report delivery continues to use each notification
+channel's settings. The web app schedules account delivery after sending its response, so recovery
+responses do not wait for SMTP.

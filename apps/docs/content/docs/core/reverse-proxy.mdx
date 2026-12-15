@@ -150,6 +150,17 @@ localhost.
 
 </Callout>
 
+## Trusted proxies
+
+For IP-based account rate limits, set `SW_TRUSTED_PROXIES` to the addresses or CIDR ranges of the trusted proxies in
+front of the dashboard. The outermost proxy must append the client address to `X-Forwarded-For` or replace that header
+with the client address. Keep the dashboard's published port reachable only by your proxy. The dashboard uses the
+rightmost address in the forwarded chain that falls outside your trusted proxy ranges. Avoid ranges that also contain
+untrusted clients.
+
+Hosted mode requires a trusted proxy configuration. On a self-hosted install without trusted proxies, account rate
+limits still apply by email address.
+
 ## Check that it works
 
 Ask the API for its health endpoint. You should see a `200` status and an empty body:

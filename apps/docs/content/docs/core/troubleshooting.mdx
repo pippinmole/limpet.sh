@@ -78,6 +78,17 @@ the old value back. See [Backups](/docs/core/backups).
 This happens when `PUBLIC_WEB_URL` starts with `https://` but you opened the dashboard over plain `http://`. Your browser
 drops the sign-in cookie. Use the exact `PUBLIC_WEB_URL` address.
 
+## A server's snapshot was refused
+
+Check **Hosts** or **Agents** for the reason. If the organization is at its server limit, archive or delete a server to
+free a slot. If the server is archived, unarchive it before collecting again. If its snapshot is too large, upgrade the
+agent so it can trim optional sections before sending. upkeep.sh keeps the last successful snapshot.
+
+## Verification, invitations or password reset emails do not arrive
+
+Check your spam folder and confirm that you used the intended address. If you run the platform, check the web logs and
+[account SMTP settings](/docs/core/configuration#account-email). Notifications and reports use their own SMTP channels.
+
 ## "invalid or expired enrollment token"
 
 Each token works once and expires after 1 hour. Open **Agents > Install an agent** and click

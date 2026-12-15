@@ -1,89 +1,57 @@
 ---
 title: Members and roles
-description: Give other people access to your dashboard, and choose whether they can make changes.
+description: Invite people to your organization and choose who can make changes.
 icon: Users
 ---
 
-Sign-up closes after the first account, so an administrator creates every other one. Everyone sees the same data, and
-the role decides who can change it.
+Roles apply to one [organization](/docs/core/organizations). Every member can see its hosts, vulnerabilities, alerts
+and reports.
 
-|                                                         | Administrator | Member    |
-| ------------------------------------------------------- | ------------- | --------- |
-| See hosts, vulnerabilities, alerts and reports          | Yes           | Yes       |
-| Change hosts, agents, channels, alert rules and reports | Yes           | No        |
-| Add and manage members                                  | Yes           | No        |
-| Change their own password                               | Yes           | Yes       |
-| Create API tokens and connect Claude Code               | Yes           | Yes       |
-| Revoke API tokens and connected apps                    | Anyone's      | Their own |
+| Role          | What they can do                                                                               |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| Member        | View organization data and manage their own tokens and connected apps                          |
+| Administrator | Also manage hosts, agents, notification channels, rules, reports and members who aren't owners |
+| Owner         | Also manage owners and change or delete the organization in **Settings > General**             |
 
-## Add someone
+Each organization needs at least one owner who can sign in. To hand over ownership, make someone else an owner before
+stepping down.
 
-1. Open **Settings > Members** and click **Add member**.
-2. Enter a username and an email address. They sign in with the username.
-3. Choose **Member** or **Administrator**.
-4. Keep the generated temporary password or type your own, then click **Add member**.
-5. Click **Copy sign-in details** and send them to the person yourself. upkeep.sh doesn't email them.
+## Invite someone by email
 
-{/* IMAGE: the "Member added" step of the Add member dialog, with the sign-in page, username, blurred temporary password and the Copy sign-in details button */}
+Under **Settings > Members**, choose **Invite by email** and enter their address and role. Administrators can invite
+administrators and members. Owners can also invite owners.
 
-The temporary password is shown only once. They have to replace it when they first sign in, and until then the table
-shows **Needs new password**.
+The link expires after seven days. You can cancel it or resend it from the invitations list. Resending gives the
+recipient another seven days. To join, they must sign in to the account with the invited address and verify that
+address. An invitation can let them create their account on a self-hosted install where public sign-up has closed.
+If they opened the link while signed in to a different account, they can sign out and return to it with the right one.
 
-If the person already has an account, an owner can click **Add existing** instead and enter their username or email. They
-keep their password. Administrators don't see this button.
+Invitations are available in hosted mode and on self-hosted installs with
+[account SMTP](/docs/core/configuration#account-email) configured.
 
-## Manage an account
+## Manage accounts on a self-hosted install
 
-Open the menu at the end of the person's row in **Settings > Members**:
+Owners and administrators can create an account with a temporary password under **Settings > Members**. Copy the
+sign-in details before closing the dialog. The recipient must choose a new password on first sign-in.
 
-- **Make administrator** or **Make member** changes their role straight away. They stay signed in.
-- **Reset password** signs them out everywhere and gives you a new temporary password to send.
-- **Disable** signs them out everywhere and blocks sign-in. **Enable** lets them back in with the same password.
-- **Remove from organization** ends their access but keeps their account. Only an owner can add them back. Hosts, agents
-  and everything else they set up stay.
-- **Delete account** deletes the account for good, so they can't be added back. What they set up stays.
+An owner can also add an existing account by username or email. The account's password stays the same. To reset,
+disable or delete someone else's account, you must administer every organization it belongs to and own each one the
+person owns. An owner can manage an account that belongs to no organization.
 
-You can't do any of this to your own account. Another administrator has to, or another owner if you're an owner.
+## Remove a member
 
-### Owners
+Removing a member ends their access to this organization, cancels pending invitations for their address and revokes
+their [tokens and connected apps](/docs/core/claude-code) for this organization. Their account and memberships elsewhere
+stay active. Hosts, agents and other data they set up stay with the organization.
 
-The first account is the **Owner**. An owner can do everything an administrator can, and only an owner can change
-another owner. To add a second one, open the person's menu and choose **Make owner**. There is always at least one owner
-who can sign in.
+## Edit or delete your account
 
-Owners also see **Accounts in no organization** under the members, once someone has been removed. **Add back** returns
-them with the role you pick, and **Delete account** deletes the account for good.
+Open **Account** from the user menu to change your name, email address or password, review your organizations or delete
+your account. You need your current password to change your email or delete your account.
 
-### What happens to their API tokens
+With account email configured, you confirm a new address through a link sent to that address. Without account email,
+the address changes immediately and remains unverified. If you forget your password, use the sign-in page's reset
+link when available. Otherwise, on a self-hosted install, ask an administrator who can reset your account.
 
-| Action                   | API tokens                                                     |
-| ------------------------ | -------------------------------------------------------------- |
-| Reset password           | Refused until they choose a new password, then they work again |
-| Disable                  | Refused until you enable the account, then they work again     |
-| Remove from organization | Deleted                                                        |
-| Delete account           | Deleted                                                        |
-
-Connected apps, such as Claude Code, are refused in the same cases and may need to sign in again afterward.
-
-If you reset a password because someone else may have it, also revoke the account's tokens and apps under
-**Settings > Integrations**. See [Connect Claude Code](/docs/core/claude-code).
-
-## Change your own password
-
-Click your name at the bottom of the sidebar, then **Change password**. You need your current password, and the new one
-must be at least 8 characters. This signs you out everywhere else, but your API tokens keep working.
-
-## Keep a second owner
-
-<Callout type="warn" title="A lost password can't be recovered by email">
-
-The sign-in page has no "forgot password" link. Only another owner can reset an owner's password, so if you're the only
-owner and lose it, nobody can reset it from the dashboard. An administrator can't.
-
-</Callout>
-
-Add a second owner now, even if you work alone:
-
-1. [Add an account](#add-someone) with either role.
-2. Open the menu at the end of its row and choose **Make owner**.
-3. Sign in to it once to replace the temporary password, and store the new one somewhere safe.
+Deleting your account ends your sessions and revokes your tokens and connected apps. An organization where you're the
+only enabled owner prevents deletion. Transfer ownership or delete that organization first.
