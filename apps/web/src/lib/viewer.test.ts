@@ -13,6 +13,7 @@ type MembershipRow = {
   role: string;
   must_change_password: boolean;
   disabled: boolean;
+  suspended?: boolean;
   email: string;
   name: string;
   username: string | null;
@@ -35,8 +36,19 @@ const query = mock(async (sql: string, params: unknown[] = []) => {
   // mayCreateOrganization: how many organizations the user owns. None here.
   if (sql.includes("AS owned FROM workspace_members")) return { rows: [{ owned: 0 }] };
 
+  if (
+    sql.includes("FROM workspaces w JOIN workspace_members") &&
+    sql.includes("w.suspended_at IS NOT NULL")
+  ) {
+    const m = memberships[String(params[1])];
+
+    return { rows: m?.suspended && m.slug === params[0] ? [m] : [] };
+  }
+
   if (sql.includes("FROM workspace_members")) {
     const m = memberships[String(params[0])];
+
+    if (m?.suspended && sql.includes("w.suspended_at IS NULL")) return { rows: [] };
 
     if (
       sql.includes("FROM api_tokens") &&
@@ -388,6 +400,14 @@ describe("requireViewer", () => {
     accounts[USER] = account({ mustChangePassword: true });
     memberships = {};
     expect(await outcome(requireViewer("acme"))).toBe("/change-password");
+  });
+
+  test("only a member sees a suspension notice for the requested organization", async () => {
+    memberships[USER] = member({ suspended: true });
+    expect(await outcome(requireViewer("acme"))).toBe("/account?suspended=acme");
+    expect(await outcome(requireViewer("other"))).toBe("not found");
+    expect(await getMcpApiTokenViewer(TOKEN)).toBeNull();
+    await expect(requireActionViewer("acme")).rejects.toThrow(ForbiddenError);
   });
 
   test("no membership is not found", async () => {
