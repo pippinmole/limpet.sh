@@ -13,11 +13,12 @@ import { type Db, pool } from "@/lib/db";
 import { emailConfigured } from "@/lib/email";
 import { isUuid } from "@/lib/queries-inventory";
 import { isRole, type Role } from "@/lib/roles";
-import type { Viewer } from "@/lib/viewer";
+import type { Account, Viewer } from "@/lib/viewer";
 
 import { MEMBER_ERRORS } from "./member-input";
 import {
   actorError,
+  checkedTransaction,
   inTransaction,
   lockMemberships,
   lockUsers,
@@ -71,6 +72,19 @@ async function alreadyMember(db: Db, workspaceId: string, email: string) {
   return rows.length > 0;
 }
 
+// Count only live invitations. The plugin also checks the limit but its
+// adapter can page pending rows before filtering out expired links.
+async function atCapacity(db: Db, workspaceId: string, renewing?: string) {
+  const { rows } = await db.query(
+    `SELECT 1 FROM workspace_invitations
+      WHERE workspace_id = $1 AND id IS DISTINCT FROM $2 AND status = 'pending' AND expires_at > now()
+      OFFSET $3 LIMIT 1`,
+    [workspaceId, renewing ?? null, MAX_PENDING_INVITATIONS - 1],
+  );
+
+  return rows.length > 0;
+}
+
 export async function inviteMember(
   db: PoolClient,
   actor: Viewer,
@@ -101,6 +115,8 @@ export async function inviteMember(
     );
 
     if (!owner && rows.some((row) => row.role === "owner")) return refuse(MEMBER_ERRORS.ownerOnly);
+
+    if (await atCapacity(db, actor.workspaceId)) return refuse(FULL);
 
     try {
       const invitation = await creatingInvitation.run(context, async () =>
@@ -173,13 +189,7 @@ async function changeInvitation(
 
     if (!emailConfigured()) return refuse(NO_EMAIL);
 
-    const pending = await db.query(
-      `SELECT 1 FROM workspace_invitations
-        WHERE workspace_id = $1 AND id <> $2 AND status = 'pending' AND expires_at > now()`,
-      args,
-    );
-
-    if (pending.rows.length >= MAX_PENDING_INVITATIONS) return refuse(FULL);
+    if (await atCapacity(db, actor.workspaceId, id)) return refuse(FULL);
 
     if (await alreadyMember(db, actor.workspaceId, row.email))
       return refuse(MEMBER_ERRORS.alreadyMember);
@@ -196,4 +206,65 @@ async function changeInvitation(
   if (result.ok) deliver?.();
 
   return result;
+}
+
+type Acceptance =
+  | { ok: true; slug: string }
+  | { ok: false; reason: "not_found" | "expired" | "wrong_address" | "unverified" };
+
+export async function acceptInvitation(db: Db, account: Account, id: string): Promise<Acceptance> {
+  const missing = { ok: false, reason: "not_found" } as const;
+
+  if (typeof id !== "string" || !isUuid(id)) return missing;
+
+  return checkedTransaction<Acceptance>(db, async () => {
+    // A stale session cannot vouch for the address or its verification.
+    const { rows: users } = await db.query<{ email: string; email_verified: boolean }>(
+      `SELECT email, email_verified FROM users WHERE id = $1 AND disabled_at IS NULL
+          AND NOT must_change_password FOR UPDATE`,
+      [account.userId],
+    );
+    const user = users[0];
+
+    if (!user) return missing;
+
+    // Lock the workspace before the invitation, as on replacement and
+    // cancellation. Re-read the pending state once we own both locks.
+    const { rows: orgs } = await db.query<{ id: string; slug: string }>(
+      `SELECT w.id, w.slug FROM workspaces w JOIN workspace_invitations i ON i.workspace_id = w.id
+        WHERE i.id = $1 FOR NO KEY UPDATE OF w`,
+      [id],
+    );
+    const org = orgs[0];
+
+    if (!org) return missing;
+
+    const { rows } = await db.query<{ role: Role; matches: boolean; expired: boolean }>(
+      `SELECT role, lower(email) = lower($3) AS matches, expires_at <= clock_timestamp() AS expired
+         FROM workspace_invitations WHERE id = $1 AND workspace_id = $2 AND status = 'pending'
+         FOR UPDATE`,
+      [id, org.id, user.email],
+    );
+    const row = rows[0];
+
+    if (!row || !isRole(row.role)) return missing;
+
+    if (row.expired) return { ok: false, reason: "expired" };
+
+    if (!row.matches) return { ok: false, reason: "wrong_address" };
+
+    if (!user.email_verified) return { ok: false, reason: "unverified" };
+
+    await db.query(
+      `INSERT INTO workspace_members (workspace_id, user_id, role)
+       VALUES ($1, $2, $3) ON CONFLICT (workspace_id, user_id) DO NOTHING`,
+      [org.id, account.userId, row.role],
+    );
+    await db.query(
+      "UPDATE workspace_invitations SET status = 'accepted' WHERE id = $1 AND workspace_id = $2",
+      [id, org.id],
+    );
+
+    return { ok: true, slug: org.slug };
+  });
 }

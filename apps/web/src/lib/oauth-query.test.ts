@@ -18,7 +18,14 @@ describe("oauthQueryFrom", () => {
 });
 
 describe("safeReturnPath", () => {
-  test("only the OAuth pages", () => {
+  test("invitation links need an invitation ID", () => {
+    const path = "/invite/12345678-0000-0000-0000-000000000000";
+
+    expect(safeReturnPath(path)).toBe(path);
+    expect(safeReturnPath("/invite/../../foo")).toBeNull();
+    expect(safeReturnPath("/invite/foo")).toBeNull();
+  });
+  test("only the OAuth pages for other requests", () => {
     expect(safeReturnPath("/oauth/organization?sig=x")).toBe("/oauth/organization?sig=x");
     expect(safeReturnPath("/oauth/consent?client_id=x")).toBe("/oauth/consent?client_id=x");
     expect(safeReturnPath("/dashboard")).toBeNull();

@@ -191,4 +191,202 @@ test("even simultaneous invitations cannot overfill the last slot", async () => 
   expect((await invite("over@test.example")).ok).toBeFalse();
   expect((await invite("1@test.example")).ok).toBeTrue();
   expect(await list()).toHaveLength(20);
+  const expired = await seedInvitation("expired@test.example");
+
+  await testPool.query(
+    "UPDATE workspace_invitations SET expires_at=now()-interval '1 day' WHERE id=$1",
+    [expired],
+  );
+  expect((await actions.resendInvitation(org.slug, expired)).ok).toBeFalse();
+  expect(
+    (await actions.resendInvitation(org.slug, (await list()).find((r) => r.id !== expired)!.id)).ok,
+  ).toBeTrue();
 }, 15000);
+
+async function seedInvitation(email: string, role = "admin") {
+  const { rows } = await testPool.query<{ id: string }>(
+    `INSERT INTO workspace_invitations (workspace_id,email,role,inviter_id,expires_at)
+      VALUES ($1,$2,$3,$4,now()+interval '1 day') RETURNING id`,
+    [org.id, email, role, owner.id],
+  );
+
+  return rows[0].id;
+}
+
+const { getAccount } = await import("@/lib/viewer");
+const { withConnection } = await import("@/lib/db");
+
+async function accept(id: string) {
+  const account = await getAccount();
+
+  return withConnection((db) => invitations.acceptInvitation(db, account!, id));
+}
+
+async function roles(userId: string) {
+  const { rows } = await testPool.query(
+    "SELECT workspace_id,role FROM workspace_members WHERE user_id=$1",
+    [userId],
+  );
+
+  return rows;
+}
+
+test("matching, verified email required at acceptance; only one simultaneous attempt joins", async () => {
+  const invitee = await createUser();
+  const id = await seedInvitation(invitee.email.toUpperCase());
+
+  actAs(ownerCookie);
+  expect(await accept(id)).toEqual({ ok: false, reason: "wrong_address" });
+  actAs(await signIn(invitee));
+  expect(await accept(id)).toEqual({ ok: false, reason: "unverified" });
+  expect(await roles(invitee.id)).toEqual([]);
+  await testPool.query("UPDATE users SET email_verified=true WHERE id=$1", [invitee.id]);
+  const pair = await Promise.all([accept(id), accept(id)]);
+
+  expect(pair.filter((r) => r.ok)).toEqual([{ ok: true, slug: org.slug }]);
+  expect(await roles(invitee.id)).toEqual([{ workspace_id: org.id, role: "admin" }]);
+  expect(await accept(id)).toEqual({ ok: false, reason: "not_found" });
+});
+
+test("an existing member keeps their role, and an expired invitation cannot be used", async () => {
+  const invitee = await createUser();
+
+  await addMember(org.id, invitee.id, "member");
+  await testPool.query("UPDATE users SET email_verified=true WHERE id=$1", [invitee.id]);
+  actAs(await signIn(invitee));
+  const id = await seedInvitation(invitee.email, "owner");
+
+  expect(await accept(id)).toEqual({ ok: true, slug: org.slug });
+  expect(await roles(invitee.id)).toEqual([{ workspace_id: org.id, role: "member" }]);
+  const expired = await seedInvitation(invitee.email);
+
+  await testPool.query(
+    "UPDATE workspace_invitations SET expires_at=now()-interval '1 hour' WHERE id=$1",
+    [expired],
+  );
+  expect(await accept(expired)).toEqual({ ok: false, reason: "expired" });
+});
+
+test("a closed sign-up allows only the invitation address and gives no memberships or verification", async () => {
+  actAs(null);
+  const { signUp } = await import("@/app/signup/actions");
+  const tag = randomUUID().slice(0, 8);
+  const username = "invited_" + tag;
+  const email = username + "@test.example";
+  const id = await seedInvitation(email.toUpperCase());
+  const next = "/invite/" + id;
+  const password = "invitation-password";
+  const form = new FormData();
+
+  form.set("username", username);
+  form.set("password", password);
+  form.set("next", next);
+  form.set("email", "wrong-" + email);
+
+  try {
+    expect((await signUp({ error: null }, form)).error).toBeTruthy();
+    form.set("email", email);
+    await expect(signUp({ error: null }, form)).rejects.toMatchObject({
+      digest: expect.stringContaining(";" + next + ";"),
+    });
+    const { rows } = await testPool.query(
+      "SELECT id,email,email_verified FROM users WHERE username=$1",
+      [username],
+    );
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ email, email_verified: false });
+    expect(await roles(rows[0].id)).toEqual([]);
+    const { signInWithPassword } = await import("@/app/login/actions");
+
+    await expect(signInWithPassword({ error: null }, form)).rejects.toMatchObject({
+      digest: expect.stringContaining(";" + next + ";"),
+    });
+  } finally {
+    await testPool.query("DELETE FROM users WHERE username=$1", [username]);
+  }
+});
+
+test("a wrong account sees no address and can sign out; invalid links all give the same result", async () => {
+  const { startApp } = await import("./app-server");
+  const app = await startApp();
+
+  try {
+    const email = "private-" + randomUUID() + "@test.example";
+    const id = await seedInvitation(email);
+    const path = "/invite/" + id;
+    const before = await list();
+    const wrong = await (await app.get(path, ownerCookie)).text();
+
+    expect(wrong).toContain("This invitation was sent to a different address.");
+    expect(wrong).toContain("Sign out");
+    expect(wrong).not.toContain(email);
+    expect(await list()).toEqual(before);
+    const signedOut = await (await app.get(path)).text();
+
+    expect(signedOut).toContain("/login?next=");
+    expect(signedOut).toContain("/signup?next=");
+    expect(signedOut).not.toContain(email);
+    const invalid = [randomUUID(), "bad-id"];
+
+    for (const state of ["expired", "accepted", "canceled"]) {
+      const invalidId = await seedInvitation(email);
+
+      await testPool.query(
+        state === "expired"
+          ? "UPDATE workspace_invitations SET expires_at=now()-interval '1 hour' WHERE id=$1"
+          : "UPDATE workspace_invitations SET status=$2 WHERE id=$1",
+        state === "expired" ? [invalidId] : [invalidId, state],
+      );
+      invalid.push(invalidId);
+    }
+
+    for (const invalidId of invalid) {
+      expect(await (await app.get("/invite/" + invalidId, ownerCookie)).text()).toContain(
+        "This invitation is no longer valid.",
+      );
+    }
+  } finally {
+    await app.stop();
+  }
+}, 30000);
+
+test("unverified recipients request a verification link returning to the invitation", async () => {
+  const user = await createUser();
+  const id = await seedInvitation(user.email);
+  const cookie = await signIn(user);
+
+  actAs(cookie);
+  const { verifyForInvitation, joinOrganization } = await import("@/app/invite/[id]/actions");
+
+  await expect(verifyForInvitation(id)).rejects.toMatchObject({
+    digest: expect.stringContaining("/invite/" + id),
+  });
+  const mail = sent.at(-1)!;
+
+  expect(mail.to).toBe(user.email);
+  expect(mail.message.kind).toBe("verify-email");
+  const link = new URL(mail.message.url);
+
+  expect(link.pathname).toBe("/verify-email");
+  expect(link.searchParams.get("next")).toBe("/invite/" + id);
+  expect(await roles(user.id)).toEqual([]);
+  const { startApp } = await import("./app-server");
+  const app = await startApp({ SW_SMTP_HOST: "127.0.0.1", SW_SMTP_FROM: "test@test.example" });
+
+  try {
+    const path = "/invite/" + id;
+
+    expect(await (await app.get(path, cookie)).text()).toContain("Send verification email");
+    const verified = await app.get(link.pathname + link.search, cookie);
+
+    expect(verified.headers.get("location")).toBe(path);
+    expect(await (await app.get(path, cookie)).text()).toContain("Accept invitation");
+    await expect(joinOrganization(id)).rejects.toMatchObject({
+      digest: expect.stringContaining(";/dashboard/" + org.slug + ";"),
+    });
+    expect(await roles(user.id)).toEqual([{ workspace_id: org.id, role: "admin" }]);
+  } finally {
+    await app.stop();
+  }
+}, 30000);

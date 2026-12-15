@@ -4,7 +4,8 @@ import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { authServer } from "@/lib/auth";
+import { asInvitedAccountCreation, authServer } from "@/lib/auth";
+import { invitationIdFromNext } from "@/lib/organizations/invitation-link";
 import { landingPath } from "@/lib/viewer";
 
 export type SignUpState = { error: string | null; username?: string; email?: string };
@@ -29,7 +30,7 @@ const SIGN_UP_ERRORS: Partial<Record<string, string>> = {
 };
 
 // useActionState action: validation problems come back as { error } for
-// the form to show inline. Sign-up signs the user in (autoSignIn), and the
+// the form to show inline. Sign-up signs the user in explicitly, and the
 // redirect stays outside the try so Next's redirect throw propagates.
 export async function signUp(_prev: SignUpState, formData: FormData): Promise<SignUpState> {
   const username = String(formData.get("username") ?? "").trim();
@@ -54,18 +55,21 @@ export async function signUp(_prev: SignUpState, formData: FormData): Promise<Si
     return { error: "Use at least 8 characters for the password.", username, email };
   }
 
-  // Bootstrap only: once any account exists, lib/auth.ts refuses the
-  // sign-up (SIGN_UP_CLOSED) whatever this form sends. autoSignIn is off
-  // (admin-created accounts must not sign the admin in as them), so sign in
-  // explicitly afterwards.
+  // The auth hooks validate the invitation against the address twice, even
+  // if the page was opened before cancellation or expiration.
+  const invitationId = invitationIdFromNext(formData.get("next"));
   let userId: string;
 
   try {
     const h = await headers();
-    const created = await authServer.api.signUpEmail({
-      body: { email, password, name: username, username },
-      headers: h,
-    });
+    const create = () =>
+      authServer.api.signUpEmail({
+        body: { email, password, name: username, username },
+        headers: h,
+      });
+    const created = invitationId
+      ? await asInvitedAccountCreation(invitationId, create)
+      : await create();
 
     userId = created.user.id;
     await authServer.api.signInUsername({ body: { username, password }, headers: h });
@@ -83,5 +87,5 @@ export async function signUp(_prev: SignUpState, formData: FormData): Promise<Si
     throw err;
   }
 
-  redirect(await landingPath(userId));
+  redirect(invitationId ? "/invite/" + invitationId : await landingPath(userId));
 }

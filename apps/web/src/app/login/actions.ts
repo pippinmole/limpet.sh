@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 
 import { authServer } from "@/lib/auth";
 import { jsonHeaders, oauthRedirectUrl, oauthRequest } from "@/lib/oauth-query";
+import { invitationIdFromNext } from "@/lib/organizations/invitation-link";
 import { landingPath } from "@/lib/viewer";
 
 export type SignInState = { error: string | null; username?: string };
@@ -53,7 +54,11 @@ export async function signInWithPassword(
     return { error: signInError(await result.json().catch(() => null)), username };
   }
 
-  if (!oauthQuery && "user" in result) redirect(await landingPath(result.user.id));
+  if (!oauthQuery && "user" in result) {
+    const id = invitationIdFromNext(formData.get("next"));
+
+    redirect(id ? "/invite/" + id : await landingPath(result.user.id));
+  }
 
   const next = await oauthRedirectUrl(result);
 
