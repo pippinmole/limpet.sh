@@ -30,6 +30,7 @@ func (p Platform) String() string {
 	if p.Variant != "" {
 		s += "/" + p.Variant
 	}
+
 	return s
 }
 
@@ -54,6 +55,7 @@ func parseManifest(host string, b []byte) (Manifest, error) {
 	if err := json.Unmarshal(b, &m); err != nil {
 		return m, newErr(KindTransient, host, "bad manifest: %v", err)
 	}
+
 	return m, nil
 }
 
@@ -76,17 +78,21 @@ func platformDescriptor(idx Manifest, p Platform) (Descriptor, bool) {
 		if arch == "arm64" && v == "v8" {
 			return ""
 		}
+
 		return v
 	}
+
 	for _, d := range idx.Manifests {
 		if d.Platform == nil || d.Annotations[annotationRefType] != "" {
 			continue
 		}
+
 		if strings.EqualFold(d.Platform.OS, p.OS) && strings.EqualFold(d.Platform.Architecture, p.Architecture) &&
 			norm(d.Platform.Architecture, d.Platform.Variant) == norm(p.Architecture, p.Variant) {
 			return d, true
 		}
 	}
+
 	return Descriptor{}, false
 }
 
@@ -98,5 +104,6 @@ func attestationFor(idx Manifest, manifestDigest string) (Descriptor, bool) {
 			return d, true
 		}
 	}
+
 	return Descriptor{}, false
 }

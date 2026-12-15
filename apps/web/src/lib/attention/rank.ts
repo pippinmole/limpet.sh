@@ -30,6 +30,7 @@ export const MAX_NAMES = 3;
 export function nameList(names: string[], total = names.length, max = MAX_NAMES): string {
   const shown = names.slice(0, max);
   const more = total - shown.length;
+
   return more > 0 ? `${shown.join(", ")} and ${more} more` : shown.join(", ");
 }
 

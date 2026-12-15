@@ -20,6 +20,7 @@ async function actionViewer(): Promise<Viewer | { ok: false; error: string }> {
     return await requireActionViewer();
   } catch (err) {
     if (err instanceof ForbiddenError) return { ok: false, error: err.message };
+
     throw err;
   }
 }
@@ -28,15 +29,20 @@ async function actionViewer(): Promise<Viewer | { ok: false; error: string }> {
 // revoke only their own.
 export async function revokeConnectedApp(consentId: string): Promise<RevokeResult> {
   const viewer = await actionViewer();
+
   if (!("userId" in viewer)) return viewer;
+
   const client = await pool.connect();
   let res: RevokeResult;
+
   try {
     res = await revokeConsent(client, viewer, consentId);
   } finally {
     client.release();
   }
+
   if (res.ok) revalidatePath(INTEGRATIONS_URL, "layout");
+
   return res;
 }
 
@@ -44,23 +50,33 @@ export async function revokeConnectedApp(consentId: string): Promise<RevokeResul
 // dialog to show; only its hash is stored.
 export async function createApiToken(input: unknown): Promise<CreateTokenResult> {
   const viewer = await actionViewer();
+
   if (!("userId" in viewer)) return viewer;
+
   let res: CreateTokenResult;
+
   try {
     res = await createToken((body) => authServer.api.createApiKey({ body }), viewer, input);
   } catch (err) {
     if (isAPIError(err)) return { ok: false, error: err.message || "Couldn't create the token." };
+
     throw err;
   }
+
   if (res.ok) revalidatePath(INTEGRATIONS_URL, "layout");
+
   return res;
 }
 
 // API tokens: Revoke. Members revoke their own, admins anyone's.
 export async function revokeApiToken(tokenId: string): Promise<RevokeResult> {
   const viewer = await actionViewer();
+
   if (!("userId" in viewer)) return viewer;
+
   const res = await revokeToken(pool, viewer, tokenId);
+
   if (res.ok) revalidatePath(INTEGRATIONS_URL, "layout");
+
   return res;
 }

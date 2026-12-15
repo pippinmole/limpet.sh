@@ -20,7 +20,9 @@ func GenerateSecret() (secret, hash string, err error) {
 	if _, err := rand.Read(buf); err != nil {
 		return "", "", fmt.Errorf("generate secret: %w", err)
 	}
+
 	secret = base64.RawURLEncoding.EncodeToString(buf)
+
 	return secret, HashSecret(secret), nil
 }
 

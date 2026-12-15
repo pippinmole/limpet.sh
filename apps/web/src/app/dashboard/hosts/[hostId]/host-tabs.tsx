@@ -62,6 +62,7 @@ export function HostTabs({
           const active = t.exact
             ? pathname === t.href
             : pathname === t.href || pathname.startsWith(`${t.href}/`);
+
           return (
             <Link
               key={t.href}

@@ -57,16 +57,19 @@ func planFacts(p SnapshotPayload) (sets []hostfacts.Set, skipped []string) {
 		if !ok {
 			continue
 		}
+
 		set, dropped := listenersSet(p, tr.transport, collectorTruncated(p, tr.collector))
 		if dropped > 0 {
 			skipped = append(skipped, fmt.Sprintf("listeners:%s: dropped %d invalid sockets", tr.transport, dropped))
 		}
+
 		sets = append(sets, set)
 	}
 
 	if collectorStatusOK(p, CollectorLocalUsers) {
 		sets = append(sets, usersSet(p))
 	}
+
 	return sets, skipped
 }
 
@@ -74,21 +77,25 @@ func nullText(s string, n int) any {
 	if s = hostfacts.Clip(s, n); s == "" {
 		return nil
 	}
+
 	return s
 }
 
 func servicesSet(p SnapshotPayload) hostfacts.Set {
 	var rows []hostfacts.Row
+
 	additive := collectorTruncated(p, CollectorSystemdServices)
 	for _, s := range p.Services {
 		name := hostfacts.Clip(s.Name, 256)
 		if s.Manager != "systemd" || name == "" {
 			continue
 		}
+
 		if len(rows) == maxServiceRows {
 			additive = true
 			break
 		}
+
 		rows = append(rows, hostfacts.Row{
 			Key: "systemd/" + name,
 			Values: []any{
@@ -98,6 +105,7 @@ func servicesSet(p SnapshotPayload) hostfacts.Set {
 			},
 		})
 	}
+
 	return hostfacts.NewSet("services:systemd", hostfacts.ServicesTable, "systemd", rows, additive)
 }
 
@@ -107,10 +115,12 @@ func sanitizeAttrs(attrs map[string]any) map[string]any {
 	if len(attrs) == 0 {
 		return map[string]any{}
 	}
+
 	b, err := json.Marshal(attrs)
 	if err != nil || len(b) > maxAttrsBytes || strings.Contains(string(b), `\u0000`) {
 		return map[string]any{}
 	}
+
 	return attrs
 }
 
@@ -119,47 +129,57 @@ func sanitizeAttrs(attrs map[string]any) map[string]any {
 // address a valid IP. dropped counts the sockets rejected.
 func listenersSet(p SnapshotPayload, transport string, additive bool) (hostfacts.Set, int) {
 	var rows []hostfacts.Row
+
 	dropped := 0
+
 	for _, s := range p.ListeningSockets {
 		if s.Proto != transport && s.Proto != transport+"6" {
 			continue
 		}
+
 		addr, err := netip.ParseAddr(strings.TrimSpace(s.LocalAddr))
 		if err != nil || addr.Zone() != "" || s.Port < 1 || s.Port > 65535 {
 			dropped++
 			continue
 		}
+
 		if len(rows) == maxListenerRows {
 			additive = true
 			break
 		}
+
 		a := addr.String()
 		rows = append(rows, hostfacts.Row{
 			Key:    s.Proto + " " + net.JoinHostPort(a, strconv.Itoa(s.Port)),
 			Values: []any{transport, s.Proto, a, s.Port, nullText(s.ProcessName, 64)},
 		})
 	}
+
 	return hostfacts.NewSet("listeners:"+transport, hostfacts.ListenersTable, transport, rows, additive), dropped
 }
 
 func usersSet(p SnapshotPayload) hostfacts.Set {
 	var rows []hostfacts.Row
+
 	additive := collectorTruncated(p, CollectorLocalUsers)
 	for _, u := range p.Users {
 		name := hostfacts.Clip(u.Name, 64)
 		if name == "" || u.UID < 0 || u.GID < 0 {
 			continue
 		}
+
 		if len(rows) == maxUserRows {
 			additive = true
 			break
 		}
+
 		groups := []string{}
 		for _, g := range u.Groups {
 			if g = hostfacts.Clip(g, 64); g != "" && len(groups) < 256 {
 				groups = append(groups, g)
 			}
 		}
+
 		rows = append(rows, hostfacts.Row{
 			Key: name,
 			Values: []any{
@@ -168,6 +188,7 @@ func usersSet(p SnapshotPayload) hostfacts.Set {
 			},
 		})
 	}
+
 	return hostfacts.NewSet("users:local", hostfacts.UsersTable, "", rows, additive)
 }
 
@@ -177,9 +198,11 @@ func uptimeSeconds(p SnapshotPayload) *int64 {
 	if !collectorStatusOK(p, CollectorUptime) || p.UptimeSeconds == nil {
 		return nil
 	}
+
 	if v := *p.UptimeSeconds; v < 0 || v > 100*365*24*3600 {
 		return nil
 	}
+
 	return p.UptimeSeconds
 }
 
@@ -190,11 +213,13 @@ func hostArch(p SnapshotPayload) string {
 	if !collectorStatusOK(p, CollectorArch) || a == "" || len(a) > 32 {
 		return ""
 	}
+
 	for _, r := range a {
 		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '_' && r != '-' {
 			return ""
 		}
 	}
+
 	return a
 }
 
@@ -204,7 +229,9 @@ func linuxFacts(p SnapshotPayload, family string) ([]byte, error) {
 	if family != "linux" {
 		return []byte("{}"), nil
 	}
+
 	b, _, err := hostfacts.ValidateLinuxFacts(p.Facts,
 		collectorStatusOK(p, CollectorDeletedLibs), collectorStatusOK(p, CollectorUnattendedUpgrades))
+
 	return b, err
 }

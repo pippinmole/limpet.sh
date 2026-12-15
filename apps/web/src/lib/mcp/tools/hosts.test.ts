@@ -101,20 +101,24 @@ async function call(args: unknown) {
   const tool = hostsTool({
     getEstateHealth: async (ws) => {
       expect(ws).toBe(WORKSPACE);
+
       return estate;
     },
     getHosts: async (ws) => {
       expect(ws).toBe(WORKSPACE);
+
       return rows;
     },
   });
   const res = await tool.call(args, testCtx, deps);
+
   return { res, out: res.structuredContent as Out | undefined, logged };
 }
 
 describe("list_hosts", () => {
   test("worst state first, then by name; archived hosts left out", async () => {
     const { out, logged } = await call(undefined);
+
     expect(out!.hosts.map((h) => [h.id, h.state])).toEqual([
       ["web-01", "kev"],
       ["db-01", "reboot"],
@@ -127,6 +131,7 @@ describe("list_hosts", () => {
 
   test("a host's facts and links", async () => {
     const { out, res } = await call({ query: "WEB-01" });
+
     expect(out!.hosts).toEqual([
       {
         id: "web-01",
@@ -159,6 +164,7 @@ describe("list_hosts", () => {
 
   test("truncated", async () => {
     const { out, res, logged } = await call({ limit: 2 });
+
     expect(out).toMatchObject({ total: 4, truncated: true });
     expect(out!.hosts).toHaveLength(2);
     expect(logged[0].resultItems).toBe(2);
@@ -173,6 +179,7 @@ describe("list_hosts", () => {
     [{ query: 5 }, "query"],
   ])("rejects %p", async (args, field) => {
     const { res } = await call(args);
+
     expect(res.isError).toBe(true);
     expect(resultText(res)).toStartWith(`Invalid arguments: ${field}:`);
   });

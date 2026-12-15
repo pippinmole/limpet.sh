@@ -68,6 +68,7 @@ describe("formatRunAt", () => {
   test("formats in the schedule's timezone", () => {
     // 08:00 UTC on a summer Monday is 09:00 BST in London.
     const s = formatRunAt("2026-10-05T08:00:00Z", "Europe/London");
+
     expect(s).toContain("09:00");
     expect(s).toContain("5 Oct 2026");
     expect(s).toContain("Mon");
@@ -100,6 +101,7 @@ describe("canonicalTimeZone", () => {
 
   test("options include the current value and UTC", () => {
     const opts = timeZoneOptions("Europe/London");
+
     expect(opts).toContain("Europe/London");
     expect(opts).toContain("UTC");
     expect(opts).toEqual([...opts].sort());
@@ -143,6 +145,7 @@ describe("resetsNextRun", () => {
 describe("validateSchedule", () => {
   test("weekly: keeps weekday, drops day of month", () => {
     const { schedule, fieldErrors } = validateSchedule({ ...weekly, name: "  Weekly  " });
+
     expect(fieldErrors).toEqual({});
     expect(schedule).toEqual({
       name: "Weekly",
@@ -158,6 +161,7 @@ describe("validateSchedule", () => {
 
   test("monthly: keeps day of month, drops weekday", () => {
     const { schedule } = validateSchedule({ ...weekly, cadence: "monthly", dayOfMonth: 28 });
+
     expect(schedule?.weekday).toBeNull();
     expect(schedule?.dayOfMonth).toBe(28);
   });
@@ -166,14 +170,17 @@ describe("validateSchedule", () => {
     for (const weekday of [-1, 7, 1.5]) {
       expect(validateSchedule({ ...weekly, weekday }).fieldErrors.weekday).toBeDefined();
     }
+
     for (const dayOfMonth of [0, 29, 31]) {
       expect(
         validateSchedule({ ...weekly, cadence: "monthly", dayOfMonth }).fieldErrors.dayOfMonth,
       ).toBeDefined();
     }
+
     for (const hour of [-1, 24, 9.5]) {
       expect(validateSchedule({ ...weekly, hour }).fieldErrors.hour).toBeDefined();
     }
+
     expect(validateSchedule({ ...weekly, weekday: 0, hour: 0 }).schedule).toBeDefined();
     expect(validateSchedule({ ...weekly, weekday: 6, hour: 23 }).schedule).toBeDefined();
     // An out-of-range weekday doesn't matter on a monthly schedule.

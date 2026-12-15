@@ -106,6 +106,7 @@ export async function getEstateHealth(workspaceId: string): Promise<EstateHealth
   ]);
 
   const s = signals.rows[0];
+
   return {
     hosts: hosts.rows.map((r) => {
       const kev = Number(r.kev);
@@ -122,6 +123,7 @@ export async function getEstateHealth(workspaceId: string): Promise<EstateHealth
                 : !r.reported
                   ? "waiting"
                   : "ok";
+
       return {
         id: r.id,
         name: r.name,
@@ -174,7 +176,9 @@ export async function getLatestReport(workspaceId: string): Promise<LatestReport
     [workspaceId],
   );
   const r = rows[0];
+
   if (!r) return null;
+
   return {
     id: r.id,
     scheduleName: r.name,

@@ -26,6 +26,7 @@ func loadOrEnroll(client *transport.Client, credPath string) (storedCredentials,
 		return storedCredentials{}, fmt.Errorf("data directory %s is not writable (mount a persistent volume there, e.g. -v upkeep-agent-data:%s): %w",
 			filepath.Dir(credPath), filepath.Dir(credPath), err)
 	}
+
 	hostname, _ := os.Hostname()
 
 	resp, err := client.Enroll(transport.EnrollRequest{
@@ -34,10 +35,12 @@ func loadOrEnroll(client *transport.Client, credPath string) (storedCredentials,
 	if err != nil {
 		return storedCredentials{}, err
 	}
+
 	creds := storedCredentials{AgentID: resp.AgentID, AgentSecret: resp.AgentSecret}
 	if err := saveCredentials(credPath, creds); err != nil {
 		return storedCredentials{}, err
 	}
+
 	return creds, nil
 }
 
@@ -46,11 +49,14 @@ func checkWritable(dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
+
 	f, err := os.CreateTemp(dir, ".write-check-*")
 	if err != nil {
 		return err
 	}
+
 	name := f.Name()
 	f.Close()
+
 	return os.Remove(name)
 }

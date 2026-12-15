@@ -23,6 +23,7 @@ describe("sentenceCase", () => {
 describe("splitFirstSentence", () => {
   test("splits the host_mount message after its first sentence", () => {
     const { summary, rest } = splitFirstSentence(HOST_MOUNT);
+
     expect(summary).toBe("host unix sockets reachable under /host: run/docker.sock.");
     expect(rest.startsWith("Anything that can connect()")).toBe(true);
   });

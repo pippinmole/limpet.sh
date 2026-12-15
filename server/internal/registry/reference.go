@@ -72,6 +72,7 @@ func ParseRepoDigest(s string) (Ref, error) {
 	if !ok {
 		return Ref{}, fmt.Errorf("repo digest %q: no digest", s)
 	}
+
 	if !digestRE.MatchString(digest) {
 		return Ref{}, fmt.Errorf("repo digest %q: unsupported digest (want sha256)", s)
 	}
@@ -85,19 +86,24 @@ func ParseRepoDigest(s string) (Ref, error) {
 		(strings.ContainsAny(first, ".:") || first == "localhost" || strings.HasPrefix(first, "[")) {
 		domain, path = first, rest
 	}
+
 	if !domainRE.MatchString(domain) {
 		return Ref{}, fmt.Errorf("repo digest %q: invalid registry %q", s, domain)
 	}
+
 	switch strings.ToLower(domain) {
 	case DockerHubDomain, "index.docker.io", DockerHubAPI:
 		domain = DockerHubDomain
 	}
+
 	if domain == DockerHubDomain && !strings.Contains(path, "/") {
 		path = "library/" + path
 	}
+
 	if path == "" || len(path) > 255 {
 		return Ref{}, fmt.Errorf("repo digest %q: invalid repository", s)
 	}
+
 	for _, c := range strings.Split(path, "/") {
 		if !pathComponentRE.MatchString(c) {
 			return Ref{}, fmt.Errorf("repo digest %q: invalid repository %q", s, path)
@@ -108,5 +114,6 @@ func ParseRepoDigest(s string) (Ref, error) {
 	if domain == DockerHubDomain {
 		host = DockerHubAPI
 	}
+
 	return Ref{Domain: domain, Host: host, Repository: path, Digest: digest}, nil
 }

@@ -19,6 +19,7 @@ export function parseFleetVulnFilters(sp: SearchParams): {
 } {
   const status = oneOf(sp, "status", ["open", "resolved"] as const) ?? "open";
   const state = tableStateFromParams(sp, fleetVulnsTable(status));
+
   return {
     state,
     filters: {

@@ -33,6 +33,7 @@ export function tableStateFromParams(
         ? [opts.defaultSort]
         : [];
   const size = Number(param(sp, "size"));
+
   return {
     sorting,
     pagination: {
@@ -42,6 +43,7 @@ export function tableStateFromParams(
     globalFilter: param(sp, "q") ?? "",
     columnFilters: (opts.filterKeys ?? []).flatMap((id) => {
       const v = param(sp, id);
+
       return v ? [{ id, value: v.split(",").slice(0, 20) }] : [];
     }),
   };
@@ -49,18 +51,26 @@ export function tableStateFromParams(
 
 export function toParams(s: DataTableServerState, opts: TableUrlOptions, base: URLSearchParams) {
   const out = new URLSearchParams(base);
+
   for (const k of ["q", "page", "sort", "size", ...(opts.filterKeys ?? [])]) out.delete(k);
+
   if (s.globalFilter) out.set("q", s.globalFilter);
+
   if (s.pagination.pageIndex > 0) out.set("page", String(s.pagination.pageIndex + 1));
+
   if (s.pagination.pageSize !== (opts.defaultPageSize ?? 20))
     out.set("size", String(s.pagination.pageSize));
+
   const sort = s.sorting[0];
   const d = opts.defaultSort;
+
   if (sort && !(d && d.id === sort.id && d.desc === sort.desc))
     out.set("sort", sort.desc ? `-${sort.id}` : sort.id);
+
   for (const f of s.columnFilters) {
     if (Array.isArray(f.value) && f.value.length) out.set(f.id, f.value.join(","));
   }
+
   return out;
 }
 
@@ -72,6 +82,7 @@ export function tableFacet<T extends string>(
 ): T[] | null {
   const raw = state.columnFilters.find((f) => f.id === id)?.value;
   const vals = Array.isArray(raw) ? raw.filter((v): v is T => allowed.includes(v as T)) : [];
+
   return vals.length ? vals : null;
 }
 
@@ -82,6 +93,7 @@ export function tableSort<T extends string>(
   fallback: T,
 ): { id: T; desc: boolean } {
   const s = state.sorting[0];
+
   return s && allowed.includes(s.id as T)
     ? { id: s.id as T, desc: s.desc }
     : { id: fallback, desc: true };

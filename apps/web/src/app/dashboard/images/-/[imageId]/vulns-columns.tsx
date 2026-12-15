@@ -30,6 +30,7 @@ function FindingsCell({ r }: { r: ImageVulnRow }) {
       </span>
     );
   }
+
   return (
     <ul className="flex flex-col gap-0.5 text-xs">
       {r.findings.map((f) => (
@@ -60,6 +61,7 @@ export const vulnColumns = col.columns([
     enableHiding: false,
     cell: ({ row }) => {
       const r = row.original;
+
       return (
         <div className="max-w-md">
           <Link
@@ -84,6 +86,7 @@ export const vulnColumns = col.columns([
     header: ({ column }) => <DataTableColumnHeader column={column} title="Severity" />,
     cell: ({ row }) => {
       const r = row.original;
+
       return (
         <div className="flex flex-col items-start gap-0.5">
           <SeverityBadge severity={r.severity} />
@@ -115,6 +118,7 @@ export const vulnColumns = col.columns([
     meta: { className: "text-right tabular-nums" },
     cell: ({ getValue }) => {
       const v = getValue();
+
       return v === null ? (
         <span className="text-chatcn-fg-muted">—</span>
       ) : (
@@ -130,6 +134,7 @@ export const vulnColumns = col.columns([
     meta: { className: "text-right tabular-nums" },
     cell: ({ getValue }) => {
       const v = getValue();
+
       return <span className="text-xs tabular-nums">{v === null ? "—" : v.toFixed(1)}</span>;
     },
   }),
@@ -139,6 +144,7 @@ export const vulnColumns = col.columns([
     cell: ({ row }) => {
       const r = row.original;
       const others = r.packages.filter((p) => p !== r.sourcePackage);
+
       return (
         <div className="flex flex-col">
           <span className="font-medium">{r.sourcePackage}</span>
@@ -169,6 +175,7 @@ export const vulnColumns = col.columns([
       enableSorting: false,
       cell: ({ row }) => {
         const r = row.original;
+
         return (
           <div className="flex flex-col items-start gap-1">
             <FixCell fixedVersion={r.fixedVersion} fixChannel={r.fixChannel} />

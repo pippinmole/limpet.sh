@@ -70,15 +70,18 @@ func New(cfg Config) *Client {
 	if cfg.Guard == nil {
 		cfg.Guard = netguard.FromEnv()
 	}
+
 	cfg.MaxManifestBytes = cmp.Or(cfg.MaxManifestBytes, DefaultMaxManifestBytes)
 	cfg.MaxBlobBytes = cmp.Or(cfg.MaxBlobBytes, DefaultMaxBlobBytes)
 	cfg.RequestTimeout = cmp.Or(cfg.RequestTimeout, DefaultRequestTimeout)
 	cfg.BlobTimeout = cmp.Or(cfg.BlobTimeout, DefaultBlobTimeout)
 	cfg.LayerTimeout = cmp.Or(cfg.LayerTimeout, DefaultLayerTimeout)
+
 	cfg.RateLimitBackoff = cmp.Or(cfg.RateLimitBackoff, DefaultRateLimitBackoff)
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
+
 	return &Client{
 		cfg:     cfg,
 		http:    newHTTPClient(cfg.Guard),
@@ -106,12 +109,14 @@ func newHTTPClient(g *netguard.Guard) *http.Client {
 		IdleConnTimeout:       60 * time.Second,
 		ForceAttemptHTTP2:     true,
 	}
+
 	return &http.Client{
 		Transport: tr,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) > MaxRedirects {
 				return fmt.Errorf("more than %d redirects", MaxRedirects)
 			}
+
 			if _, err := g.CheckURL(req.URL.String()); err != nil {
 				return err
 			}
@@ -120,6 +125,7 @@ func newHTTPClient(g *netguard.Guard) *http.Client {
 			if !strings.EqualFold(req.URL.Host, via[0].URL.Host) {
 				req.Header.Del("Authorization")
 			}
+
 			return nil
 		},
 	}
@@ -129,11 +135,14 @@ func newHTTPClient(g *netguard.Guard) *http.Client {
 func (c *Client) backedOff(host string) (time.Time, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	until, ok := c.backoff[host]
 	if ok && c.cfg.Now().Before(until) {
 		return until, true
 	}
+
 	delete(c.backoff, host)
+
 	return time.Time{}, false
 }
 
@@ -141,6 +150,7 @@ func (c *Client) backedOff(host string) (time.Time, bool) {
 func (c *Client) backOff(host string, until time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	if until.After(c.backoff[host]) {
 		c.backoff[host] = until
 	}

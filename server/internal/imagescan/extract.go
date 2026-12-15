@@ -46,6 +46,7 @@ func layerCompression(mediaType string) (string, bool) {
 	case "application/vnd.oci.image.layer.v1.tar+zstd", "application/vnd.oci.image.layer.nondistributable.v1.tar+zstd":
 		return "zstd", true
 	}
+
 	return "", false
 }
 
@@ -68,10 +69,12 @@ type budgetReader struct {
 
 func (b *budgetReader) Read(p []byte) (int, error) {
 	n, err := b.r.Read(p)
+
 	b.x.budget -= int64(n)
 	if b.x.budget < 0 {
 		return n, errTooLarge
 	}
+
 	return n, err
 }
 
@@ -81,6 +84,7 @@ func (x *extractor) layer(r io.Reader, mediaType string) error {
 	if !ok {
 		return fmt.Errorf("%w: layer media type %q", errUnsupported, mediaType)
 	}
+
 	switch comp {
 	case "gzip":
 		zr, err := gzip.NewReader(r)
@@ -88,6 +92,7 @@ func (x *extractor) layer(r io.Reader, mediaType string) error {
 			return fmt.Errorf("layer: gzip: %w", err)
 		}
 		defer zr.Close()
+
 		r = zr
 	case "zstd":
 		// Window and memory bounded: the default window cap is 8 MiB
@@ -97,21 +102,27 @@ func (x *extractor) layer(r io.Reader, mediaType string) error {
 			return fmt.Errorf("layer: zstd: %w", err)
 		}
 		defer zr.Close()
+
 		r = zr
 	}
+
 	tr := tar.NewReader(&budgetReader{r: r, x: x})
 	inLayer := map[string]bool{} // entries this layer created (opaque whiteouts keep them)
+
 	for {
 		h, err := tr.Next()
 		if errors.Is(err, io.EOF) {
 			return nil
 		}
+
 		if err != nil {
 			if errors.Is(err, errTooLarge) {
 				return errTooLarge
 			}
+
 			return fmt.Errorf("layer: tar: %w", err)
 		}
+
 		if err := x.entry(tr, h, inLayer); err != nil {
 			return err
 		}
@@ -131,6 +142,7 @@ func (x *extractor) entry(tr *tar.Reader, h *tar.Header, inLayer map[string]bool
 	if rel == "" {
 		return nil
 	}
+
 	dir, base := path.Dir(rel), path.Base(rel)
 	if dir == "." {
 		dir = ""
@@ -141,10 +153,12 @@ func (x *extractor) entry(tr *tar.Reader, h *tar.Header, inLayer map[string]bool
 		x.opaque(dir, inLayer)
 		return nil
 	}
+
 	if name, ok := strings.CutPrefix(base, ".wh."); ok {
 		if err := x.root.RemoveAll(path.Join(dir, name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			x.Skipped++
 		}
+
 		return nil
 	}
 
@@ -154,6 +168,7 @@ func (x *extractor) entry(tr *tar.Reader, h *tar.Header, inLayer map[string]bool
 		x.Skipped++
 		return nil
 	}
+
 	if dir != "" {
 		if err := x.root.MkdirAll(dir, 0o755); err != nil {
 			x.Skipped++
@@ -167,11 +182,13 @@ func (x *extractor) entry(tr *tar.Reader, h *tar.Header, inLayer map[string]bool
 			inLayer[rel] = true
 			return nil
 		}
+
 		if err := x.root.RemoveAll(rel); err != nil {
 			x.Skipped++
 			return nil
 		}
 	}
+
 	inLayer[rel] = true
 
 	switch h.Typeflag {
@@ -202,17 +219,21 @@ func (x *extractor) entry(tr *tar.Reader, h *tar.Header, inLayer map[string]bool
 			x.Skipped++
 			return nil
 		}
+
 		_, err = io.Copy(f, tr)
 		if cerr := f.Close(); err == nil {
 			err = cerr
 		}
+
 		if err != nil {
 			if errors.Is(err, errTooLarge) {
 				return errTooLarge
 			}
+
 			return fmt.Errorf("layer: write %s: %w", rel, err)
 		}
 	}
+
 	return nil
 }
 
@@ -222,15 +243,19 @@ func (x *extractor) opaque(dir string, inLayer map[string]bool) {
 	if name == "" {
 		name = "."
 	}
+
 	f, err := x.root.Open(name)
 	if err != nil {
 		return
 	}
+
 	ents, err := f.ReadDir(-1)
 	f.Close()
+
 	if err != nil {
 		return
 	}
+
 	for _, e := range ents {
 		p := path.Join(dir, e.Name())
 		if !inLayer[p] {

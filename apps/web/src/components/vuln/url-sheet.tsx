@@ -24,6 +24,7 @@ interface Props {
 // sheet is linkable; closing just drops the param.
 export function UrlSheet({ closeHref, title, description, children }: Props) {
   const router = useRouter();
+
   return (
     <Sheet
       defaultOpen

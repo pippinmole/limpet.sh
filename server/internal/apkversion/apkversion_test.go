@@ -15,23 +15,32 @@ func TestApkToolsVectors(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
+
 	sc := bufio.NewScanner(f)
 	n := 0
+
 	for line := 0; sc.Scan(); {
 		line++
 		arg, _, _ := strings.Cut(sc.Text(), "#")
+
 		arg = strings.TrimSpace(arg)
 		if arg == "" {
 			continue
 		}
+
 		n++
-		var ok bool
-		var invert bool
+
+		var (
+			ok     bool
+			invert bool
+		)
+
 		if v1, rest, found := strings.Cut(arg, " "); found {
 			op, v2, found := strings.Cut(rest, " ")
 			if !found {
 				t.Fatalf("line %d: malformed %q", line, arg)
 			}
+
 			op, invert = strings.CutPrefix(op, "!")
 			ok = Match(v1, ParseOp(op), v2)
 		} else {
@@ -39,13 +48,16 @@ func TestApkToolsVectors(t *testing.T) {
 			invert = inv
 			ok = Valid(v)
 		}
+
 		if ok == invert {
 			t.Errorf("line %d: %q does not hold", line, arg)
 		}
 	}
+
 	if err := sc.Err(); err != nil {
 		t.Fatal(err)
 	}
+
 	if n < 700 {
 		t.Fatalf("only %d vectors read", n)
 	}
@@ -91,6 +103,7 @@ func TestCompareAlpine(t *testing.T) {
 		if got := Compare(c.a, c.b); got != c.want {
 			t.Errorf("Compare(%q, %q) = %d, want %d", c.a, c.b, got, c.want)
 		}
+
 		if got := Compare(c.b, c.a); got != -c.want {
 			t.Errorf("Compare(%q, %q) = %d, want %d", c.b, c.a, got, -c.want)
 		}
@@ -108,6 +121,7 @@ func TestInvalidDoesNotPanic(t *testing.T) {
 			_ = Match(v, ParseOp("<~"), w)
 		}
 	}
+
 	if Valid("") || Valid("1.0bc") || Valid("1-r") || !Valid("99999999999999999999999") {
 		t.Error("validity of edge cases")
 	}
@@ -117,11 +131,13 @@ func FuzzCompare(f *testing.F) {
 	for _, s := range []string{"1.0", "1.0-r1", "1.0_rc1", "1.0a", "1.0~abc-r2", "0", "", "1.0bc"} {
 		f.Add(s, "1.0-r0")
 	}
+
 	f.Fuzz(func(t *testing.T, a, b string) {
 		ab, ba := Compare(a, b), Compare(b, a)
 		if Valid(a) && Valid(b) && ab != -ba {
 			t.Errorf("not antisymmetric: %q vs %q: %d, %d", a, b, ab, ba)
 		}
+
 		if Compare(a, a) != 0 {
 			t.Errorf("%q != itself", a)
 		}

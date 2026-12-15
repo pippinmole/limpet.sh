@@ -35,10 +35,12 @@ bob:x:1001:
 svc:x:998:
 `),
 	}
+
 	users, truncated, err := CollectLocalUsers(fsys)
 	if err != nil || truncated {
 		t.Fatalf("err=%v truncated=%v", err, truncated)
 	}
+
 	want := []User{
 		{
 			Name: "alice", UID: 1000, GID: 1000, Home: "/home/alice", Shell: "/bin/zsh",
@@ -66,6 +68,7 @@ func TestCollectLocalUsersCap(t *testing.T) {
 	for i := 0; i < MaxUsers+1; i++ {
 		fmt.Fprintf(&b, "u%05d:x:%d:100::/home/u:/bin/sh\n", i, 2000+i)
 	}
+
 	users, truncated, err := CollectLocalUsers(fstest.MapFS{"etc/passwd": unit(b.String()), "etc/group": unit("")})
 	if err != nil || !truncated || len(users) != MaxUsers {
 		t.Errorf("err=%v truncated=%v n=%d", err, truncated, len(users))
@@ -99,16 +102,20 @@ func TestCollectDeletedLibs(t *testing.T) {
 	if err := os.Chmod(filepath.Join(p.root, "960", "maps"), 0); err != nil {
 		t.Fatal(err)
 	}
+
 	if os.Geteuid() == 0 {
 		t.Log("running as root: the unreadable-maps case can't be simulated")
 	}
+
 	p.file("1/comm", "kthreadd\n") // no maps file: exited or kernel thread, skipped
 
 	units := ProcessUnits(p.root)
+
 	got, err := CollectDeletedLibs(p.root, units)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	want := NeedsRestart{
 		Processes: []DeletedLibProcess{
 			{PID: 812, Name: "sshd", Unit: "ssh.service", Libraries: []string{
@@ -127,6 +134,7 @@ func TestCollectDeletedLibs(t *testing.T) {
 		})
 		want.UnreadableProcesses = 0
 	}
+
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
@@ -138,17 +146,21 @@ func TestCollectDeletedLibs(t *testing.T) {
 
 func TestCollectDeletedLibsCaps(t *testing.T) {
 	p := newFakeProc(t)
+
 	var maps strings.Builder
 	for i := 0; i < MaxDeletedLibsPerProcess+5; i++ {
 		fmt.Fprintf(&maps, "7f00-7f01 r-xp 00000000 fd:01 %d /usr/lib/lib%03d.so.1 (deleted)\n", i, i)
 	}
+
 	for pid := 1; pid <= MaxDeletedLibProcesses+2; pid++ {
 		p.process(fmt.Sprint(pid), "p", "", maps.String())
 	}
+
 	got, err := CollectDeletedLibs(p.root, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if !got.Truncated || len(got.Processes) != MaxDeletedLibProcesses ||
 		len(got.Processes[0].Libraries) != MaxDeletedLibsPerProcess || got.Processes[0].PID != 1 {
 		t.Errorf("truncated=%v processes=%d libs=%d", got.Truncated, len(got.Processes), len(got.Processes[0].Libraries))
@@ -178,11 +190,14 @@ APT::Periodic::Update-Package-Lists "1";
 		"var/lib/apt/periodic/unattended-upgrades-stamp": {ModTime: run},
 	}
 	pkgs := []Package{{Name: "unattended-upgrades", Ecosystem: "deb"}}
+
 	got, err := CollectUnattendedUpgrades(fsys, pkgs)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	yes := true
+
 	want := UnattendedUpgrades{
 		PackageInstalled: &yes, UpdatePackageLists: "1", UnattendedUpgrade: "1", Enabled: true,
 		LastAptUpdate: "2026-09-26T06:12:00Z", LastAptUpdateSource: "update-success-stamp",
@@ -194,6 +209,7 @@ APT::Periodic::Update-Package-Lists "1";
 
 	// Package missing: configured but not enabled. No stamp: lists mtime.
 	delete(fsys, "var/lib/apt/periodic/update-success-stamp")
+
 	got, _ = CollectUnattendedUpgrades(fsys, []Package{})
 	if got.Enabled || got.PackageInstalled == nil || *got.PackageInstalled ||
 		got.LastAptUpdateSource != "lists" || got.LastAptUpdate != "2026-09-25T00:00:00Z" {
@@ -216,11 +232,14 @@ APT::Periodic::Update-Package-Lists "1";
 func TestCollectUptime(t *testing.T) {
 	p := newFakeProc(t)
 	p.file("uptime", "350735.47 234388.90\n")
+
 	if got, err := CollectUptime(os.DirFS(p.root)); err != nil || got != 350735 {
 		t.Errorf("uptime = %d, %v", got, err)
 	}
+
 	for _, bad := range []string{"", "abc 1", "-5 1"} {
 		p.file("uptime", bad)
+
 		if _, err := CollectUptime(os.DirFS(p.root)); err == nil {
 			t.Errorf("uptime %q: want error", bad)
 		}
@@ -230,16 +249,20 @@ func TestCollectUptime(t *testing.T) {
 func TestCollectArch(t *testing.T) {
 	p := newFakeProc(t)
 	p.file("sys/kernel/arch", "aarch64\n")
+
 	dpkg := []Package{{Name: "libc6", Arch: "amd64", Ecosystem: "deb"}, {Name: "dpkg", Arch: "armhf", Ecosystem: "deb"}}
 	if got, err := CollectArch(dpkg, os.DirFS(p.root)); err != nil || got != "armhf" {
 		t.Errorf("from dpkg = %q, %v (want armhf: userland over kernel)", got, err)
 	}
+
 	if got, err := CollectArch(nil, os.DirFS(p.root)); err != nil || got != "arm64" {
 		t.Errorf("from kernel = %q, %v", got, err)
 	}
+
 	if _, err := CollectArch(nil, nil); err == nil {
 		t.Error("no source: want error")
 	}
+
 	if _, err := CollectArch(nil, os.DirFS(t.TempDir())); err == nil {
 		t.Error("no arch file: want error")
 	}

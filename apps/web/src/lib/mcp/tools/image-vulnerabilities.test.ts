@@ -85,6 +85,7 @@ function fakes(
   const keys: ImageKey[] = [];
   const ecoCalls: unknown[] = [];
   const rows = opts.rows ?? [];
+
   return {
     calls,
     keys,
@@ -93,15 +94,18 @@ function fakes(
       resolveImage: fakeResolveImage,
       getImageOverview: async (ws: string, key: ImageKey) => {
         expect(ws).toBe(WORKSPACE);
+
         return opts.gone ? null : overview(key, opts.score === undefined ? score() : opts.score);
       },
       getImageVulns: async (_ws: string, key: ImageKey, f: ImageVulnFilters) => {
         keys.push(key);
         calls.push(f);
+
         return { rows: rows.slice(0, f.pageSize), total: rows.length };
       },
       getImageVulnEcosystems: async (_ws: string, _key: ImageKey, f: unknown) => {
         ecoCalls.push(f);
+
         return opts.ecosystems ?? [];
       },
     },
@@ -117,6 +121,7 @@ type Out = {
 async function call(args: unknown, f = fakes()) {
   const { deps, logged } = testDeps();
   const res = await imageVulnerabilitiesTool(f.deps).call(args, testCtx, deps);
+
   return { res, out: res.structuredContent as Out | undefined, logged, f };
 }
 
@@ -128,6 +133,7 @@ describe("get_image_vulnerabilities", () => {
       kev_only: true,
       limit: 5,
     });
+
     expect(f.calls).toEqual([
       {
         q: null,
@@ -166,6 +172,7 @@ describe("get_image_vulnerabilities", () => {
       { ecosystem: "npm", vulns: 2, fixable: 0, kev: 0 },
     ];
     const { out, res, logged } = await call({ image: "nginx:1.27" }, fakes({ rows, ecosystems }));
+
     expect(out!.by_origin).toEqual({
       os: { vulnerabilities: 8, fixable: 7, kev: 1 },
       application: { vulnerabilities: 2, fixable: 0, kev: 0 },
@@ -195,6 +202,7 @@ describe("get_image_vulnerabilities", () => {
     });
     expect(logged[0].resultItems).toBe(2);
     const text = resultText(res);
+
     expect(text).toContain(
       "By origin: 8 from OS packages (7 fixable, 1 KEV); 2 from application packages (0 fixable).",
     );
@@ -212,6 +220,7 @@ describe("get_image_vulnerabilities", () => {
     ];
     const rows = [vuln("CVE-1", { ecosystem: "pypi" })];
     const { res } = await call({ image: "nginx:1.27" }, fakes({ rows, ecosystems }));
+
     expect(resultText(res)).not.toContain("FROM");
   });
 
@@ -227,6 +236,7 @@ describe("get_image_vulnerabilities", () => {
     });
     const rows = [vuln("CVE-1", { findings: [f("open"), f("open"), f("resolved")] })];
     const { out } = await call({ image: "nginx:1.27" }, fakes({ rows }));
+
     expect(out!.vulnerabilities[0].open_on_hosts).toBe(2);
   });
 
@@ -242,6 +252,7 @@ describe("get_image_vulnerabilities", () => {
         }),
       }),
     );
+
     expect(out).toMatchObject({ scan_state: "needs_agent", total: 0, base_os: null });
     expect(out!.scan_note).toMatchObject({ text: "private or local image, needs the agent" });
     expect(resultText(res)).toContain("no vulnerabilities to list (scan state: needs_agent)");
@@ -250,12 +261,14 @@ describe("get_image_vulnerabilities", () => {
   test("truncated", async () => {
     const rows = Array.from({ length: 4 }, (_, i) => vuln(`CVE-${i}`));
     const { out, res } = await call({ image: "nginx:1.27", limit: 3 }, fakes({ rows }));
+
     expect(out).toMatchObject({ total: 4, truncated: true });
     expect(resultText(res)).toContain("1 more not shown");
   });
 
   test("an image gone between the lookup and the read", async () => {
     const { res } = await call({ image: "nginx:1.27" }, fakes({ gone: true }));
+
     expect(res.isError).toBe(true);
     expect(resultText(res)).toContain("no longer on any host");
   });
@@ -266,6 +279,7 @@ describe("get_image_vulnerabilities", () => {
 
   test("platform picks between an id's platforms", async () => {
     const { res, f } = await call({ image: "multi", platform: "linux/arm64/v8" });
+
     expect(res.isError).toBeFalsy();
     expect(f.keys).toEqual([{ imageId: "sha256:cccc", os: "linux", arch: "arm64", variant: "v8" }]);
   });

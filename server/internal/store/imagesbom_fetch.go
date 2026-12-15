@@ -40,6 +40,7 @@ func (s *Store) ServerImageSBOMState(ctx context.Context, key ImageKey) (*ImageS
 		st     ImageSBOMState
 		reason *string
 	)
+
 	err := s.Pool.QueryRow(ctx, `
 		SELECT status, reason, attempts, next_attempt_at FROM image_sbom_state
 		WHERE owner_workspace_id IS NULL AND image_id = $1 AND os = $2 AND arch = $3 AND variant = $4
@@ -47,7 +48,9 @@ func (s *Store) ServerImageSBOMState(ctx context.Context, key ImageKey) (*ImageS
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
+
 	st.Reason = deref(reason)
+
 	return &st, err
 }
 
@@ -64,6 +67,7 @@ func (s *Store) ImageRepoDigests(ctx context.Context, key ImageKey) ([]string, e
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
@@ -94,6 +98,7 @@ func ImageKeysForSBOMTx(ctx context.Context, tx pgx.Tx, hostID, snapshotID strin
 	if err != nil {
 		return nil, err
 	}
+
 	return collectImageKeys(rows)
 }
 
@@ -118,6 +123,7 @@ func (s *Store) ImageSBOMSweep(ctx context.Context, limit int, retryDisabled boo
 	if err != nil {
 		return nil, err
 	}
+
 	return collectImageKeys(rows)
 }
 
@@ -140,13 +146,16 @@ func (s *Store) ImageScanSweep(ctx context.Context, limit int) ([]ImageKey, erro
 	if err != nil {
 		return nil, err
 	}
+
 	return collectImageKeys(rows)
 }
 
 func collectImageKeys(rows pgx.Rows) ([]ImageKey, error) {
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (ImageKey, error) {
 		var k ImageKey
+
 		err := row.Scan(&k.ImageID, &k.OS, &k.Arch, &k.Variant)
+
 		return k, err
 	})
 }

@@ -54,11 +54,13 @@ export function ChannelDialog({
 
   function close(next: boolean) {
     onOpenChange(next);
+
     if (!next) {
       // Never keep a shown secret around for the next open.
       setShown(null);
       setErrors({});
       setError(null);
+
       if (!channel) {
         setName("");
         setValues({});
@@ -71,23 +73,31 @@ export function ChannelDialog({
     setError(null);
     startTransition(async () => {
       let generated: Record<string, string> = {};
+
       if (channel) {
         const res = await updateChannel(channel.id, { name, values });
+
         if (!res.ok) {
           setError(res.error);
           setErrors(res.fieldErrors ?? {});
+
           return;
         }
       } else {
         const res = await createChannel({ name, type, values });
+
         if (!res.ok) {
           setError(res.error);
           setErrors(res.fieldErrors ?? {});
+
           return;
         }
+
         generated = res.generated;
       }
+
       setErrors({});
+
       if (Object.keys(generated).length > 0) setShown(generated);
       else close(false);
     });
@@ -95,8 +105,10 @@ export function ChannelDialog({
 
   function rotate(key: string) {
     if (!channel) return;
+
     startRotate(async () => {
       const res = await rotateChannelSecret(channel.id, key);
+
       if (res.ok) setShown({ [key]: res.secret });
       else setError(res.error);
     });

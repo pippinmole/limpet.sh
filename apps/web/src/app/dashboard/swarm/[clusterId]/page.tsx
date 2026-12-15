@@ -26,6 +26,7 @@ type Params = Promise<{ clusterId: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { clusterId } = await params;
+
   return { title: `Cluster ${clusterId.slice(0, 12)} · Swarm` };
 }
 
@@ -40,7 +41,9 @@ function ModeCell({ s }: { s: SwarmService }) {
       </span>
     );
   }
+
   if (s.mode === "replicated") return <>replicated · {s.replicas ?? "?"}</>;
+
   return <>{s.mode ?? "—"}</>;
 }
 
@@ -48,7 +51,9 @@ function TasksCell({ s }: { s: SwarmService }) {
   if (s.runningTasks === null || s.desiredTasks === null) {
     return <span className="text-chatcn-fg-muted">not reported</span>;
   }
+
   const degraded = !isJob(s.mode) && s.runningTasks < s.desiredTasks;
+
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
       <span className="tabular-nums">
@@ -66,6 +71,7 @@ function TasksCell({ s }: { s: SwarmService }) {
 function portLabel(p: SwarmServicePort): string {
   const target = `${p.target}/${p.proto}`;
   const mode = p.publish_mode || "ingress";
+
   return p.published !== undefined && p.published !== null
     ? `${p.published} → ${target} (${mode})`
     : `${target} (${mode}, no fixed port)`;
@@ -76,7 +82,9 @@ export default async function SwarmClusterPage({ params }: { params: Params }) {
   const { clusterId } = await params;
 
   const cluster = await getSwarmCluster(workspaceId, clusterId);
+
   if (!cluster) notFound();
+
   const { summary, services, nodes } = cluster;
   const lockedManagers = nodes.filter((n) => n.state === "locked");
   const short = summary.clusterId.slice(0, 12);

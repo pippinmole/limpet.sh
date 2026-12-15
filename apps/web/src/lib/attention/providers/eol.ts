@@ -46,14 +46,18 @@ export const endOfLife: AttentionProvider<EolData> = {
       names: string[];
       first_id: string;
     }>(SQL);
+
     const group = (past: boolean): EolGroup => {
       const r = rows.find((x) => x.past === past);
+
       return r ? { n: Number(r.n), names: r.names, firstId: r.first_id } : EMPTY;
     };
+
     return { past: group(true), soon: group(false) };
   },
   map: ({ past, soon }) => {
     const items: AttentionItem[] = [];
+
     if (past.n > 0) {
       items.push({
         key: "eol",
@@ -67,6 +71,7 @@ export const endOfLife: AttentionProvider<EolData> = {
         href: hostHref(past.n, past.firstId, "/dashboard/hosts"),
       });
     }
+
     if (soon.n > 0) {
       items.push({
         key: "eol-soon",
@@ -80,6 +85,7 @@ export const endOfLife: AttentionProvider<EolData> = {
         href: hostHref(soon.n, soon.firstId, "/dashboard/hosts"),
       });
     }
+
     return items;
   },
 };

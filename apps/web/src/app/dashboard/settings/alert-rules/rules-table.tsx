@@ -17,12 +17,17 @@ import { RuleActions, type RuleCtx } from "./rule-actions";
 
 function scopeText(r: AlertRuleRow, ctx: RuleCtx): string {
   if (!r.hostIds) return "All hosts";
+
   const names = r.hostIds.map((id) => {
     const h = ctx.hosts.find((h) => h.id === id);
+
     if (!h) return "deleted host";
+
     const n = h.label || h.hostname;
+
     return h.archived ? `${n} (archived)` : n;
   });
+
   return names.length <= 2 ? names.join(", ") : `${names.length} hosts`;
 }
 

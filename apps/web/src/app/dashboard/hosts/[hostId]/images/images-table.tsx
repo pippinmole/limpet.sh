@@ -24,8 +24,11 @@ const use = (i: HostImageRow) =>
 // images without a score sort below every scored one.
 function scoreRank(i: HostImageRow): number {
   const s = i.score;
+
   if (!s?.scored || s.vulns === null) return -1;
+
   const bucket = s.worst ? SEVERITIES.length - SEVERITIES.indexOf(s.worst) : 0;
+
   return bucket * 1_000_000 + s.vulns;
 }
 
@@ -40,6 +43,7 @@ const columns = col.columns([
     enableHiding: false,
     cell: ({ row }) => {
       const i = row.original;
+
       return (
         <div className="flex min-w-0 flex-col gap-0.5">
           {i.repoTags.length > 0 ? (
@@ -100,6 +104,7 @@ const columns = col.columns([
     header: ({ column }) => <DataTableColumnHeader column={column} title="Platform" />,
     cell: ({ getValue }) => {
       const v = getValue();
+
       return v ? (
         <span className="font-mono text-xs">{v}</span>
       ) : (
@@ -120,6 +125,7 @@ const columns = col.columns([
         i.os !== null && i.arch !== null && i.variant !== null
           ? { os: i.os, arch: i.arch, variant: i.variant }
           : null;
+
       return (
         <ImageScoreCell
           score={i.score}
@@ -138,7 +144,9 @@ const columns = col.columns([
       a.original.running - b.original.running || a.original.containers - b.original.containers,
     cell: ({ row }) => {
       const i = row.original;
+
       if (i.containers === 0) return <span className="text-chatcn-fg-muted">Not used</span>;
+
       return (
         <Badge
           variant={i.running > 0 ? "success" : "neutral"}
@@ -169,8 +177,11 @@ const search: FilterFn<DataTableFeatures, HostImageRow> = (row, _id, value) => {
   const q = String(value ?? "")
     .trim()
     .toLowerCase();
+
   if (!q) return true;
+
   const i = row.original;
+
   return [i.imageId, ...i.repoTags, ...i.repoDigests].some((v) => v.toLowerCase().includes(q));
 };
 

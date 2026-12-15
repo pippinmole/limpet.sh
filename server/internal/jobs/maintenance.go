@@ -39,10 +39,12 @@ func (w *CredentialCleanupWorker) Work(ctx context.Context, _ *river.Job[Credent
 	if err != nil {
 		return err
 	}
+
 	if r.EnrollmentTokens+r.PreviousSecrets > 0 {
 		log.Printf("credential cleanup: %d expired enrollment tokens deleted, %d expired previous secrets cleared",
 			r.EnrollmentTokens, r.PreviousSecrets)
 	}
+
 	return nil
 }
 
@@ -52,10 +54,12 @@ func maintenanceJobs(cfg Config) []*river.PeriodicJob {
 	if cfg.DisableMaintenanceSchedule {
 		return nil
 	}
+
 	every := cfg.CleanupInterval
 	if every <= 0 {
 		every = DefaultCleanupInterval
 	}
+
 	return []*river.PeriodicJob{
 		river.NewPeriodicJob(river.PeriodicInterval(every),
 			func() (river.JobArgs, *river.InsertOpts) { return CredentialCleanupArgs{}, nil },

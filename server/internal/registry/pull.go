@@ -22,35 +22,43 @@ func (c *Client) resolve(ctx context.Context, ref Ref, p Platform, imageID strin
 	if err != nil {
 		return top, "", nil, err
 	}
+
 	if top, err = parseManifest(ref.Host, b); err != nil {
 		return top, "", nil, err
 	}
 
 	manifestDigest = ref.Digest
+
 	if top.IsIndex() {
 		d, ok := platformDescriptor(top, p)
 		if !ok {
 			return top, "", nil, newErr(KindMismatch, ref.Host, "platform %s not in %s", p, ref)
 		}
+
 		manifestDigest = d.Digest
 	} else {
 		single = &top
 	}
+
 	idOK := imageID == ref.Digest || imageID == manifestDigest
 	if single == nil && (needManifest || !idOK) {
 		b, err := c.getManifest(ctx, ref, manifestDigest)
 		if err != nil {
 			return top, "", nil, err
 		}
+
 		m, err := parseManifest(ref.Host, b)
 		if err != nil {
 			return top, "", nil, err
 		}
+
 		single = &m
 	}
+
 	if !idOK && single.Config.Digest != imageID {
 		return top, "", nil, newErr(KindMismatch, ref.Host, "image %s is not %s (%s)", imageID, ref, p)
 	}
+
 	return top, manifestDigest, single, nil
 }
 
@@ -73,14 +81,17 @@ func (c *Client) ResolveImage(ctx context.Context, ref Ref, p Platform, imageID 
 	if err != nil {
 		return nil, err
 	}
+
 	if m.IsIndex() || m.Config.Digest == "" {
 		return nil, newErr(KindMismatch, ref.Host, "%s (%s) is not an image manifest", ref, p)
 	}
+
 	for _, l := range append([]Descriptor{m.Config}, m.Layers...) {
 		if !digestRE.MatchString(l.Digest) || l.Size < 0 {
 			return nil, newErr(KindMismatch, ref.Host, "%s: bad descriptor %q", ref, l.Digest)
 		}
 	}
+
 	return &Image{Ref: ref, ManifestDigest: manifestDigest, Config: m.Config, Layers: m.Layers}, nil
 }
 
@@ -94,20 +105,26 @@ func (c *Client) DownloadBlob(ctx context.Context, ref Ref, d Descriptor, maxByt
 	if !digestRE.MatchString(d.Digest) {
 		return newErr(KindMismatch, ref.Host, "unsupported digest %q", d.Digest)
 	}
+
 	if d.Size > maxBytes {
 		return newErr(KindTooLarge, ref.Host, "blob %s is %d bytes, over the %d byte limit", d.Digest, d.Size, maxBytes)
 	}
+
 	h := sha256.New()
+
 	cw := &countWriter{}
 	if err := c.getTo(ctx, ref, "/blobs/"+d.Digest, "", maxBytes, c.cfg.LayerTimeout, io.MultiWriter(w, h, cw)); err != nil {
 		return err
 	}
+
 	if got := "sha256:" + hex.EncodeToString(h.Sum(nil)); got != d.Digest {
 		return newErr(KindTransient, ref.Host, "content digest mismatch: asked for %s, got %s", d.Digest, got)
 	}
+
 	if cw.n != d.Size {
 		return newErr(KindTransient, ref.Host, "blob %s is %d bytes, manifest says %d", d.Digest, cw.n, d.Size)
 	}
+
 	return nil
 }
 

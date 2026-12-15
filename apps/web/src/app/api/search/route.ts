@@ -18,14 +18,18 @@ const json = (body: unknown, status = 200) =>
 
 export async function GET(request: Request) {
   const viewer = await getViewer();
+
   if (!viewer) return json({ error: "You are not signed in." }, 401);
+
   if (viewer.mustChangePassword) return json({ error: "Choose a new password first." }, 403);
 
   const q = new URL(request.url).searchParams.get("q") ?? "";
+
   try {
     return json(await runSearch(viewer.workspaceId, q));
   } catch (err) {
     console.error("search failed", err);
+
     return json({ error: "Search failed." }, 500);
   }
 }

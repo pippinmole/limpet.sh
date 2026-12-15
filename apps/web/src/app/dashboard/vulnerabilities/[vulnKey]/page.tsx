@@ -30,7 +30,9 @@ type Params = Promise<{ vulnKey: string }>;
 // CVE / advisory id is a 404 before it reaches SQL.
 async function vulnKeyParam(params: Params): Promise<string> {
   const k = (await params).vulnKey;
+
   if (!isVulnKey(k)) notFound();
+
   return k;
 }
 
@@ -126,6 +128,7 @@ export default async function FleetVulnerabilityPage({ params }: { params: Param
   const vulnKey = await vulnKeyParam(params);
 
   const d = await getFleetVulnDetail(workspaceId, vulnKey);
+
   if (!d) notFound();
 
   // Host packages and container images are counted apart, never summed
@@ -333,6 +336,8 @@ function worst(
   b: { severity: string | null; isKev: boolean } | undefined,
 ) {
   if (!a || !b) return a ?? b;
+
   const rank = (s: string | null) => SEVERITIES.indexOf(isSeverity(s) ? s : "unknown");
+
   return rank(b.severity) < rank(a.severity) ? b : a;
 }

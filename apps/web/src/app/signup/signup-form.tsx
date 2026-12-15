@@ -14,6 +14,7 @@ const initial: SignUpState = { error: null };
 
 export function SignupForm() {
   const [state, action, pending] = useActionState(signUp, initial);
+
   return (
     <form action={action} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">

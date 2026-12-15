@@ -26,6 +26,7 @@ function RuleActionsControl({ rule, ctx }: { rule: AlertRuleRow; ctx: RuleCtx })
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [, startToggle] = useTransition();
+
   return (
     <>
       <Menu>
@@ -84,6 +85,7 @@ function RuleActionsControl({ rule, ctx }: { rule: AlertRuleRow; ctx: RuleCtx })
 
 function AddRuleButtonControl(ctx: RuleCtx) {
   const [open, setOpen] = useState(false);
+
   return (
     <>
       <Button onClick={() => setOpen(true)}>

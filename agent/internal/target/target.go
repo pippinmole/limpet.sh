@@ -115,6 +115,7 @@ func (l *Local) RunVisible() bool {
 	if !l.withExtra {
 		return true
 	}
+
 	return !sameDevice(l.hostRoot, path.Join(l.hostRoot, "run"))
 }
 
@@ -132,6 +133,7 @@ func (l *Local) MissingHint(name string) string {
 	if l.hostRoot == "" || l.BareMetal() {
 		return ""
 	}
+
 	where := l.hostRoot
 	if l.extraRoot != "" {
 		for _, p := range ExtraPaths {
@@ -141,6 +143,7 @@ func (l *Local) MissingHint(name string) string {
 			}
 		}
 	}
+
 	return name + " not visible under " + where + "; check the agent's mounts (agent/docker-compose.example.yml)"
 }
 
@@ -154,6 +157,7 @@ func (l *Local) ProcFS() fs.FS {
 	if l.procRoot == "" {
 		return nil
 	}
+
 	return os.DirFS(l.procRoot)
 }
 
@@ -163,7 +167,9 @@ func ProcFSOf(t Target) (fs.FS, bool) {
 	if !ok {
 		return nil, false
 	}
+
 	fsys := p.ProcFS()
+
 	return fsys, fsys != nil
 }
 
@@ -173,5 +179,6 @@ func ProcRootOf(t Target) (string, bool) {
 	if !ok || p.ProcRoot() == "" {
 		return "", false
 	}
+
 	return p.ProcRoot(), true
 }

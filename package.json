@@ -16,6 +16,7 @@
     "format:check": "turbo run format:check"
   },
   "devDependencies": {
+    "@stylistic/eslint-plugin": "^6.1.0",
     "turbo": "2.11.14"
   }
 }

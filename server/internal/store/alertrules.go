@@ -69,24 +69,32 @@ const alertRuleHostsSQL = `
 // also handles time-based properties, rule edits and deletions).
 func (s *Store) EvaluateAlertRules(ctx context.Context, now time.Time, hostID string, after AfterRuleEval) (RuleEvalResult, error) {
 	var res RuleEvalResult
+
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return res, err
 	}
+
 	defer func() { _ = tx.Rollback(ctx) }()
+
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, alertRulesLock); err != nil {
 		return res, err
 	}
+
 	var host, owner *string
+
 	if hostID != "" {
 		var u string
+
 		err := tx.QueryRow(ctx, `SELECT workspace_id::text FROM hosts WHERE id = $1`, hostID).Scan(&u)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return res, nil // deleted; its instances went with it
 		}
+
 		if err != nil {
 			return res, err
 		}
+
 		host, owner = &hostID, &u
 	}
 
@@ -98,22 +106,26 @@ func (s *Store) EvaluateAlertRules(ctx context.Context, now time.Time, hostID st
 	if err != nil {
 		return res, err
 	}
+
 	res.Resolved += int(tag.RowsAffected())
 
 	rules, err := loadEvalRules(ctx, tx, owner)
 	if err != nil {
 		return res, err
 	}
+
 	for _, r := range rules {
 		if err := evaluateRule(ctx, tx, r, host, now, &res); err != nil {
 			return res, fmt.Errorf("rule %s: %w", r.id, err)
 		}
 	}
+
 	if after != nil {
 		if err := after(ctx, tx, res); err != nil {
 			return res, err
 		}
 	}
+
 	return res, tx.Commit(ctx)
 }
 
@@ -133,9 +145,11 @@ func loadEvalRules(ctx context.Context, tx pgx.Tx, owner *string) ([]*ruleRow, e
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (*ruleRow, error) {
 		r := &ruleRow{}
 		err := row.Scan(&r.id, &r.workspaceID, &r.name, &r.enabled, &r.condition, &r.hostIDs, &r.notifyOnResolve, &r.hasChannels)
+
 		return r, err
 	})
 }
@@ -146,16 +160,22 @@ func evaluateRule(ctx context.Context, tx pgx.Tx, r *ruleRow, host *string, now 
 	if err != nil {
 		return err
 	}
+
 	r.hosts = map[string]hostRef{}
 	r.status = map[string]alerting.HostStatus{}
+
 	for rows.Next() {
-		var h hostRef
-		var archived, inScope bool
+		var (
+			h                 hostRef
+			archived, inScope bool
+		)
 		if err := rows.Scan(&h.id, &h.hostname, &h.label, &archived, &inScope); err != nil {
 			rows.Close()
 			return err
 		}
+
 		r.hosts[h.id] = h
+
 		switch {
 		case archived:
 			r.status[h.id] = alerting.ReasonHostArchived
@@ -166,6 +186,7 @@ func evaluateRule(ctx context.Context, tx pgx.Tx, r *ruleRow, host *string, now 
 			r.evaluatedHostIDs = append(r.evaluatedHostIDs, h.id)
 		}
 	}
+
 	if err := rows.Err(); err != nil {
 		return err
 	}
@@ -179,19 +200,23 @@ func evaluateRule(ctx context.Context, tx pgx.Tx, r *ruleRow, host *string, now 
 	if err != nil {
 		return err
 	}
+
 	for rows.Next() {
 		var f alerting.Firing
 		if err := rows.Scan(&f.ID, &f.HostID, &f.Subject, &f.Condition, &f.Title, &f.Details); err != nil {
 			rows.Close()
 			return err
 		}
+
 		r.firing = append(r.firing, f)
 	}
+
 	if err := rows.Err(); err != nil {
 		return err
 	}
 
 	var plan alerting.Plan
+
 	if !r.enabled {
 		for _, f := range r.firing {
 			plan.Resolve = append(plan.Resolve, alerting.Resolution{ID: f.ID, Reason: alerting.ReasonRuleDisabled})
@@ -204,20 +229,27 @@ func evaluateRule(ctx context.Context, tx pgx.Tx, r *ruleRow, host *string, now 
 			log.Printf("alert rule %s (%q): invalid condition, skipped: %v", r.id, r.name, err)
 			return nil
 		}
+
 		r.parsed = c
+
 		var er alerting.Result
+
 		if len(r.evaluatedHostIDs) > 0 {
 			eval, ok := propertyEvaluators[c.Property]
 			if !ok {
 				return fmt.Errorf("no evaluator for property %q", c.Property)
 			}
+
 			if er, err = eval(ctx, tx, c, r.evaluatedHostIDs, now); err != nil {
 				return err
 			}
 		}
+
 		plan = alerting.Diff(r.firing, er, r.status, c.JSON())
 	}
+
 	res.Rules++
+
 	return applyPlan(ctx, tx, r, plan, now, res)
 }
 
@@ -228,18 +260,23 @@ func eventPayload(r *ruleRow, property string, inst notify.Alert, hostID string,
 	if h, ok := r.hosts[hostID]; ok {
 		ev.Host = &notify.Host{ID: h.id, Hostname: h.hostname, Label: h.label}
 	}
+
 	if property == alerting.PropVulnerability && len(details) > 0 {
 		var f notify.Finding
 		if err := json.Unmarshal(details, &f); err == nil {
 			ev.Finding = &f
 		}
 	}
+
 	return json.Marshal(ev)
 }
 
 func applyPlan(ctx context.Context, tx pgx.Tx, r *ruleRow, p alerting.Plan, now time.Time, res *RuleEvalResult) error {
-	var evInstances, evTypes []string
-	var evPayloads [][]byte
+	var (
+		evInstances, evTypes []string
+		evPayloads           [][]byte
+	)
+
 	addEvent := func(id, typ string, payload []byte) {
 		evInstances, evTypes, evPayloads = append(evInstances, id), append(evTypes, typ), append(evPayloads, payload)
 	}
@@ -248,11 +285,13 @@ func applyPlan(ctx context.Context, tx pgx.Tx, r *ruleRow, p alerting.Plan, now 
 		hosts := make([]string, len(p.Fire))
 		subjects := make([]string, len(p.Fire))
 		titles := make([]string, len(p.Fire))
+
 		dets := make([][]byte, len(p.Fire))
 		for i, m := range p.Fire {
 			hosts[i], subjects[i], titles[i] = m.HostID, m.Subject, m.Title
 			dets[i] = orEmptyObject(m.Details)
 		}
+
 		rows, err := tx.Query(ctx, `
 			INSERT INTO alert_instances (workspace_id, rule_id, rule_name, host_id, subject, property, condition,
 			                             state, title, details, fired_at, updated_at)
@@ -264,14 +303,18 @@ func applyPlan(ctx context.Context, tx pgx.Tx, r *ruleRow, p alerting.Plan, now 
 		if err != nil {
 			return fmt.Errorf("fire: %w", err)
 		}
+
 		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
 		if err != nil {
 			return err
 		}
+
 		if len(ids) != len(p.Fire) {
 			return fmt.Errorf("fire: inserted %d of %d", len(ids), len(p.Fire))
 		}
+
 		res.Fired += len(ids)
+
 		if r.hasChannels {
 			for i, m := range p.Fire {
 				payload, err := eventPayload(r, r.parsed.Property, notify.Alert{
@@ -281,6 +324,7 @@ func applyPlan(ctx context.Context, tx pgx.Tx, r *ruleRow, p alerting.Plan, now 
 				if err != nil {
 					return err
 				}
+
 				addEvent(ids[i], notify.EventAlertFiring, payload)
 			}
 		}
@@ -289,10 +333,12 @@ func applyPlan(ctx context.Context, tx pgx.Tx, r *ruleRow, p alerting.Plan, now 
 	if len(p.Refresh) > 0 {
 		ids := make([]string, len(p.Refresh))
 		titles := make([]string, len(p.Refresh))
+
 		dets := make([][]byte, len(p.Refresh))
 		for i, u := range p.Refresh {
 			ids[i], titles[i], dets[i] = u.ID, u.Match.Title, orEmptyObject(u.Match.Details)
 		}
+
 		if _, err := tx.Exec(ctx, `
 			UPDATE alert_instances i SET title = u.title, details = u.details, condition = $4, updated_at = $5
 			FROM unnest($1::uuid[], $2::text[], $3::jsonb[]) AS u(id, title, details)
@@ -300,15 +346,18 @@ func applyPlan(ctx context.Context, tx pgx.Tx, r *ruleRow, p alerting.Plan, now 
 		`, ids, titles, dets, r.parsed.JSON(), now); err != nil {
 			return fmt.Errorf("refresh: %w", err)
 		}
+
 		res.Refreshed += len(ids)
 	}
 
 	if len(p.Resolve) > 0 {
 		ids := make([]string, len(p.Resolve))
+
 		reasons := make([]string, len(p.Resolve))
 		for i, x := range p.Resolve {
 			ids[i], reasons[i] = x.ID, x.Reason
 		}
+
 		rows, err := tx.Query(ctx, `
 			UPDATE alert_instances i SET state = 'resolved', resolved_at = $3, resolved_reason = x.reason
 			FROM unnest($1::uuid[], $2::text[]) AS x(id, reason)
@@ -318,26 +367,33 @@ func applyPlan(ctx context.Context, tx pgx.Tx, r *ruleRow, p alerting.Plan, now 
 		if err != nil {
 			return fmt.Errorf("resolve: %w", err)
 		}
+
 		type resolved struct {
 			id, host, subject, property, title, reason string
 			details                                    []byte
 			firedAt                                    time.Time
 		}
+
 		done, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (resolved, error) {
 			var x resolved
+
 			err := row.Scan(&x.id, &x.host, &x.subject, &x.property, &x.title, &x.details, &x.firedAt, &x.reason)
+
 			return x, err
 		})
 		if err != nil {
 			return err
 		}
+
 		res.Resolved += len(done)
 		if r.hasChannels && r.notifyOnResolve {
 			for _, x := range done {
 				if !alerting.Notifies(x.reason) {
 					continue
 				}
+
 				at := now
+
 				payload, err := eventPayload(r, x.property, notify.Alert{
 					ID: x.id, Property: x.property, Subject: x.subject, Title: x.title,
 					State: alerting.StateResolved, FiredAt: x.firedAt.UTC(), ResolvedAt: &at, Details: x.details,
@@ -345,6 +401,7 @@ func applyPlan(ctx context.Context, tx pgx.Tx, r *ruleRow, p alerting.Plan, now 
 				if err != nil {
 					return err
 				}
+
 				addEvent(x.id, notify.EventAlertResolved, payload)
 			}
 		}
@@ -359,8 +416,10 @@ func applyPlan(ctx context.Context, tx pgx.Tx, r *ruleRow, p alerting.Plan, now 
 		`, r.workspaceID, r.id, now, evInstances, evTypes, evPayloads); err != nil {
 			return fmt.Errorf("alert events: %w", err)
 		}
+
 		res.Events += len(evInstances)
 	}
+
 	return nil
 }
 
@@ -368,5 +427,6 @@ func orEmptyObject(b []byte) []byte {
 	if len(b) == 0 {
 		return []byte("{}")
 	}
+
 	return b
 }

@@ -15,6 +15,7 @@ const SERIES = [
 // Vulnerabilities found and fixed in each week.
 export function WeeklyFlowChart({ weeks }: { weeks: WeekFlow[] }) {
   const id = useId();
+
   return (
     <>
       <Legend series={SERIES.map(({ label, color }) => ({ label, color }))} />
@@ -59,6 +60,7 @@ export function WeeklyFlowChart({ weeks }: { weeks: WeekFlow[] }) {
               isAnimationActive={false}
               content={({ active, payload }) => {
                 const w = payload?.[0]?.payload as WeekFlow | undefined;
+
                 return active && w ? (
                   <ChartTooltip
                     title={`Week of ${formatDay(w.week)}`}

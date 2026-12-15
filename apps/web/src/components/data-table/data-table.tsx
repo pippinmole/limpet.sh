@@ -81,7 +81,9 @@ function ariaSort<TData extends object>(
   column: Column<DataTableFeatures, TData>,
 ): "ascending" | "descending" | "none" | undefined {
   if (!column.getCanSort()) return undefined;
+
   const sorted = column.getIsSorted();
+
   return sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : "none";
 }
 
@@ -106,8 +108,11 @@ export function DataTable<TData extends object>(props: DataTableProps<TData>) {
     updater: Updater<DataTableServerState[K]>,
   ) => {
     if (!server) return;
+
     const next = { ...server.state, [key]: functionalUpdate(updater, server.state[key]) };
+
     if (key !== "pagination") next.pagination = { ...next.pagination, pageIndex: 0 };
+
     server.onStateChange(next);
   };
 
@@ -141,6 +146,7 @@ export function DataTable<TData extends object>(props: DataTableProps<TData>) {
   const colSpan = table.getVisibleLeafColumns().length;
   const filtered =
     String(table.state.globalFilter ?? "") !== "" || table.state.columnFilters.length > 0;
+
   // The toolbar re-syncs its search box from the cleared global filter.
   const clearFilters = () => {
     table.setGlobalFilter("");

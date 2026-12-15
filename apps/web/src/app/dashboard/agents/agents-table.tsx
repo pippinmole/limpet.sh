@@ -18,8 +18,11 @@ const searchAgentsAndHosts: FilterFn<DataTableFeatures, AgentWithHosts> = (
   const q = String(value ?? "")
     .trim()
     .toLowerCase();
+
   if (!q) return true;
+
   const a = row.original;
+
   return (
     a.name.toLowerCase().includes(q) ||
     a.hosts.some(

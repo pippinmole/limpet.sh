@@ -10,6 +10,7 @@ import { INTEGRATION_TABS } from "./links";
 // Link tabs, same pattern as the alert tabs: each tab is its own route.
 export function IntegrationTabs() {
   const pathname = usePathname();
+
   return (
     <nav
       aria-label="Integration sections"
@@ -17,6 +18,7 @@ export function IntegrationTabs() {
     >
       {INTEGRATION_TABS.map((t) => {
         const active = pathname === t.href;
+
         return (
           <Link
             key={t.href}

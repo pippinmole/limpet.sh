@@ -61,6 +61,7 @@ export async function getReportSchedules(workspaceId: string): Promise<ScheduleR
      ORDER BY s.name, s.created_at`,
     [workspaceId],
   );
+
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
@@ -84,8 +85,10 @@ export async function getReportSchedule(
   scheduleId: string,
 ): Promise<ScheduleRow | null> {
   if (!UUID_RE.test(scheduleId)) return null;
+
   // One user's schedules are a handful; reuse the listing's shape.
   const all = await getReportSchedules(workspaceId);
+
   return all.find((s) => s.id === scheduleId) ?? null;
 }
 
@@ -114,6 +117,7 @@ export async function getScheduleReports(
   limit = 200,
 ): Promise<PastReportRow[]> {
   if (!UUID_RE.test(scheduleId)) return [];
+
   const { rows } = await pool.query<{
     id: string;
     generated_at: Date;
@@ -133,6 +137,7 @@ export async function getScheduleReports(
      LIMIT $3`,
     [workspaceId, scheduleId, limit],
   );
+
   return rows.map((r) => ({
     id: r.id,
     generatedAt: r.generated_at.toISOString(),
@@ -178,6 +183,7 @@ export async function getRecentReports(
      LIMIT $2`,
     [workspaceId, limit],
   );
+
   return rows.map((r) => ({
     id: r.id,
     scheduleId: r.schedule_id,
@@ -221,6 +227,7 @@ export async function getReport(
   reportId: string,
 ): Promise<ReportDetail | null> {
   if (!UUID_RE.test(reportId)) return null;
+
   const { rows } = await pool.query<{
     id: string;
     schedule_id: string;
@@ -254,7 +261,9 @@ export async function getReport(
     [reportId, workspaceId],
   );
   const r = rows[0];
+
   if (!r) return null;
+
   return {
     id: r.id,
     scheduleId: r.schedule_id,

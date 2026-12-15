@@ -50,12 +50,15 @@ const hashVersion = "upkeep-pkgset-v1"
 func NewSet(ecosystem, distro, release string, items []Item) Set {
 	sorted := slices.Clone(items)
 	slices.SortFunc(sorted, compareItems)
+
 	sorted = slices.CompactFunc(sorted, func(a, b Item) bool { return itemKey(a) == itemKey(b) })
 	if sorted == nil {
 		sorted = []Item{}
 	}
+
 	s := Set{Ecosystem: ecosystem, Distro: distro, Release: release, Items: sorted}
 	s.Hash = hashSet(s)
+
 	return s
 }
 
@@ -69,15 +72,19 @@ func compareItems(a, b Item) int {
 	if c := cmp.Compare(a.Name, b.Name); c != 0 {
 		return c
 	}
+
 	if c := cmp.Compare(a.Version, b.Version); c != 0 {
 		return c
 	}
+
 	if c := cmp.Compare(a.Arch, b.Arch); c != 0 {
 		return c
 	}
+
 	if c := cmp.Compare(a.Source, b.Source); c != 0 {
 		return c
 	}
+
 	if c := cmp.Compare(a.SourceVersion, b.SourceVersion); c != 0 {
 		return c
 	}
@@ -99,26 +106,34 @@ func compareItems(a, b Item) int {
 // guarantee fields contain no NUL bytes (ingest drops such items).
 func hashSet(s Set) string {
 	h := sha256.New()
+
 	var b strings.Builder
+
 	write := func(fields ...string) {
 		b.Reset()
+
 		for i, f := range fields {
 			if i > 0 {
 				b.WriteByte(0)
 			}
+
 			b.WriteString(f)
 		}
+
 		b.WriteByte('\n')
 		h.Write([]byte(b.String()))
 	}
 	write(hashVersion, s.Ecosystem, s.Distro, s.Release)
+
 	for _, it := range s.Items {
 		inferred := "0"
 		if it.SourceInferred {
 			inferred = "1"
 		}
+
 		write(it.Name, it.Version, it.Arch, it.Source, it.SourceVersion, inferred)
 	}
+
 	return hex.EncodeToString(h.Sum(nil))
 }
 
@@ -131,21 +146,26 @@ func Diff(open, reported []int64) (added, removed []int64) {
 	for _, id := range open {
 		openSet[id] = struct{}{}
 	}
+
 	repSet := make(map[int64]struct{}, len(reported))
 	for _, id := range reported {
 		repSet[id] = struct{}{}
 	}
+
 	for id := range repSet {
 		if _, ok := openSet[id]; !ok {
 			added = append(added, id)
 		}
 	}
+
 	for id := range openSet {
 		if _, ok := repSet[id]; !ok {
 			removed = append(removed, id)
 		}
 	}
+
 	slices.Sort(added)
 	slices.Sort(removed)
+
 	return added, removed
 }

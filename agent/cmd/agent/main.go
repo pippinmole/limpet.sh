@@ -30,6 +30,7 @@ func envOr(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
 	}
+
 	return fallback
 }
 
@@ -37,6 +38,7 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "check-mounts" {
 		os.Exit(checkMounts(os.Stdout))
 	}
+
 	serverURL := envOr("SW_SERVER_URL", "")
 	if serverURL == "" {
 		log.Fatal("SW_SERVER_URL is required")
@@ -44,8 +46,10 @@ func main() {
 	// Before anything else, so it shows even if enrollment then fails.
 	local := localTarget()
 	warnReachableSockets(local, dockerSocket())
+
 	dataDir := resolveDataDir()
 	interval := 15 * time.Minute
+
 	if v := os.Getenv("SW_INTERVAL"); v != "" {
 		if d, err := time.ParseDuration(v); err == nil {
 			interval = d
@@ -76,10 +80,12 @@ func main() {
 	// the agent's SSH key. Without one the agent still collects its own
 	// machine.
 	var remote *remoteRunner
+
 	keyPath, keyFromEnv := os.LookupEnv("SW_SSH_KEY_FILE")
 	if !keyFromEnv {
 		keyPath = filepath.Join(dataDir, "ssh", "id_ed25519")
 	}
+
 	if signer, err := loadOrCreateSSHKey(keyPath, !keyFromEnv); err != nil {
 		log.Printf("remote targets disabled: ssh key %s: %v", keyPath, err)
 	} else {
@@ -88,14 +94,18 @@ func main() {
 	}
 
 	ctx := context.Background()
+
 	var nextLocal time.Time
+
 	for {
 		now := time.Now()
+
 		rotate := false
 		if !now.Before(nextLocal) {
 			rotate = pushLocal(ctx, client, collect, local, creds)
 			nextLocal = now.Add(interval)
 		}
+
 		if remote != nil {
 			remote.poll(creds, now)
 			rotate = remote.runDue(ctx, creds, now) || rotate
@@ -107,15 +117,18 @@ func main() {
 				log.Printf("credential rotation failed: %v", err)
 			} else {
 				creds = next
+
 				log.Printf("credentials rotated and saved to %s", credPath)
 			}
 		}
+
 		wake := nextLocal
 		if remote != nil && !remote.unsupported {
 			if poll := time.Now().Add(configPollInterval); poll.Before(wake) {
 				wake = poll
 			}
 		}
+
 		time.Sleep(time.Until(wake))
 	}
 }
@@ -125,13 +138,16 @@ func main() {
 func pushLocal(ctx context.Context, client *transport.Client, collect *snapshot.Collector, t target.Target, creds storedCredentials) bool {
 	snap := collect.Collect(ctx, t)
 	logCollectorErrors(t, snap)
+
 	res, err := client.PushSnapshot(creds.AgentID, creds.AgentSecret, snap)
 	if err != nil {
 		log.Printf("[%s] push failed: %v", t.Ref(), err)
 		return false
 	}
+
 	log.Printf("[%s] pushed snapshot: os=%s/%s, %d packages, %d listening sockets, %d services, %d users",
 		t.Ref(), snap.Host.OSFamily, snap.OS.ID, len(snap.Packages), len(snap.ListeningSockets), len(snap.Services), len(snap.Users))
+
 	return res.RotateCredentials
 }
 
@@ -149,9 +165,11 @@ func resolveDataDir() string {
 	if v := os.Getenv("SW_DATA_DIR"); v != "" {
 		return v
 	}
+
 	if _, err := os.Stat(filepath.Join(legacyDataDir, "credentials.json")); err == nil {
 		return legacyDataDir
 	}
+
 	return defaultDataDir
 }
 
@@ -163,7 +181,9 @@ func logCollectorErrors(t target.Target, snap collector.Snapshot) {
 	for name := range snap.Collectors {
 		names = append(names, name)
 	}
+
 	sort.Strings(names)
+
 	for _, name := range names {
 		if st := snap.Collectors[name]; st.Status == collector.StatusError {
 			log.Printf("[%s] collector %s failed: %s", t.Ref(), name, st.Error)
@@ -181,6 +201,7 @@ func localTarget() *target.Local {
 	if hostRoot == "/" {
 		return target.NewLocal(hostRoot, "/proc")
 	}
+
 	return target.NewLocalWithExtra(hostRoot, envOr("SW_HOST_EXTRA_ROOT", target.DefaultExtraRoot), "/proc")
 }
 
@@ -195,7 +216,9 @@ func warnReachableSockets(l *target.Local, dockerSocket string) {
 	if len(socks) == 0 {
 		return
 	}
+
 	log.Printf("WARN: %s", l.SocketWarning(socks))
+
 	for _, s := range socks {
 		log.Printf("WARN: reachable host socket: %s", filepath.Join(l.HostRoot(), s))
 	}

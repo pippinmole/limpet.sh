@@ -36,6 +36,7 @@ function BreadcrumbLink({
   ...props
 }: React.ComponentProps<"a"> & { asChild?: boolean }) {
   const Comp = asChild ? SlotPrimitive.Slot : "a";
+
   return (
     <Comp
       data-slot="breadcrumb-link"

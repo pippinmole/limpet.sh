@@ -62,6 +62,7 @@ func openDocker(ctx context.Context, socket string) (dockerapi.Client, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return e, nil
 }
 
@@ -71,6 +72,7 @@ func (c *Collector) Collect(ctx context.Context, t target.Target) collector.Snap
 	if c.Now != nil {
 		now = c.Now
 	}
+
 	snap := collector.Snapshot{
 		SchemaVersion: collector.SchemaVersion,
 		CollectedAt:   now().UTC().Format(time.RFC3339),
@@ -86,6 +88,7 @@ func (c *Collector) Collect(ctx context.Context, t target.Target) collector.Snap
 	} else {
 		status[collector.CollectorOS] = collector.OK()
 	}
+
 	snap.Host.OSFamily = string(osInfo.Family)
 	snap.OS = collector.OSRelease{ID: osInfo.ID, VersionID: osInfo.VersionID, Codename: osInfo.Codename}
 
@@ -105,6 +108,7 @@ func (c *Collector) Collect(ctx context.Context, t target.Target) collector.Snap
 
 	pkgs, pkgStatus := c.Sources.Collect(ctx, t, osInfo)
 	snap.Packages = pkgs
+
 	for name, st := range pkgStatus {
 		status[name] = st
 	}
@@ -140,6 +144,7 @@ func (c *Collector) Collect(ctx context.Context, t target.Target) collector.Snap
 		if err == nil {
 			snap.UptimeSeconds = &up
 		}
+
 		status[collector.CollectorUptime] = result(err)
 	}
 
@@ -150,6 +155,7 @@ func (c *Collector) Collect(ctx context.Context, t target.Target) collector.Snap
 	if pkgStatus["deb_packages"].Status == collector.StatusOK {
 		debPkgs = pkgs
 	}
+
 	if isLinux {
 		arch, err := collector.CollectArch(debPkgs, procFS)
 		snap.OS.Arch = arch
@@ -162,6 +168,7 @@ func (c *Collector) Collect(ctx context.Context, t target.Target) collector.Snap
 		collector.TransportTCP: collector.CollectorTCPListeners,
 		collector.TransportUDP: collector.CollectorUDPListeners,
 	}
+
 	switch {
 	case !isLinux:
 		for _, name := range listenerCollectors {
@@ -179,6 +186,7 @@ func (c *Collector) Collect(ctx context.Context, t target.Target) collector.Snap
 				status[listenerCollectors[tr]] = collector.Failed(r.Err)
 				continue
 			}
+
 			snap.ListeningSockets = append(snap.ListeningSockets, r.Sockets...)
 			status[listenerCollectors[tr]] = collector.OKTruncated(r.Truncated)
 		}
@@ -221,6 +229,7 @@ func (c *Collector) Collect(ctx context.Context, t target.Target) collector.Snap
 	}
 
 	facts := &collector.Facts{}
+
 	switch {
 	case !isLinux:
 		status[collector.CollectorDeletedLibs] = notLinux
@@ -235,15 +244,18 @@ func (c *Collector) Collect(ctx context.Context, t target.Target) collector.Snap
 			status[collector.CollectorDeletedLibs] = collector.Failed(err)
 		}
 	}
+
 	if isLinux && osInfo.Like("debian", "ubuntu") {
 		uu, err := collector.CollectUnattendedUpgrades(t.FS(), debPkgs)
 		if err == nil {
 			facts.UnattendedUpgrades = &uu
 		}
+
 		status[collector.CollectorUnattendedUpgrades] = result(target.NotVisible(t, err))
 	} else {
 		status[collector.CollectorUnattendedUpgrades] = collector.Skipped("apt is Debian/Ubuntu only")
 	}
+
 	if facts.NeedsRestart != nil || facts.UnattendedUpgrades != nil {
 		snap.Facts = facts
 	}
@@ -257,6 +269,7 @@ func (c *Collector) Collect(ctx context.Context, t target.Target) collector.Snap
 		if rv, ok := t.(interface{ RunVisible() bool }); ok {
 			runVisible = rv.RunVisible()
 		}
+
 		r, err := collector.CollectRebootRequired(t.FS(), runVisible, snap.OS.Kernel, debPkgs)
 		switch {
 		case errors.Is(err, collector.ErrRebootUnknown):
@@ -283,7 +296,9 @@ func (c *Collector) Collect(ctx context.Context, t target.Target) collector.Snap
 		// Best-effort by design: empty results are normal and still "ok".
 		ipCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		snap.PublicIPv4, snap.PublicIPv6 = c.PublicIPs(ipCtx)
+
 		cancel()
+
 		status[collector.CollectorPublicIP] = collector.OK()
 	}
 
@@ -305,9 +320,11 @@ func (c *Collector) hostMountStatus(t target.Target) collector.CollectorStatus {
 		// Protocol: the dashboard matches this reason to recognize a host install (docs/PROTOCOL.md).
 		return collector.Skipped("agent runs on the host (SW_HOST_ROOT=/)")
 	}
+
 	if socks := l.ReachableSockets(c.DockerSocket); len(socks) > 0 {
 		return collector.Failed(errors.New(l.SocketWarning(socks)))
 	}
+
 	return collector.OK()
 }
 
@@ -317,7 +334,9 @@ func pid1IsSystemd(procFS fs.FS, ok bool) bool {
 	if !ok {
 		return false
 	}
+
 	b, err := fs.ReadFile(procFS, "1/comm")
+
 	return err == nil && strings.TrimSpace(string(b)) == "systemd"
 }
 
@@ -325,5 +344,6 @@ func result(err error) collector.CollectorStatus {
 	if err != nil {
 		return collector.Failed(err)
 	}
+
 	return collector.OK()
 }

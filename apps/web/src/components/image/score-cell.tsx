@@ -20,6 +20,7 @@ export function scoreTitle(s: ImageScore): string {
   const parts = SEVERITIES.filter((sev) => s.counts[sev] > 0).map(
     (sev) => `${s.counts[sev]} ${SEVERITY_LABEL[sev].toLowerCase()}`,
   );
+
   return [
     parts.join(", "),
     s.kev > 0 && `${s.kev} known exploited (KEV)`,
@@ -52,6 +53,7 @@ export function ImageScoreCell({
 }) {
   const st = imageScoreState(score, { inspected, hasRepoDigest });
   let body: React.ReactNode;
+
   switch (st.kind) {
     case "not_inspected":
       body = (
@@ -97,9 +99,11 @@ export function ImageScoreCell({
         </div>
       );
       break;
+
     case "vulnerable": {
       const s = score!;
       const worst = s.worst ?? "unknown";
+
       body = (
         <div className="flex flex-col items-start gap-0.5" title={scoreTitle(s)}>
           <div className="flex flex-wrap items-center gap-1">
@@ -115,7 +119,9 @@ export function ImageScoreCell({
       break;
     }
   }
+
   if (!href) return body;
+
   return (
     <Link
       href={href}

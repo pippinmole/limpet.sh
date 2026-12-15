@@ -102,14 +102,17 @@ export function useSendNow(schedule: Pick<ScheduleRow, "id" | "channels">) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startSend] = useTransition();
+
   function send() {
     setError(null);
     setOpen(true);
     startSend(async () => {
       const res = await sendReportNow(schedule.id);
+
       setError(res.ok ? null : res.error);
     });
   }
+
   const dialog = (
     <SendNowDialog
       open={open}
@@ -118,11 +121,13 @@ export function useSendNow(schedule: Pick<ScheduleRow, "id" | "channels">) {
       schedule={schedule}
     />
   );
+
   return { send, dialog };
 }
 
 function SendNowButtonControl({ schedule }: { schedule: Pick<ScheduleRow, "id" | "channels"> }) {
   const { send, dialog } = useSendNow(schedule);
+
   return (
     <>
       <Button variant="outline" onClick={send}>
@@ -141,6 +146,7 @@ function ScheduleActionsControl({ schedule, ctx }: { schedule: ScheduleRow; ctx:
   const [deleting, setDeleting] = useState(false);
   const [, startToggle] = useTransition();
   const { send, dialog } = useSendNow(schedule);
+
   return (
     <>
       <Menu>
@@ -229,7 +235,9 @@ function makeColumns(ctx: Ctx) {
       header: ({ column }) => <DataTableColumnHeader column={column} title="Next run" />,
       cell: ({ row }) => {
         const s = row.original;
+
         if (!s.enabled) return <span className="text-chatcn-fg-muted">—</span>;
+
         return (
           <span
             className={s.nextRunAt ? "whitespace-nowrap" : "text-chatcn-fg-muted"}
@@ -247,8 +255,11 @@ function makeColumns(ctx: Ctx) {
       header: ({ column }) => <DataTableColumnHeader column={column} title="Last run" />,
       cell: ({ row }) => {
         const s = row.original;
+
         if (!s.lastRunAt) return <span className="text-chatcn-fg-muted">Never</span>;
+
         const when = relativeTime(s.lastRunAt);
+
         return s.latestReportId ? (
           <Link
             href={reportHref(s.latestReportId)}
@@ -275,6 +286,7 @@ function makeColumns(ctx: Ctx) {
 function AddScheduleButtonControl(ctx: Ctx) {
   const [open, setOpen] = useState(false);
   const noChannels = ctx.channels.length === 0;
+
   return (
     <>
       <span title={noChannels ? "Add a channel first" : undefined} className="inline-flex">
@@ -303,4 +315,5 @@ export function ReportsTable({ schedules, ...ctx }: { schedules: ScheduleRow[] }
 // Write controls: admins only (docs/MEMBERS.md); the server re-checks.
 export const SendNowButton = adminOnly(SendNowButtonControl);
 const ScheduleActions = adminOnly(ScheduleActionsControl);
+
 export const AddScheduleButton = adminOnly(AddScheduleButtonControl);

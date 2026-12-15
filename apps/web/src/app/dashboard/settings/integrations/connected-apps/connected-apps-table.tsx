@@ -13,6 +13,7 @@ const col = dataTableColumnHelper<ConnectedAppRow>();
 
 function Time({ iso, never }: { iso: string | null; never: string }) {
   if (!iso) return <span className="text-chatcn-fg-muted">{never}</span>;
+
   return (
     <span className="whitespace-nowrap" title={formatDateTime(iso)}>
       {relativeTime(iso)}

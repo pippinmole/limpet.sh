@@ -78,10 +78,13 @@ export function RuleDialog({
     setError(null);
     // Instant feedback; the action validates again.
     const checked = validateCondition(conditionFromDraft(draft));
+
     if (!checked.ok) {
       setErrors({ [`condition.${checked.field}`]: checked.message });
+
       return;
     }
+
     const input = {
       name,
       condition: checked.condition as Condition,
@@ -92,13 +95,17 @@ export function RuleDialog({
       digest,
       digestIntervalSeconds: digestInterval,
     };
+
     startTransition(async () => {
       const res = rule ? await updateAlertRule(rule.id, input) : await createAlertRule(input);
+
       if (!res.ok) {
         setError(res.error);
         setErrors(res.fieldErrors ?? {});
+
         return;
       }
+
       onOpenChange(false);
     });
   }

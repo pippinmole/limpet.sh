@@ -15,30 +15,38 @@ func TestNodeSemverFixtures(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
+
 	sc := bufio.NewScanner(f)
 	n := 0
+
 	for sc.Scan() {
 		line := sc.Text()
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
+
 		parts := strings.Split(line, "|") // "", a, " op ", b, ""
 		if len(parts) != 5 {
 			t.Fatalf("malformed %q", line)
 		}
+
 		a, op, b := parts[1], strings.TrimSpace(parts[2]), parts[3]
 		want := map[string]int{">": 1, "=": 0}[op]
+
 		got, err := CompareStrings(a, b)
 		if err != nil {
 			t.Errorf("%q vs %q: %v", a, b, err)
 			continue
 		}
+
 		back, _ := CompareStrings(b, a)
 		if got != want || back != -want {
 			t.Errorf("Compare(%q, %q) = %d (reverse %d), want %d", a, b, got, back, want)
 		}
+
 		n++
 	}
+
 	if n < 60 {
 		t.Fatalf("only %d vectors read", n)
 	}
@@ -90,8 +98,10 @@ func FuzzParse(f *testing.F) {
 	for _, s := range []string{"1.2.3", "v1.2.3-a.1+b", " = 1.2.3", "1.2.3beta", "x"} {
 		f.Add(s, "1.0.0")
 	}
+
 	f.Fuzz(func(t *testing.T, a, b string) {
 		c1, e1 := CompareStrings(a, b)
+
 		c2, e2 := CompareStrings(b, a)
 		if (e1 == nil) != (e2 == nil) || c1 != -c2 {
 			t.Fatalf("asymmetric: %q %q: %d %v / %d %v", a, b, c1, e1, c2, e2)

@@ -15,6 +15,7 @@ func count(n int, one, many string) string {
 	if n == 1 {
 		return fmt.Sprintf("%d %s", n, one)
 	}
+
 	return fmt.Sprintf("%d %s", n, many)
 }
 
@@ -23,11 +24,13 @@ func count(n int, one, many string) string {
 // principle appear under two agents).
 func StaleHostCount(s Snapshot) int {
 	ids := map[string]bool{}
+
 	for _, a := range s.Coverage.StaleAgents {
 		for _, h := range a.Hosts {
 			ids[h.ID] = true
 		}
 	}
+
 	return len(ids)
 }
 
@@ -35,25 +38,31 @@ func StaleHostCount(s Snapshot) int {
 // patch this week, 1 image to update, 1 host not reporting".
 func Summary(s Snapshot) string {
 	h := s.Headline
+
 	var parts []string
 	if h.PatchNow > 0 {
 		parts = append(parts, count(h.PatchNow, "urgent action", "urgent actions"))
 	}
+
 	if h.PatchThisWeek > 0 {
 		parts = append(parts, fmt.Sprintf("%d to patch this week", h.PatchThisWeek))
 	}
+
 	if h.ImagesToUpdate > 0 {
 		parts = append(parts, count(h.ImagesToUpdate, "image to update", "images to update"))
 	}
+
 	if n := StaleHostCount(s); n > 0 {
 		parts = append(parts, count(n, "host not reporting", "hosts not reporting"))
 	} else if h.StaleAgents > 0 {
 		// Agents that never enrolled a host still leave the estate unwatched.
 		parts = append(parts, count(h.StaleAgents, "agent not reporting", "agents not reporting"))
 	}
+
 	if len(parts) == 0 {
 		return "all clear"
 	}
+
 	return strings.Join(parts, ", ")
 }
 

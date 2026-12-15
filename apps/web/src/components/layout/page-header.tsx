@@ -46,6 +46,7 @@ export function PageHeader({
           <BreadcrumbList>
             {breadcrumbs.map((b, i) => {
               const last = i === breadcrumbs.length - 1;
+
               return (
                 <Fragment key={i}>
                   <BreadcrumbItem>

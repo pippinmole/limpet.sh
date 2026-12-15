@@ -43,10 +43,13 @@ const TOOL_RE = /^[a-z][a-z0-9_]{0,63}$/;
 export function mcpActivityFilters(s: DataTableServerState): McpActivityFilters {
   const values = (id: string) => {
     const f = s.columnFilters.find((c) => c.id === id);
+
     return Array.isArray(f?.value) ? (f.value as string[]) : [];
   };
+
   const some = (xs: string[]) => (xs.length ? xs : null);
   const sort = s.sorting[0];
+
   return {
     q: s.globalFilter.trim() || null,
     userIds: some(values("user").filter(isUuid)),
@@ -120,6 +123,7 @@ export async function getMcpActivity(
       (f.page - 1) * f.pageSize,
     ],
   );
+
   return {
     rows: rows.map((r) => ({
       id: r.id,
@@ -177,6 +181,7 @@ export async function getMcpActivityFacets(viewer: Viewer): Promise<McpActivityF
       scope,
     ),
   ]);
+
   return {
     users: users.rows.map((r) => ({ id: r.id, name: r.name, count: Number(r.n) })),
     clients: clients.rows.map((r) => ({

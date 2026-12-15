@@ -20,15 +20,19 @@ func (s *Store) ApplyKEV(ctx context.Context, cat cvefeeds.KEVCatalog) (flagged,
 	ids := make([]string, n)
 	added := make([]time.Time, n)
 	due := make([]*time.Time, n)
+
 	ransom := make([]bool, n)
 	for i, e := range cat.Entries {
 		ids[i], added[i], due[i], ransom[i] = e.CVE, e.DateAdded, e.DueDate, e.Ransomware
 	}
+
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return 0, 0, err
 	}
+
 	defer func() { _ = tx.Rollback(ctx) }()
+
 	tag, err := tx.Exec(ctx, `
 		INSERT INTO cves (id, is_kev, kev_added_at, kev_due_date, kev_ransomware)
 		SELECT id, true, added, due, ransom
@@ -43,7 +47,9 @@ func (s *Store) ApplyKEV(ctx context.Context, cat cvefeeds.KEVCatalog) (flagged,
 	if err != nil {
 		return 0, 0, err
 	}
+
 	flagged = int(tag.RowsAffected())
+
 	tag, err = tx.Exec(ctx, `
 		UPDATE cves SET is_kev = false, kev_added_at = NULL, kev_due_date = NULL,
 		                kev_ransomware = NULL, updated_at = now()
@@ -52,6 +58,7 @@ func (s *Store) ApplyKEV(ctx context.Context, cat cvefeeds.KEVCatalog) (flagged,
 	if err != nil {
 		return 0, 0, err
 	}
+
 	return flagged, int(tag.RowsAffected()), tx.Commit(ctx)
 }
 
@@ -65,19 +72,24 @@ func (s *Store) ApplyEPSS(ctx context.Context, r *cvefeeds.EPSSReader) (rows, up
 		return 0, 0, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+
 	if _, err := tx.Exec(ctx, `
 		CREATE TEMP TABLE epss_stage (id text, score text, pct text) ON COMMIT DROP
 	`); err != nil {
 		return 0, 0, err
 	}
+
 	src := &epssSource{r: r}
+
 	n, err := tx.CopyFrom(ctx, pgx.Identifier{"epss_stage"}, []string{"id", "score", "pct"}, src)
 	if err != nil {
 		return 0, 0, err
 	}
+
 	if n == 0 {
 		return 0, 0, errors.New("epss: feed has no rows")
 	}
+
 	tag, err := tx.Exec(ctx, `
 		INSERT INTO cves (id, epss_score, epss_percentile, epss_date)
 		SELECT DISTINCT ON (id) id, score::numeric, pct::numeric, $1::date FROM epss_stage
@@ -91,6 +103,7 @@ func (s *Store) ApplyEPSS(ctx context.Context, r *cvefeeds.EPSSReader) (rows, up
 	if err != nil {
 		return 0, 0, err
 	}
+
 	return int(n), int(tag.RowsAffected()), tx.Commit(ctx)
 }
 
@@ -107,6 +120,7 @@ func (e *epssSource) Next() bool {
 		e.err = nil
 		return false
 	}
+
 	return e.err == nil
 }
 
@@ -130,7 +144,9 @@ type FeedState struct {
 // feed has never run.
 func (s *Store) GetFeedState(ctx context.Context, feed string) (FeedState, error) {
 	st := FeedState{Feed: feed}
+
 	var cursor, etag, cfg *string
+
 	err := s.Pool.QueryRow(ctx, `
 		SELECT last_success_at, last_full_sync_at, cursor, etag, config_hash
 		FROM feed_sync_state WHERE feed = $1
@@ -138,16 +154,20 @@ func (s *Store) GetFeedState(ctx context.Context, feed string) (FeedState, error
 	if errors.Is(err, pgx.ErrNoRows) {
 		return st, nil
 	}
+
 	if err != nil {
 		return st, err
 	}
+
 	deref := func(p *string) string {
 		if p == nil {
 			return ""
 		}
+
 		return *p
 	}
 	st.Cursor, st.ETag, st.ConfigHash = deref(cursor), deref(etag), deref(cfg)
+
 	return st, nil
 }
 
@@ -157,6 +177,7 @@ func (s *Store) FeedAttempt(ctx context.Context, feed string) error {
 		INSERT INTO feed_sync_state (feed, last_attempt_at) VALUES ($1, now())
 		ON CONFLICT (feed) DO UPDATE SET last_attempt_at = now()
 	`, feed)
+
 	return err
 }
 
@@ -173,6 +194,7 @@ func (s *Store) FeedSucceeded(ctx context.Context, feed string, u FeedSuccess) e
 	if err != nil || u.Stats == nil {
 		stats = []byte("{}")
 	}
+
 	_, err = s.Pool.Exec(ctx, `
 		INSERT INTO feed_sync_state (feed, last_attempt_at, last_success_at, last_full_sync_at,
 		                             cursor, etag, config_hash, last_error, stats)
@@ -186,6 +208,7 @@ func (s *Store) FeedSucceeded(ctx context.Context, feed string, u FeedSuccess) e
 			last_error        = NULL,
 			stats             = $6
 	`, feed, u.Full, u.Cursor, u.ETag, u.ConfigHash, stats)
+
 	return err
 }
 
@@ -194,5 +217,6 @@ func (s *Store) FeedFailed(ctx context.Context, feed string, syncErr error) erro
 		INSERT INTO feed_sync_state (feed, last_attempt_at, last_error) VALUES ($1, now(), $2)
 		ON CONFLICT (feed) DO UPDATE SET last_error = EXCLUDED.last_error
 	`, feed, syncErr.Error())
+
 	return err
 }

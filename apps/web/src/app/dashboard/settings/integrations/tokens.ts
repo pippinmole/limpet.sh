@@ -38,20 +38,26 @@ export async function createToken(
   input: unknown,
 ): Promise<CreateTokenResult> {
   const parsed = newTokenSchema.safeParse(input);
+
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
+
     for (const issue of parsed.error.issues) {
       const key = String(issue.path[0] ?? "");
+
       if (key && !fieldErrors[key]) fieldErrors[key] = issue.message;
     }
+
     return { ok: false, error: "Check the highlighted fields.", fieldErrors };
   }
+
   const { name, expiry } = parsed.data;
   const created = await createKey({
     name,
     expiresIn: expiresInSeconds(expiry),
     userId: viewer.userId,
   });
+
   return {
     ok: true,
     token: created.key,
@@ -71,11 +77,15 @@ export async function revokeToken(
   if (typeof tokenId !== "string" || !isUuid(tokenId)) {
     return { ok: false, error: TOKEN_ERRORS.notFound };
   }
+
   const { rows } = await db.query<{ id: string }>(
     `DELETE FROM api_tokens WHERE id = $1 AND ($2::uuid IS NULL OR user_id = $2) RETURNING id`,
     [tokenId, viewer.isAdmin ? null : viewer.userId],
   );
+
   if (rows.length > 0) return { ok: true };
+
   const { rows: exists } = await db.query(`SELECT 1 FROM api_tokens WHERE id = $1`, [tokenId]);
+
   return { ok: false, error: exists.length > 0 ? TOKEN_ERRORS.forbidden : TOKEN_ERRORS.notFound };
 }

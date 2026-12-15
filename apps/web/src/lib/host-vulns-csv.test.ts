@@ -47,8 +47,10 @@ function parseCsv(text: string): string[][] {
   let row: string[] = [];
   let field = "";
   let quoted = false;
+
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
+
     if (quoted) {
       if (ch === '"' && text[i + 1] === '"') {
         field += '"';
@@ -67,20 +69,24 @@ function parseCsv(text: string): string[][] {
       i++;
     } else field += ch;
   }
+
   return rows;
 }
 
 describe("hostVulnsCsv", () => {
   test("header row, then one record per finding", () => {
     const rows = parseCsv(hostVulnsCsv([base, { ...base, vulnKey: "CVE-2026-1" }]));
+
     expect(rows).toHaveLength(3);
     expect(rows[0]).toEqual([...HOST_VULNS_CSV_HEADER]);
+
     for (const r of rows) expect(r).toHaveLength(HOST_VULNS_CSV_HEADER.length);
   });
 
   test("maps a finding to its columns", () => {
     const [, rec] = parseCsv(hostVulnsCsv([base]));
     const byHeader = Object.fromEntries(HOST_VULNS_CSV_HEADER.map((h, i) => [h, rec[i]]));
+
     expect(byHeader).toMatchObject({
       "Vulnerability ID": "CVE-2026-35189",
       Aliases: "GHSA-aaaa-bbbb-cccc",
@@ -115,6 +121,7 @@ describe("hostVulnsCsv", () => {
       ]),
     );
     const byHeader = Object.fromEntries(HOST_VULNS_CSV_HEADER.map((h, i) => [h, rec[i]]));
+
     expect(byHeader).toMatchObject({
       Kind: "container image",
       Image: "nginx:1.27; nginx:latest",
@@ -133,6 +140,7 @@ describe("hostVulnsCsv", () => {
       ]),
     );
     const col = HOST_VULNS_CSV_HEADER.indexOf("Fix status");
+
     expect(csv[1][col]).toBe("ubuntu-pro");
     expect(csv[2][col]).toBe("none");
   });
@@ -143,6 +151,7 @@ describe("hostVulnsCsv", () => {
     ]);
     const [, rec] = parseCsv(out);
     const col = (h: string) => rec[HOST_VULNS_CSV_HEADER.indexOf(h)];
+
     expect(col("Source package")).toBe("'=cmd|' /C calc'!A0");
     expect(col("Installed version")).toBe("'+1");
     expect(col("Description")).toBe("'@x");
@@ -155,6 +164,7 @@ describe("hostVulnsCsv", () => {
 
 describe("hostVulnsCsvFilename", () => {
   const day = new Date("2026-09-30T23:59:00Z");
+
   test("hostname and UTC date", () => {
     expect(hostVulnsCsvFilename("db196502fa70", day)).toBe(
       "db196502fa70-vulnerabilities-2026-09-30.csv",
@@ -173,6 +183,7 @@ describe("parseHostVulnFilters", () => {
 
   test("defaults to every open finding of both kinds, most urgent first", () => {
     const { filters } = parse("");
+
     expect(filters).toEqual({
       status: "open",
       q: null,
@@ -193,6 +204,7 @@ describe("parseHostVulnFilters", () => {
     const { filters, state } = parse(
       "status=resolved&q=ssl&kind=image&severity=critical,high&kev=1&fix=pro,none&sort=vuln&page=3&size=100&v=CVE-1",
     );
+
     expect(filters).toEqual({
       status: "resolved",
       q: "ssl",
@@ -208,6 +220,7 @@ describe("parseHostVulnFilters", () => {
 
   test("drops values outside the allowlists", () => {
     const { filters } = parse("kind=vm&severity=bogus,low&fix=all&sort=-hosts");
+
     expect(filters.kinds).toBeNull();
     expect(filters.severities).toEqual(["low"]);
     expect(filters.fix).toBeNull();

@@ -63,6 +63,7 @@ func internContainerImages(ctx context.Context, tx pgx.Tx, images []ContainerIma
 	if len(images) == 0 {
 		return nil
 	}
+
 	type rec struct {
 		ImageID string            `json:"image_id"`
 		OS      string            `json:"os"`
@@ -72,20 +73,24 @@ func internContainerImages(ctx context.Context, tx pgx.Tx, images []ContainerIma
 		Layers  []string          `json:"layers"`
 		Labels  map[string]string `json:"labels"`
 	}
+
 	recs := make([]rec, len(images))
 	for i, im := range images {
 		recs[i] = rec(im)
 		if recs[i].Layers == nil {
 			recs[i].Layers = []string{}
 		}
+
 		if recs[i].Labels == nil {
 			recs[i].Labels = map[string]string{}
 		}
 	}
+
 	b, err := json.Marshal(recs)
 	if err != nil {
 		return err
 	}
+
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO container_images (image_id, os, arch, variant, created, layers, labels)
 		SELECT x.image_id, x.os, x.arch, x.variant, x.created,
@@ -98,6 +103,7 @@ func internContainerImages(ctx context.Context, tx pgx.Tx, images []ContainerIma
 	`, string(b)); err != nil {
 		return fmt.Errorf("intern container images: %w", err)
 	}
+
 	return nil
 }
 
@@ -138,11 +144,13 @@ func applyDockerHost(ctx context.Context, tx pgx.Tx, hostID, snapshotID string, 
 			return fmt.Errorf("docker engine: %w", err)
 		}
 	}
+
 	if nets != nil {
 		b, err := json.Marshal(nets.Networks)
 		if err != nil {
 			return err
 		}
+
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO host_docker (host_id, networks, networks_truncated, networks_collected_at, networks_snapshot_id)
 			VALUES ($1, $2::jsonb, $3, $4, $5)
@@ -156,6 +164,7 @@ func applyDockerHost(ctx context.Context, tx pgx.Tx, hostID, snapshotID string, 
 			return fmt.Errorf("docker networks: %w", err)
 		}
 	}
+
 	return nil
 }
 
@@ -168,10 +177,12 @@ func applyDockerHost(ctx context.Context, tx pgx.Tx, hostID, snapshotID string, 
 // managers of one cluster pushing at once serialize.
 func applySwarmServices(ctx context.Context, tx pgx.Tx, hostID, snapshotID string, at time.Time, in SwarmServicesInput) (FactResult, error) {
 	res := FactResult{Kind: in.Set.Kind}
+
 	var workspaceID string
 	if err := tx.QueryRow(ctx, `SELECT workspace_id FROM hosts WHERE id = $1`, hostID).Scan(&workspaceID); err != nil {
 		return res, err
 	}
+
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO swarm_clusters (workspace_id, cluster_id, confirmed_at, changed_at, first_seen_at)
 		VALUES ($1, $2, '-infinity', '-infinity', $3)
@@ -179,6 +190,7 @@ func applySwarmServices(ctx context.Context, tx pgx.Tx, hostID, snapshotID strin
 	`, workspaceID, in.ClusterID, at); err != nil {
 		return res, err
 	}
+
 	var (
 		curHash *string
 		stale   bool
@@ -188,26 +200,33 @@ func applySwarmServices(ctx context.Context, tx pgx.Tx, hostID, snapshotID strin
 	`, workspaceID, in.ClusterID, at).Scan(&curHash, &stale); err != nil {
 		return res, err
 	}
+
 	if stale {
 		res.Outcome = InventoryStale
 		return res, nil
 	}
+
 	changed := false
+
 	if !in.Set.Additive && curHash != nil && *curHash == in.Set.Hash {
 		res.Outcome = InventoryUnchanged
 	} else {
 		res.Outcome = InventoryDiffed
 		owner := rangeOwner{cols: []string{"workspace_id", "cluster_id"}, vals: []any{workspaceID, in.ClusterID}}
+
 		var err error
 		if res.Opened, res.Closed, res.Updated, err = reconcileRanges(ctx, tx, owner, snapshotID, at, in.Set); err != nil {
 			return res, err
 		}
+
 		changed = res.Opened+res.Closed > 0
 	}
+
 	var hash any = in.Set.Hash
 	if in.Set.Additive {
 		hash = nil
 	}
+
 	_, err := tx.Exec(ctx, `
 		UPDATE swarm_clusters SET
 			set_hash              = $3,
@@ -217,5 +236,6 @@ func applySwarmServices(ctx context.Context, tx pgx.Tx, hostID, snapshotID strin
 			changed_at = CASE WHEN $7 OR changed_at = '-infinity' THEN $4 ELSE changed_at END
 		WHERE workspace_id = $1 AND cluster_id = $2
 	`, workspaceID, in.ClusterID, hash, at, snapshotID, hostID, changed)
+
 	return res, err
 }

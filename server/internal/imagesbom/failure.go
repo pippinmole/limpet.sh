@@ -38,10 +38,12 @@ const (
 //	  malformed repo digest)
 func classify(err error) failure {
 	var e *registry.Error
+
 	host := "registry"
 	if errors.As(err, &e) && e.Host != "" {
 		host = "registry " + e.Host
 	}
+
 	switch registry.KindOf(err) {
 	case registry.KindRateLimited:
 		return failure{
@@ -82,5 +84,6 @@ func worst(fails []failure) failure {
 			best = f
 		}
 	}
+
 	return best
 }

@@ -65,6 +65,7 @@ describe("groupRemediation", () => {
       ],
       [],
     );
+
     expect(noFix).toEqual([]);
     expect(upgrades).toHaveLength(1);
     expect(upgrades[0]).toMatchObject({
@@ -100,6 +101,7 @@ describe("groupRemediation", () => {
       ],
       [],
     );
+
     expect(upgrades.map((p) => p.sourcePackage)).toEqual(["curl"]);
     expect(upgrades[0]).toMatchObject({ fixedVersion: "8.5.0-2ubuntu10.6", unfixed: 1 });
     expect(upgrades[0].cves.map((c) => [c.vulnKey, c.fixChannel])).toEqual([
@@ -139,6 +141,7 @@ describe("groupRemediation", () => {
       [],
     );
     const by = Object.fromEntries(upgrades.map((p) => [p.sourcePackage, p]));
+
     expect(by.libxml2).toMatchObject({
       fixedVersion: "2.9.13+dfsg-1ubuntu0.5+esm1",
       standardFixedVersion: "2.9.13+dfsg-1ubuntu0.4",
@@ -177,6 +180,7 @@ describe("groupRemediation", () => {
         kernel(),
       ],
     );
+
     expect(upgrades.map((p) => [p.sourcePackage, p.kernel])).toEqual([
       ["linux", true],
       ["linux-hwe-6.8", true],
@@ -198,6 +202,7 @@ describe("groupRemediation", () => {
       ],
       [kernel({ isRunning: null })],
     );
+
     expect(upgrades[0]).toMatchObject({ kernel: true, fixedVersion: "1.0-2" });
     expect(upgrades[0].installedVersions).toEqual(["6.8.0-40.40", "6.8.0-45.45"]);
   });
@@ -207,6 +212,7 @@ describe("groupRemediation", () => {
       [finding("CVE-1", "b"), finding("CVE-2", "a"), finding("CVE-3", "b"), finding("CVE-4", "c")],
       [],
     );
+
     expect(upgrades.map((p) => p.sourcePackage)).toEqual(["b", "a", "c"]);
   });
 

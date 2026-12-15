@@ -17,10 +17,15 @@ import { RemoteTargetPanel } from "./remote-target-panel";
 // is healthy.
 function attention(a: HostAgent): { label: string; urgent: boolean } | null {
   if (a.mode === "local") return null;
+
   if (a.errorCode === "host_key_mismatch") return { label: "Host key changed", urgent: true };
+
   if (a.keyPending) return { label: "Confirm host key", urgent: false };
+
   if (a.errorCode) return { label: "Can't connect", urgent: true };
+
   if (!a.collected) return { label: "Finish setup", urgent: false };
+
   return null;
 }
 
@@ -28,7 +33,9 @@ function attention(a: HostAgent): { label: string; urgent: boolean } | null {
 // connection panel.
 export function RemoteTargetBadge({ agent, hostId }: { agent: HostAgent; hostId: string }) {
   const need = attention(agent);
+
   if (!need) return null;
+
   return (
     <Dialog>
       <DialogTrigger asChild>

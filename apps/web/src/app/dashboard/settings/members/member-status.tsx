@@ -24,6 +24,7 @@ export function MemberStatusBadge({ status }: { status: MemberStatus }) {
       </Badge>
     );
   }
+
   if (status === "pending") {
     return (
       <Badge
@@ -35,6 +36,7 @@ export function MemberStatusBadge({ status }: { status: MemberStatus }) {
       </Badge>
     );
   }
+
   return (
     <Badge variant="success" className="whitespace-nowrap">
       Active

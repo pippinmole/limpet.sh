@@ -22,6 +22,7 @@ func TestNormalizeAlpineCVE(t *testing.T) {
 	if a.VulnKey != "CVE-2024-6119" || strings.Join(a.CVEIDs, ",") != "CVE-2024-6119" {
 		t.Errorf("vuln_key/cve_ids = %s/%v", a.VulnKey, a.CVEIDs)
 	}
+
 	if !IsPerCVE(a.ID) {
 		t.Error("ALPINE-CVE-* must be a per-CVE record")
 	}
@@ -29,19 +30,23 @@ func TestNormalizeAlpineCVE(t *testing.T) {
 	if !strings.HasPrefix(a.CVSSv3Vector, "CVSS:3.1/") {
 		t.Errorf("cvss vector = %q", a.CVSSv3Vector)
 	}
+
 	if a.Severity != nil {
 		t.Errorf("record severity = %q, want none", *a.Severity)
 	}
+
 	rows := rowsByKey(t, a)
 	// 3.17-3.20 are listed but unsupported in testReleases.
 	if len(rows) != 2 {
 		t.Fatalf("rows = %+v, want 3.22 and 3.24 only", a.Affected)
 	}
+
 	for _, rel := range []string{"3.22", "3.24"} {
 		r, ok := rows[rel+"/openssl/"+ChannelStandard]
 		if !ok {
 			t.Fatalf("missing %s/openssl", rel)
 		}
+
 		if r.Distro != "alpine" || r.Introduced != "3.0.0" || str(r.FixedVersion) != "3.3.2-r0" ||
 			r.Status != "fixed" || r.DistroSeverity != nil || r.Ecosystem != "Alpine:v"+rel {
 			t.Errorf("%s row = %+v", rel, r)
@@ -62,13 +67,16 @@ func TestNormalizeAlpineNeverAffected(t *testing.T) {
 	// affected in this branch) is not_affected, not a fix.
 	rec := mustParse(t, "alpine_cve_withdrawn.json")
 	rec.Withdrawn = ""
+
 	a, _, err := Normalize(rec, "osv-alpine", testReleases)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if len(a.Affected) != 2 {
 		t.Fatalf("rows = %+v", a.Affected)
 	}
+
 	for _, r := range a.Affected {
 		if r.Status != "not_affected" {
 			t.Errorf("row %+v: status %s, want not_affected", r, r.Status)
@@ -78,14 +86,17 @@ func TestNormalizeAlpineNeverAffected(t *testing.T) {
 
 func mustParse(t *testing.T, name string) *Record {
 	t.Helper()
+
 	b, err := os.ReadFile(filepath.Join("testdata", name))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	rec, err := Parse(b)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return rec
 }
 
@@ -101,6 +112,7 @@ func TestAlpineReleaseLookup(t *testing.T) {
 	}
 	// Fingerprints are per distro: Alpine rows don't change Debian's.
 	deb := NewReleases([]Release{{"debian", "bookworm", "12", true}})
+
 	both := NewReleases([]Release{{"debian", "bookworm", "12", true}, {"alpine", "3.22", "3.22", true}})
 	if deb.Fingerprint("debian") != both.Fingerprint("debian") || both.Fingerprint("alpine") == both.Fingerprint("debian") {
 		t.Error("fingerprint must be scoped to one distro")

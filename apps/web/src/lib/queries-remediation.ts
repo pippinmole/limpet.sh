@@ -83,8 +83,10 @@ function compareVersions(a: string, b: string): number {
 
 function highest(versions: (string | null)[]): string | null {
   let best: string | null = null;
+
   for (const v of versions)
     if (v !== null && (best === null || compareVersions(v, best) > 0)) best = v;
+
   return best;
 }
 
@@ -97,14 +99,17 @@ export function groupRemediation(
 ): Omit<HostRemediation, "runningKernel"> {
   const kernelSources = new Set(kernels.flatMap((k) => (k.sourcePackage ? [k.sourcePackage] : [])));
   const groups = new Map<string, RemediationFinding[]>();
+
   for (const f of findings) {
     const list = groups.get(f.sourcePackage);
+
     if (list) list.push(f);
     else groups.set(f.sourcePackage, [f]);
   }
 
   const upgrades: RemediationPackage[] = [];
   const noFix: RemediationPackage[] = [];
+
   for (const [sourcePackage, rows] of groups) {
     const fixedVersion = highest(rows.map((r) => r.fixedVersion));
     const standardFixedVersion = highest(
@@ -133,6 +138,7 @@ export function groupRemediation(
       unfixed: rows.filter((r) => r.fixedVersion === null).length,
       topSeverity: rows[0].severity,
     };
+
     (fixedVersion === null ? noFix : upgrades).push(pkg);
   }
 
@@ -143,6 +149,7 @@ export function groupRemediation(
 // by collected_at.
 async function getRunningKernel(workspaceId: string, hostId: string): Promise<string | null> {
   if (!isUuid(hostId)) return null;
+
   const { rows } = await pool.query<{ kernel_release: string | null }>(
     `SELECT s.kernel_release
      FROM hosts h
@@ -152,6 +159,7 @@ async function getRunningKernel(workspaceId: string, hostId: string): Promise<st
      LIMIT 1`,
     [workspaceId, hostId],
   );
+
   return rows[0]?.kernel_release ?? null;
 }
 
@@ -161,6 +169,7 @@ export async function getHostRemediationFindings(
   f: RemediationFilters,
 ): Promise<RemediationFinding[]> {
   if (!isUuid(hostId)) return [];
+
   const { rows } = await pool.query<{
     vuln_key: string;
     source_package: string;
@@ -185,6 +194,7 @@ export async function getHostRemediationFindings(
      ORDER BY f.severity_key DESC, f.vuln_key, f.source_package`,
     [workspaceId, hostId, f.severities, f.kev],
   );
+
   return rows.map((r) => ({
     vulnKey: r.vuln_key,
     sourcePackage: r.source_package,
@@ -208,5 +218,6 @@ export async function getHostRemediation(
     getHostKernels(workspaceId, hostId),
     getRunningKernel(workspaceId, hostId),
   ]);
+
   return { ...groupRemediation(findings, kernels), runningKernel };
 }

@@ -12,24 +12,30 @@ import (
 // (t.TempDir is long on macOS).
 func shortTempDir(t *testing.T) string {
 	t.Helper()
+
 	d, err := os.MkdirTemp("/tmp", "sk") //nolint:usetesting // t.TempDir is too long for sun_path on macOS
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { os.RemoveAll(d) })
+
 	return d
 }
 
 func listen(t *testing.T, root, rel string) {
 	t.Helper()
+
 	p := filepath.Join(root, filepath.FromSlash(rel))
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		t.Fatal(err)
 	}
+
 	l, err := net.Listen("unix", p)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { l.Close() })
 }
 
@@ -46,12 +52,14 @@ func TestReachableSocketsRecursiveMount(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(host, "var"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.Symlink("/run", filepath.Join(host, "var/run")); err != nil {
 		t.Fatal(err)
 	}
 
 	l := NewLocal(host, "/proc")
 	got := l.ReachableSockets("/var/run/docker.sock") // the usual opt-in: a container path
+
 	want := []string{
 		"run/dbus/system_bus_socket",
 		"run/docker.sock",
@@ -78,9 +86,11 @@ func TestReachableSocketsNonRecursive(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+
 	if err := os.Symlink("/run", filepath.Join(host, "var/run")); err != nil {
 		t.Fatal(err)
 	}
+
 	if got := NewLocal(host, "/proc").ReachableSockets(""); len(got) != 0 {
 		t.Errorf("got %v, want none", got)
 	}
@@ -97,9 +107,11 @@ func TestResolveUnder(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(host, "run/lock"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.MkdirAll(filepath.Join(host, "var"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+
 	for target, link := range map[string]string{
 		"/run":        "var/run",
 		"../run/lock": "var/lock",
@@ -109,6 +121,7 @@ func TestResolveUnder(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+
 	cases := map[string]string{
 		"var/run/lock": "run/lock",
 		"var/lock":     "run/lock",
@@ -119,6 +132,7 @@ func TestResolveUnder(t *testing.T) {
 			t.Errorf("resolveUnder(%q) = %q, %v; want %q", in, got, ok, want)
 		}
 	}
+
 	for _, in := range []string{"missing", "var/run/missing", "loop"} {
 		if _, ok := resolveUnder(host, in); ok {
 			t.Errorf("resolveUnder(%q): want not ok", in)

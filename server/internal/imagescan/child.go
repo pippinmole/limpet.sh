@@ -47,8 +47,10 @@ func (s *Scanner) catalog(ctx context.Context, rootfs string) (*Result, error) {
 		if err != nil {
 			return nil, &Error{Kind: KindFailed, Err: fmt.Errorf("catalog: %w", err)}
 		}
+
 		argv = []string{exe, CatalogCommand}
 	}
+
 	cmd := exec.CommandContext(ctx, argv[0], append(argv[1:], rootfs)...) //nolint:gosec // argv is this binary or test config, not request input
 	cmd.Env = append(childEnv(os.Environ()),
 		"GOMAXPROCS="+strconv.Itoa(s.cfg.CPUs),
@@ -56,17 +58,24 @@ func (s *Scanner) catalog(ctx context.Context, rootfs string) (*Result, error) {
 	cmd.Dir = rootfs
 	cmd.SysProcAttr = childSysProcAttr()
 	cmd.WaitDelay = 5 * time.Second
+
 	var stdout limitedBuffer
+
 	stdout.max = maxResultBytes
+
 	var stderr tailBuffer
+
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 
 	if err := cmd.Start(); err != nil {
 		return nil, &Error{Kind: KindFailed, Err: fmt.Errorf("catalog: start: %w", err)}
 	}
+
 	var overMemory atomic.Bool
+
 	stopWatch := watchMemory(cmd.Process, s.cfg.MemoryBytes, &overMemory)
 	err := cmd.Wait()
+
 	stopWatch()
 
 	switch {
@@ -79,10 +88,12 @@ func (s *Scanner) catalog(ctx context.Context, rootfs string) (*Result, error) {
 	case stdout.over:
 		return nil, &Error{Kind: KindFailed, Err: errors.New("catalog: result over the size limit")}
 	}
+
 	var res Result
 	if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
 		return nil, &Error{Kind: KindFailed, Err: fmt.Errorf("catalog: result: %w", err)}
 	}
+
 	return &res, nil
 }
 
@@ -97,8 +108,10 @@ func childEnv(env []string) []string {
 		case k == "GOMAXPROCS", k == "GOMEMLIMIT", k == "DATABASE_URL", strings.HasPrefix(k, "SW_"):
 			continue
 		}
+
 		out = append(out, kv)
 	}
+
 	return out
 }
 
@@ -108,10 +121,12 @@ func RunChild(args []string) error {
 	if len(args) != 1 {
 		return fmt.Errorf("usage: %s <rootfs>", CatalogCommand)
 	}
+
 	res, err := Catalog(context.Background(), args[0], runtime.GOMAXPROCS(0))
 	if err != nil {
 		return err
 	}
+
 	return json.NewEncoder(os.Stdout).Encode(res)
 }
 
@@ -127,6 +142,7 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 		b.over = true
 		return len(p), nil
 	}
+
 	return b.Buffer.Write(p)
 }
 
@@ -139,6 +155,7 @@ func (t *tailBuffer) Write(p []byte) (int, error) {
 	if len(t.b) > 4096 {
 		t.b = t.b[len(t.b)-4096:]
 	}
+
 	return len(p), nil
 }
 

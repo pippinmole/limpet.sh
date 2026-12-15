@@ -14,6 +14,7 @@ func TestEveryPropertyHasAnEvaluator(t *testing.T) {
 			t.Errorf("property %q has no evaluator", p.Key)
 		}
 	}
+
 	if len(propertyEvaluators) != len(alerting.Catalog) {
 		t.Errorf("%d evaluators for %d properties", len(propertyEvaluators), len(alerting.Catalog))
 	}

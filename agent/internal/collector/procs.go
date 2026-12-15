@@ -14,15 +14,18 @@ import (
 // read without D-Bus or systemctl.
 func ProcessUnits(procRoot string) map[int]string {
 	out := map[int]string{}
+
 	for _, pid := range listPIDs(procRoot) {
 		b, err := os.ReadFile(filepath.Join(procRoot, strconv.Itoa(pid), "cgroup"))
 		if err != nil {
 			continue
 		}
+
 		if unit := unitFromCgroup(string(b)); unit != "" {
 			out[pid] = unit
 		}
 	}
+
 	return out
 }
 
@@ -42,22 +45,28 @@ func unitFromCgroup(content string) string {
 		if len(parts) != 3 {
 			continue
 		}
+
 		segs := strings.Split(parts[2], "/")
 		for i, seg := range segs {
 			if seg != "system.slice" {
 				continue
 			}
+
 			for _, s := range segs[i+1:] {
 				if strings.HasSuffix(s, ".slice") {
 					continue
 				}
+
 				if strings.HasSuffix(s, ".service") {
 					return s
 				}
+
 				break
 			}
+
 			break
 		}
 	}
+
 	return ""
 }

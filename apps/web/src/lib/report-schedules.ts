@@ -58,9 +58,11 @@ export function hourLabel(hour: number): string {
 // "Weekly, Monday 09:00 Europe/London", "Monthly, day 1 09:00 Europe/London".
 export function cadenceSummary(t: ScheduleTiming): string {
   const at = `${hourLabel(t.hour)} ${t.timezone}`;
+
   if (t.cadence === "weekly") {
     return `Weekly, ${WEEKDAYS[t.weekday ?? -1] ?? "unknown day"} ${at}`;
   }
+
   return `Monthly, day ${t.dayOfMonth ?? "?"} ${at}`;
 }
 
@@ -72,8 +74,11 @@ export function cadenceSummary(t: ScheduleTiming): string {
  */
 export function canonicalTimeZone(tz: unknown): string | null {
   if (typeof tz !== "string") return null;
+
   const s = tz.trim();
+
   if (s === "" || s.length > 100 || /^[+-]/.test(s)) return null;
+
   try {
     return new Intl.DateTimeFormat("en-US", { timeZone: s }).resolvedOptions().timeZone;
   } catch {
@@ -84,14 +89,19 @@ export function canonicalTimeZone(tz: unknown): string | null {
 /** The timezones offered in the dialog, with `current` included if missing. */
 export function timeZoneOptions(current: string): string[] {
   let zones: string[] = [];
+
   try {
     zones = Intl.supportedValuesOf("timeZone");
   } catch {
     zones = [];
   }
+
   const all = new Set(zones);
+
   all.add("UTC");
+
   if (current) all.add(current);
+
   return [...all].sort();
 }
 
@@ -108,6 +118,7 @@ const nextRunFormats = new Map<string, Intl.DateTimeFormat>();
 
 function nextRunFormat(timeZone: string): Intl.DateTimeFormat {
   let f = nextRunFormats.get(timeZone);
+
   if (!f) {
     const opts: Intl.DateTimeFormatOptions = {
       weekday: "short",
@@ -118,13 +129,16 @@ function nextRunFormat(timeZone: string): Intl.DateTimeFormat {
       minute: "2-digit",
       timeZoneName: "short",
     };
+
     try {
       f = new Intl.DateTimeFormat("en-GB", { ...opts, timeZone });
     } catch {
       f = new Intl.DateTimeFormat("en-GB", { ...opts, timeZone: "UTC" });
     }
+
     nextRunFormats.set(timeZone, f);
   }
+
   return f;
 }
 
@@ -140,6 +154,7 @@ export function resetsNextRun(
   next: ScheduleTiming & { enabled: boolean },
 ): boolean {
   if (!prev.enabled && next.enabled) return true;
+
   return (
     prev.cadence !== next.cadence ||
     prev.weekday !== next.weekday ||
@@ -156,7 +171,9 @@ export function resetsNextRun(
  */
 export function formatRunAt(iso: string | null, timeZone: string, pending = "—"): string {
   if (!iso) return pending;
+
   const d = new Date(iso);
+
   return Number.isNaN(d.getTime()) ? pending : nextRunFormat(timeZone).format(d);
 }
 
@@ -164,6 +181,7 @@ export const NEXT_RUN_PENDING = "calculating…";
 
 function intIn(v: unknown, min: number, max: number): number | null {
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+
   return Number.isInteger(n) && n >= min && n <= max ? n : null;
 }
 
@@ -179,28 +197,40 @@ export function validateSchedule(input: Partial<ScheduleInput> | null | undefine
   const errors: Record<string, string> = {};
   const v = input ?? {};
   const name = typeof v.name === "string" ? v.name.trim() : "";
+
   if (name.length < 1 || name.length > 100) errors.name = "Name is required (up to 100 characters)";
 
   const cadence = v.cadence === "weekly" || v.cadence === "monthly" ? v.cadence : null;
+
   if (!cadence) errors.cadence = "Pick weekly or monthly";
+
   const weekday = cadence === "weekly" ? intIn(v.weekday, 0, 6) : null;
+
   if (cadence === "weekly" && weekday === null) errors.weekday = "Pick a day of the week";
+
   const dayOfMonth = cadence === "monthly" ? intIn(v.dayOfMonth, 1, MAX_DAY_OF_MONTH) : null;
+
   if (cadence === "monthly" && dayOfMonth === null) {
     errors.dayOfMonth = `Pick a day from 1 to ${MAX_DAY_OF_MONTH}`;
   }
+
   const hour = intIn(v.hour, 0, 23);
+
   if (hour === null) errors.hour = "Pick an hour from 0 to 23";
+
   const timezone = canonicalTimeZone(v.timezone);
+
   if (!timezone) errors.timezone = "Pick a timezone from the list";
 
   const channelIds = Array.isArray(v.channelIds)
     ? [...new Set(v.channelIds.filter((id): id is string => typeof id === "string"))]
     : [];
+
   if (channelIds.length === 0) errors.channelIds = "Pick at least one channel";
   else if (!channelIds.every((id) => UUID_RE.test(id))) errors.channelIds = "Unknown channel";
 
   if (Object.keys(errors).length > 0) return { fieldErrors: errors };
+
   return {
     fieldErrors: {},
     schedule: {

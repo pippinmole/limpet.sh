@@ -83,7 +83,9 @@ export async function getFindingStatus(
     installed: [],
     freshness: { snapshotCollectedAt: null, snapshotReceivedAt: null, pushIntervalSeconds: null },
   };
+
   if (!isUuid(hostId)) return empty;
+
   const [findings, installed, freshness] = await Promise.all([
     pool.query<{
       vuln_key: string;
@@ -163,6 +165,7 @@ export async function getFindingStatus(
   ]);
   const first = findings.rows[0];
   const fresh = freshness.rows[0];
+
   return {
     findings: findings.rows.map((r) => ({
       vulnKey: r.vuln_key,
@@ -224,6 +227,7 @@ export async function getResolvedFindings(
   q: ResolvedQuery,
 ): Promise<{ rows: ResolvedFindingRow[]; total: number }> {
   if (q.hostId !== null && !isUuid(q.hostId)) return { rows: [], total: 0 };
+
   const { rows } = await pool.query<{
     kind: string;
     host_id: string;
@@ -260,6 +264,7 @@ export async function getResolvedFindings(
      LIMIT $5`,
     [workspaceId, q.hostId, [FINDING_KIND.package, FINDING_KIND.image], q.since, q.limit],
   );
+
   return {
     rows: rows.map((r) => ({
       kind: r.kind === FINDING_KIND.image ? "image" : "package",
@@ -413,6 +418,7 @@ export async function getImageFindingStatus(
     ),
   ]);
   const sc = scan.rows[0];
+
   return {
     rows: vulns.rows.map((r) => ({
       vulnKey: r.vuln_key,

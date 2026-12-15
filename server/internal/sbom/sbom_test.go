@@ -14,16 +14,19 @@ import (
 // Docker Hub attestations, trimmed to a few packages).
 func predicate(t *testing.T, name string) []byte {
 	t.Helper()
+
 	b, err := os.ReadFile("testdata/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	var st struct {
 		Predicate json.RawMessage `json:"predicate"`
 	}
 	if err := json.Unmarshal(b, &st); err != nil {
 		t.Fatal(err)
 	}
+
 	return st.Predicate
 }
 
@@ -32,6 +35,7 @@ func byName(d *Document) map[string]Package {
 	for _, p := range d.Packages {
 		out[p.PURL.Type+":"+p.PURL.Name] = p
 	}
+
 	return out
 }
 
@@ -42,26 +46,32 @@ func TestParseSPDXDockerScout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if d.ToolName != "docker-scout" || d.ToolVersion != "1.18.1" {
 		t.Errorf("tool = %q %q", d.ToolName, d.ToolVersion)
 	}
+
 	if want := time.Date(2026, 9, 19, 0, 36, 31, 0, time.UTC); !d.Created.Equal(want) {
 		t.Errorf("created = %v", d.Created)
 	}
+
 	if want := (purl.OSRelease{ID: "debian", VersionID: "13", VersionCodename: "trixie"}); d.OS != want {
 		t.Errorf("os = %+v", d.OS)
 	}
+
 	pk := byName(d)
 	for _, gone := range []string{"deb:glibc", "deb:zlib", "deb:gcc-14", "deb:acl", "deb:postgresql-18"} {
 		if _, ok := pk[gone]; ok {
 			t.Errorf("source-only entry %s listed", gone)
 		}
 	}
+
 	for _, kept := range []string{"deb:apt", "deb:util-linux", "deb:postgresql-17"} {
 		if _, ok := pk[kept]; !ok {
 			t.Errorf("binary %s (also a source) missing", kept)
 		}
 	}
+
 	checks := []struct{ key, upstream string }{
 		{"deb:libc6", "glibc@2.41-12+deb13u4"},
 		{"deb:bsdutils", "util-linux@2.41.5-0+deb13u1"},
@@ -74,9 +84,11 @@ func TestParseSPDXDockerScout(t *testing.T) {
 			t.Errorf("%s upstream = %q, want %q", c.key, got, c.upstream)
 		}
 	}
+
 	if got := pk["deb:libc6"].Paths; !slices.Equal(got, []string{"/var/lib/dpkg/status"}) {
 		t.Errorf("libc6 paths = %v", got)
 	}
+
 	if got := pk["golang:gosu"].Paths; !slices.Equal(got, []string{"/usr/local/bin/gosu"}) {
 		t.Errorf("gosu paths = %v", got)
 	}
@@ -87,6 +99,7 @@ func TestParseSPDXDockerScout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if m.Distro != "debian" || m.Release != "trixie" || m.Item.Source != "glibc" ||
 		m.Item.SourceVersion != "2.41-12+deb13u4" || m.Item.SourceInferred {
 		t.Errorf("libc6 mapped = %+v", m)
@@ -99,13 +112,16 @@ func TestParseSPDXAlpine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if d.OS.ID != "alpine" || d.OS.VersionID != "3.24" || purl.ReleaseFor(d.OS, nil) != "3.24" {
 		t.Errorf("os = %+v", d.OS)
 	}
+
 	pk := byName(d)
 	if got := pk["apk:alpine-baselayout-data"].PURL.Qualifier("upstream"); got != "alpine-baselayout@3.7.2-r1" {
 		t.Errorf("origin = %q", got)
 	}
+
 	if _, ok := pk["apk:alpine-baselayout"]; !ok {
 		t.Error("alpine-baselayout (a binary and an origin) dropped")
 	}
@@ -114,11 +130,13 @@ func TestParseSPDXAlpine(t *testing.T) {
 	if _, ok := pk["apk:openssl"]; ok {
 		t.Error("source-only origin openssl listed")
 	}
+
 	for _, bin := range []string{"apk:libssl3", "apk:libcrypto3"} {
 		if got := pk[bin].PURL.Qualifier("upstream"); got != "openssl@3.5.8-r0" {
 			t.Errorf("%s origin = %q", bin, got)
 		}
 	}
+
 	if got := pk["apk:musl"].Paths; !slices.Equal(got, []string{"/lib/apk/db/installed"}) {
 		t.Errorf("musl paths = %v", got)
 	}
@@ -137,17 +155,21 @@ func TestParseSPDXGoModuleSubpath(t *testing.T) {
 	   "externalRefs": [{"referenceType": "purl", "referenceLocator": "pkg:golang/google.golang.org/genproto@0.0.1#googleapis/api"}]}
 	 ]
 	}`
+
 	d, err := Parse(FormatSPDX, []byte(doc))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	pk := byName(d)
 	if u, ok := pk["golang:user"]; !ok || u.PURL.Namespace != "github.com/moby/sys" || u.PURL.Subpath != "" {
 		t.Errorf("moby/sys/user = %+v", pk)
 	}
+
 	if u := pk["golang:genproto"].PURL; u.Namespace != "google.golang.org" || u.Subpath != "googleapis/api" {
 		t.Errorf("genproto = %+v", u)
 	}
+
 	m, err := purl.Map(pk["golang:user"].PURL, d.OS, nil)
 	if err != nil || m.Item.Name != "github.com/moby/sys/user" {
 		t.Errorf("mapped = %+v, %v", m, err)
@@ -168,13 +190,16 @@ func TestParseSPDXSyft(t *testing.T) {
 	  {"SPDXID": "b", "name": "nopurl", "versionInfo": "1"}
 	 ]
 	}`
+
 	d, err := Parse(FormatSPDX, []byte(doc))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if d.ToolName != "syft" || d.ToolVersion != "v1.51.0" || d.OS.ID != "ubuntu" || d.OS.VersionID != "24.04" || d.Skipped != 1 {
 		t.Errorf("doc = %+v", d)
 	}
+
 	if len(d.Packages) != 1 || !slices.Equal(d.Packages[0].Paths, []string{"/var/lib/dpkg/status"}) {
 		t.Errorf("packages = %+v", d.Packages)
 	}
@@ -196,14 +221,17 @@ func TestParseCycloneDX(t *testing.T) {
 	     "evidence": {"occurrences": [{"location": "/app/node_modules/express/package.json"}]}}]}
 	 ]
 	}`
+
 	d, err := Parse(FormatCycloneDX, []byte(doc))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	want := purl.OSRelease{ID: "debian", VersionID: "12", VersionCodename: "bookworm", PrettyName: "Debian GNU/Linux 12 (bookworm)"}
 	if d.OS != want || d.ToolName != "syft" || d.ToolVersion != "1.51.0" || d.Skipped != 1 {
 		t.Errorf("doc = %+v", d)
 	}
+
 	pk := byName(d)
 	if len(pk) != 2 || !slices.Equal(pk["npm:express"].Paths, []string{"/app/node_modules/express/package.json"}) ||
 		!slices.Equal(pk["deb:libc6"].Paths, []string{"/var/lib/dpkg/status"}) {

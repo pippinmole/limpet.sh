@@ -149,6 +149,7 @@ function ChoiceCard({
 }) {
   const disabled = disabledNote !== undefined;
   const noteId = useId();
+
   return (
     <button
       type="button"
@@ -236,6 +237,7 @@ function RemoteHostForm({
         username: username.trim(),
         label: label.trim(),
       });
+
       if (res.ok) onAdded(agentId, res.hostId);
       else setError(res.error);
     });

@@ -28,6 +28,7 @@ func imagesConfig() jobs.ImagesConfig {
 		CPUs:                 envInt("SW_IMAGE_SCAN_CPUS", imagescan.DefaultCPUs),
 		MemoryBytes:          int64(envInt("SW_IMAGE_SCAN_MEMORY_BYTES", imagescan.DefaultMemoryBytes)),
 	}
+
 	return jobs.ImagesConfig{
 		FetchEnabled:  envBool("SW_IMAGE_FETCH_ENABLED", true),
 		Workers:       envInt("SW_IMAGE_JOB_WORKERS", jobs.DefaultImageWorkers),
@@ -58,26 +59,34 @@ func runImageSBOM(ctx context.Context, db *store.Store, cfg jobs.ImagesConfig, s
 	if scan {
 		cmd = "image-scan"
 	}
+
 	if len(args) < 3 || len(args) > 4 {
 		return fmt.Errorf("usage: worker %s <image_id> <os> <arch> [variant]", cmd)
 	}
+
 	key := store.ImageKey{ImageID: args[0], OS: args[1], Arch: args[2]}
 	if len(args) == 4 {
 		key.Variant = args[3]
 	}
+
 	f := &imagesbom.Fetcher{Store: db, Cfg: jobs.ImagesFetcherConfig(cfg)}
+
 	run := f.Run
 	if scan {
 		run = f.Scan
 	}
+
 	out, err := run(ctx, key)
 	if err != nil {
 		return err
 	}
+
 	if out.Err != nil {
 		fmt.Println("error:", out.Err)
 	}
+
 	b, _ := json.MarshalIndent(out, "", "  ")
 	fmt.Println(string(b))
+
 	return nil
 }

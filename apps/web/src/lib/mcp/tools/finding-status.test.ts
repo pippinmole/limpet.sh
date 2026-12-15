@@ -60,6 +60,7 @@ const SCANNED = {
 function fakes(status: Partial<FindingStatus> = {}, image: Partial<ImageFindingStatus> = {}) {
   const calls: [string, FindingStatusQuery][] = [];
   const imageCalls: [ImageKey, FindingStatusQuery][] = [];
+
   return {
     calls,
     imageCalls,
@@ -70,6 +71,7 @@ function fakes(status: Partial<FindingStatus> = {}, image: Partial<ImageFindingS
         expect(ws).toBe(WORKSPACE);
         imageCalls.push([key, q]);
         const rows = image.rows ?? [];
+
         return {
           rows: rows.slice(0, q.limit),
           total: rows.length,
@@ -82,6 +84,7 @@ function fakes(status: Partial<FindingStatus> = {}, image: Partial<ImageFindingS
         expect(ws).toBe(WORKSPACE);
         calls.push([hostId, q]);
         const findings = status.findings ?? [];
+
         return {
           findings: findings.slice(0, q.limit),
           total: findings.length,
@@ -104,6 +107,7 @@ type Out = Record<string, unknown> & {
 async function call(args: unknown, f = fakes()) {
   const { deps, logged } = testDeps();
   const res = await findingStatusTool(f.deps).call(args, testCtx, deps);
+
   return {
     res,
     out: res.structuredContent as Out | undefined,
@@ -116,6 +120,7 @@ async function call(args: unknown, f = fakes()) {
 describe("get_finding_status arguments", () => {
   test("package or vulnerability is required", async () => {
     const { res, calls } = await call({ host: "web-01" });
+
     expect(res.isError).toBe(true);
     expect(resultText(res)).toBe("Invalid arguments: package: pass package, vulnerability or both");
     expect(calls).toHaveLength(0);
@@ -127,6 +132,7 @@ describe("get_finding_status arguments", () => {
       package: "openssl",
       vulnerability: "cve-2024-1",
     });
+
     expect(calls).toEqual([[HOST.id, { package: "openssl", vulnKey: "cve-2024-1", limit: 15 }]]);
   });
 
@@ -139,6 +145,7 @@ describe("get_finding_status arguments", () => {
     [{ host: "web-01", package: "openssl", limit: 101 }, "limit"],
   ])("rejects %p", async (args, field) => {
     const { res } = await call(args);
+
     expect(res.isError).toBe(true);
     expect(resultText(res)).toStartWith(`Invalid arguments: ${field}:`);
   });
@@ -162,6 +169,7 @@ describe("get_finding_status results", () => {
       { host: "web-01", package: "openssl" },
       fakes({ findings: [...findings] }),
     );
+
     expect(out!.status).toBe(status);
   });
 
@@ -174,6 +182,7 @@ describe("get_finding_status results", () => {
         ],
       }),
     );
+
     expect(out).toMatchObject({
       status: "resolved",
       open: 0,
@@ -212,6 +221,7 @@ describe("get_finding_status results", () => {
       { host: "web-01", package: "openssl" },
       fakes({ findings: [row("CVE-2024-1")], installed }),
     );
+
     expect(upgraded.out).toMatchObject({ status: "open", awaiting_rematch: true });
     expect(upgraded.out!.installed_now).toEqual([
       {
@@ -235,6 +245,7 @@ describe("get_finding_status results", () => {
         ],
       }),
     );
+
     expect(old.out!.awaiting_rematch).toBe(false);
     expect(resultText(old.res)).toContain(
       "wait for the next snapshot (expected by 2026-10-04T10:15:00.000Z)",
@@ -251,8 +262,10 @@ describe("get_finding_status results", () => {
         ],
       }),
     );
+
     expect(onlyUnfixed.out).toMatchObject({ status: "partly_resolved", open_without_fix: 1 });
     const text = resultText(onlyUnfixed.res);
+
     expect(text).toContain("1 open finding(s) have no fix published yet");
     expect(text).not.toContain("wait for the next snapshot");
   });
@@ -263,6 +276,7 @@ describe("get_finding_status results", () => {
       { host: "web-01", package: "linux", limit: 2 },
       fakes({ findings }),
     );
+
     expect(out!.findings).toHaveLength(2);
     expect(out).toMatchObject({ truncated: true, open: 5 });
     expect(logged[0].resultItems).toBe(2);
@@ -317,6 +331,7 @@ describe("get_finding_status for an image", () => {
         },
       ),
     );
+
     expect(calls).toHaveLength(0);
     expect(imageCalls).toEqual([[IMAGE.key, { package: "OpenSSL", vulnKey: null, limit: 15 }]]);
     expect(out).toMatchObject({
@@ -342,6 +357,7 @@ describe("get_finding_status for an image", () => {
       hosts: [{ host: { hostname: "web-01" }, status: "open" }],
     });
     const text = resultText(res);
+
     expect(text).toContain(
       "OpenSSL in nginx:1.27 (linux/amd64): present (2 vulnerability(ies)), as of the scan matched at 2026-10-04T09:05:00.000Z.",
     );
@@ -351,6 +367,7 @@ describe("get_finding_status for an image", () => {
 
   test("a scanned image without it: no_findings", async () => {
     const { out, res } = await call({ image: "nginx:1.27", vulnerability: "CVE-2024-1" });
+
     expect(out!.status).toBe("no_findings");
     expect(resultText(res)).toContain("CVE-2024-1 in nginx:1.27 (linux/amd64): not present");
   });
@@ -363,6 +380,7 @@ describe("get_finding_status for an image", () => {
         { scan: { listStatus: "ok", listGeneratedAt: null, scored: false, scoredAt: null } },
       ),
     );
+
     expect(out!.status).toBe("not_scanned");
     expect(resultText(res)).toContain("no current scan (package list ok, being matched)");
   });

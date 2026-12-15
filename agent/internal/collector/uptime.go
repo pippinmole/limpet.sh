@@ -14,17 +14,21 @@ import (
 // host's value.
 func CollectUptime(procFS fs.FS) (int64, error) {
 	const p = "uptime"
+
 	b, err := fs.ReadFile(procFS, p)
 	if err != nil {
 		return 0, err
 	}
+
 	fields := strings.Fields(string(b))
 	if len(fields) == 0 {
 		return 0, fmt.Errorf("%s is empty", p)
 	}
+
 	secs, err := strconv.ParseFloat(fields[0], 64)
 	if err != nil || secs < 0 || secs > 100*365*24*3600 {
 		return 0, fmt.Errorf("%s: implausible uptime %q", p, fields[0])
 	}
+
 	return int64(secs), nil
 }

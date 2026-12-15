@@ -64,7 +64,9 @@ const columns = col.columns([
     filterFn: "arrHas",
     cell: ({ row }) => {
       const s = row.original.state;
+
       if (!s) return <span className="text-chatcn-fg-muted">Unknown</span>;
+
       return (
         <StatusBadge
           tone={s === "running" ? "success" : "neutral"}
@@ -81,8 +83,11 @@ const columns = col.columns([
       (MODE_RANK[a.original.startMode ?? ""] ?? 99) - (MODE_RANK[b.original.startMode ?? ""] ?? 99),
     cell: ({ row }) => {
       const m = START_MODES.find((x) => x.value === row.original.startMode);
+
       if (!m) return <span className="text-chatcn-fg-muted">{row.original.startMode ?? "—"}</span>;
+
       const title = row.original.activatedBy ? `${m.hint} (${row.original.activatedBy})` : m.hint;
+
       return (
         <span title={title} className={cn(m.value === "masked" && "text-chatcn-fg-muted")}>
           {m.label}
@@ -123,8 +128,11 @@ const search: FilterFn<DataTableFeatures, HostServiceRow> = (row, _id, value) =>
   const q = String(value ?? "")
     .trim()
     .toLowerCase();
+
   if (!q) return true;
+
   const s = row.original;
+
   return [s.name, s.displayName, s.binaryPath, s.runAs].some((v) => v?.toLowerCase().includes(q));
 };
 

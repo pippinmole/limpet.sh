@@ -68,22 +68,27 @@ func runReport(ctx context.Context, st *store.Store, sched store.ReportSchedule,
 		return store.StoredReport{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+
 	prev, err := st.LatestReport(ctx, tx, sched.ID)
 	if err != nil {
 		return store.StoredReport{}, err
 	}
+
 	var prevAt *time.Time
 	if prev != nil {
 		prevAt = &prev.GeneratedAt
 	}
+
 	period, err := reports.PeriodFor(sched.Cadence, sched.Timezone, prevAt, now)
 	if err != nil {
 		return store.StoredReport{}, err
 	}
+
 	in, err := st.LoadReportInputs(ctx, tx, sched.WorkspaceID, period)
 	if err != nil {
 		return store.StoredReport{}, err
 	}
+
 	_ = tx.Rollback(ctx) // read-only; done with the snapshot of the database
 
 	snap := reports.Build(in, sched.Ref(), trigger, period, now)
@@ -91,11 +96,14 @@ func runReport(ctx context.Context, st *store.Store, sched store.ReportSchedule,
 		Schedule: sched, Trigger: trigger, Now: now,
 		ExpectNextRunAt: expect, NextRunAt: nextRun, ManualSince: manualSince,
 	}
+
 	if prev != nil {
 		snap.Changes = reports.Compare(&prev.Snapshot, prev.ID, snap)
 		r.PreviousID = &prev.ID
 	}
+
 	r.Snapshot = snap
+
 	return st.StoreReport(ctx, r, enqueueDeliveries)
 }
 
@@ -128,26 +136,33 @@ func (w *ReportDueWorker) Timeout(*river.Job[ReportDueArgs]) time.Duration { ret
 func (w *ReportDueWorker) warnInvalid(sched store.ReportSchedule, err error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	if w.warned == nil {
 		w.warned = map[string]string{}
 	}
+
 	if w.warned[sched.ID] == sched.Timezone {
 		return
 	}
+
 	w.warned[sched.ID] = sched.Timezone
 	log.Printf("report_due: schedule %s (%q) skipped: %v", sched.ID, sched.Name, err)
 }
 
 func (w *ReportDueWorker) Work(ctx context.Context, _ *river.Job[ReportDueArgs]) error {
 	now := reportNow(w.Cfg)
+
 	due, err := w.Store.DueReportSchedules(ctx, now)
 	if err != nil {
 		return err
 	}
+
 	for _, inv := range due.Invalid {
 		w.warnInvalid(inv.Schedule, inv.Err)
 	}
+
 	var ran, deliveries int
+
 	for _, sched := range due.Due {
 		// The next run is the first occurrence after now, not after the
 		// missed one: a schedule the worker missed for weeks runs once.
@@ -156,20 +171,24 @@ func (w *ReportDueWorker) Work(ctx context.Context, _ *river.Job[ReportDueArgs])
 			w.warnInvalid(sched, err)
 			continue
 		}
+
 		res, err := runReport(ctx, w.Store, sched, reports.TriggerScheduled, now, *sched.NextRunAt, next, time.Time{})
 		if err != nil {
 			// Left due: the next pass (a minute later) tries again.
 			log.Printf("report_due: schedule %s: %v", sched.ID, err)
 			continue
 		}
+
 		if res.Skipped == "" {
 			ran++
 			deliveries += res.Deliveries
 		}
 	}
+
 	if due.Computed+ran > 0 {
 		log.Printf("report_due: %d next runs computed, %d reports, %d deliveries", due.Computed, ran, deliveries)
 	}
+
 	return nil
 }
 
@@ -193,9 +212,11 @@ func (w *ReportSendNowWorker) Work(ctx context.Context, job *river.Job[ReportSen
 		log.Printf("report_send_now: schedule %s is gone", job.Args.ScheduleID)
 		return nil
 	}
+
 	if err != nil {
 		return err
 	}
+
 	res, err := runReport(ctx, w.Store, sched, reports.TriggerManual, reportNow(w.Cfg), time.Time{}, time.Time{}, job.CreatedAt)
 	switch {
 	case err != nil && !errors.Is(err, store.ErrReportConflict) && isScheduleConfigError(sched):
@@ -208,6 +229,7 @@ func (w *ReportSendNowWorker) Work(ctx context.Context, job *river.Job[ReportSen
 	default:
 		log.Printf("report_send_now: schedule %s: report %s, %d deliveries", sched.ID, res.ReportID, res.Deliveries)
 	}
+
 	return nil
 }
 

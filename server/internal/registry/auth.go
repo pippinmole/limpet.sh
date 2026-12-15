@@ -41,10 +41,12 @@ type token struct {
 func (c *Client) cachedToken(ref Ref) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	t, ok := c.tokens[tokenKey{ref.Host, ref.Repository}]
 	if !ok || !c.cfg.Now().Before(t.expires) {
 		return ""
 	}
+
 	return t.value
 }
 
@@ -54,30 +56,39 @@ func (c *Client) cachedToken(ref Ref) string {
 func parseChallenge(h string) (scheme string, params map[string]string) {
 	scheme, rest, _ := strings.Cut(strings.TrimSpace(h), " ")
 	params = map[string]string{}
+
 	for rest = strings.TrimSpace(rest); rest != ""; {
 		key, after, ok := strings.Cut(rest, "=")
 		if !ok {
 			break
 		}
+
 		key = strings.ToLower(strings.TrimSpace(key))
+
 		var val string
+
 		if strings.HasPrefix(after, `"`) {
 			var b strings.Builder
+
 			i := 1
 			for ; i < len(after) && after[i] != '"'; i++ {
 				if after[i] == '\\' && i+1 < len(after) {
 					i++
 				}
+
 				b.WriteByte(after[i])
 			}
+
 			val, rest = b.String(), after[min(i+1, len(after)):]
 		} else {
 			val, rest, _ = strings.Cut(after, ",")
 			val = strings.TrimSpace(val)
 		}
+
 		params[key] = val
 		rest = strings.TrimLeft(rest, ", ")
 	}
+
 	return strings.ToLower(scheme), params
 }
 
@@ -89,14 +100,17 @@ func (c *Client) fetchToken(ctx context.Context, ref Ref, h string) (string, err
 	if scheme != "bearer" || params["realm"] == "" {
 		return "", newErr(KindDenied, ref.Host, "authentication required (%s challenge)", cmp.Or(scheme, "no"))
 	}
+
 	realm, err := url.Parse(params["realm"])
 	if err != nil || realm.Host == "" {
 		return "", newErr(KindTransient, ref.Host, "bad token realm %q", params["realm"])
 	}
+
 	q := realm.Query()
 	if s := params["service"]; s != "" {
 		q.Set("service", s)
 	}
+
 	q.Set("scope", "repository:"+ref.Repository+":pull")
 	realm.RawQuery = q.Encode()
 
@@ -104,14 +118,17 @@ func (c *Client) fetchToken(ctx context.Context, ref Ref, h string) (string, err
 	if err != nil {
 		return "", newErr(KindTransient, ref.Host, "token request: %v", err)
 	}
+
 	if c.cfg.DockerHubToken != "" && ref.IsDockerHub() && strings.EqualFold(realm.Hostname(), dockerHubAuthHost) &&
 		realm.Scheme == "https" {
 		req.SetBasicAuth(c.cfg.DockerHubUsername, c.cfg.DockerHubToken)
 	}
+
 	body, _, err := c.send(ctx, ref.Host, req, maxTokenBytes, c.cfg.RequestTimeout)
 	if err != nil {
 		return "", err
 	}
+
 	var tr struct {
 		Token       string `json:"token"`
 		AccessToken string `json:"access_token"`
@@ -120,13 +137,16 @@ func (c *Client) fetchToken(ctx context.Context, ref Ref, h string) (string, err
 	if err := json.Unmarshal(body, &tr); err != nil {
 		return "", newErr(KindTransient, ref.Host, "token response: %v", err)
 	}
+
 	tok := cmp.Or(tr.Token, tr.AccessToken)
 	if tok == "" {
 		return "", newErr(KindTransient, ref.Host, "token response without a token")
 	}
 	// Tokens live 60s by default (spec); keep a margin.
 	ttl := time.Duration(max(tr.ExpiresIn, 60))*time.Second - 10*time.Second
+
 	c.mu.Lock()
+
 	now := c.cfg.Now()
 	if len(c.tokens) >= maxCachedTokens {
 		for k, t := range c.tokens {
@@ -135,7 +155,9 @@ func (c *Client) fetchToken(ctx context.Context, ref Ref, h string) (string, err
 			}
 		}
 	}
+
 	c.tokens[tokenKey{ref.Host, ref.Repository}] = token{tok, now.Add(ttl)}
 	c.mu.Unlock()
+
 	return tok, nil
 }

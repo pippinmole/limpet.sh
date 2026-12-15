@@ -97,9 +97,11 @@ export function defineTool<I extends z.ZodObject, O extends z.ZodObject>(
     async call(rawArgs, ctx, deps = defaultDeps) {
       const { viewer } = ctx;
       const credentialKey = `${viewer.credential.kind}:${viewer.credential.clientId}:${viewer.userId}`;
+
       // Not logged: a client stuck in a loop shouldn't also flood the log.
       if (!deps.limiter.hit(credentialKey)) {
         console.warn(`mcp: rate limit hit by ${credentialKey}`);
+
         return errorResult(RATE_LIMITED_MESSAGE);
       }
 
@@ -108,12 +110,17 @@ export function defineTool<I extends z.ZodObject, O extends z.ZodObject>(
       let result: CallToolResult;
       let resultItems: number | null = null;
       let logError: string | null = null;
+
       try {
         if (viewer.mustChangePassword) throw new ToolError(TEMPORARY_PASSWORD_MESSAGE);
+
         const args = spec.input.safeParse(rawArgs ?? {});
+
         if (!args.success) throw new ToolError(`Invalid arguments: ${describeIssues(args.error)}`);
+
         loggedArgs = args.data;
         const output = spec.output.parse(await spec.run(args.data, ctx));
+
         resultItems = spec.countItems?.(output) ?? null;
         result = {
           content: [{ type: "text", text: spec.render(output) }],
@@ -130,6 +137,7 @@ export function defineTool<I extends z.ZodObject, O extends z.ZodObject>(
           result = errorResult(INTERNAL_ERROR_MESSAGE);
         }
       }
+
       // Best effort (read tools): a failed log never fails the call.
       try {
         await deps.log({
@@ -143,6 +151,7 @@ export function defineTool<I extends z.ZodObject, O extends z.ZodObject>(
       } catch (err) {
         console.error(`mcp: logging the ${spec.name} call failed`, err);
       }
+
       return result;
     },
   };

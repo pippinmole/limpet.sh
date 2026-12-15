@@ -30,6 +30,7 @@ func loadOrCreateSSHKey(path string, generate bool) (ssh.Signer, error) {
 		if err != nil {
 			return nil, fmt.Errorf("parse %s: %w (passphrase-protected keys are not supported)", path, err)
 		}
+
 		return signer, nil
 	case !errors.Is(err, fs.ErrNotExist) || !generate:
 		return nil, err
@@ -39,13 +40,16 @@ func loadOrCreateSSHKey(path string, generate bool) (ssh.Signer, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	block, err := ssh.MarshalPrivateKey(priv, sshKeyComment)
 	if err != nil {
 		return nil, err
 	}
+
 	if err := writeFileAtomic(path, pem.EncodeToMemory(block)); err != nil {
 		return nil, err
 	}
+
 	return ssh.NewSignerFromKey(priv)
 }
 
@@ -61,28 +65,36 @@ func writeFileAtomic(path string, data []byte) (err error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
+
 	f, err := os.CreateTemp(dir, ".tmp-*")
 	if err != nil {
 		return err
 	}
+
 	tmp := f.Name()
+
 	defer func() {
 		if err != nil {
 			_ = f.Close()
 			_ = os.Remove(tmp)
 		}
 	}()
+
 	if err := f.Chmod(0o600); err != nil {
 		return err
 	}
+
 	if _, err = f.Write(data); err != nil {
 		return err
 	}
+
 	if err := f.Sync(); err != nil {
 		return err
 	}
+
 	if err := f.Close(); err != nil {
 		return err
 	}
+
 	return os.Rename(tmp, path)
 }

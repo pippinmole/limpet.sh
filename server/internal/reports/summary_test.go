@@ -10,14 +10,17 @@ import (
 // loadExample reads the shared fixture (ExampleFile).
 func loadExample(t *testing.T) Snapshot {
 	t.Helper()
+
 	raw, err := os.ReadFile(ExampleFile)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	var s Snapshot
 	if err := json.Unmarshal(raw, &s); err != nil {
 		t.Fatal(err)
 	}
+
 	return s
 }
 
@@ -28,6 +31,7 @@ func TestSummary(t *testing.T) {
 	if got, want := Summary(fixture), "1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting"; got != want {
 		t.Errorf("fixture summary = %q, want %q", got, want)
 	}
+
 	if got, want := Title(fixture), "Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting"; got != want {
 		t.Errorf("fixture title = %q, want %q", got, want)
 	}
@@ -38,13 +42,16 @@ func TestSummary(t *testing.T) {
 		s.Headline.PatchNow, s.Headline.PatchThisWeek, s.Headline.ImagesToUpdate, s.Headline.StaleAgents =
 			h.PatchNow, h.PatchThisWeek, h.ImagesToUpdate, h.StaleAgents
 		s.Coverage.StaleAgents = []StaleAgent{}
+
 		for i, ids := range staleHosts {
 			a := StaleAgent{AgentID: fmt.Sprintf("agent-%d", i), Name: fmt.Sprintf("agent-%d", i), Hosts: []HostRef{}}
 			for _, id := range ids {
 				a.Hosts = append(a.Hosts, HostRef{ID: id, Name: id})
 			}
+
 			s.Coverage.StaleAgents = append(s.Coverage.StaleAgents, a)
 		}
+
 		return s
 	}
 	for _, c := range []struct {

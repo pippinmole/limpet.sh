@@ -128,6 +128,7 @@ func (r Row) keys() []string {
 	if r.PerCVE() || len(r.CVEIDs) == 0 {
 		return []string{r.VulnKey}
 	}
+
 	return r.CVEIDs
 }
 
@@ -164,22 +165,28 @@ const (
 // v is valid (c.Validate), so a comparison error means a bad row.
 func Evaluate(v string, c Comparator, rows []Row) ([]Match, Stats) {
 	var st Stats
+
 	_, anyRange := c.(osvRanges)
+
 	type group struct {
 		perCVE, notice []int // indexes into rows
 		refs           map[string]bool
 	}
+
 	groups := map[string]*group{}
+
 	for i, r := range rows {
 		if r.Status == "not_affected" || r.Status == "ignored" {
 			continue
 		}
+
 		for _, k := range r.keys() {
 			g := groups[k]
 			if g == nil {
 				g = &group{refs: map[string]bool{}}
 				groups[k] = g
 			}
+
 			g.refs[r.AdvisoryID] = true
 			if r.PerCVE() {
 				g.perCVE = append(g.perCVE, i)
@@ -190,12 +197,15 @@ func Evaluate(v string, c Comparator, rows []Row) ([]Match, Stats) {
 	}
 
 	var out []Match
+
 	for key, g := range groups {
 		deciding := g.perCVE
 		if len(deciding) == 0 {
 			deciding = g.notice
 		}
+
 		var std, pro []int
+
 		for _, i := range deciding {
 			if rows[i].Channel == ChannelUbuntuPro {
 				pro = append(pro, i)
@@ -203,21 +213,27 @@ func Evaluate(v string, c Comparator, rows []Row) ([]Match, Stats) {
 				std = append(std, i)
 			}
 		}
+
 		sv, bad1 := channelVerdict(v, c, rows, std, anyRange)
 		pv, bad2 := channelVerdict(v, c, rows, pro, anyRange)
 		st.BadVersions += bad1 + bad2
+
 		m, ok := combine(sv, pv)
 		if !ok {
 			continue
 		}
+
 		m.VulnKey = key
 		for id := range g.refs {
 			m.AdvisoryIDs = append(m.AdvisoryIDs, id)
 		}
+
 		slices.Sort(m.AdvisoryIDs)
 		out = append(out, m)
 	}
+
 	slices.SortFunc(out, func(a, b Match) int { return strings.Compare(a.VulnKey, b.VulnKey) })
+
 	return out, st
 }
 
@@ -238,14 +254,18 @@ func channelVerdict(v string, c Comparator, rows []Row, idx []int, anyRange bool
 		fixSev   *string // severity of the row the fix comes from
 		firstSev *string // first non-nil severity among affected rows
 	)
+
 	for _, i := range idx {
 		r := rows[i]
+
 		s, ok := rowState(v, c, r)
 		if !ok {
 			bad++
 			continue
 		}
+
 		out.present = true
+
 		switch s {
 		case fixedApplied:
 			// Under OSV range semantics v is only outside this range.
@@ -256,19 +276,23 @@ func channelVerdict(v string, c Comparator, rows []Row, idx []int, anyRange bool
 			if r.Fixed != nil && (out.fix == nil || less(c, *r.Fixed, *out.fix)) {
 				out.fix, out.fixFrom, fixSev = r.Fixed, r.AdvisoryID, r.Severity
 			}
+
 			if firstSev == nil {
 				firstSev = r.Severity
 			}
 		}
 	}
+
 	if anyFixed {
 		out.affected, out.fix, out.fixFrom = false, nil, ""
 		return out, bad
 	}
+
 	out.severity = fixSev
 	if out.severity == nil {
 		out.severity = firstSev
 	}
+
 	return out, bad
 }
 
@@ -278,30 +302,37 @@ func rowState(v string, c Comparator, r Row) (state, bool) {
 		if err != nil {
 			return 0, false
 		}
+
 		if d < 0 {
 			return outOfRange, true
 		}
 	}
+
 	switch {
 	case r.Fixed != nil:
 		d, err := c.Compare(v, *r.Fixed)
 		if err != nil {
 			return 0, false
 		}
+
 		if d < 0 {
 			return affected, true
 		}
+
 		return fixedApplied, true
 	case r.LastAffected != nil:
 		d, err := c.Compare(v, *r.LastAffected)
 		if err != nil {
 			return 0, false
 		}
+
 		if d <= 0 {
 			return affected, true
 		}
+
 		return fixedApplied, true
 	}
+
 	return affected, true
 }
 
@@ -316,24 +347,30 @@ func combine(std, pro verdict) (Match, bool) {
 	if std.present && !std.affected {
 		return Match{}, false
 	}
+
 	if pro.present && !pro.affected {
 		return Match{}, false
 	}
+
 	if !std.affected && !pro.affected {
 		return Match{}, false
 	}
+
 	var m Match
+
 	switch {
 	case std.affected && std.fix != nil:
 		m.FixedVersion, m.FixChannel, m.FixAdvisoryID = std.fix, ChannelStandard, std.fixFrom
 	case pro.affected && pro.fix != nil:
 		m.FixedVersion, m.FixChannel, m.FixAdvisoryID = pro.fix, ChannelUbuntuPro, pro.fixFrom
 	}
+
 	if std.affected {
 		m.Severity = std.severity
 	} else {
 		m.Severity = pro.severity
 	}
+
 	return m, true
 }
 
@@ -344,14 +381,17 @@ func combine(std, pro verdict) (Match, bool) {
 // comparator; fixed versions that don't parse are skipped.
 func MaxStandardFix(c Comparator, ms []Match) *string {
 	var best *string
+
 	for _, m := range ms {
 		if m.FixChannel != ChannelStandard || m.FixedVersion == nil || c.Validate(*m.FixedVersion) != nil {
 			continue
 		}
+
 		if best == nil || less(c, *best, *m.FixedVersion) {
 			best = m.FixedVersion
 		}
 	}
+
 	return best
 }
 
@@ -369,6 +409,7 @@ func eqPtr(a, b *string) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
+
 	return *a == *b
 }
 

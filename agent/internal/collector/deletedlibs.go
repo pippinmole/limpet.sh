@@ -34,7 +34,9 @@ func CollectDeletedLibs(procRoot string, units map[int]string) (NeedsRestart, er
 	if _, err := os.Stat(procRoot); err != nil {
 		return NeedsRestart{}, err
 	}
+
 	res := NeedsRestart{Processes: []DeletedLibProcess{}}
+
 	for _, pid := range listPIDs(procRoot) {
 		libs, err := deletedLibsOf(filepath.Join(procRoot, strconv.Itoa(pid), "maps"))
 		if errors.Is(err, fs.ErrPermission) {
@@ -43,13 +45,16 @@ func CollectDeletedLibs(procRoot string, units map[int]string) (NeedsRestart, er
 		} else if err != nil || len(libs) == 0 {
 			continue
 		}
+
 		if len(res.Processes) == MaxDeletedLibProcesses {
 			res.Truncated = true
 			continue // keep counting unreadable processes
 		}
+
 		if len(libs) > MaxDeletedLibsPerProcess {
 			libs = libs[:MaxDeletedLibsPerProcess]
 		}
+
 		res.Processes = append(res.Processes, DeletedLibProcess{
 			PID:       pid,
 			Name:      processName(procRoot, pid),
@@ -57,6 +62,7 @@ func CollectDeletedLibs(procRoot string, units map[int]string) (NeedsRestart, er
 			Libraries: libs,
 		})
 	}
+
 	return res, nil
 }
 
@@ -69,23 +75,30 @@ func deletedLibsOf(mapsPath string) ([]string, error) {
 		return nil, err
 	}
 	defer f.Close()
+
 	var libs []string
+
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 64*1024), 1024*1024)
+
 	for sc.Scan() {
 		line := sc.Text()
+
 		p, ok := strings.CutSuffix(line, " (deleted)")
 		if !ok {
 			continue
 		}
+
 		p = mapsPathname(p)
 		if !strings.HasPrefix(p, "/") || !strings.Contains(path.Base(p), ".so") {
 			continue
 		}
+
 		libs = append(libs, p)
 	}
 	// A read error part-way (the process exited) still leaves a valid prefix.
 	slices.Sort(libs)
+
 	return slices.Compact(libs), nil
 }
 
@@ -95,11 +108,14 @@ func mapsPathname(line string) string {
 	rest := line
 	for range 5 {
 		rest = strings.TrimLeft(rest, " ")
+
 		sp := strings.IndexByte(rest, ' ')
 		if sp < 0 {
 			return ""
 		}
+
 		rest = rest[sp:]
 	}
+
 	return strings.TrimSpace(rest)
 }

@@ -222,6 +222,7 @@ func PropertyByKey(key string) (Property, bool) {
 			return p, true
 		}
 	}
+
 	return Property{}, false
 }
 
@@ -231,5 +232,6 @@ func (p Property) operator(key string) (Operator, bool) {
 			return o, true
 		}
 	}
+
 	return Operator{}, false
 }

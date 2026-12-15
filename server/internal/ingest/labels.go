@@ -69,13 +69,17 @@ func dockerLabels(in map[string]string) map[string]string {
 			keys = append(keys, k)
 		}
 	}
+
 	slices.Sort(keys)
+
 	if len(keys) > maxDockerLabelsPerItem {
 		keys = keys[:maxDockerLabelsPerItem]
 	}
+
 	out := make(map[string]string, len(keys))
 	for _, k := range keys {
 		out[k] = hostfacts.Clip(in[k], 1024)
 	}
+
 	return out
 }

@@ -26,6 +26,7 @@ export function TemporaryPasswordField({
 }) {
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
+
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>Temporary password</Label>

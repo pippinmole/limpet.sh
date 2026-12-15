@@ -23,7 +23,9 @@ const STATUSES: (keyof DeliveryCounts)[] = ["failed", "retrying", "pending", "de
 // (every channel deleted) or its notification was pruned.
 export function DeliveryCountsCell({ counts }: { counts: DeliveryCounts }) {
   const present = STATUSES.filter((s) => counts[s] > 0);
+
   if (present.length === 0) return <span className="text-chatcn-fg-muted">Not sent</span>;
+
   return (
     <span className="flex flex-wrap gap-1.5">
       {present.map((s) => (
@@ -83,6 +85,7 @@ function makeColumns(timeZone: string) {
 export function RefreshButton() {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
+
   return (
     <Button variant="outline" onClick={() => startRefresh(() => router.refresh())}>
       <RefreshCwIcon className={refreshing ? "animate-spin" : undefined} />

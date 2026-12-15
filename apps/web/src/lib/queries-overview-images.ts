@@ -138,25 +138,32 @@ export async function getImageOverviewStats(
   let failing = 0;
   let pending = 0;
   const candidates: { row: KeyRow; score: ImageScore }[] = [];
+
   for (const r of keys.rows) {
     const score = mapImageScore(r);
     const st = imageScoreState(score, { inspected: true, hasRepoDigest: r.has_digest });
+
     if (score?.scored && st.kind !== "release_not_assessed") scored++;
+
     switch (st.kind) {
       case "release_not_assessed":
         releaseNotAssessed++;
         break;
       case "vulnerable":
         vulnerable++;
+
         if (r.in_use && score) candidates.push({ row: r, score });
+
         break;
       case "none":
         if (st.local) needsAgent++;
         else pending++;
+
         break;
       case "unavailable":
         if (st.needsAgent) needsAgent++;
         else noSbom++;
+
         break;
       case "error":
         failing++;
@@ -167,9 +174,11 @@ export async function getImageOverviewStats(
         break;
     }
   }
+
   // Worst first: the list's top severity key (same ranking as findings;
   // 37 bits, so exact as a Number), then the most vulnerabilities.
   const key = (x: string | null) => (x === null ? 0 : Number(x));
+
   candidates.sort(
     (a, b) =>
       key(b.row.top_severity_key) - key(a.row.top_severity_key) ||
@@ -180,11 +189,14 @@ export async function getImageOverviewStats(
 
   const bySeverity = emptySeverityCounts();
   let open = 0;
+
   for (const r of sev.rows) {
     const n = Number(r.open);
+
     open += n;
     bySeverity[isSeverity(r.severity) ? r.severity : "unknown"] += n;
   }
+
   const t = totals.rows[0];
 
   return {
@@ -221,6 +233,7 @@ export async function getImageOverviewStats(
 // Tags and the hosts / containers using each image, for the few top images.
 async function withUsage(workspaceId: string, images: OverviewImage[]): Promise<OverviewImage[]> {
   if (images.length === 0) return images;
+
   const { rows } = await pool.query<{
     image_id: string;
     os: string;
@@ -254,12 +267,16 @@ async function withUsage(workspaceId: string, images: OverviewImage[]): Promise<
   );
   const id = (k: ImageKey) => `${k.imageId}|${k.os}|${k.arch}|${k.variant}`;
   const byKey = new Map(images.map((i) => [id(i.key), i]));
+
   for (const r of rows) {
     const img = byKey.get(id({ imageId: r.image_id, os: r.os, arch: r.arch, variant: r.variant }));
+
     if (!img) continue;
+
     for (const t of r.repo_tags) {
       if (t !== "<none>:<none>" && !img.tags.includes(t)) img.tags.push(t);
     }
+
     if (r.containers.length > 0) {
       img.hosts.push({
         hostId: r.host_id,
@@ -269,6 +286,8 @@ async function withUsage(workspaceId: string, images: OverviewImage[]): Promise<
       });
     }
   }
+
   for (const img of images) img.tags.sort();
+
   return images;
 }

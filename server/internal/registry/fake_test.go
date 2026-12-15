@@ -52,17 +52,22 @@ func newFakeRegistry(t *testing.T, repo string) *fakeRegistry {
 		b, ok := f.blobs[strings.TrimPrefix(r.URL.Path, "/blob/")]
 		tamper := f.tamper[strings.TrimPrefix(r.URL.Path, "/blob/")]
 		f.mu.Unlock()
+
 		if !ok {
 			http.NotFound(w, r)
 			return
 		}
+
 		if tamper {
 			b = append([]byte("x"), b...)
 		}
+
 		_, _ = w.Write(b)
 	}))
 	f.srv = httptest.NewTLSServer(http.HandlerFunc(f.serve))
+
 	t.Cleanup(func() { f.srv.Close(); f.cdn.Close() })
+
 	return f
 }
 
@@ -70,33 +75,42 @@ func (f *fakeRegistry) serve(w http.ResponseWriter, r *http.Request) {
 	f.requests.Add(1)
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
 	if r.URL.Path == "/token" {
 		f.tokenScopes = append(f.tokenScopes, r.URL.Query().Get("scope"))
 		f.tokenAuth = append(f.tokenAuth, r.Header.Get("Authorization"))
 		_ = json.NewEncoder(w).Encode(map[string]any{"token": "tok-1", "expires_in": 300})
+
 		return
 	}
+
 	prefix := "/v2/" + f.repo + "/"
 	if !strings.HasPrefix(r.URL.Path, prefix) {
 		http.NotFound(w, r)
 		return
 	}
+
 	rest := strings.TrimPrefix(r.URL.Path, prefix)
 	for suffix, code := range f.status {
 		if strings.HasSuffix(rest, suffix) {
 			for k, v := range f.header {
 				w.Header()[k] = v
 			}
+
 			w.WriteHeader(code)
+
 			return
 		}
 	}
+
 	if r.Header.Get("Authorization") != "Bearer tok-1" {
 		w.Header().Set("WWW-Authenticate",
 			`Bearer realm="`+f.srv.URL+`/token",service="fake",scope="repository:`+f.repo+`:pull"`)
 		w.WriteHeader(http.StatusUnauthorized)
+
 		return
 	}
+
 	kind, digest, _ := strings.Cut(rest, "/")
 	switch kind {
 	case "manifests":
@@ -105,9 +119,11 @@ func (f *fakeRegistry) serve(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
+
 		if f.tamper[digest] {
 			b = append([]byte(" "), b...)
 		}
+
 		w.Header().Set("Content-Type", f.types[digest])
 		_, _ = w.Write(b)
 	case "blobs":
@@ -118,6 +134,7 @@ func (f *fakeRegistry) serve(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
+
 		w.Header().Set("Content-Type", MediaTypeOCIIndex)
 		_, _ = w.Write(b)
 	default:
@@ -135,23 +152,28 @@ func mustJSON(t *testing.T, v any) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return b
 }
 
 func (f *fakeRegistry) addManifest(v any, mediaType string) Descriptor {
 	b := mustJSON(f.t, v)
 	d := digestOf(b)
+
 	f.mu.Lock()
 	f.manifests[d], f.types[d] = b, mediaType
 	f.mu.Unlock()
+
 	return Descriptor{MediaType: mediaType, Digest: d, Size: int64(len(b))}
 }
 
 func (f *fakeRegistry) addBlob(b []byte, mediaType string) Descriptor {
 	d := digestOf(b)
+
 	f.mu.Lock()
 	f.blobs[d] = b
 	f.mu.Unlock()
+
 	return Descriptor{MediaType: mediaType, Digest: d, Size: int64(len(b))}
 }
 
@@ -161,6 +183,7 @@ func (f *fakeRegistry) ref(desc Descriptor) Ref {
 	if err != nil {
 		f.t.Fatal(err)
 	}
+
 	return r
 }
 
@@ -169,10 +192,13 @@ func (f *fakeRegistry) ref(desc Descriptor) Ref {
 func (f *fakeRegistry) client(cfg Config) *Client {
 	pool := x509.NewCertPool()
 	pool.AddCert(f.srv.Certificate())
+
 	if cfg.Guard == nil {
 		cfg.Guard = &netguard.Guard{AllowPrivate: true}
 	}
+
 	cfg.Guard.TLSConfig = &tls.Config{RootCAs: pool}
+
 	return New(cfg)
 }
 
@@ -193,12 +219,14 @@ func spdxPredicate(t *testing.T) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	var st struct {
 		Predicate json.RawMessage `json:"predicate"`
 	}
 	if err := json.Unmarshal(b, &st); err != nil {
 		t.Fatal(err)
 	}
+
 	return st.Predicate
 }
 
@@ -214,6 +242,7 @@ type testImage struct {
 // document) plus a provenance one; none when predicates is nil.
 func (f *fakeRegistry) pushImage(predicates map[string][]byte) testImage {
 	var im testImage
+
 	im.config = f.addBlob([]byte(`{"architecture":"amd64","os":"linux"}`), "application/vnd.oci.image.config.v1+json")
 	im.amd64 = f.addManifest(map[string]any{
 		"schemaVersion": 2, "mediaType": MediaTypeOCIManifest,
@@ -228,16 +257,19 @@ func (f *fakeRegistry) pushImage(predicates map[string][]byte) testImage {
 	amd.Platform = &Platform{OS: "linux", Architecture: "amd64"}
 	arm.Platform = &Platform{OS: "linux", Architecture: "arm64", Variant: "v8"}
 	entries := []Descriptor{amd, arm}
+
 	if predicates != nil {
 		layers := []Descriptor{}
 		prov := f.addBlob(makeStatement(f.t, "https://slsa.dev/provenance/v0.2", []byte(`{}`), im.amd64.Digest), mediaTypeInToto)
 		prov.Annotations = map[string]string{annotationPredicate: "https://slsa.dev/provenance/v0.2"}
 		layers = append(layers, prov)
+
 		for pt, doc := range predicates {
 			l := f.addBlob(makeStatement(f.t, pt, doc, im.amd64.Digest), mediaTypeInToto)
 			l.Annotations = map[string]string{annotationPredicate: pt}
 			layers = append(layers, l)
 		}
+
 		attCfg := f.addBlob([]byte(`{}`), "application/vnd.oci.image.config.v1+json")
 		att := f.addManifest(map[string]any{
 			"schemaVersion": 2, "mediaType": MediaTypeOCIManifest,
@@ -247,7 +279,9 @@ func (f *fakeRegistry) pushImage(predicates map[string][]byte) testImage {
 		att.Annotations = map[string]string{annotationRefType: refTypeAttestation, annotationRefDigest: im.amd64.Digest}
 		entries = append(entries, att)
 	}
+
 	im.index = f.addManifest(map[string]any{"schemaVersion": 2, "mediaType": MediaTypeOCIIndex, "manifests": entries},
 		MediaTypeOCIIndex)
+
 	return im
 }

@@ -83,17 +83,21 @@ func planDocker(p SnapshotPayload) dockerPlan {
 	if engineOK && d.Engine != nil {
 		plan.engine = dockerEngine(d.Engine, d.Swarm)
 	}
+
 	if collectorStatusOK(p, CollectorDockerContainers) {
 		plan.sets = append(plan.sets, containersSet(d.Containers, collectorTruncated(p, CollectorDockerContainers)))
 	}
+
 	if collectorStatusOK(p, CollectorDockerImages) {
 		set, content := imagesSet(d.Images, collectorTruncated(p, CollectorDockerImages))
 		plan.sets = append(plan.sets, set)
 		plan.images = content
 	}
+
 	if collectorStatusOK(p, CollectorDockerNetworks) {
 		plan.networks = dockerNetworks(d.Networks, collectorTruncated(p, CollectorDockerNetworks))
 	}
+
 	if collectorStatusOK(p, CollectorSwarmServices) {
 		sw := plan.engine
 		switch {
@@ -108,6 +112,7 @@ func planDocker(p SnapshotPayload) dockerPlan {
 			}
 		}
 	}
+
 	return plan
 }
 
@@ -118,11 +123,13 @@ func dockerID(s string) string {
 	if s == "" || len(s) > 128 {
 		return ""
 	}
+
 	for _, r := range s {
 		if r <= ' ' || r > '~' {
 			return ""
 		}
 	}
+
 	return s
 }
 
@@ -131,6 +138,7 @@ func rfc3339(s string) any {
 	if err != nil {
 		return nil
 	}
+
 	return t.UTC()
 }
 
@@ -160,18 +168,22 @@ type containerMount struct {
 
 func containersSet(in []DockerContainer, additive bool) hostfacts.Set {
 	var rows []hostfacts.Row
+
 	for _, c := range in {
 		id := dockerID(c.ID)
 		if id == "" {
 			continue
 		}
+
 		if len(rows) == maxDockerContainers {
 			additive = true
 			break
 		}
+
 		labels := dockerLabels(c.Labels)
 		startedAt := rfc3339(c.StartedAt)
 		inspectErr := hostfacts.Clip(c.InspectError, maxDockerInspectErrorSize)
+
 		r := hostfacts.Row{
 			Key: id,
 			Values: []any{
@@ -188,24 +200,35 @@ func containersSet(in []DockerContainer, additive bool) hostfacts.Set {
 			r.Partial = true
 			r.Live[0] = nil
 		} else {
-			var cut bool
-			var ports []containerPort
+			var (
+				cut   bool
+				ports []containerPort
+			)
+
 			ports, cut = containerPorts(c.Ports)
 			additive = additive || cut
+
 			var mounts []containerMount
+
 			mounts, cut = containerMounts(c.Mounts)
 			additive = additive || cut
+
 			var nets []string
+
 			nets, cut = textList(c.Networks, 256, maxDockerNetworksPerItem, true)
 			additive = additive || cut
+
 			var privileged any
 			if c.Privileged != nil {
 				privileged = *c.Privileged
 			}
+
 			r.Detail = []any{ports, nets, nullText(c.NetworkMode, 256), privileged, nullText(c.RestartPolicy, 32), mounts}
 		}
+
 		rows = append(rows, r)
 	}
+
 	return hostfacts.NewSet(KindDockerContainers, hostfacts.ContainersTable, "", rows, additive)
 }
 
@@ -213,28 +236,35 @@ func containersSet(in []DockerContainer, additive bool) hostfacts.Set {
 // An exposed-only port has no host side. cut reports hitting the cap.
 func containerPorts(in []DockerPort) (out []containerPort, cut bool) {
 	out = []containerPort{}
+
 	for _, p := range in {
 		if p.ContainerPort < 1 || p.ContainerPort > 65535 || !validProto(p.Proto) || p.HostPort < 0 || p.HostPort > 65535 {
 			continue
 		}
+
 		cp := containerPort{ContainerPort: p.ContainerPort, Proto: p.Proto, HostPort: p.HostPort}
 		if ip := strings.TrimSpace(p.HostIP); ip != "" {
 			a, err := netip.ParseAddr(ip)
 			if err != nil || a.Zone() != "" {
 				continue
 			}
+
 			cp.HostIP = a.String()
 		}
+
 		out = append(out, cp)
 	}
+
 	slices.SortFunc(out, func(a, b containerPort) int {
 		return cmp.Or(cmp.Compare(a.ContainerPort, b.ContainerPort), cmp.Compare(a.Proto, b.Proto),
 			cmp.Compare(a.HostIP, b.HostIP), cmp.Compare(a.HostPort, b.HostPort))
 	})
+
 	out = slices.Compact(out)
 	if len(out) > maxDockerPortsPerItem {
 		out, cut = out[:maxDockerPortsPerItem], true
 	}
+
 	return out, cut
 }
 
@@ -242,23 +272,29 @@ func containerPorts(in []DockerPort) (out []containerPort, cut bool) {
 // only for bind mounts, whatever the agent sent (PROTOCOL.md "Never sent").
 func containerMounts(in []DockerMount) (out []containerMount, cut bool) {
 	out = []containerMount{}
+
 	for _, m := range in {
 		cm := containerMount{Type: hostfacts.Clip(m.Type, 32), Destination: hostfacts.Clip(m.Destination, 4096), RW: m.RW}
 		if cm.Type == "" || cm.Destination == "" {
 			continue
 		}
+
 		if cm.Type == "bind" {
 			cm.Source = hostfacts.Clip(m.Source, 4096)
 		}
+
 		out = append(out, cm)
 	}
+
 	slices.SortFunc(out, func(a, b containerMount) int {
 		return cmp.Or(cmp.Compare(a.Destination, b.Destination), cmp.Compare(a.Type, b.Type), cmp.Compare(a.Source, b.Source))
 	})
+
 	out = slices.Compact(out)
 	if len(out) > maxDockerMountsPerItem {
 		out, cut = out[:maxDockerMountsPerItem], true
 	}
+
 	return out, cut
 }
 
@@ -266,18 +302,22 @@ func containerMounts(in []DockerMount) (out []containerMount, cut bool) {
 // and dedupes, and cuts to limit. Never nil.
 func textList(in []string, n, limit int, sorted bool) (out []string, cut bool) {
 	out = []string{}
+
 	for _, s := range in {
 		if s = hostfacts.Clip(s, n); s != "" {
 			out = append(out, s)
 		}
 	}
+
 	if sorted {
 		slices.Sort(out)
 		out = slices.Compact(out)
 	}
+
 	if len(out) > limit {
 		out, cut = out[:limit], true
 	}
+
 	return out, cut
 }
 
@@ -289,19 +329,23 @@ func imagesSet(in []DockerImage, additive bool) (hostfacts.Set, []store.Containe
 		rows    []hostfacts.Row
 		content []store.ContainerImage
 	)
+
 	for _, im := range in {
 		id := dockerID(im.ID)
 		if id == "" {
 			continue
 		}
+
 		if len(rows) == maxDockerImages {
 			additive = true
 			break
 		}
+
 		tags, cutT := textList(im.RepoTags, 512, maxDockerRefsPerImage, true)
 		digests, cutD := textList(im.RepoDigests, 512, maxDockerRefsPerImage, true)
 		additive = additive || cutT || cutD
 		inspectErr := hostfacts.Clip(im.InspectError, maxDockerInspectErrorSize)
+
 		r := hostfacts.Row{
 			Key:    id,
 			Values: []any{id, tags, digests},
@@ -314,14 +358,18 @@ func imagesSet(in []DockerImage, additive bool) (hostfacts.Set, []store.Containe
 			r.Detail = []any{os, arch, variant}
 			layers, cutL := textList(im.Layers, 128, maxDockerLayersPerImage, false) // chain order, base first
 			additive = additive || cutL
+
 			ci := store.ContainerImage{ImageID: id, OS: os, Arch: arch, Variant: variant, Layers: layers, Labels: dockerLabels(im.Labels)}
 			if t, ok := rfc3339(im.Created).(time.Time); ok {
 				ci.Created = &t
 			}
+
 			content = append(content, ci)
 		}
+
 		rows = append(rows, r)
 	}
+
 	return hostfacts.NewSet(KindDockerImages, hostfacts.HostImagesTable, "", rows, additive), content
 }
 
@@ -335,13 +383,16 @@ func dockerEngine(e *DockerEngine, s *DockerSwarm) *store.DockerEngineInput {
 	if e.ImageStore == "containerd" || e.ImageStore == "graphdriver" {
 		out.ImageStore = e.ImageStore
 	}
+
 	if s != nil && (s.State == "active" || s.State == "locked") {
 		sw := &store.DockerSwarmInput{State: s.State, NodeID: dockerID(s.NodeID), ClusterID: dockerID(s.ClusterID)}
 		if s.Role == "manager" || s.Role == "worker" {
 			sw.Role = s.Role
 		}
+
 		out.Swarm = sw
 	}
+
 	return out
 }
 
@@ -357,23 +408,29 @@ type dockerNetwork struct {
 
 func dockerNetworks(in []DockerNetwork, truncated bool) *store.DockerNetworksInput {
 	out := []dockerNetwork{}
+
 	for _, n := range in {
 		id := dockerID(n.ID)
 		if id == "" {
 			continue
 		}
+
 		if len(out) == maxDockerNetworks {
 			truncated = true
 			break
 		}
+
 		subnets, cut := textList(n.Subnets, 64, maxDockerSubnetsPerNet, true)
 		truncated = truncated || cut
+
 		out = append(out, dockerNetwork{
 			ID: id, Name: hostfacts.Clip(n.Name, 256), Driver: hostfacts.Clip(n.Driver, 64),
 			Scope: hostfacts.Clip(n.Scope, 16), Internal: n.Internal, Subnets: subnets,
 		})
 	}
+
 	slices.SortFunc(out, func(a, b dockerNetwork) int { return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID)) })
+
 	return &store.DockerNetworksInput{Networks: out, Truncated: truncated}
 }
 
@@ -389,36 +446,46 @@ func nonNegative(p *int) any {
 	if p == nil || *p < 0 {
 		return nil
 	}
+
 	return *p
 }
 
 func swarmServicesSet(in []SwarmService, additive bool) hostfacts.Set {
 	var rows []hostfacts.Row
+
 	for _, s := range in {
 		id := dockerID(s.ID)
+
 		name := hostfacts.Clip(s.Name, 256)
 		if id == "" || name == "" {
 			continue
 		}
+
 		if len(rows) == maxSwarmServices {
 			additive = true
 			break
 		}
+
 		ports := []swarmPort{}
+
 		for _, p := range s.Ports {
 			if p.Target < 1 || p.Target > 65535 || p.Published < 0 || p.Published > 65535 || !validProto(p.Proto) {
 				continue
 			}
+
 			ports = append(ports, swarmPort{Published: p.Published, Target: p.Target, Proto: p.Proto, PublishMode: hostfacts.Clip(p.PublishMode, 16)})
 		}
+
 		slices.SortFunc(ports, func(a, b swarmPort) int {
 			return cmp.Or(cmp.Compare(a.Target, b.Target), cmp.Compare(a.Proto, b.Proto),
 				cmp.Compare(a.Published, b.Published), cmp.Compare(a.PublishMode, b.PublishMode))
 		})
+
 		ports = slices.Compact(ports)
 		if len(ports) > maxDockerPortsPerItem {
 			ports, additive = ports[:maxDockerPortsPerItem], true
 		}
+
 		labels := dockerLabels(s.Labels)
 		rows = append(rows, hostfacts.Row{
 			Key: id,
@@ -429,5 +496,6 @@ func swarmServicesSet(in []SwarmService, additive bool) hostfacts.Set {
 			Live: []any{nonNegative(s.RunningTasks), nonNegative(s.DesiredTasks)},
 		})
 	}
+
 	return hostfacts.NewSet(KindSwarmServices, hostfacts.SwarmServicesTable, "", rows, additive)
 }

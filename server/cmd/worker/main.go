@@ -76,6 +76,7 @@ func envOr(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
 	}
+
 	return fallback
 }
 
@@ -84,10 +85,12 @@ func envDuration(key string, fallback time.Duration) time.Duration {
 	if v == "" {
 		return fallback
 	}
+
 	d, err := time.ParseDuration(v)
 	if err != nil {
 		log.Fatalf("%s: %v", key, err)
 	}
+
 	return d
 }
 
@@ -96,10 +99,12 @@ func envInt(key string, fallback int) int {
 	if v == "" {
 		return fallback
 	}
+
 	n, err := strconv.Atoi(v)
 	if err != nil {
 		log.Fatalf("%s: %v", key, err)
 	}
+
 	return n
 }
 
@@ -108,10 +113,12 @@ func envBool(key string, fallback bool) bool {
 	if v == "" {
 		return fallback
 	}
+
 	b, err := strconv.ParseBool(v)
 	if err != nil {
 		log.Fatalf("%s: %v", key, err)
 	}
+
 	return b
 }
 
@@ -122,6 +129,7 @@ func main() {
 		if err := imagescan.RunChild(os.Args[2:]); err != nil {
 			log.Fatal(err)
 		}
+
 		return
 	}
 
@@ -131,10 +139,12 @@ func main() {
 	}
 
 	fcfg := feeds.DefaultConfig()
+
 	fcfg.OSVBaseURL = envOr("SW_OSV_BASE_URL", fcfg.OSVBaseURL)
 	if v := os.Getenv("SW_KEV_URL"); v != "" {
 		fcfg.KEVURLs = strings.Split(v, ",") // comma-separated, tried in order
 	}
+
 	fcfg.EPSSURL = envOr("SW_EPSS_URL", fcfg.EPSSURL)
 	fcfg.TmpDir = os.Getenv("SW_FEED_TMPDIR")
 	fcfg.FullSyncInterval = envDuration("SW_OSV_FULL_SYNC_INTERVAL", fcfg.FullSyncInterval)
@@ -144,11 +154,15 @@ func main() {
 	defer stop()
 
 	openCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+
 	db, err := store.Open(openCtx, dsn)
+
 	cancel()
+
 	if err != nil {
 		log.Fatalf("connect to postgres: %v", err) //nolint:gocritic // exiting releases the deferred resources
 	}
+
 	defer db.Close()
 
 	// The schema is migrated by cmd/migrate (/migrate, a one-shot compose
@@ -157,6 +171,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+
 	if schema.Ahead() {
 		log.Printf("WARNING: database schema is at version %d, newer than this build's %d; running anyway", schema.Version, schema.Latest)
 	}
@@ -169,6 +184,7 @@ func main() {
 
 	if len(os.Args) > 1 {
 		var err error
+
 		switch os.Args[1] {
 		case "sync":
 			err = runOnce(ctx, syncer, os.Args[2:])
@@ -185,9 +201,11 @@ func main() {
 		default:
 			log.Fatalf("unknown command %q (want no arguments, `sync`, `match`, `reconcile`, `rerank`, `image-sbom` or `image-scan`)", os.Args[1])
 		}
+
 		if err != nil {
 			log.Fatal(err)
 		}
+
 		return
 	}
 
@@ -199,11 +217,13 @@ func main() {
 	// Report emails: HTML rendered by web's internal route when both are set,
 	// plain text otherwise (internal/notify/email/render.go).
 	renderURL, renderSecret := os.Getenv("SW_WEB_INTERNAL_URL"), os.Getenv("SW_INTERNAL_RENDER_SECRET")
+
 	reportRenderer := email.NewReportRenderer(renderURL, renderSecret)
 	if reportRenderer == nil && (renderURL != "" || renderSecret != "") {
 		log.Printf("WARNING: SW_WEB_INTERNAL_URL and SW_INTERNAL_RENDER_SECRET must both be set to render report emails; " +
 			"report emails will be plain text")
 	}
+
 	jcfg := jobs.Config{
 		PeriodicSyncs:    envBool("SW_FEED_SYNC_ENABLED", true),
 		OSVEcosystems:    strings.Split(envOr("SW_OSV_ECOSYSTEMS", strings.Join(feeds.OSVEcosystems, ",")), ","),
@@ -227,21 +247,26 @@ func main() {
 			log.Printf("WARNING: image scan dir sweep: %v", err)
 		}
 	}
+
 	client, err := jobs.NewClient(db.Pool, db, syncer, jcfg)
 	if err != nil {
 		log.Fatalf("river client: %v", err)
 	}
+
 	if err := client.Start(ctx); err != nil {
 		log.Fatalf("river start: %v", err)
 	}
+
 	log.Printf("worker %s started (periodic syncs: %v, osv ecosystems: %v, osv every %s, full every %s, kev/epss every %s, image fetching: %v, image scanning: %v)",
 		version, jcfg.PeriodicSyncs, jcfg.OSVEcosystems, jcfg.OSVInterval, fcfg.FullSyncInterval, jcfg.CVEFeedsInterval,
 		jcfg.Images.FetchEnabled, jcfg.Images.FetchEnabled && jcfg.Images.Scan)
 
 	<-ctx.Done()
 	log.Printf("shutting down: waiting up to 30s for running jobs")
+
 	stopCtx, stopCancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer stopCancel()
+
 	if err := client.Stop(stopCtx); err != nil {
 		// Jobs still running are cancelled; River retries them later.
 		_ = client.StopAndCancel(context.Background())
@@ -252,19 +277,23 @@ func main() {
 func runOnce(ctx context.Context, s *feeds.Syncer, args []string) error {
 	fs := flag.NewFlagSet("sync", flag.ExitOnError)
 	full := fs.Bool("full", false, "osv: force a full all.zip import")
+
 	usage := "usage: worker sync osv <Debian|Ubuntu|Alpine|npm|PyPI|Go> [-full] | worker sync kev | worker sync epss"
 	if len(args) == 0 {
 		return fmt.Errorf("%s", usage)
 	}
+
 	var (
 		stats any
 		err   error
 	)
+
 	switch args[0] {
 	case "osv":
 		if len(args) < 2 {
 			return fmt.Errorf("%s", usage)
 		}
+
 		_ = fs.Parse(args[2:])
 		stats, err = s.SyncOSV(ctx, args[1], *full)
 	case "kev":
@@ -274,8 +303,10 @@ func runOnce(ctx context.Context, s *feeds.Syncer, args []string) error {
 	default:
 		return fmt.Errorf("%s", usage)
 	}
+
 	b, _ := json.MarshalIndent(stats, "", "  ")
 	fmt.Println(string(b))
+
 	return err
 }
 
@@ -286,20 +317,26 @@ func runMatch(ctx context.Context, db *store.Store) error {
 	if err != nil {
 		return err
 	}
+
 	log.Printf("sweep: %d versions evaluated in %.2fs, %d changed, %d matches", sw.Evaluated, sw.Seconds, len(sw.Changed), sw.Matches)
+
 	dr, err := db.DrainAdvisoryChanges(ctx, store.DrainOptions{})
 	if err != nil {
 		return err
 	}
+
 	log.Printf("drain: %d keys in %.2fs (%d with versions, %d kept), %d versions evaluated, %d changed",
 		dr.Keys, dr.Seconds, dr.KeysWithSW, dr.Kept, dr.Evaluated, len(dr.Changed))
+
 	hosts, err := db.HostsWithSoftware(ctx, append(sw.Changed, dr.Changed...))
 	if err != nil {
 		return err
 	}
+
 	if err := runReconcile(ctx, db, hosts); err != nil {
 		return err
 	}
+
 	return runImageScores(ctx, db)
 }
 
@@ -312,19 +349,24 @@ func runImageScores(ctx context.Context, db *store.Store) error {
 	if err != nil {
 		return err
 	}
+
 	scored, pending := 0, 0
+
 	for _, id := range ids {
 		r, err := db.ScoreImageSBOM(ctx, id)
 		if err != nil {
 			return fmt.Errorf("score list %d: %w", id, err)
 		}
+
 		if r.Pending > 0 {
 			pending++
 		} else if r.Found {
 			scored++
 		}
 	}
+
 	log.Printf("image scores: %d stale lists, %d scored, %d still pending", len(ids), scored, pending)
+
 	return nil
 }
 
@@ -335,26 +377,33 @@ func runReconcile(ctx context.Context, db *store.Store, hosts []string) error {
 		if err != nil {
 			return err
 		}
+
 		for rows.Next() {
 			var id string
 			if err := rows.Scan(&id); err != nil {
 				return err
 			}
+
 			hosts = append(hosts, id)
 		}
+
 		if err := rows.Err(); err != nil {
 			return err
 		}
 	}
+
 	for _, h := range hosts {
 		start := time.Now()
+
 		r, err := db.ReconcileHostFindings(ctx, h)
 		if err != nil {
 			return fmt.Errorf("host %s: %w", h, err)
 		}
+
 		log.Printf("reconcile %s in %.2fs: %d opened, %d reopened, %d resolved, %d unchanged (kernel %q)",
 			h, time.Since(start).Seconds(), r.Opened, r.Reopened, r.Resolved, r.Kept, r.RunningKernel)
 	}
+
 	return nil
 }
 
@@ -363,6 +412,8 @@ func runRerank(ctx context.Context, db *store.Store) error {
 	if err != nil {
 		return err
 	}
+
 	log.Printf("rerank: %d open findings checked, %d updated", r.Checked, r.Updated)
+
 	return nil
 }

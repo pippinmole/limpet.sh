@@ -21,6 +21,7 @@ export const duplicates: AttentionProvider<DuplicateData> = {
   key: "duplicates",
   load: async (ctx) => {
     const [r] = await ctx.query<{ n: string; names: string[] | null }>(SQL);
+
     return { n: Number(r?.n ?? 0), names: r?.names ?? [] };
   },
   map: ({ n, names }) =>

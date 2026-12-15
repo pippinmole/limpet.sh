@@ -23,9 +23,11 @@ export async function getAttentionItems(
     providers.map((p) =>
       p.run(ctx).catch((err: unknown) => {
         console.error(`needs attention: provider ${p.key} failed`, err);
+
         return [];
       }),
     ),
   );
+
   return rankItems(lists.flat());
 }

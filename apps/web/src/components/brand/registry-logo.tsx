@@ -13,15 +13,21 @@ type RegistryInfo = { name: string; mark?: BrandMarkName; icon?: LucideIcon };
 // registries have no mark in Simple Icons and use the lucide fallback.
 function registryInfo(host: string): RegistryInfo {
   if (host === "docker.io") return { name: "Docker Hub", mark: "docker" };
+
   if (host === "ghcr.io") return { name: "GitHub Container Registry", mark: "github" };
+
   if (host === "registry.gitlab.com") return { name: "GitLab Container Registry", mark: "gitlab" };
+
   if (host === "gcr.io" || host.endsWith(".gcr.io") || host.endsWith(".pkg.dev")) {
     return { name: "Google Cloud", mark: "googlecloud" };
   }
+
   if (host === "quay.io") return { name: "Quay" };
+
   if (/\.dkr\.ecr\.[^.]+\.amazonaws\.com$/.test(host) || host === "public.ecr.aws") {
     return { name: "Amazon ECR" };
   }
+
   return { name: host };
 }
 
@@ -53,7 +59,9 @@ export function RegistryLogo({
       className={cn(!host && "text-chatcn-fg-muted", !labelled && className)}
     />
   );
+
   if (!labelled) return icon;
+
   return (
     <span className={cn("inline-flex items-center gap-1.5", className)} title={info.name}>
       {icon}

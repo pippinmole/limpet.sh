@@ -113,6 +113,7 @@ export async function getImageList(
      LIMIT $3`,
     [workspaceId, f.q, f.limit],
   );
+
   return {
     rows: rows.map((r) => ({
       key: { imageId: r.image_id, os: r.os, arch: r.arch, variant: r.variant },
@@ -159,6 +160,7 @@ export async function getImageVulnEcosystems(
      ORDER BY v.ecosystem`,
     [workspaceId, key.imageId, key.os, key.arch, key.variant, f.severities, f.kev],
   );
+
   return rows.map((r) => ({
     ecosystem: r.ecosystem,
     vulns: Number(r.vulns),

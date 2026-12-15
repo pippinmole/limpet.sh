@@ -59,6 +59,7 @@ func TestDetect(t *testing.T) {
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tt.wantErr)
 			}
+
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("got %+v, want %+v", got, tt.want)
 			}
@@ -70,10 +71,12 @@ func TestParseOSReleaseQuoting(t *testing.T) {
 	fsys := fstest.MapFS{"etc/os-release": {Data: []byte(
 		"# comment\nID='debian'\n\nVERSION_ID=\"12\"\nVERSION_CODENAME=bookworm\n",
 	)}}
+
 	got, err := Detect(fsys)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	want := OS{Family: FamilyLinux, ID: "debian", VersionID: "12", Codename: "bookworm"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
@@ -140,6 +143,7 @@ func TestLinuxIdentity(t *testing.T) {
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
 			}
+
 			if got != tt.want {
 				t.Errorf("got %+v, want %+v", got, tt.want)
 			}

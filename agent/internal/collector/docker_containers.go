@@ -37,20 +37,25 @@ import (
 func CollectDockerContainers(ctx context.Context, c dockerapi.Client) (containers []DockerContainer, truncated bool, err error) {
 	lctx, cancel := context.WithTimeout(ctx, DockerCallTimeout)
 	list, err := c.ContainerList(lctx)
+
 	cancel()
+
 	if err != nil {
 		return nil, false, fmt.Errorf("docker container list: %w", err)
 	}
 
 	slices.SortFunc(list, func(a, b container.Summary) int { return cmp.Compare(a.ID, b.ID) })
+
 	list = slices.CompactFunc(list, func(a, b container.Summary) bool { return a.ID == b.ID })
 	if len(list) > MaxDockerContainers {
 		list, truncated = list[:MaxDockerContainers], true
 	}
+
 	ids := make([]string, len(list))
 	for i, s := range list {
 		ids[i] = s.ID
 	}
+
 	inspects, errs, err := dockerInspectAll(ctx, "container", ids, c.ContainerInspect)
 	if err != nil {
 		return nil, false, err
@@ -65,10 +70,13 @@ func CollectDockerContainers(ctx context.Context, c dockerapi.Client) (container
 			containers = append(containers, dockerContainerPartial(s, errs[i]))
 			continue
 		}
+
 		ctr, cut := dockerContainer(s, inspects[i])
 		truncated = truncated || cut
+
 		containers = append(containers, ctr)
 	}
+
 	return containers, truncated, nil
 }
 
@@ -87,6 +95,7 @@ func dockerContainerPartial(s container.Summary, err error) DockerContainer {
 	if len(s.Names) > 0 {
 		out.Name = strings.TrimPrefix(s.Names[0], "/")
 	}
+
 	return out
 }
 
@@ -104,16 +113,19 @@ func dockerContainer(s container.Summary, in container.InspectResponse) (DockerC
 	if out.Name == "" && len(s.Names) > 0 {
 		out.Name = strings.TrimPrefix(s.Names[0], "/")
 	}
+
 	if in.Config != nil {
 		out.Image = cmp.Or(in.Config.Image, out.Image)
 		out.Labels = FilterDockerLabels(in.Config.Labels)
 	} else {
 		out.Labels = FilterDockerLabels(s.Labels)
 	}
+
 	if in.State != nil {
 		out.State = cmp.Or(string(in.State.Status), out.State)
 		out.StartedAt = dockerTime(in.State.StartedAt)
 	}
+
 	if in.HostConfig != nil {
 		out.NetworkMode = string(in.HostConfig.NetworkMode)
 		out.Privileged = new(in.HostConfig.Privileged)
@@ -125,7 +137,9 @@ func dockerContainer(s container.Summary, in container.InspectResponse) (DockerC
 		out.Ports, portsCut = dockerPorts(in.NetworkSettings.Ports)
 		out.Networks, netsCut = dockerNetworkNames(in.NetworkSettings.Networks)
 	}
+
 	out.Mounts, mountsCut = dockerMounts(in.Mounts)
+
 	return out, portsCut || netsCut || mountsCut
 }
 
@@ -140,12 +154,14 @@ func dockerContainer(s container.Summary, in container.InspectResponse) (DockerC
 // port ("0.0.0.0" and "::") are different entries.
 func dockerPorts(pm network.PortMap) ([]DockerPort, bool) {
 	var out []DockerPort
+
 	for p, bindings := range pm {
 		base := DockerPort{ContainerPort: int(p.Num()), Proto: string(p.Proto())}
 		if len(bindings) == 0 {
 			out = append(out, base)
 			continue
 		}
+
 		for _, b := range bindings {
 			dp := base
 			if b.HostIP.IsValid() {
@@ -156,11 +172,14 @@ func dockerPorts(pm network.PortMap) ([]DockerPort, bool) {
 			if n, err := strconv.Atoi(b.HostPort); err == nil && n > 0 {
 				dp.HostPort = n
 			}
+
 			out = append(out, dp)
 		}
 	}
+
 	slices.SortFunc(out, compareDockerPorts)
 	out = slices.Compact(out)
+
 	return capList(out, MaxDockerPortsPerContainer)
 }
 
@@ -180,7 +199,9 @@ func dockerNetworkNames[V any](nets map[string]V) ([]string, bool) {
 	for name := range nets {
 		out = append(out, name)
 	}
+
 	slices.Sort(out)
+
 	return capList(out, MaxDockerNetworksPerContainer)
 }
 
@@ -191,13 +212,16 @@ func dockerNetworkNames[V any](nets map[string]V) ([]string, bool) {
 // a name, and the other types' sources aren't host paths.
 func dockerMounts(mounts []container.MountPoint) ([]DockerMount, bool) {
 	var out []DockerMount
+
 	for _, m := range mounts {
 		dm := DockerMount{Type: string(m.Type), Destination: m.Destination, RW: m.RW}
 		if m.Type == mount.TypeBind {
 			dm.Source = m.Source
 		}
+
 		out = append(out, dm)
 	}
+
 	slices.SortFunc(out, func(a, b DockerMount) int {
 		return cmp.Or(
 			cmp.Compare(a.Destination, b.Destination),
@@ -205,6 +229,7 @@ func dockerMounts(mounts []container.MountPoint) ([]DockerMount, bool) {
 			cmp.Compare(a.Source, b.Source),
 		)
 	})
+
 	return capList(out, MaxDockerMountsPerContainer)
 }
 
@@ -218,6 +243,7 @@ func dockerTime(s string) string {
 	if err != nil || t.IsZero() {
 		return ""
 	}
+
 	return t.UTC().Format(time.RFC3339)
 }
 
@@ -226,5 +252,6 @@ func capList[T any](s []T, limit int) ([]T, bool) {
 	if len(s) > limit {
 		return s[:limit], true
 	}
+
 	return s, false
 }

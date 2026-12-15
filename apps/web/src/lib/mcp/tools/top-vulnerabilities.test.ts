@@ -87,18 +87,22 @@ function fakes(fleet: FleetVulnRow[] = [], hostRows: FindingRow[] = [], total?: 
     getFleetVulnList: async (ws, f) => {
       expect(ws).toBe(WORKSPACE);
       calls.fleet.push(f);
+
       return { rows: fleet.slice(0, f.pageSize), total: total ?? fleet.length };
     },
     getHostVulnList: async (ws, hostId, f) => {
       expect(ws).toBe(WORKSPACE);
       calls.host.push([hostId, f]);
+
       return { rows: hostRows.slice(0, f.pageSize), total: total ?? hostRows.length };
     },
     resolveHost: async (_ws, ref) => {
       if (ref === "web-01" || ref === HOST.id) return HOST;
+
       throw new ToolError(`No host with the id or hostname "${ref}" in this workspace.`);
     },
   };
+
   return { deps, calls };
 }
 
@@ -113,6 +117,7 @@ type Out = {
 async function call(args: unknown, f = fakes()) {
   const { deps, logged } = testDeps();
   const res = await topVulnerabilitiesTool(f.deps).call(args, testCtx, deps);
+
   return { res, out: res.structuredContent as Out | undefined, logged, calls: f.calls };
 }
 
@@ -120,6 +125,7 @@ async function call(args: unknown, f = fakes()) {
 function dashboardFilters(url: string): unknown {
   const u = new URL(url);
   const sp = searchParamsOf(u.searchParams);
+
   return u.pathname.startsWith("/dashboard/hosts/")
     ? parseHostVulnFilters(sp).filters
     : parseFleetVulnFilters(sp).filters;
@@ -128,6 +134,7 @@ function dashboardFilters(url: string): unknown {
 describe("list_top_vulnerabilities arguments", () => {
   test("defaults: limit 15, both kinds, no filters, the dashboard's default sort", async () => {
     const { out, logged, calls } = await call(undefined);
+
     expect(calls.fleet).toEqual([
       {
         status: "open",
@@ -161,6 +168,7 @@ describe("list_top_vulnerabilities arguments", () => {
     [{ host: "" }, "host"],
   ])("rejects %p", async (args, field) => {
     const { res, calls } = await call(args);
+
     expect(res.isError).toBe(true);
     expect(resultText(res)).toStartWith(`Invalid arguments: ${field}:`);
     expect(calls.fleet).toHaveLength(0);
@@ -169,6 +177,7 @@ describe("list_top_vulnerabilities arguments", () => {
   test("limit bounds 1 and 100 are accepted", async () => {
     for (const limit of [1, 100]) {
       const { res, calls } = await call({ limit });
+
       expect(res.isError).toBeUndefined();
       expect(calls.fleet[0].pageSize).toBe(limit);
     }
@@ -184,6 +193,7 @@ describe("list_top_vulnerabilities arguments", () => {
 
   test("an unknown host is a tool error", async () => {
     const { res } = await call({ host: "nope" });
+
     expect(res.isError).toBe(true);
     expect(resultText(res)).toContain('"nope"');
   });
@@ -201,14 +211,17 @@ describe("list_top_vulnerabilities matches the dashboard", () => {
   test.each(cases)("fleet %p: same filters and sort as the page at dashboard_url", async (args) => {
     const { out, calls } = await call(args);
     const { page: _p, pageSize: _s, ...queried } = calls.fleet[0];
+
     expect(queried as unknown).toEqual(dashboardFilters(out!.dashboard_url));
   });
 
   test.each(cases)("host %p: same filters and sort as the host tab", async (args) => {
     const { out, calls } = await call({ ...args, host: "web-01" });
     const [hostId, f] = calls.host[0];
+
     expect(hostId).toBe(HOST.id);
     const { page: _p, pageSize: _s, ...queried } = f;
+
     expect(out!.dashboard_url).toStartWith(`${BASE}/dashboard/hosts/${HOST.id}/vulnerabilities`);
     expect(queried as unknown).toEqual(dashboardFilters(out!.dashboard_url));
   });
@@ -216,6 +229,7 @@ describe("list_top_vulnerabilities matches the dashboard", () => {
   test("items keep the query's order, ranked from 1", async () => {
     const rows = ["CVE-2024-3", "CVE-2024-1", "CVE-2024-2"].map((k) => fleetRow(k));
     const { out } = await call({}, fakes(rows));
+
     expect(out!.items.map((i) => [i.rank, i.id])).toEqual([
       [1, "CVE-2024-3"],
       [2, "CVE-2024-1"],
@@ -228,11 +242,13 @@ describe("list_top_vulnerabilities results", () => {
   test("truncated when more rows match than the limit", async () => {
     const rows = Array.from({ length: 5 }, (_, i) => fleetRow(`CVE-2024-${i}`));
     const cut = await call({ limit: 3 }, fakes(rows));
+
     expect(cut.out).toMatchObject({ total: 5, truncated: true });
     expect(cut.out!.items).toHaveLength(3);
     expect(cut.logged[0].resultItems).toBe(3);
     expect(resultText(cut.res)).toContain("2 more not shown");
     const all = await call({ limit: 5 }, fakes(rows));
+
     expect(all.out).toMatchObject({ total: 5, truncated: false });
   });
 
@@ -266,6 +282,7 @@ describe("list_top_vulnerabilities results", () => {
       }),
     ];
     const { out, res } = await call({}, fakes(rows));
+
     expect(out!.items[0]).toMatchObject({
       id: "CVE-2024-3094",
       kind: "host",
@@ -302,6 +319,7 @@ describe("list_top_vulnerabilities results", () => {
       { host: "web-01" },
       fakes([], [finding("CVE-2024-1", { fixChannel: null, fixedVersion: null })]),
     );
+
     expect(out!.host).toMatchObject({ id: HOST.id, hostname: "web-01" });
     expect(out!.items[0]).toMatchObject({
       packages: [{ name: "openssl", installed_version: "3.0.13-0ubuntu3.1", fixed_version: null }],
@@ -316,6 +334,7 @@ describe("list_top_vulnerabilities results", () => {
       200,
     );
     const { out, res } = await call({}, fakes([fleetRow("CVE-2024-1", { description: injected })]));
+
     expect(out!.items[0].description).toEqual({
       untrusted: true,
       source: "CVE description from the upstream feed",
@@ -323,6 +342,7 @@ describe("list_top_vulnerabilities results", () => {
       truncated: true, // the query cut it at 200
     });
     const text = resultText(res);
+
     expect(text).toContain(
       `description (untrusted upstream data, CVE description from the upstream feed): ${JSON.stringify(`${injected}…`)}`,
     );
@@ -332,6 +352,7 @@ describe("list_top_vulnerabilities results", () => {
 
   test("nothing open", async () => {
     const { res, out } = await call({ kev_only: true });
+
     expect(out).toMatchObject({ items: [], total: 0, truncated: false });
     expect(resultText(res)).toContain("No open vulnerabilities across the fleet");
   });

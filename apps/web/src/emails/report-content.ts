@@ -112,6 +112,7 @@ function plural(n: number, one: string, many: string): string {
 // "a, b, c and 4 more"
 function nameList(names: string[], cap: number): string {
   if (names.length <= cap) return names.join(", ");
+
   return `${names.slice(0, cap).join(", ")} and ${names.length - cap} more`;
 }
 
@@ -143,6 +144,7 @@ function formatters(timeZone: string) {
       timeZoneName: "short",
     }),
   });
+
   try {
     return make(timeZone);
   } catch {
@@ -154,21 +156,28 @@ type Fmt = ReturnType<typeof formatters>;
 
 function fmt(f: Intl.DateTimeFormat, iso: string | null): string {
   if (!iso) return "unknown";
+
   const d = new Date(iso);
+
   return Number.isNaN(d.getTime()) ? "unknown" : f.format(d);
 }
 
 export function formatChange(c: ReportMetricChange): string {
   if (c.delta === 0) return "no change";
+
   const sign = c.delta > 0 ? "+" : "−";
   const abs = `${sign}${Math.abs(c.delta)}`;
+
   if (c.percent === null) return abs;
+
   const pctSign = c.percent > 0 ? "+" : c.percent < 0 ? "−" : "";
+
   return `${abs} (${pctSign}${Math.abs(c.percent)}%)`;
 }
 
 function severityBadge(s: Severity): Badge {
   const tone: Tone = s === "critical" || s === "high" ? "danger" : "neutral";
+
   return { text: SEVERITY_LABEL[s], tone };
 }
 
@@ -178,21 +187,28 @@ function riskBadges(a: {
   max_epss: number | null;
 }): Badge[] {
   const badges: Badge[] = [];
+
   if (a.kev) badges.push({ text: "KEV", tone: "danger" });
+
   badges.push(severityBadge(a.worst_severity));
   const epss = formatEpss(a.max_epss);
+
   if (epss) badges.push({ text: `EPSS ${epss}`, tone: "neutral" });
+
   return badges;
 }
 
 function hostActionItem(a: ReportHostAction, f: Fmt): Item {
   const badges = riskBadges(a);
+
   if (a.requires_pro) badges.push({ text: "Ubuntu Pro", tone: "warning" });
+
   const binaries =
     a.binary_packages.length > 0 &&
     !(a.binary_packages.length === 1 && a.binary_packages[0] === a.package)
       ? `Installed as ${nameList(a.binary_packages, NAMES_PER_ITEM)}`
       : null;
+
   return {
     title: `${a.package} → ${a.fixed_version}`,
     badges,
@@ -212,11 +228,13 @@ function platform(i: { os: string; arch: string; variant: string }): string {
 // Repo tags, else a short image id.
 function imageName(i: { image_id: string; image_refs: string[] }): string {
   if (i.image_refs.length > 0) return nameList(i.image_refs, 3);
+
   return i.image_id.replace(/^sha256:/, "").slice(0, 12);
 }
 
 function imageActionItem(a: ReportImageAction, f: Fmt): Item {
   const hosts = a.hosts.length;
+
   return {
     title: `${imageName(a)} (${platform(a)})`,
     badges: [
@@ -250,6 +268,7 @@ function hostActionSection(
     images > 0
       ? [`Plus ${plural(images, "image", "images")} in this tier, under Images to update.`]
       : [];
+
   return {
     id,
     heading: TIER_LABEL[tier],
@@ -265,7 +284,9 @@ function hostActionSection(
 // which is where their share was counted.
 function attribution(s: ReportSnapshot, cap: number): string[] {
   const c = s.changes;
+
   if (!c) return [];
+
   const lines: string[] = [];
   const share = (
     contribution: Partial<Record<ReportMetricKey, number>>,
@@ -273,28 +294,35 @@ function attribution(s: ReportSnapshot, cap: number): string[] {
   ) =>
     HEADLINE.flatMap(({ key, noun }) => {
       const n = contribution[key] ?? 0;
+
       if (n <= 0) return [];
+
       const of = total(key);
+
       return [of === null ? `${n} ${noun}` : `${n} of the ${of} ${noun}`];
     });
   const hosts = [
     ...c.hosts_added.map((h) => ({ h, added: true })),
     ...c.hosts_archived.map((h) => ({ h, added: false })),
   ];
+
   for (const { h, added } of hosts.slice(0, cap)) {
     const parts = added
       ? share(h.contribution, (k) => s.headline[k])
       : share(h.contribution, (k) => c.metrics[k]?.previous ?? null);
     const what = added ? "was added since the last report" : "was archived since the last report";
+
     lines.push(
       parts.length > 0
         ? `${h.name} ${what}; it ${added ? "accounts for" : "had"} ${parts.join(", ")}.`
         : `${h.name} ${what}.`,
     );
   }
+
   if (hosts.length > cap) {
     lines.push(`…and ${hosts.length - cap} more hosts added or archived, ${MORE_TEXT}.`);
   }
+
   return lines;
 }
 
@@ -338,6 +366,7 @@ function coverageSection(s: ReportSnapshot, f: Fmt): Section {
     ),
     plural(cov.images_not_scored.length, "image not scored", "images not scored"),
   ];
+
   return {
     id: "coverage",
     heading: "Coverage gaps",
@@ -364,19 +393,23 @@ export function reportEmailModel(
 
   const headline: HeadlineRow[] = HEADLINE.map(({ key, label }) => {
     const m = c?.metrics[key];
+
     return { key, label, value: s.headline[key], change: m ? formatChange(m) : null };
   });
 
   const changeNotes: string[] = [];
+
   if (c) {
     changeNotes.push(
       `Changes are since the last report, ${fmt(f.dateTime, c.previous_generated_at)}.`,
     );
+
     if (!c.comparable) {
       changeNotes.push(
         "How actions are ranked into tiers changed since the last report, so tier numbers aren't compared.",
       );
     }
+
     changeNotes.push(...attribution(s, attributionCap));
   }
 
@@ -457,6 +490,7 @@ export function reportEmailModel(
   ];
 
   const e = s.estate;
+
   return {
     title: s.schedule.name,
     preheader: `${s.headline.total_open_findings} open findings across ${plural(e.hosts, "host", "hosts")}.`,

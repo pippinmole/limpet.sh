@@ -43,6 +43,7 @@ export async function getChannels(workspaceId: string): Promise<ChannelRow[]> {
      ORDER BY c.name, c.created_at`,
     [workspaceId],
   );
+
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
@@ -68,6 +69,7 @@ export async function getScopeHosts(workspaceId: string): Promise<ScopeHost[]> {
      FROM hosts WHERE workspace_id = $1 ORDER BY hostname, id`,
     [workspaceId],
   );
+
   return rows;
 }
 
@@ -145,6 +147,7 @@ export async function getDeliveries(
      LIMIT $2`,
     [workspaceId, limit, notificationId],
   );
+
   return rows.map((r) => ({
     id: r.id,
     createdAt: r.created_at.toISOString(),

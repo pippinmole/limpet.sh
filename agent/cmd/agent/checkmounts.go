@@ -22,21 +22,27 @@ import (
 func checkMounts(w io.Writer) int {
 	l := localTarget()
 	fmt.Fprintf(w, "host root: %s (run visible: %v)\n", l.HostRoot(), l.RunVisible())
+
 	for _, p := range append([]string{"etc/os-release"}, target.ExtraPaths...) {
 		state := "visible"
 		if _, err := fs.Stat(l.FS(), p); err != nil {
 			state = "NOT visible"
 		}
+
 		fmt.Fprintf(w, "  %-22s %s\n", p, state)
 	}
+
 	socks := l.ReachableSockets(dockerSocket())
 	if len(socks) == 0 {
 		fmt.Fprintln(w, "host sockets reachable under the host root: none")
 		return 0
 	}
+
 	fmt.Fprintf(w, "FAIL: %s\n", l.SocketWarning(socks))
+
 	for _, s := range socks {
 		fmt.Fprintf(w, "  reachable: %s\n", path.Join(l.HostRoot(), s))
 	}
+
 	return 1
 }

@@ -25,18 +25,23 @@ func (h *Handler) Config(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+
 	cfg, err := h.Store.AgentConfig(r.Context(), agentID)
 	if err != nil {
 		log.Printf("agent %s: config: %v", agentID, err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
+
 		return
 	}
+
 	etag := `"` + cfg.Version + `"`
 	w.Header().Set("ETag", etag)
+
 	if r.Header.Get("If-None-Match") == etag {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
+
 	writeJSON(w, http.StatusOK, cfg)
 }
 
@@ -64,30 +69,37 @@ func (h *Handler) Status(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+
 	var req statusRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
 		http.Error(w, "invalid body", http.StatusBadRequest)
 		return
 	}
+
 	if len(req.Targets) > maxStatusTargets {
 		http.Error(w, "too many targets", http.StatusBadRequest)
 		return
 	}
+
 	rep := store.StatusReport{}
+
 	if req.SSHPublicKey != "" {
 		k, err := sshkey.Normalize(req.SSHPublicKey)
 		if err != nil {
 			http.Error(w, "invalid ssh_public_key", http.StatusBadRequest)
 			return
 		}
+
 		rep.SSHPublicKey = k
 	}
+
 	for _, t := range req.Targets {
 		ref := strings.TrimSpace(t.Ref)
 		if ref == "" || ref == store.LocalRef || len(ref) > 64 || !store.ValidTargetCode(t.ErrorCode) {
 			http.Error(w, "invalid target status", http.StatusBadRequest)
 			return
 		}
+
 		ts := store.TargetStatus{Ref: ref, ErrorCode: t.ErrorCode, Error: t.Error}
 		if t.HostKey != "" {
 			k, err := sshkey.Normalize(t.HostKey)
@@ -95,14 +107,19 @@ func (h *Handler) Status(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "invalid host_key", http.StatusBadRequest)
 				return
 			}
+
 			ts.PresentedHostKey = k
 		}
+
 		rep.Targets = append(rep.Targets, ts)
 	}
+
 	if err := h.Store.RecordAgentStatus(r.Context(), agentID, rep); err != nil {
 		log.Printf("agent %s: record status: %v", agentID, err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
+
 		return
 	}
+
 	w.WriteHeader(http.StatusNoContent)
 }

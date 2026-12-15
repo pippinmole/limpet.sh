@@ -13,6 +13,7 @@ func TestPruneAlertingMCPCalls(t *testing.T) {
 	f := newAgentFixture(t)
 	ctx := context.Background()
 	now := time.Date(2026, 10, 6, 12, 0, 0, 0, time.UTC)
+
 	const age = 90 * 24 * time.Hour
 
 	var userID string
@@ -24,8 +25,10 @@ func TestPruneAlertingMCPCalls(t *testing.T) {
 	t.Cleanup(func() {
 		_, _ = f.s.Pool.Exec(context.Background(), `DELETE FROM users WHERE id = $1`, userID)
 	})
+
 	insert := func(tool string, createdAt time.Time) {
 		t.Helper()
+
 		if _, err := f.s.Pool.Exec(ctx, `
 			INSERT INTO mcp_calls (workspace_id, created_at, user_id, credential_kind, client_name,
 			                       tool, duration_ms)
@@ -54,17 +57,22 @@ func TestPruneAlertingMCPCalls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	var kept []string
+
 	for rows.Next() {
 		var tool string
 		if err := rows.Scan(&tool); err != nil {
 			t.Fatal(err)
 		}
+
 		kept = append(kept, tool)
 	}
+
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
+
 	if len(kept) != 2 || kept[0] != "boundary" || kept[1] != "recent" {
 		t.Errorf("kept %v, want [boundary recent]", kept)
 	}

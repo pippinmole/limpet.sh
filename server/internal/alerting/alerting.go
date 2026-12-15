@@ -51,21 +51,25 @@ func DigestDue(r Rule, now time.Time) bool {
 	if !r.Digest {
 		return true
 	}
+
 	since := r.CreatedAt
 	if r.LastDigestAt != nil {
 		since = *r.LastDigestAt
 	}
+
 	return !now.Before(since.Add(r.DigestInterval))
 }
 
 // Chunk splits events into notification-sized batches, keeping order.
 func Chunk[T any](events []T) [][]T {
 	var out [][]T
+
 	for len(events) > 0 {
 		n := min(len(events), MaxEventsPerNotification)
 		out = append(out, events[:n])
 		events = events[n:]
 	}
+
 	return out
 }
 
@@ -76,39 +80,50 @@ func Summary(kind string, events []notify.Event) string {
 	if kind == notify.KindTest {
 		return "Test notification from upkeep.sh"
 	}
+
 	if len(events) == 0 {
 		return "No events"
 	}
+
 	var s string
 	if len(events) == 1 {
 		s = render.Title(events[0])
 	} else {
 		var firing, resolved, crit, kev int
+
 		hosts := map[string]bool{}
+
 		for _, e := range events {
 			if e.Type == notify.EventAlertResolved {
 				resolved++
 			} else {
 				firing++
+
 				if e.Finding != nil && e.Finding.Severity == "critical" {
 					crit++
 				}
+
 				if e.Finding != nil && e.Finding.KEV {
 					kev++
 				}
 			}
+
 			if e.Host != nil {
 				hosts[render.HostName(*e.Host)] = true
 			}
 		}
+
 		var parts []string
 		if firing > 0 {
 			parts = append(parts, fmt.Sprintf("%d firing", firing))
 		}
+
 		if resolved > 0 {
 			parts = append(parts, fmt.Sprintf("%d resolved", resolved))
 		}
+
 		s = strings.Join(parts, ", ") + " alerts"
+
 		if len(hosts) == 1 {
 			for h := range hosts {
 				s += " on " + h
@@ -116,19 +131,24 @@ func Summary(kind string, events []notify.Event) string {
 		} else if len(hosts) > 1 {
 			s += fmt.Sprintf(" across %d hosts", len(hosts))
 		}
+
 		var extra []string
 		if crit > 0 {
 			extra = append(extra, fmt.Sprintf("%d critical", crit))
 		}
+
 		if kev > 0 {
 			extra = append(extra, fmt.Sprintf("%d KEV", kev))
 		}
+
 		if len(extra) > 0 {
 			s += " (" + strings.Join(extra, ", ") + ")"
 		}
 	}
+
 	if kind == notify.KindDigest {
 		s = "Digest: " + s
 	}
+
 	return s
 }

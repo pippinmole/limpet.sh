@@ -50,21 +50,27 @@ var (
 func CollectSwarmServices(ctx context.Context, c dockerapi.Client) (services []SwarmService, truncated bool, err error) {
 	lctx, cancel := context.WithTimeout(ctx, DockerCallTimeout)
 	list, err := c.ServiceList(lctx)
+
 	cancel()
+
 	if err != nil {
 		return nil, false, swarmListError(err)
 	}
 
 	slices.SortFunc(list, func(a, b swarm.Service) int { return cmp.Compare(a.ID, b.ID) })
+
 	if len(list) > MaxSwarmServices {
 		list, truncated = list[:MaxSwarmServices], true
 	}
+
 	services = make([]SwarmService, 0, len(list))
 	for _, s := range list {
 		svc, portsCut := swarmService(s)
 		truncated = truncated || portsCut
+
 		services = append(services, svc)
 	}
+
 	return services, truncated, nil
 }
 
@@ -85,6 +91,7 @@ func swarmListError(err error) error {
 	case strings.Contains(msg, "needs to be unlocked"):
 		return fmt.Errorf("docker service list: %w: %w", ErrSwarmLocked, err)
 	}
+
 	return fmt.Errorf("docker service list: %w", err)
 }
 
@@ -101,12 +108,15 @@ func swarmService(s swarm.Service) (svc SwarmService, portsCut bool) {
 	if cs := s.Spec.TaskTemplate.ContainerSpec; cs != nil {
 		svc.Image = cs.Image
 	}
+
 	svc.Mode, svc.Replicas = swarmMode(s.Spec.Mode)
 	if st := s.ServiceStatus; st != nil {
 		running, desired := int(st.RunningTasks), int(st.DesiredTasks)
 		svc.RunningTasks, svc.DesiredTasks = &running, &desired
 	}
+
 	svc.Ports, portsCut = swarmPorts(s)
+
 	return svc, portsCut
 }
 
@@ -125,7 +135,9 @@ func swarmMode(m swarm.ServiceMode) (string, *int) {
 		if m.Replicated.Replicas == nil {
 			return SwarmModeReplicated, nil
 		}
+
 		n := int(*m.Replicated.Replicas)
+
 		return SwarmModeReplicated, &n
 	case m.Global != nil:
 		return SwarmModeGlobal, nil
@@ -134,6 +146,7 @@ func swarmMode(m swarm.ServiceMode) (string, *int) {
 	case m.GlobalJob != nil:
 		return SwarmModeGlobalJob, nil
 	}
+
 	return "", nil
 }
 
@@ -154,9 +167,11 @@ func swarmPorts(s swarm.Service) (ports []SwarmPort, cut bool) {
 	if len(src) == 0 && s.Spec.EndpointSpec != nil {
 		src = s.Spec.EndpointSpec.Ports
 	}
+
 	if len(src) == 0 {
 		return nil, false
 	}
+
 	ports = make([]SwarmPort, 0, len(src))
 	for _, p := range src {
 		sp := SwarmPort{
@@ -168,11 +183,14 @@ func swarmPorts(s swarm.Service) (ports []SwarmPort, cut bool) {
 		if sp.Proto == "" {
 			sp.Proto = "tcp"
 		}
+
 		if sp.PublishMode == "" {
 			sp.PublishMode = string(swarm.PortConfigPublishModeIngress)
 		}
+
 		ports = append(ports, sp)
 	}
+
 	slices.SortFunc(ports, func(a, b SwarmPort) int {
 		return cmp.Or(
 			cmp.Compare(a.Target, b.Target),
@@ -181,8 +199,10 @@ func swarmPorts(s swarm.Service) (ports []SwarmPort, cut bool) {
 			cmp.Compare(a.PublishMode, b.PublishMode),
 		)
 	})
+
 	if len(ports) > MaxSwarmPortsPerService {
 		ports, cut = ports[:MaxSwarmPortsPerService], true
 	}
+
 	return ports, cut
 }

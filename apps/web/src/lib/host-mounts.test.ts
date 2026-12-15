@@ -21,44 +21,64 @@ function composeBindMounts(yaml: string): string[] {
   const lines = yaml.split("\n");
   const out: string[] = [];
   let cur: { src?: string; dst?: string; ro?: boolean; rec?: string } | null = null;
+
   const flush = () => {
     if (cur?.src && cur.dst) {
       let s = `--mount type=bind,src=${cur.src},dst=${cur.dst}`;
+
       if (cur.ro) s += ",readonly";
+
       if (cur.rec) s += `,bind-recursive=${cur.rec}`;
+
       out.push(s);
     }
+
     cur = null;
   };
+
   for (const raw of lines) {
     const line = raw.trim();
+
     if (line === "- type: bind") {
       flush();
       cur = {};
       continue;
     }
+
     if (line.startsWith("- ") && cur) flush();
+
     if (!cur) continue;
+
     const src = line.match(/^source:\s*(\S+)$/);
+
     if (src) cur.src = src[1];
+
     const dst = line.match(/^target:\s*(\S+)$/);
+
     if (dst) cur.dst = dst[1];
+
     if (/^read_only:\s*true$/.test(line)) cur.ro = true;
+
     const rec = line.match(/^recursive:\s*(\S+)$/);
+
     if (rec) cur.rec = rec[1];
   }
+
   flush();
+
   return out;
 }
 
 describe("host filesystem mount", () => {
   test("docker run flags match the compose bind mounts", () => {
     const composeMounts = composeBindMounts(compose);
+
     expect(composeMounts).toEqual(HOST_MOUNTS);
   });
 
   test("the / bind is non-recursive (no socket exposure)", () => {
     const root = HOST_MOUNTS.find((m) => /(^|,)dst=\/host(,|$)/.test(m));
+
     expect(root).toContain("src=/,");
     expect(root).toContain("bind-recursive=disabled");
     // A plain recursive `-v /:/host:ro` must never come back.
@@ -71,7 +91,9 @@ describe("host filesystem mount", () => {
     // docker run --mount errors instead. Both forms must behave alike.
     const blocks = compose.split(/\n\s*- type: bind\n/).slice(1);
     const extras = blocks.filter((b) => /target:\s*\/host-extra\//.test(b));
+
     expect(extras.length).toBe(HOST_MOUNTS.length - 1);
+
     for (const b of extras) expect(b).toMatch(/create_host_path:\s*false/);
   });
 

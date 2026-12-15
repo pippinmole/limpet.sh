@@ -27,8 +27,10 @@ export const STATE_OPTIONS: { value: HostState; label: string }[] = [
 ];
 
 const time = (iso: string | null) => (iso ? Date.parse(iso) : 0);
+
 const severityRank = (s: string | null) => {
   const i = SEVERITIES.indexOf(s as (typeof SEVERITIES)[number]);
+
   return i < 0 ? SEVERITIES.length : i;
 };
 
@@ -41,6 +43,7 @@ export const hostColumns = col.columns([
     enableHiding: false,
     cell: ({ row }) => {
       const h = row.original;
+
       return (
         <div className="flex flex-wrap items-center gap-1.5">
           <OsLogo osId={h.osId} size={16} className="text-chatcn-fg-muted" />
@@ -90,7 +93,9 @@ export const hostColumns = col.columns([
     header: ({ column }) => <DataTableColumnHeader column={column} title="Agents" />,
     cell: ({ row }) => {
       const agents = row.original.agents;
+
       if (agents.length === 0) return <span className="text-chatcn-fg-muted">None</span>;
+
       return (
         <div className="flex flex-col gap-0.5">
           {agents.map((a) => (
@@ -130,7 +135,9 @@ export const hostColumns = col.columns([
       severityRank(b.original.topSeverity) - severityRank(a.original.topSeverity),
     cell: ({ row }) => {
       const h = row.original;
+
       if (h.openFindings === 0) return <span className="text-chatcn-fg-muted">0</span>;
+
       const pills = (
         <span className="inline-flex flex-wrap items-center justify-end gap-1">
           {h.topSeverity && <SeverityBadge severity={h.topSeverity} />}
@@ -138,6 +145,7 @@ export const hostColumns = col.columns([
           <span className="ml-0.5 font-medium tabular-nums">{h.openFindings}</span>
         </span>
       );
+
       return h.openVulns > 0 ? (
         <Link href={`/dashboard/hosts/${h.id}/vulnerabilities`} title="Open vulnerabilities">
           {pills}
@@ -155,7 +163,9 @@ export const hostColumns = col.columns([
     ),
     cell: ({ row }) => {
       const h = row.original;
+
       if (h.firingAlerts === 0) return <span className="text-chatcn-fg-muted">0</span>;
+
       return (
         <Link
           href={hostAlertsHref(h.id)}

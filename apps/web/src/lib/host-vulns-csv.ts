@@ -11,8 +11,11 @@ const list = (xs: string[]): string => xs.join("; ");
 // Fix availability as the page's filter names it.
 function fixStatus(r: Pick<ExportFindingRow, "fixedVersion" | "fixChannel" | "requiresPro">) {
   if (r.fixedVersion === null) return "none";
+
   if (r.fixChannel === "standard") return "available";
+
   if (r.requiresPro || r.fixChannel === "ubuntu-pro") return "ubuntu-pro";
+
   return r.fixChannel ?? "available";
 }
 
@@ -69,5 +72,6 @@ export function hostVulnsCsv(rows: readonly ExportFindingRow[]): string {
 // keep the Content-Disposition header plain ASCII and free of quotes.
 export function hostVulnsCsvFilename(hostname: string, now: Date = new Date()): string {
   const safe = hostname.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^[._]+/, "") || "host";
+
   return `${safe}-vulnerabilities-${now.toISOString().slice(0, 10)}.csv`;
 }

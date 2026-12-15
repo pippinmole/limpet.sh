@@ -7,9 +7,11 @@ import { authServer } from "@/lib/auth";
 // looking for the cookie. Pages still call auth() themselves.
 export async function proxy(request: NextRequest) {
   const session = await authServer.api.getSession({ headers: request.headers });
+
   if (!session) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
+
   return NextResponse.next();
 }
 

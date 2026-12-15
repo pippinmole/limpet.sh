@@ -30,21 +30,26 @@ func LinuxIdentity(fsys fs.FS) (Identity, error) {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return id, fmt.Errorf("read etc/hostname: %w", err)
 	}
+
 	id.Hostname = hn
 
 	mid, err := firstLine(fsys, "etc/machine-id")
 	if err != nil {
 		return id, fmt.Errorf("read etc/machine-id: %w", err)
 	}
+
 	if mid == "" {
 		// systemd leaves it empty (or "uninitialized") in images meant to
 		// generate one on first boot.
 		return id, errors.New("etc/machine-id is empty")
 	}
+
 	if mid == "uninitialized" {
 		return id, errors.New("etc/machine-id is uninitialized")
 	}
+
 	id.MachineID = mid
+
 	return id, nil
 }
 
@@ -54,9 +59,11 @@ func firstLine(fsys fs.FS, name string) (string, error) {
 		return "", err
 	}
 	defer f.Close()
+
 	sc := bufio.NewScanner(f)
 	if sc.Scan() {
 		return strings.TrimSpace(sc.Text()), nil
 	}
+
 	return "", sc.Err()
 }

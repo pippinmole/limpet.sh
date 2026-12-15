@@ -53,5 +53,6 @@ func syncFindingPeriods(ctx context.Context, tx pgx.Tx, scope string, arg any, n
 	`, arg, now, findings.VulnKinds); err != nil {
 		return fmt.Errorf("open finding periods: %w", err)
 	}
+
 	return nil
 }

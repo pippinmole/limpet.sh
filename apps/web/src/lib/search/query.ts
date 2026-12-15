@@ -16,6 +16,7 @@ export const GROUP_LIMIT = 5;
 // null when it is too short to search.
 export function normalizeQuery(raw: string | null | undefined): string | null {
   const q = (raw ?? "").trim().replace(/\s+/g, " ").slice(0, MAX_QUERY_LENGTH).trim();
+
   return q.length >= MIN_QUERY_LENGTH ? q : null;
 }
 
@@ -35,7 +36,9 @@ const EXACT_VULN_ID =
 // GHSA id's tail, which is lower case. Null when q isn't one.
 export function exactVulnId(q: string): string | null {
   const s = q.trim();
+
   if (!EXACT_VULN_ID.test(s)) return null;
+
   return /^ghsa-/i.test(s) ? `GHSA${s.slice(4).toLowerCase()}` : s.toUpperCase();
 }
 
@@ -49,8 +52,11 @@ export type SearchTerms = {
 
 export function searchTerms(raw: string | null | undefined): SearchTerms | null {
   const q = normalizeQuery(raw);
+
   if (!q) return null;
+
   const esc = escapeLike(q);
+
   return {
     q,
     lower: q.toLowerCase(),

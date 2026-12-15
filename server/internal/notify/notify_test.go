@@ -25,18 +25,22 @@ func TestRegistry(t *testing.T) {
 	if n, ok := r.Get("alpha"); !ok || n.Spec().Type != "alpha" {
 		t.Fatal("alpha not registered")
 	}
+
 	if _, ok := r.Get("missing"); ok {
 		t.Fatal("unexpected type")
 	}
+
 	specs := r.Specs()
 	if len(specs) != 2 || specs[0].Type != "alpha" || specs[1].Type != "zeta" {
 		t.Fatalf("specs not sorted: %+v", specs)
 	}
+
 	defer func() {
 		if recover() == nil {
 			t.Fatal("duplicate registration did not panic")
 		}
 	}()
+
 	r.Register(fake{"alpha"})
 }
 
@@ -45,6 +49,7 @@ func TestValidateRequired(t *testing.T) {
 	if err := f.Validate(Config{"to": "me", "mode": "a"}); err != nil {
 		t.Fatal(err)
 	}
+
 	for _, cfg := range []Config{{}, {"to": "toolong"}, {"to": "me", "mode": "c"}} {
 		if f.Validate(cfg) == nil {
 			t.Errorf("%v: valid", cfg)
@@ -57,6 +62,7 @@ func TestPermanent(t *testing.T) {
 	if IsPermanent(base) || Permanent(nil) != nil {
 		t.Fatal("plain error is permanent")
 	}
+
 	wrapped := fmt.Errorf("send: %w", Permanent(base))
 	if !IsPermanent(wrapped) || !errors.Is(wrapped, base) {
 		t.Fatal("Permanent lost through wrapping")

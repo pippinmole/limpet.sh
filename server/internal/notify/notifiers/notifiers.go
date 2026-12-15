@@ -17,6 +17,7 @@ import (
 func Registry(g *netguard.Guard, reports *email.ReportRenderer) *notify.Registry {
 	mail := email.New(g)
 	mail.Reports = reports
+
 	return notify.NewRegistry(
 		webhook.New(g),
 		ntfy.New(g),

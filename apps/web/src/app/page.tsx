@@ -25,6 +25,7 @@ export const metadata: Metadata = {
 
 export default async function Home() {
   if (await getViewer()) redirect("/dashboard");
+
   // Sign-up only creates the first (administrator) account.
   const bootstrapping = !(await installHasUsers());
 

@@ -34,6 +34,7 @@ const lookupHosts: HostLookup = async (workspaceId, ref) => {
          LIMIT ${CANDIDATES_LISTED + 1}`,
     [workspaceId, ref],
   );
+
   return rows;
 };
 
@@ -43,17 +44,21 @@ export async function resolveHost(
   lookup: HostLookup = lookupHosts,
 ): Promise<ResolvedHost> {
   const hosts = await lookup(workspaceId, ref);
+
   if (hosts.length === 1) return hosts[0];
+
   if (hosts.length === 0) {
     throw new ToolError(
       `No host with the id or hostname ${JSON.stringify(ref)} in this workspace. Check the ` +
         "hostname, or pass the host's id.",
     );
   }
+
   const shown = hosts
     .slice(0, CANDIDATES_LISTED)
     .map((h) => `${h.hostname}${h.label ? ` (${h.label})` : ""}: ${h.id}`);
   const more = hosts.length > CANDIDATES_LISTED ? "; and more" : "";
+
   throw new ToolError(
     `Several hosts are named ${JSON.stringify(ref)}; pass one of their ids instead: ` +
       `${shown.join("; ")}${more}.`,
@@ -113,11 +118,15 @@ export function repoForms(repo: string): string[] {
   const short = repo.replace(/^(docker\.io|index\.docker\.io|registry-1\.docker\.io)\//, "");
   const bare = short.replace(/^library\/(?=[^/]+$)/, "");
   const forms = new Set([repo, short, bare]);
+
   if (!bare.includes("/")) forms.add(`library/${bare}`);
+
   if (!/^[^/]+[.:][^/]*\//.test(bare) && !bare.startsWith("localhost/")) {
     forms.add(`docker.io/${bare}`);
+
     if (!bare.includes("/")) forms.add(`docker.io/library/${bare}`);
   }
+
   return [...forms];
 }
 
@@ -125,19 +134,25 @@ export function repoForms(repo: string): string[] {
 // ("repo:tag"), repo digests ("repo@sha256:…"), or a bare repository.
 export function parseImageRef(ref: string): { tags: string[]; digests: string[]; repos: string[] } {
   const at = ref.indexOf("@");
+
   if (at > 0) {
     const digest = ref.slice(at + 1);
+
     return {
       tags: [],
       digests: repoForms(ref.slice(0, at)).map((r) => `${r}@${digest}`),
       repos: [],
     };
   }
+
   const tag = /:([^:/]+)$/.exec(ref);
+
   if (tag) {
     const repo = ref.slice(0, tag.index);
+
     return { tags: repoForms(repo).map((r) => `${r}:${tag[1]}`), digests: [], repos: [] };
   }
+
   return { tags: [], digests: [], repos: repoForms(ref) };
 }
 
@@ -187,6 +202,7 @@ const lookupImages: ImageLookup = async (workspaceId, ref, platform) => {
       platform?.variant ?? null,
     ],
   );
+
   return rows.map((r) => ({
     key: { imageId: r.image_id, os: r.os, arch: r.arch, variant: r.variant },
     refs: r.refs ?? [],
@@ -200,24 +216,31 @@ export async function resolveImage(
   lookup: ImageLookup = lookupImages,
 ): Promise<ResolvedImage> {
   const p = platform === null ? null : parsePlatform(platform);
+
   if (platform !== null && !p) {
     throw new ToolError(
       `${JSON.stringify(platform)} isn't a platform; pass it as os/arch[/variant], e.g. "linux/arm64".`,
     );
   }
+
   const images = await lookup(workspaceId, ref, p);
+
   if (images.length === 1) return images[0];
+
   const on = platform === null ? "" : ` for ${platform}`;
+
   if (images.length === 0) {
     throw new ToolError(
       `No image with the id, digest or reference ${JSON.stringify(ref)}${on} on this ` +
         "workspace's hosts. list_images shows the images and their ids.",
     );
   }
+
   const shown = images
     .slice(0, CANDIDATES_LISTED)
     .map((im) => `${imageName(im)}: ${im.key.imageId} platform ${platformParam(im.key)}`);
   const more = images.length > CANDIDATES_LISTED ? "; and more" : "";
+
   throw new ToolError(
     `Several images match ${JSON.stringify(ref)}${on}; pass one of their ids, with platform when ` +
       `an id has several: ${shown.join("; ")}${more}.`,

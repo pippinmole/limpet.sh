@@ -33,6 +33,7 @@ export function DataTablePagination<TData extends object>({
   const { pageIndex, pageSize } = table.state.pagination;
   const total = table.getRowCount();
   const pageCount = Math.max(table.getPageCount(), 1);
+
   if (total <= PAGE_SIZES[0] && pageIndex === 0) {
     return (
       <p className="text-chatcn-fg-muted px-1 text-sm">

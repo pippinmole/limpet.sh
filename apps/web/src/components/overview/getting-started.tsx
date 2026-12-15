@@ -85,6 +85,7 @@ function readHidden(): boolean {
 function subscribe(onChange: () => void) {
   window.addEventListener("storage", onChange);
   window.addEventListener(HIDDEN_EVENT, onChange);
+
   return () => {
     window.removeEventListener("storage", onChange);
     window.removeEventListener(HIDDEN_EVENT, onChange);
@@ -98,6 +99,7 @@ function hide() {
     // No storage: hidden for this page view only would need state; the
     // card simply stays. Nothing else depends on it.
   }
+
   window.dispatchEvent(new Event(HIDDEN_EVENT));
 }
 
@@ -107,6 +109,7 @@ function onboardingComplete(state: OnboardingState): boolean {
 
 export function GettingStarted({ state }: { state: OnboardingState }) {
   const hidden = useSyncExternalStore(subscribe, readHidden, () => false);
+
   if (hidden || onboardingComplete(state)) return null;
 
   const done = STEPS.filter((s) => state[s.key]).length;
@@ -148,6 +151,7 @@ export function GettingStarted({ state }: { state: OnboardingState }) {
             // The first snapshot follows the agent by itself: waiting, not todo.
             const inProgress = s.key === "hostReported" && !isDone && state.agent;
             const isNext = s === next;
+
             return (
               <li key={s.key} className="flex items-start gap-3">
                 {isDone ? (

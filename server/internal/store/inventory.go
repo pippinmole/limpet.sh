@@ -59,6 +59,7 @@ func applyInventory(ctx context.Context, tx pgx.Tx, hostID, snapshotID string, a
 		confirmedAt time.Time
 		haveState   = true
 	)
+
 	err := tx.QueryRow(ctx, `
 		SELECT package_set_hash, confirmed_at FROM host_inventory_state
 		WHERE host_id = $1 AND ecosystem = $2
@@ -81,14 +82,17 @@ func applyInventory(ctx context.Context, tx pgx.Tx, hostID, snapshotID string, a
 			SET confirmed_at = $3, confirmed_snapshot_id = $4
 			WHERE host_id = $1 AND ecosystem = $2
 		`, hostID, set.Ecosystem, at, snapshotID)
+
 		return res, err
 	}
 
 	res.Outcome = InventoryDiffed
+
 	reported, newIDs, resetIDs, err := internVersions(ctx, tx, set)
 	if err != nil {
 		return res, err
 	}
+
 	res.NewSoftwareIDs, res.ResetSoftwareIDs = newIDs, resetIDs
 
 	rows, err := tx.Query(ctx, `
@@ -100,6 +104,7 @@ func applyInventory(ctx context.Context, tx pgx.Tx, hostID, snapshotID string, a
 	if err != nil {
 		return res, err
 	}
+
 	open, err := pgx.CollectRows(rows, pgx.RowTo[int64])
 	if err != nil {
 		return res, err
@@ -117,6 +122,7 @@ func applyInventory(ctx context.Context, tx pgx.Tx, hostID, snapshotID string, a
 			return res, err
 		}
 	}
+
 	if len(added) > 0 {
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO host_software (host_id, software_id, first_seen_at, first_seen_snapshot_id)
@@ -136,6 +142,7 @@ func applyInventory(ctx context.Context, tx pgx.Tx, hostID, snapshotID string, a
 			confirmed_snapshot_id = EXCLUDED.confirmed_snapshot_id,
 			changed_at = CASE WHEN $6 THEN EXCLUDED.changed_at ELSE host_inventory_state.changed_at END
 	`, hostID, set.Ecosystem, set.Hash, at, snapshotID, len(added)+len(removed) > 0)
+
 	return res, err
 }
 
@@ -154,12 +161,14 @@ func internVersions(ctx context.Context, tx pgx.Tx, set inventory.Set) (all, ins
 	if n == 0 {
 		return nil, nil, nil, nil
 	}
+
 	names := make([]string, n)
 	versions := make([]string, n)
 	arches := make([]string, n)
 	sources := make([]string, n)
 	sourceVersions := make([]string, n)
 	inferred := make([]bool, n)
+
 	for i, it := range set.Items {
 		names[i], versions[i], arches[i] = it.Name, it.Version, it.Arch
 		sources[i], sourceVersions[i], inferred[i] = it.Source, it.SourceVersion, it.SourceInferred
@@ -187,19 +196,24 @@ func internVersions(ctx context.Context, tx pgx.Tx, set inventory.Set) (all, ins
 	if err != nil {
 		return nil, nil, nil, err
 	}
+
 	for rows.Next() {
-		var id int64
-		var isNew bool
+		var (
+			id    int64
+			isNew bool
+		)
 		if err := rows.Scan(&id, &isNew); err != nil {
 			rows.Close()
 			return nil, nil, nil, err
 		}
+
 		if isNew {
 			inserted = append(inserted, id)
 		} else {
 			reset = append(reset, id) // only rows the DO UPDATE's WHERE let through are returned
 		}
 	}
+
 	if err := rows.Err(); err != nil {
 		return nil, nil, nil, err
 	}
@@ -215,12 +229,15 @@ func internVersions(ctx context.Context, tx pgx.Tx, set inventory.Set) (all, ins
 	if err != nil {
 		return nil, nil, nil, err
 	}
+
 	all, err = pgx.CollectRows(rows, pgx.RowTo[int64])
 	if err != nil {
 		return nil, nil, nil, err
 	}
+
 	if len(all) != n {
 		return nil, nil, nil, errors.New("intern: resolved id count does not match set size")
 	}
+
 	return all, inserted, reset, nil
 }

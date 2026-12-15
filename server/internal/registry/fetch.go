@@ -32,6 +32,7 @@ func (c *Client) getManifest(ctx context.Context, ref Ref, digest string) ([]byt
 	if err != nil {
 		return nil, err
 	}
+
 	return body, verifyDigest(ref.Host, digest, body)
 }
 
@@ -41,10 +42,12 @@ func (c *Client) getBlob(ctx context.Context, ref Ref, digest string, size int64
 	if size > c.cfg.MaxBlobBytes {
 		return nil, newErr(KindTooLarge, ref.Host, "blob %s is %d bytes, over the %d byte limit", digest, size, c.cfg.MaxBlobBytes)
 	}
+
 	body, err := c.get(ctx, ref, "/blobs/"+digest, "", c.cfg.MaxBlobBytes, c.cfg.BlobTimeout)
 	if err != nil {
 		return nil, err
 	}
+
 	return body, verifyDigest(ref.Host, digest, body)
 }
 
@@ -53,6 +56,7 @@ func verifyDigest(host, want string, body []byte) error {
 	if got := "sha256:" + hex.EncodeToString(sum[:]); got != want {
 		return newErr(KindTransient, host, "content digest mismatch: asked for %s, got %s", want, got)
 	}
+
 	return nil
 }
 
@@ -63,6 +67,7 @@ func (c *Client) get(ctx context.Context, ref Ref, path, accept string, maxBytes
 	if err := c.getTo(ctx, ref, path, accept, maxBytes, timeout, &buf); err != nil {
 		return nil, err
 	}
+
 	return buf.Bytes(), nil
 }
 
@@ -74,20 +79,26 @@ func (c *Client) getTo(ctx context.Context, ref Ref, path, accept string, maxByt
 		if err != nil {
 			return newErr(KindTransient, ref.Host, "request: %v", err)
 		}
+
 		if accept != "" {
 			req.Header.Set("Accept", accept)
 		}
+
 		if tok := c.cachedToken(ref); tok != "" {
 			req.Header.Set("Authorization", "Bearer "+tok)
 		}
+
 		hdr, err := c.sendTo(ctx, ref.Host, req, maxBytes, timeout, w)
+
 		var e *Error
 		if attempt == 0 && errors.As(err, &e) && e.Status == http.StatusUnauthorized {
 			if _, err := c.fetchToken(ctx, ref, hdr.Get("WWW-Authenticate")); err != nil {
 				return err
 			}
+
 			continue
 		}
+
 		return err
 	}
 }
@@ -98,10 +109,12 @@ func (c *Client) getTo(ctx context.Context, ref Ref, path, accept string, maxByt
 // returned with them (the 401 challenge).
 func (c *Client) send(ctx context.Context, host string, req *http.Request, maxBytes int64, timeout time.Duration) ([]byte, http.Header, error) {
 	var buf bytes.Buffer
+
 	hdr, err := c.sendTo(ctx, host, req, maxBytes, timeout, &buf)
 	if err != nil {
 		return nil, hdr, err
 	}
+
 	return buf.Bytes(), hdr, nil
 }
 
@@ -114,8 +127,10 @@ func (c *Client) sendTo(ctx context.Context, host string, req *http.Request, max
 			Err: errors.New("backing off after a 429"),
 		}
 	}
+
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+
 	req = req.WithContext(ctx)
 	if c.cfg.UserAgent != "" {
 		req.Header.Set("User-Agent", c.cfg.UserAgent)
@@ -126,6 +141,7 @@ func (c *Client) sendTo(ctx context.Context, host string, req *http.Request, max
 		if errors.Is(err, netguard.ErrBlocked) {
 			return nil, &Error{Kind: KindDenied, Host: host, Err: err}
 		}
+
 		return nil, &Error{Kind: KindTransient, Host: host, Err: err}
 	}
 	defer resp.Body.Close()
@@ -135,6 +151,7 @@ func (c *Client) sendTo(ctx context.Context, host string, req *http.Request, max
 	case http.StatusTooManyRequests:
 		until := c.cfg.Now().Add(retryAfter(resp.Header.Get("Retry-After"), c.cfg.Now(), c.cfg.RateLimitBackoff))
 		c.backOff(host, until)
+
 		return resp.Header, &Error{
 			Kind: KindRateLimited, Host: host, Status: s, RetryAt: until,
 			Err: fmt.Errorf("GET %s: %s", req.URL.Redacted(), resp.Status),
@@ -154,17 +171,22 @@ func (c *Client) sendTo(ctx context.Context, host string, req *http.Request, max
 	if resp.ContentLength > maxBytes {
 		return nil, newErr(KindTooLarge, host, "response of %d bytes, over the %d byte limit", resp.ContentLength, maxBytes)
 	}
+
 	cw := &catchWriter{w: w}
+
 	n, err := io.Copy(cw, io.LimitReader(resp.Body, maxBytes+1))
 	if cw.err != nil {
 		return nil, cw.err
 	}
+
 	if err != nil {
 		return nil, &Error{Kind: KindTransient, Host: host, Err: fmt.Errorf("read %s: %w", req.URL.Redacted(), err)}
 	}
+
 	if n > maxBytes {
 		return nil, newErr(KindTooLarge, host, "response over the %d byte limit", maxBytes)
 	}
+
 	return resp.Header, nil
 }
 
@@ -180,6 +202,7 @@ func (c *catchWriter) Write(p []byte) (int, error) {
 	if err != nil && c.err == nil {
 		c.err = err
 	}
+
 	return n, err
 }
 
@@ -193,5 +216,6 @@ func retryAfter(h string, now time.Time, fallback time.Duration) time.Duration {
 	} else if t, err := http.ParseTime(h); err == nil {
 		d = t.Sub(now)
 	}
+
 	return min(max(d, time.Second), MaxRateLimitBackoff)
 }

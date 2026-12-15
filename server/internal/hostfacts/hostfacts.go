@@ -137,13 +137,16 @@ const hashVersion = "upkeep-hostfacts-v1"
 func NewSet(kind string, table Table, scope string, rows []Row, additive bool) Set {
 	sorted := slices.Clone(rows)
 	slices.SortStableFunc(sorted, func(a, b Row) int { return cmp.Compare(a.Key, b.Key) })
+
 	sorted = slices.CompactFunc(sorted, func(a, b Row) bool { return a.Key == b.Key })
 	if sorted == nil {
 		sorted = []Row{}
 	}
+
 	set := Set{Kind: kind, Table: table, Scope: scope, Rows: sorted, Additive: additive}
 	h := sha256.New()
 	writeFields(h, hashVersion, kind, table.Name, scope)
+
 	for i := range sorted {
 		r := &sorted[i]
 		if len(table.Detail) > 0 {
@@ -152,9 +155,11 @@ func NewSet(kind string, table Table, scope string, rows []Row, additive bool) S
 				r.DetailHash = valuesHash(table.Name+"/detail", r.Key, r.Detail)
 			}
 		}
+
 		if len(table.Live) > 0 {
 			r.LiveHash = valuesHash(table.Name+"/live", r.Key, r.Live)
 		}
+
 		r.Hash = rowHash(table, *r)
 		if len(table.Detail) > 0 || len(table.Live) > 0 {
 			// Live values and partialness are part of what the set
@@ -164,7 +169,9 @@ func NewSet(kind string, table Table, scope string, rows []Row, additive bool) S
 			writeFields(h, r.Key, r.Hash)
 		}
 	}
+
 	set.Hash = hex.EncodeToString(h.Sum(nil))
+
 	return set
 }
 
@@ -179,9 +186,11 @@ func rowHash(t Table, r Row) string {
 	h := sha256.New()
 	writeFields(h, hashVersion, t.Name, r.Key)
 	writeValues(h, r.Values)
+
 	if len(t.Detail) > 0 {
 		writeFields(h, "detail", r.DetailHash)
 	}
+
 	return hex.EncodeToString(h.Sum(nil))
 }
 
@@ -189,6 +198,7 @@ func valuesHash(domain, key string, values []any) string {
 	h := sha256.New()
 	writeFields(h, hashVersion, domain, key)
 	writeValues(h, values)
+
 	return hex.EncodeToString(h.Sum(nil))
 }
 
@@ -198,6 +208,7 @@ func writeValues(h writer, values []any) {
 		if err != nil {
 			b = []byte("!unencodable")
 		}
+
 		writeFields(h, string(b))
 	}
 }
@@ -209,6 +220,7 @@ func writeValues(h writer, values []any) {
 func WithDetailHash(t Table, r Row, detailHash string) Row {
 	r.DetailHash = detailHash
 	r.Hash = rowHash(t, r)
+
 	return r
 }
 
@@ -216,12 +228,15 @@ type writer interface{ Write([]byte) (int, error) }
 
 func writeFields(w writer, fields ...string) {
 	var b strings.Builder
+
 	for i, f := range fields {
 		if i > 0 {
 			b.WriteByte(0)
 		}
+
 		b.WriteString(f)
 	}
+
 	b.WriteByte('\n')
 	_, _ = w.Write([]byte(b.String()))
 }
@@ -241,6 +256,7 @@ func DiffRanges(open map[string]Open, set Set) (add []Row, closeKeys []string, l
 	reported := make(map[string]bool, len(set.Rows))
 	for _, r := range set.Rows {
 		reported[r.Key] = true
+
 		cur, ok := open[r.Key]
 		switch {
 		case !ok:
@@ -252,6 +268,7 @@ func DiffRanges(open map[string]Open, set Set) (add []Row, closeKeys []string, l
 			live = append(live, r)
 		}
 	}
+
 	if !set.Additive {
 		for k := range open {
 			if !reported[k] {
@@ -259,7 +276,9 @@ func DiffRanges(open map[string]Open, set Set) (add []Row, closeKeys []string, l
 			}
 		}
 	}
+
 	slices.Sort(closeKeys)
+
 	return add, closeKeys, live
 }
 
@@ -272,6 +291,7 @@ func Diff(open map[string]string, set Set) (add []Row, closeKeys []string) {
 	reported := make(map[string]bool, len(set.Rows))
 	for _, r := range set.Rows {
 		reported[r.Key] = true
+
 		cur, ok := open[r.Key]
 		switch {
 		case !ok:
@@ -281,6 +301,7 @@ func Diff(open map[string]string, set Set) (add []Row, closeKeys []string) {
 			closeKeys = append(closeKeys, r.Key)
 		}
 	}
+
 	if !set.Additive {
 		for k := range open {
 			if !reported[k] {
@@ -288,6 +309,8 @@ func Diff(open map[string]string, set Set) (add []Row, closeKeys []string) {
 			}
 		}
 	}
+
 	slices.Sort(closeKeys)
+
 	return add, closeKeys
 }

@@ -33,5 +33,6 @@ export type NewToken = z.infer<typeof newTokenSchema>;
 // The expiry in seconds for the plugin's expiresIn, or null for never.
 export function expiresInSeconds(expiry: TokenExpiry): number | null {
   const days = TOKEN_EXPIRIES.find((e) => e.value === expiry)?.days ?? null;
+
   return days === null ? null : days * 24 * 60 * 60;
 }

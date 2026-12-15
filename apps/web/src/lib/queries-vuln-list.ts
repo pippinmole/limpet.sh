@@ -100,6 +100,7 @@ export function hostVulnListSql(
     f.kev,
     f.fix,
   ];
+
   return { where, orderBy, params };
 }
 
@@ -109,6 +110,7 @@ export async function getHostVulnList(
   f: HostVulnListFilters,
 ): Promise<{ rows: FindingRow[]; total: number }> {
   if (!isUuid(hostId)) return { rows: [], total: 0 };
+
   const { where, orderBy, params } = hostVulnListSql(workspaceId, hostId, f);
   const { rows } = await pool.query<FindingDbRow & { total: string }>(
     `SELECT ${FINDING_COLUMNS}, left(c.description, 240) AS description,
@@ -121,6 +123,7 @@ export async function getHostVulnList(
      LIMIT $9 OFFSET $10`,
     [...params, f.pageSize, (f.page - 1) * f.pageSize],
   );
+
   return { rows: rows.map(mapFinding), total: rows[0] ? Number(rows[0].total) : 0 };
 }
 
@@ -321,6 +324,7 @@ export async function getFleetVulnList(
       (f.page - 1) * f.pageSize,
     ],
   );
+
   return { rows: rows.map(mapFleetRow), total: rows[0] ? Number(rows[0].total) : 0 };
 }
 
@@ -380,9 +384,12 @@ export async function getFleetVulnCounts(workspaceId: string): Promise<FleetVuln
     package: empty(),
     image: empty(),
   };
+
   for (const r of rows) {
     if (r.kind === null) continue; // hosts without open findings
+
     const k: VulnKind = r.kind === FINDING_KIND.image ? "image" : "package";
+
     out[k] = {
       vulns: Number(r.vulns),
       findings: Number(r.findings),
@@ -392,5 +399,6 @@ export async function getFleetVulnCounts(workspaceId: string): Promise<FleetVuln
       images: Number(r.images),
     };
   }
+
   return out;
 }

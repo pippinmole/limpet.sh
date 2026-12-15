@@ -32,6 +32,7 @@ type Created = { username: string; password: string };
 
 function focusField(fieldErrors: Record<string, string>) {
   const key = firstInvalidField(fieldErrors);
+
   if (key) document.getElementById(fieldInputId(key))?.focus();
 }
 
@@ -56,16 +57,21 @@ export function AddMemberButton() {
 
   function change(next: boolean) {
     if (pending) return;
+
     setOpen(next);
+
     if (next) reset(false);
   }
 
   function set<K extends keyof NewMemberForm>(key: K, value: NewMemberForm[K]) {
     setForm((f) => ({ ...f, [key]: value }));
+
     if (errors[key]) {
       setErrors((prev) => {
         const next = { ...prev };
+
         delete next[key];
+
         return next;
       });
     }
@@ -75,19 +81,27 @@ export function AddMemberButton() {
     e.preventDefault();
     setError(null);
     const { member, fieldErrors } = validateNewMember(form);
+
     if (!member) {
       setErrors(fieldErrors);
       focusField(fieldErrors);
+
       return;
     }
+
     startTransition(async () => {
       const res = await createMember(form);
+
       if (res.ok) {
         setCreated({ username: member.username, password: member.password });
+
         return;
       }
+
       const serverFieldErrors = res.fieldErrors ?? {};
+
       setErrors(serverFieldErrors);
+
       // A field's problem shows on the field; the banner is for the rest.
       if (Object.keys(serverFieldErrors).length > 0) focusField(serverFieldErrors);
       else setError(res.error);

@@ -51,7 +51,9 @@ export function ActionDialog({
 
   function change(next: boolean) {
     if (pending) return;
+
     onOpenChange(next);
+
     if (!next) {
       setTyped("");
       setError(null);
@@ -62,6 +64,7 @@ export function ActionDialog({
     setError(null);
     startTransition(async () => {
       const res = await run(typed);
+
       if (res.ok) change(false);
       else setError(res.error);
     });
@@ -75,6 +78,7 @@ export function ActionDialog({
         // With a typed confirmation, start in its field rather than on Cancel.
         onOpenAutoFocus={(e) => {
           if (confirmText === undefined) return;
+
           e.preventDefault();
           document.getElementById("action-confirm")?.focus();
         }}

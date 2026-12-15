@@ -12,11 +12,14 @@ export type PageSearchParams = Record<string, string | string[] | undefined>;
 // the page wasn't reached from an authorization request.
 export function oauthQueryFrom(params: PageSearchParams): string | null {
   if (typeof params.sig !== "string") return null;
+
   const q = new URLSearchParams();
+
   for (const [key, value] of Object.entries(params)) {
     for (const v of Array.isArray(value) ? value : value === undefined ? [] : [value])
       q.append(key, v);
   }
+
   return q.toString();
 }
 
@@ -24,6 +27,7 @@ export function oauthQueryFrom(params: PageSearchParams): string | null {
 // back: only the consent page, so `next` can't become an open redirect.
 export function safeReturnPath(next: string | null | undefined): string | null {
   if (!next) return null;
+
   return next.startsWith("/oauth/consent?") && !next.includes("\\") ? next : null;
 }
 
@@ -34,12 +38,18 @@ export function safeReturnPath(next: string | null | undefined): string | null {
 export async function oauthRedirectUrl(result: unknown): Promise<string | null> {
   if (result instanceof Response) {
     if (!result.ok) return null;
+
     result = await result.json().catch(() => null);
   }
+
   if (!result || typeof result !== "object") return null;
+
   const r = result as { url?: unknown; redirect_uri?: unknown };
+
   if (typeof r.url === "string") return r.url;
+
   if (typeof r.redirect_uri === "string") return r.redirect_uri;
+
   return null;
 }
 
@@ -47,7 +57,9 @@ export async function oauthRedirectUrl(result: unknown): Promise<string | null> 
 // ({ url }) instead of a redirect it would throw.
 export function jsonHeaders(h: Headers): Headers {
   const out = new Headers(h);
+
   out.set("accept", "application/json");
+
   return out;
 }
 
@@ -56,5 +68,6 @@ export function jsonHeaders(h: Headers): Headers {
 // so the actions pass one standing in for the auth endpoint they call.
 export function oauthRequest(endpoint: string, h: Headers): Request {
   const base = (process.env.BETTER_AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "");
+
   return new Request(`${base}/api/auth${endpoint}`, { method: "POST", headers: h });
 }

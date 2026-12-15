@@ -28,6 +28,7 @@ export default async function LoginPage({
     installHasUsers().then((has) => !has),
     searchParams.then(oauthQueryFrom),
   ]);
+
   return (
     <AuthShell
       title="Sign in"

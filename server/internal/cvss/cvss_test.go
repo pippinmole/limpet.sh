@@ -22,10 +22,12 @@ func TestV3BaseScore(t *testing.T) {
 			t.Errorf("%s: %v", v, err)
 			continue
 		}
+
 		if got != want {
 			t.Errorf("%s = %v, want %v", v, got, want)
 		}
 	}
+
 	for _, bad := range []string{"", "CVSS:4.0/AV:N", "CVSS:3.1/AV:X/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:Z/C:H/I:H/A:H"} {
 		if _, err := V3BaseScore(bad); err == nil {
 			t.Errorf("%q: expected error", bad)

@@ -149,6 +149,7 @@ export async function getImagePackages(
       (f.page - 1) * f.pageSize,
     ],
   );
+
   return {
     rows: rows.map((r) => ({
       softwareId: String(r.id),
@@ -189,5 +190,6 @@ export async function getImageEcosystems(
      ORDER BY 2 DESC, 1`,
     [workspaceId, key.imageId, key.os, key.arch, key.variant],
   );
+
   return rows.map((r) => ({ ecosystem: r.ecosystem, packages: Number(r.n) }));
 }

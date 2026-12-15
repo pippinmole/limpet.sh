@@ -32,6 +32,7 @@ func TestFilterDockerLabels(t *testing.T) {
 		"org.opencontainers.image.version":            "18.0",
 		"org.opencontainers.image.anything-new":       "x", // OCI is a prefix match
 	}
+
 	in := map[string]string{
 		// User-chosen keys under Docker-owned prefixes: exact keys only.
 		"com.docker.compose.mytoken":   "s3cret",
@@ -52,6 +53,7 @@ func TestFilterDockerLabels(t *testing.T) {
 	for k, v := range allowed {
 		in[k] = v
 	}
+
 	if got := FilterDockerLabels(in); !reflect.DeepEqual(got, allowed) {
 		t.Errorf("FilterDockerLabels = %v, want %v", got, allowed)
 	}
@@ -74,6 +76,7 @@ func TestFilterDockerLabelsCap(t *testing.T) {
 	for i := 0; i < MaxDockerLabels+10; i++ {
 		in[fmt.Sprintf("org.opencontainers.image.k%03d", i)] = "v"
 	}
+
 	got := FilterDockerLabels(in)
 	if len(got) != MaxDockerLabels {
 		t.Fatalf("kept %d labels, want %d", len(got), MaxDockerLabels)
@@ -136,10 +139,12 @@ func TestDockerJSON(t *testing.T) {
 			}},
 		}},
 	}
+
 	got, err := json.Marshal(d)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	const want = `{` +
 		`"engine":{"version":"29.8.0","api_version":"1.56","storage_driver":"overlayfs","image_store":"containerd","rootless":false},` +
 		`"swarm":{"state":"active","node_id":"n1","cluster_id":"c1","role":"manager"},` +
@@ -167,6 +172,7 @@ func TestDockerJSON(t *testing.T) {
 	if err := json.Unmarshal(got, &back); err != nil {
 		t.Fatal(err)
 	}
+
 	if !reflect.DeepEqual(&back, d) {
 		t.Errorf("round-trip mismatch:\n got %+v\nwant %+v", back, *d)
 	}
@@ -197,12 +203,15 @@ func TestDockerJSONOmissions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if name == "no docker" {
 			if bytes.Contains(got, []byte(`"docker"`)) {
 				t.Errorf("%s: snapshot without Docker serialized a docker key: %s", name, got)
 			}
+
 			continue
 		}
+
 		if string(got) != tc.want {
 			t.Errorf("%s: got %s, want %s", name, got, tc.want)
 		}

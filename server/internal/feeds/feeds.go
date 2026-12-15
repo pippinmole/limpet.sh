@@ -70,5 +70,6 @@ func (s *Syncer) httpClient() *http.Client {
 	if s.HTTP != nil {
 		return s.HTTP
 	}
+
 	return http.DefaultClient
 }

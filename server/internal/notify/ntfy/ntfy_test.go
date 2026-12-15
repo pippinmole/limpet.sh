@@ -21,6 +21,7 @@ import (
 func tlsGuard(srv *httptest.Server) *netguard.Guard {
 	pool := x509.NewCertPool()
 	pool.AddCert(srv.Certificate())
+
 	return &netguard.Guard{AllowPrivate: true, TLSConfig: &tls.Config{RootCAs: pool}}
 }
 
@@ -35,6 +36,7 @@ func withState(e notify.Event) notify.Event {
 		at := fired.Add(time.Hour)
 		e.Alert.State, e.Alert.ResolvedAt = "resolved", &at
 	}
+
 	return e
 }
 
@@ -45,6 +47,7 @@ func finding(typ, sev string, kev bool) notify.Event {
 	if kev {
 		prefix = "KEV "
 	}
+
 	return withState(notify.Event{
 		ID: 7, Type: typ, URL: "https://app.example/dashboard/hosts/h1/vulnerabilities?v=CVE-2024-3094",
 		Alert: &notify.Alert{
@@ -98,6 +101,7 @@ func TestSendPublishesJSON(t *testing.T) {
 		headers      http.Header
 		body         []byte
 	}
+
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got.path, got.method, got.headers = r.URL.Path, r.Method, r.Header.Clone()
 		got.body, _ = io.ReadAll(r.Body)
@@ -107,29 +111,36 @@ func TestSendPublishesJSON(t *testing.T) {
 
 	n := New(tlsGuard(srv))
 	cfg := notify.Config{"server": srv.URL + "/", "topic": "upkeep-test_1", "token": "tk_secret"}
+
 	res, err := n.Send(context.Background(), cfg, alert(finding(notify.EventAlertFiring, "high", true)))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if res.StatusCode != http.StatusOK || !strings.Contains(res.Response, `"abc"`) {
 		t.Fatalf("result %+v", res)
 	}
+
 	if got.method != http.MethodPost || got.path != "/" {
 		t.Fatalf("%s %s, want POST /", got.method, got.path)
 	}
+
 	h := got.headers
 	if h.Get("Authorization") != "Bearer tk_secret" || h.Get("Content-Type") != "application/json" || h.Get("User-Agent") != UserAgent {
 		t.Fatalf("headers %v", h)
 	}
+
 	var m Message
 	if err := json.Unmarshal(got.body, &m); err != nil {
 		t.Fatal(err)
 	}
+
 	if m.Topic != "upkeep-test_1" || m.Title != "KEV CVE-2024-3094 in xz-utils on web-1" || m.Priority != PriorityUrgent ||
 		m.Click != "https://app.example/dashboard/hosts/h1/vulnerabilities?v=CVE-2024-3094" ||
 		!slices.Equal(m.Tags, []string{"rotating_light", "kev", "high", "web-1"}) {
 		t.Fatalf("message %s", got.body)
 	}
+
 	for _, want := range []string{
 		"Package: xz-utils 5.6.0-1 (liblzma5)", "Fix: upgrade to 5.6.1-1",
 		"Severity: high, known exploited (CISA KEV), EPSS 85.3%", "Rule: Critical",
@@ -143,15 +154,18 @@ func TestSendPublishesJSON(t *testing.T) {
 // Self-hosted servers behind a path prefix keep it; no token = no auth.
 func TestSendSelfHostedPrefixNoToken(t *testing.T) {
 	var path, auth string
+
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path, auth = r.URL.Path, r.Header.Get("Authorization")
 	}))
 	defer srv.Close()
+
 	_, err := New(tlsGuard(srv)).Send(context.Background(),
 		notify.Config{"server": srv.URL + "/ntfy", "topic": "alerts"}, alert(notSeen(notify.EventAlertFiring)))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if path != "/ntfy/" || auth != "" {
 		t.Fatalf("path %q auth %q", path, auth)
 	}
@@ -178,6 +192,7 @@ func TestRenderPriorities(t *testing.T) {
 		"digest capped": {func() notify.Notification {
 			n := alert(finding(notify.EventAlertFiring, "critical", true), notSeen(notify.EventAlertResolved))
 			n.Kind = notify.KindDigest
+
 			return n
 		}(), "", PriorityHigh},
 	} {
@@ -194,17 +209,21 @@ func TestRenderMessages(t *testing.T) {
 		!strings.Contains(stale.Message, "Firing since 2026-09-27 11:00 UTC.") || stale.Tags[0] != "electric_plug" {
 		t.Fatalf("stale: %+v", stale)
 	}
+
 	if r := Render("t", "", alert(notSeen(notify.EventAlertResolved))); r.Title != "Resolved: Not seen for more than 30 minutes on database" ||
 		r.Tags[0] != "white_check_mark" || !strings.Contains(r.Message, "Fired 2026-09-27 11:00 UTC, resolved 2026-09-27 12:00 UTC.") {
 		t.Fatalf("recovered: %+v", r)
 	}
+
 	res := Render("t", "", alert(finding(notify.EventAlertResolved, "critical", true)))
 	if res.Title != "Resolved: KEV CVE-2024-3094 in xz-utils on web-1" || !strings.Contains(res.Message, "No longer present") || res.Tags[0] != "white_check_mark" {
 		t.Fatalf("resolved: %+v", res)
 	}
+
 	if r := Render("t", "", alert(finding(notify.EventAlertFiring, "critical", false))); r.Title != "Critical CVE-2024-3094 in xz-utils on web-1" {
 		t.Fatalf("critical: %q", r.Title)
 	}
+
 	p := Render("t", "", alert(port(notify.EventAlertFiring)))
 	if p.Title != "Port 22/tcp is listening on web-1" || p.Priority != PriorityDefault || p.Tags[0] != "bell" ||
 		!strings.Contains(p.Message, "Listening on: 0.0.0.0, ::\nProcess: sshd\nFiring since") {
@@ -222,9 +241,11 @@ func TestRenderMessages(t *testing.T) {
 	for range 12 {
 		evs = append(evs, finding(notify.EventAlertFiring, "high", false))
 	}
+
 	evs = append(evs, notSeen(notify.EventAlertFiring))
 	d := alert(evs...)
 	d.Kind, d.Summary = notify.KindDigest, "Digest: 13 firing alerts across 2 hosts"
+
 	dm := Render("t", "", d)
 	if dm.Title != d.Summary || dm.Click != "https://app.example/dashboard" ||
 		strings.Count(dm.Message, "• ") != maxListed || !strings.Contains(dm.Message, "…and 3 more") {
@@ -232,12 +253,14 @@ func TestRenderMessages(t *testing.T) {
 	}
 	// Digest of one event still says it's a digest.
 	one := alert(finding(notify.EventAlertFiring, "high", false))
+
 	one.Kind = notify.KindDigest
 	if got := Render("t", "", one).Title; got != "Digest: High CVE-2024-3094 in xz-utils on web-1" {
 		t.Fatalf("single digest title %q", got)
 	}
 	// Events without links: no click.
 	noURL := finding(notify.EventAlertFiring, "low", false)
+
 	noURL.URL = ""
 	if c := Render("t", "", alert(noURL, noURL)).Click; c != "" {
 		t.Fatalf("click %q", c)
@@ -247,10 +270,12 @@ func TestRenderMessages(t *testing.T) {
 func TestRenderStaysUnderNtfyLimit(t *testing.T) {
 	e := finding(notify.EventAlertFiring, "high", false)
 	e.Finding.SourcePackage = strings.Repeat("é", 3000)
+
 	m := Render("t", "", alert(e))
 	if len(m.Message) > maxMessage || !strings.HasSuffix(m.Message, "…") || !strings.Contains(m.Message, "é") {
 		t.Fatalf("message len %d", len(m.Message))
 	}
+
 	if !json.Valid(must(json.Marshal(m))) {
 		t.Fatal("invalid JSON")
 	}
@@ -260,38 +285,47 @@ func must[T any](v T, err error) T {
 	if err != nil {
 		panic(err)
 	}
+
 	return v
 }
 
 func TestSendClassifiesResponses(t *testing.T) {
 	code := 0
+
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if code == http.StatusFound {
 			w.Header().Set("Location", "https://elsewhere.invalid/")
 		}
+
 		w.WriteHeader(code)
 		_, _ = w.Write([]byte(`{"code":40301,"http":403,"error":"forbidden","link":"https://ntfy.sh/docs/publish/#authentication"}`))
 	}))
 	defer srv.Close()
+
 	n := New(tlsGuard(srv))
 	cfg := notify.Config{"server": srv.URL, "topic": "alerts"}
+
 	for c, wantPermanent := range map[int]bool{
 		500: false, 502: false, 503: false, 429: false, 408: false,
 		400: true, 401: true, 403: true, 404: true, 413: true, 302: true,
 	} {
 		code = c
+
 		res, err := n.Send(context.Background(), cfg, alert(finding(notify.EventAlertFiring, "high", false)))
 		if err == nil {
 			t.Errorf("%d: no error", c)
 			continue
 		}
+
 		if notify.IsPermanent(err) != wantPermanent {
 			t.Errorf("%d: permanent = %v, want %v (%v)", c, notify.IsPermanent(err), wantPermanent, err)
 		}
+
 		if c != 302 {
 			if res.StatusCode != c {
 				t.Errorf("%d: status %d", c, res.StatusCode)
 			}
+
 			if !strings.Contains(err.Error(), "forbidden (code 40301)") {
 				t.Errorf("%d: error lacks ntfy's message: %v", c, err)
 			}
@@ -305,12 +339,14 @@ func TestSendErrorIncludesTruncatedRawBody(t *testing.T) {
 		_, _ = w.Write([]byte("<html>bad gateway " + strings.Repeat("x", 10000) + "</html>"))
 	}))
 	defer srv.Close()
+
 	res, err := New(tlsGuard(srv)).Send(context.Background(),
 		notify.Config{"server": srv.URL, "topic": "alerts"}, alert(notSeen(notify.EventAlertFiring)))
 	if err == nil || notify.IsPermanent(err) || !strings.Contains(err.Error(), "HTTP 502: <html>bad gateway") ||
 		len(err.Error()) > maxErrBody+40 {
 		t.Fatalf("err %v", err)
 	}
+
 	if len(res.Response) > maxResponse || !strings.HasSuffix(res.Response, "…") {
 		t.Fatalf("response len %d", len(res.Response))
 	}
@@ -323,8 +359,10 @@ func TestSendBlocksPrivateDestinations(t *testing.T) {
 		t.Error("request reached a loopback server")
 	}))
 	defer srv.Close()
+
 	g := tlsGuard(srv)
 	g.AllowPrivate = false
+
 	n := New(g)
 	for _, u := range []string{
 		srv.URL, "https://127.0.0.1/", "https://169.254.169.254/", "http://ntfy.example.com/",
@@ -350,6 +388,7 @@ func TestValidate(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+
 	for name, cfg := range map[string]notify.Config{
 		"no topic":       {},
 		"topic slash":    {"topic": "a/b"},

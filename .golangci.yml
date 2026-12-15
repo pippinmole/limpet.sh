@@ -45,6 +45,7 @@ linters:
     - usetesting
     - wastedassign
     - whitespace
+    - wsl_v5
     - sloglint
   exclusions:
     presets:

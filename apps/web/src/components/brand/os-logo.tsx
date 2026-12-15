@@ -57,7 +57,9 @@ export function OsLogo({
       className={withLabel ? undefined : className}
     />
   );
+
   if (!withLabel) return icon;
+
   return (
     <span className={cn("inline-flex items-center gap-1.5", className)}>
       {icon}

@@ -50,6 +50,7 @@ const INSTRUCTIONS =
 
 export function toolContext(viewer: McpViewer): ToolContext {
   const base = appBaseUrl();
+
   return { viewer, dashboardUrl: (path) => `${base}${path.startsWith("/") ? path : `/${path}`}` };
 }
 
@@ -58,6 +59,8 @@ export function createMcpServer(viewer: McpViewer): McpServer {
     { name: "upkeep.sh", version: "1.0.0" },
     { instructions: INSTRUCTIONS },
   );
+
   registerTools(server, MCP_TOOLS, toolContext(viewer));
+
   return server;
 }

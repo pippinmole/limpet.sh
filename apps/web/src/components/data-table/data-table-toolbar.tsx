@@ -42,6 +42,7 @@ export function DataTableToolbar<TData extends object>({
   // echoing back is skipped, so a slow navigation can't clobber typing.
   if (current !== seen) {
     setSeen(current);
+
     if (current !== pushed) {
       setText(current);
       setPushed(current);
@@ -86,6 +87,7 @@ export function DataTableToolbar<TData extends object>({
       )}
       {facets?.map((f) => {
         const column = table.getColumn(f.columnId);
+
         return column ? (
           <DataTableFacetedFilter
             key={f.columnId}

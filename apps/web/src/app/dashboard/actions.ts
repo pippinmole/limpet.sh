@@ -30,6 +30,7 @@ export async function issueEnrollmentToken(
      RETURNING created_at`,
     [token, workspaceId, userId, name || null],
   );
+
   return { token, issuedAt: rows[0].created_at.toISOString(), agentImage: resolveAgentImage() };
 }
 
@@ -52,6 +53,7 @@ export async function getEnrollmentStatus(
 ): Promise<EnrollmentStatus> {
   const { workspaceId } = await requireAdmin();
   const since = new Date(issuedAt);
+
   if (typeof token !== "string" || Number.isNaN(since.getTime())) return { state: "expired" };
 
   const { rows: pending } = await pool.query<{ expired: boolean }>(
@@ -59,6 +61,7 @@ export async function getEnrollmentStatus(
      WHERE token = $1 AND workspace_id = $2`,
     [token, workspaceId],
   );
+
   if (pending[0]) return pending[0].expired ? { state: "expired" } : { state: "waiting" };
 
   const { rows } = await pool.query<{
@@ -82,10 +85,13 @@ export async function getEnrollmentStatus(
     [workspaceId, since.toISOString()],
   );
   const a = rows[0];
+
   // Token gone and no agent: pruned after expiring.
   if (!a) return { state: "expired" };
+
   if (a.host_id && a.hostname) {
     return { state: "reporting", agentName: a.name, hostId: a.host_id, hostname: a.hostname };
   }
+
   return { state: "enrolled", agentName: a.name };
 }

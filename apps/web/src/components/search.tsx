@@ -13,6 +13,7 @@ const noSubscribe = () => () => {};
 
 function isApplePlatform(): boolean {
   const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+
   return /mac|iphone|ipad|ipod/i.test(nav.userAgentData?.platform || nav.platform || "");
 }
 
@@ -21,12 +22,14 @@ function isApplePlatform(): boolean {
 // platform's own, so the markup matches.
 export function useModKey(): "⌘" | "Ctrl" {
   const apple = useSyncExternalStore(noSubscribe, isApplePlatform, () => false);
+
   return apple ? "⌘" : "Ctrl";
 }
 
 // A shortcut in a <kbd>: "Ctrl K" or "⌘K".
 export function Shortcut({ keyName, className }: { keyName: string; className?: string }) {
   const mod = useModKey();
+
   return (
     <Kbd className={cn("pointer-events-none gap-1 px-1.5 select-none", className)}>
       {mod === "⌘" ? `⌘${keyName}` : `Ctrl ${keyName}`}
@@ -42,6 +45,7 @@ interface Props {
 // Full search field on sm and up, an icon button below.
 export function Search({ className = "", placeholder = "Search CVEs, hosts, packages…" }: Props) {
   const { setOpen } = useSearch();
+
   return (
     <>
       <Button

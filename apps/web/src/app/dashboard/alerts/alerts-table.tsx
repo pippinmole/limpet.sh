@@ -22,6 +22,7 @@ export function AlertsTable({
   facets: AlertFacets;
 }) {
   const server = useServerTable(state, total, ALERTS_TABLE);
+
   return (
     <DataTable
       columns={alertColumns}

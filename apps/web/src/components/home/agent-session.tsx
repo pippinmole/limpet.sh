@@ -238,24 +238,34 @@ const HOLD_MS = 6000;
 function timeline(c: Conversation) {
   let clock = 700;
   const typeAt = clock;
+
   clock += c.question.length * TYPE_MS + 450;
   const askAt = clock;
+
   clock += 500;
   const tools = c.tools.map((tool) => {
     const at = clock;
+
     clock += 1000;
     const doneAt = clock;
+
     clock += 350;
+
     return { ...tool, at, doneAt };
   });
   const writingAt = clock;
+
   clock += 150;
   const answerAt = clock;
+
   clock += c.answer.length * STREAM_MS + 250;
   const rowsAt = c.rows.map((_, i) => clock + i * 280);
+
   clock += c.rows.length * 280 + 300;
   const offerAt = clock;
+
   clock += c.offer.join("").length * STREAM_MS;
+
   return {
     typeAt,
     askAt,
@@ -268,6 +278,7 @@ function timeline(c: Conversation) {
     loopMs: clock + HOLD_MS,
   };
 }
+
 const TIMELINES = CONVERSATIONS.map(timeline);
 const TOTAL_MS = TIMELINES.reduce((sum, tl) => sum + tl.loopMs, 0);
 
@@ -285,6 +296,7 @@ function Typed({
   msPerChar: number;
 }) {
   const n = Math.max(0, Math.floor((t - from) / msPerChar));
+
   return (
     <>
       {text.slice(0, n)}
@@ -321,6 +333,7 @@ function Transcript({ c, tl, t }: { c: Conversation; tl: (typeof TIMELINES)[numb
 
       {tl.tools.map((tool) => {
         const done = t >= tool.doneAt;
+
         return (
           <div key={tool.name} className={reveal(t, tool.at)}>
             <p className="flex gap-2 whitespace-nowrap">
@@ -418,26 +431,34 @@ export function AgentSession() {
 
   React.useEffect(() => {
     const el = ref.current;
+
     if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
     let id: number | undefined;
     // Start the first loop when the session scrolls into view, not mid-way through.
     const io = new IntersectionObserver(
       ([entry]) => {
         if (!entry?.isIntersecting || id !== undefined) return;
+
         io.disconnect();
         const start = performance.now();
+
         setClock({ index: 0, t: 0 });
         id = window.setInterval(() => {
           let e = (performance.now() - start) % TOTAL_MS;
           let i = 0;
+
           while (e >= TIMELINES[i]!.loopMs) e -= TIMELINES[i++]!.loopMs;
           const next = Math.min(e, TIMELINES[i]!.doneMs); // clamped, so the hold re-renders nothing
+
           setClock((prev) => (prev.index === i && prev.t === next ? prev : { index: i, t: next }));
         }, 40);
       },
       { threshold: 0.35 },
     );
+
     io.observe(el);
+
     return () => {
       io.disconnect();
       window.clearInterval(id);

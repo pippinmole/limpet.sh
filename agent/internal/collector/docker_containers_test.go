@@ -30,6 +30,7 @@ func binding(ip, port string) network.PortBinding {
 	if ip != "" {
 		b.HostIP = netip.MustParseAddr(ip)
 	}
+
 	return b
 }
 
@@ -101,13 +102,16 @@ func TestCollectDockerContainers(t *testing.T) {
 			},
 		},
 	}
+
 	got, truncated, err := CollectDockerContainers(context.Background(), f)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if truncated {
 		t.Error("truncated, want not")
 	}
+
 	want := []DockerContainer{
 		{
 			ID: db, Name: "myapp-db-1", Image: "postgres:18", ImageID: "sha256:img1", State: "running",
@@ -147,6 +151,7 @@ func TestCollectDockerContainers(t *testing.T) {
 			t.Errorf("payload contains %q: %s", secret, b)
 		}
 	}
+
 	if strings.Contains(string(b), `"host_port":0`) || strings.Contains(string(b), `"host_ip":""`) {
 		t.Errorf("unpublished port has a host side: %s", b)
 	}
@@ -164,10 +169,12 @@ func TestDockerMountsSourceOnlyForBind(t *testing.T) {
 			Destination: fmt.Sprintf("/d%d", i), RW: true,
 		})
 	}
+
 	got, cut := dockerMounts(in)
 	if cut || len(got) != len(in) {
 		t.Fatalf("mounts = %+v, cut %v", got, cut)
 	}
+
 	for _, m := range got {
 		if m.Type == "bind" {
 			if m.Source != "/src/bind" {
@@ -187,6 +194,7 @@ func TestCollectDockerContainersDisappeared(t *testing.T) {
 		Containers:        []container.Summary{{ID: a}, {ID: gone}},
 		ContainerInspects: map[string]container.InspectResponse{a: {ID: a, Name: "/a"}},
 	}
+
 	got, truncated, err := CollectDockerContainers(context.Background(), f)
 	if err != nil || truncated || len(got) != 1 || got[0].ID != a {
 		t.Errorf("got %+v, truncated %v, err %v", got, truncated, err)
@@ -215,17 +223,21 @@ func (f *failingInspects) track(id string) func() {
 	f.inspectedIDs = append(f.inspectedIDs, id)
 	f.mu.Unlock()
 	time.Sleep(f.delay)
+
 	return func() { f.inFlight.Add(-1) }
 }
 
 func (f *failingInspects) ContainerInspect(ctx context.Context, id string) (container.InspectResponse, error) {
 	defer f.track(id)()
+
 	if id == f.failID {
 		if f.onFail != nil {
 			f.onFail()
 		}
+
 		return container.InspectResponse{}, cmp.Or(f.failErr, errors.New("Error response from daemon: boom"))
 	}
+
 	return f.Fake.ContainerInspect(ctx, id)
 }
 
@@ -249,16 +261,19 @@ func TestCollectDockerContainersInspectError(t *testing.T) {
 				f.Containers = append(f.Containers, container.Summary{ID: id})
 				f.ContainerInspects[id] = container.InspectResponse{ID: id, Name: "/full"}
 			}
+
 			f.Containers[5] = container.Summary{
 				ID: dockerID(5), Names: []string{"/myapp-web-1"}, Image: "nginx:1", ImageID: "sha256:i1",
 				State: container.StateRunning, Command: "nginx --token=hunter2",
 				Labels: map[string]string{"com.docker.compose.service": "web", "traefik.auth": "hunter2"},
 				Ports:  []container.PortSummary{{PrivatePort: 80, PublicPort: 8080, Type: "tcp"}},
 			}
+
 			got, truncated, err := CollectDockerContainers(context.Background(), f)
 			if err != nil || truncated || len(got) != 10 {
 				t.Fatalf("got %d containers, truncated %v, err %v", len(got), truncated, err)
 			}
+
 			want := DockerContainer{
 				ID: dockerID(5), Name: "myapp-web-1", Image: "nginx:1", ImageID: "sha256:i1", State: "running",
 				Labels:       map[string]string{"com.docker.compose.service": "web"},
@@ -267,9 +282,11 @@ func TestCollectDockerContainersInspectError(t *testing.T) {
 			if !reflect.DeepEqual(got[5], want) {
 				t.Errorf("partial = %+v\nwant %+v", got[5], want)
 			}
+
 			if got[4].Name != "full" || got[4].InspectError != "" {
 				t.Errorf("full entry = %+v", got[4])
 			}
+
 			b, _ := json.Marshal(got)
 			if strings.Contains(string(b), "hunter2") {
 				t.Errorf("partial entry leaks: %s", b)
@@ -289,6 +306,7 @@ func TestCollectDockerContainersInspectError(t *testing.T) {
 func TestCollectDockerContainersContextEnds(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+
 	f := &failingInspects{
 		Fake:   &dockerapitest.Fake{ContainerInspects: map[string]container.InspectResponse{}},
 		failID: dockerID(3), failErr: context.Canceled, onFail: cancel,
@@ -298,6 +316,7 @@ func TestCollectDockerContainersContextEnds(t *testing.T) {
 		f.Containers = append(f.Containers, container.Summary{ID: id})
 		f.ContainerInspects[id] = container.InspectResponse{ID: id}
 	}
+
 	if got, _, err := CollectDockerContainers(ctx, f); !errors.Is(err, context.Canceled) || got != nil {
 		t.Errorf("got %+v, err %v; want context.Canceled", got, err)
 	}
@@ -305,10 +324,12 @@ func TestCollectDockerContainersContextEnds(t *testing.T) {
 
 func TestDockerInspectErrorBounded(t *testing.T) {
 	long := errors.New(strings.Repeat("x", DockerInspectErrorMax-1) + "é and more")
+
 	got := dockerInspectError(long)
 	if len(got) != DockerInspectErrorMax-1 || !utf8.ValidString(got) {
 		t.Errorf("len %d, valid %v", len(got), utf8.ValidString(got))
 	}
+
 	if got := dockerInspectError(errors.New("short")); got != "short" {
 		t.Errorf("short = %q", got)
 	}
@@ -318,21 +339,26 @@ func TestDockerInspectErrorBounded(t *testing.T) {
 // most dockerInspectConcurrency inspects run at once.
 func TestCollectDockerContainersCap(t *testing.T) {
 	f := &failingInspects{Fake: &dockerapitest.Fake{ContainerInspects: map[string]container.InspectResponse{}}}
+
 	for i := MaxDockerContainers + 4; i >= 0; i-- {
 		id := dockerID(i)
 		f.Containers = append(f.Containers, container.Summary{ID: id})
 		f.ContainerInspects[id] = container.InspectResponse{ID: id}
 	}
+
 	got, truncated, err := CollectDockerContainers(context.Background(), f)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if !truncated || len(got) != MaxDockerContainers || got[0].ID != dockerID(0) || got[len(got)-1].ID != dockerID(MaxDockerContainers-1) {
 		t.Errorf("got %d containers (%s..%s), truncated %v", len(got), got[0].ID, got[len(got)-1].ID, truncated)
 	}
+
 	if n := f.calls.Load(); n != MaxDockerContainers {
 		t.Errorf("%d inspects, want %d", n, MaxDockerContainers)
 	}
+
 	if f.maxInFlight > dockerInspectConcurrency {
 		t.Errorf("%d inspects in flight, want at most %d", f.maxInFlight, dockerInspectConcurrency)
 	}
@@ -340,14 +366,17 @@ func TestCollectDockerContainersCap(t *testing.T) {
 
 func TestCollectDockerContainersConcurrencyBound(t *testing.T) {
 	f := &failingInspects{Fake: &dockerapitest.Fake{ContainerInspects: map[string]container.InspectResponse{}}, delay: 5 * time.Millisecond}
+
 	for i := range 20 {
 		id := dockerID(i)
 		f.Containers = append(f.Containers, container.Summary{ID: id})
 		f.ContainerInspects[id] = container.InspectResponse{ID: id}
 	}
+
 	if _, _, err := CollectDockerContainers(context.Background(), f); err != nil {
 		t.Fatal(err)
 	}
+
 	if f.maxInFlight < 2 || f.maxInFlight > dockerInspectConcurrency {
 		t.Errorf("max in flight = %d, want 2..%d", f.maxInFlight, dockerInspectConcurrency)
 	}
@@ -357,13 +386,16 @@ func TestCollectDockerContainersConcurrencyBound(t *testing.T) {
 // list.
 func TestCollectDockerContainersCancelled(t *testing.T) {
 	f := &dockerapitest.Fake{ContainerInspects: map[string]container.InspectResponse{}}
+
 	for i := range 20 {
 		id := dockerID(i)
 		f.Containers = append(f.Containers, container.Summary{ID: id})
 		f.ContainerInspects[id] = container.InspectResponse{ID: id}
 	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
+
 	if got, _, err := CollectDockerContainers(ctx, f); !errors.Is(err, context.Canceled) || got != nil {
 		t.Errorf("got %+v, err %v; want context.Canceled", got, err)
 	}
@@ -376,6 +408,7 @@ func TestDockerContainerPerItemCaps(t *testing.T) {
 	for p := 8000; p < 8200; p++ {
 		pm[network.MustParsePort(fmt.Sprintf("%d/tcp", p))] = []network.PortBinding{binding("0.0.0.0", fmt.Sprint(p))}
 	}
+
 	ports, cut := dockerPorts(pm)
 	if !cut || len(ports) != MaxDockerPortsPerContainer || ports[0].ContainerPort != 8000 || ports[len(ports)-1].ContainerPort != 8099 {
 		t.Errorf("ports: %d, cut %v, %+v..%+v", len(ports), cut, ports[0], ports[len(ports)-1])
@@ -385,6 +418,7 @@ func TestDockerContainerPerItemCaps(t *testing.T) {
 	for i := range MaxDockerNetworksPerContainer + 1 {
 		nets[fmt.Sprintf("net%03d", i)] = nil
 	}
+
 	names, cut := dockerNetworkNames(nets)
 	if !cut || len(names) != MaxDockerNetworksPerContainer || names[0] != "net000" {
 		t.Errorf("networks: %d, cut %v", len(names), cut)
@@ -394,6 +428,7 @@ func TestDockerContainerPerItemCaps(t *testing.T) {
 	for i := range MaxDockerMountsPerContainer + 1 {
 		mounts = append(mounts, container.MountPoint{Type: mount.TypeTmpfs, Destination: fmt.Sprintf("/m%03d", i)})
 	}
+
 	ms, cut := dockerMounts(mounts)
 	if !cut || len(ms) != MaxDockerMountsPerContainer || ms[0].Destination != "/m000" {
 		t.Errorf("mounts: %d, cut %v", len(ms), cut)

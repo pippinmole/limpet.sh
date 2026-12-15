@@ -34,6 +34,7 @@ export function RecentReports({ reports }: { reports: RecentReportRow[] }) {
         <TableBody>
           {reports.map((r) => {
             const supported = r.schemaVersion === REPORT_SCHEMA_VERSION;
+
             return (
               <TableRow key={r.id}>
                 <TableCell className="whitespace-nowrap">

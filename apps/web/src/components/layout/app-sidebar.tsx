@@ -25,6 +25,7 @@ interface Props extends React.ComponentProps<typeof Sidebar> {
 export function AppSidebar({ user, counts, ...props }: Props) {
   const groups = navGroupsFor(counts);
   const navUrls = groups.flatMap((g) => g.items.map((i) => i.url));
+
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>

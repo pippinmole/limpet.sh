@@ -51,6 +51,7 @@ func languageName(osvEcosystem, name string) string {
 	if osvEcosystem == "PyPI" {
 		return pep503Sep.ReplaceAllString(strings.ToLower(name), "-")
 	}
+
 	return name
 }
 
@@ -70,12 +71,15 @@ func FeedFingerprint(dir string, rels Releases) string {
 	if _, ok := Languages[dir]; !ok {
 		return rels.Fingerprint(DistroFor(dir))
 	}
+
 	keys := make([]string, 0, len(Languages))
 	for k := range Languages {
 		keys = append(keys, k)
 	}
+
 	sort.Strings(keys)
 	sum := sha256.Sum256([]byte(fmt.Sprintf("v%d|languages|%s", NormalizeVersion, strings.Join(keys, ","))))
+
 	return hex.EncodeToString(sum[:])
 }
 
@@ -85,11 +89,13 @@ func ghsaAlias(id string, aliases []string) string {
 	if strings.HasPrefix(id, "GHSA-") {
 		return id
 	}
+
 	best := ""
 	for _, a := range aliases {
 		if strings.HasPrefix(a, "GHSA-") && (best == "" || a < best) {
 			best = a
 		}
 	}
+
 	return best
 }

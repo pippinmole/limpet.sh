@@ -35,6 +35,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 // "Ubuntu noble" with the distro's mark; "—" when neither is known.
 function Release({ distro, release }: { distro: string; release: string }) {
   if (!distro && !release) return <>—</>;
+
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
       {distro && <OsLogo osId={distro} size={14} />}

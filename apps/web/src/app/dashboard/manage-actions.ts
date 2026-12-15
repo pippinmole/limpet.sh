@@ -53,26 +53,34 @@ async function admin(): Promise<Viewer | { ok: false; error: string }> {
     return await requireAdmin();
   } catch (err) {
     if (err instanceof ForbiddenError) return fail(err.message);
+
     throw err;
   }
 }
 
 async function call(fn: MgmtFn, args: unknown[]): Promise<ActionResult> {
   const viewer = await admin();
+
   if ("ok" in viewer) return viewer;
+
   const params = args.map((_, i) => `$${i + 2}`).join(", ");
+
   try {
     const { rows } = await pool.query<{ status: string }>(`SELECT ${fn}($1, ${params}) AS status`, [
       viewer.workspaceId,
       ...args,
     ]);
     const status = rows[0]?.status;
+
     if (status !== "ok") return fail(MESSAGES[status ?? ""] ?? "Something went wrong.");
   } catch (err) {
     console.error(`${fn}:`, err);
+
     return fail("Something went wrong. Please try again.");
   }
+
   revalidatePath("/dashboard", "layout");
+
   return { ok: true };
 }
 
@@ -81,41 +89,49 @@ const ids = (...v: unknown[]) => v.every((x) => typeof x === "string" && isUuid(
 
 export async function revokeAgent(agentId: string): Promise<ActionResult> {
   if (!ids(agentId)) return bad;
+
   return call("mgmt_revoke_agent", [agentId]);
 }
 
 export async function requestAgentRotation(agentId: string): Promise<ActionResult> {
   if (!ids(agentId)) return bad;
+
   return call("mgmt_request_rotation", [agentId]);
 }
 
 export async function renameHost(hostId: string, label: string): Promise<ActionResult> {
   if (!ids(hostId) || typeof label !== "string" || label.length > 100) return bad;
+
   return call("mgmt_rename_host", [hostId, label]);
 }
 
 export async function setHostArchived(hostId: string, archived: boolean): Promise<ActionResult> {
   if (!ids(hostId) || typeof archived !== "boolean") return bad;
+
   return call("mgmt_set_host_archived", [hostId, archived]);
 }
 
 export async function deleteHost(hostId: string, confirmHostname: string): Promise<ActionResult> {
   if (!ids(hostId) || typeof confirmHostname !== "string") return bad;
+
   return call("mgmt_delete_host", [hostId, confirmHostname]);
 }
 
 export async function dismissDuplicate(hostId: string): Promise<ActionResult> {
   if (!ids(hostId)) return bad;
+
   return call("mgmt_dismiss_duplicate", [hostId]);
 }
 
 export async function mergeHost(duplicateId: string, originalId: string): Promise<ActionResult> {
   if (!ids(duplicateId, originalId)) return bad;
+
   return call("mgmt_merge_host", [duplicateId, originalId]);
 }
 
 export async function detachHost(agentId: string, hostId: string): Promise<ActionResult> {
   if (!ids(agentId, hostId)) return bad;
+
   return call("mgmt_detach_host", [agentId, hostId]);
 }
 
@@ -131,6 +147,7 @@ export async function addRemoteHost(input: {
   label: string;
 }): Promise<AddRemoteHostResult> {
   const { agentId, address, port, username, label } = input ?? {};
+
   if (
     !ids(agentId) ||
     typeof address !== "string" ||
@@ -143,22 +160,32 @@ export async function addRemoteHost(input: {
   ) {
     return bad;
   }
+
   const viewer = await admin();
+
   if ("ok" in viewer) return viewer;
+
   let status: string | undefined;
+
   try {
     const { rows } = await pool.query<{ status: string }>(
       `SELECT mgmt_add_remote_host($1, $2, $3, $4, $5, $6) AS status`,
       [viewer.workspaceId, agentId, address, port, username, label],
     );
+
     status = rows[0]?.status;
   } catch (err) {
     console.error("mgmt_add_remote_host:", err);
+
     return fail("Something went wrong. Please try again.");
   }
+
   const hostId = status?.startsWith("ok:") ? status.slice(3) : null;
+
   if (!hostId) return fail(MESSAGES[status ?? ""] ?? "Something went wrong.");
+
   revalidatePath("/dashboard", "layout");
+
   return { ok: true, hostId };
 }
 
@@ -170,11 +197,13 @@ export async function confirmHostKey(
   key: string,
 ): Promise<ActionResult> {
   if (!ids(agentId, hostId) || typeof key !== "string" || key.length > 4096) return bad;
+
   return call("mgmt_confirm_host_key", [agentId, hostId, key]);
 }
 
 export async function removeRemoteTarget(agentId: string, hostId: string): Promise<ActionResult> {
   if (!ids(agentId, hostId)) return bad;
+
   return call("mgmt_remove_remote_target", [agentId, hostId]);
 }
 
@@ -184,7 +213,10 @@ export async function fetchRemoteTarget(
   hostId: string,
 ): Promise<RemoteTarget | null> {
   if (!ids(agentId, hostId)) return null;
+
   const viewer = await admin();
+
   if ("ok" in viewer) return null;
+
   return getRemoteTarget(viewer.workspaceId, agentId, hostId);
 }

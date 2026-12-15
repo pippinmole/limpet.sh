@@ -14,6 +14,7 @@ function Node({ className }: { className?: string }) {
 /** Corner nodes on a horizontal line; place inside a `relative` element whose top or bottom edge is the line. */
 export function FrameNodes({ edge = "top" }: { edge?: "top" | "bottom" }) {
   const y = edge === "top" ? "top-0 -translate-y-1/2" : "bottom-0 translate-y-1/2";
+
   return (
     <div
       aria-hidden="true"

@@ -30,6 +30,7 @@ type Params = Promise<{ hostId: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { host } = await requireHost((await params).hostId);
+
   return { title: `Vulnerabilities · ${hostTitle(host)}` };
 }
 
@@ -62,6 +63,7 @@ export default async function HostVulnerabilitiesPage({
     getHostKernels(workspaceId, host.id),
     rawV && isVulnKey(rawV) ? getHostFindingDetail(workspaceId, host.id, rawV) : null,
   ]);
+
   // A ?v= this host has no finding for (or another user's) is a 404, like
   // the host itself.
   if (rawV && !detail) notFound();
@@ -167,6 +169,7 @@ function KindLine({
 }) {
   const Icon = kind === "image" ? Container : PackageIcon;
   const n = status === "open" ? summary.open : summary.resolved;
+
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <Link

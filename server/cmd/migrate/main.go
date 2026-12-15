@@ -26,41 +26,50 @@ func main() {
 	if dsn == "" {
 		log.Fatal("DATABASE_URL is required")
 	}
+
 	latest, err := migrations.Latest()
 	if err != nil {
 		log.Fatalf("read embedded migrations: %v", err)
 	}
 
 	var m *migrations.Migrator
+
 	deadline := time.Now().Add(connectTimeout)
+
 	for {
 		m, err = migrations.New(dsn)
 		if err == nil {
 			break
 		}
+
 		if time.Now().After(deadline) {
 			log.Fatalf("connect to postgres: %v", err)
 		}
+
 		log.Printf("waiting for postgres: %v", err)
 		time.Sleep(2 * time.Second)
 	}
+
 	defer m.Close()
 
 	before, dirty, err := m.Version()
 	if err != nil {
 		log.Fatalf("read schema version: %v", err) //nolint:gocritic // exiting releases the deferred resources
 	}
+
 	log.Printf("migrate %s: schema at version %d (dirty: %v), latest embedded %d", version, before, dirty, latest)
 
 	if err := m.Up(); err != nil {
 		m.Close()
 		log.Fatalf("migrate: %v", err)
 	}
+
 	after, _, err := m.Version()
 	if err != nil {
 		m.Close()
 		log.Fatalf("read schema version: %v", err)
 	}
+
 	if after == before {
 		log.Printf("schema up to date at version %d", after)
 	} else {

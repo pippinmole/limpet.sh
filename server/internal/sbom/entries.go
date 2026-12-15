@@ -25,16 +25,20 @@ func FromEntries(toolName, toolVersion string, created time.Time, osr purl.OSRel
 	doc := &Document{ToolName: toolName, ToolVersion: toolVersion, Created: created, OS: osr}
 	entries = slices.Clone(entries)
 	slices.SortStableFunc(entries, func(a, b Entry) int { return cmp.Compare(a.PURL, b.PURL) })
+
 	for _, e := range entries {
 		u, err := purl.Parse(strings.TrimSpace(e.PURL))
 		if err != nil {
 			doc.Skipped++
 			continue
 		}
+
 		doc.Packages = append(doc.Packages, Package{PURL: u, Paths: cleanPaths(u.Type, e.Paths)})
 	}
+
 	if doc.OS.ID == "" {
 		doc.OS = osFromPURLs(doc.Packages)
 	}
+
 	return doc
 }

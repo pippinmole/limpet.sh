@@ -31,34 +31,42 @@ type fixture struct {
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
+
 	dsn := os.Getenv("SW_TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("SW_TEST_DATABASE_URL not set")
 	}
+
 	ctx := context.Background()
+
 	s, err := Open(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
 	tag := "swtest-" + hex.EncodeToString(b)
 
 	f := &fixture{t: t, s: s, distro: tag, t0: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+
 	var workspaceID string
 	if err := s.Pool.QueryRow(ctx, `INSERT INTO workspaces (name) VALUES ($1) RETURNING id`,
 		tag+"@test.invalid").Scan(&workspaceID); err != nil {
 		t.Fatal(err)
 	}
+
 	if f.hostID, err = s.CreateHost(ctx, workspaceID, tag); err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() {
 		ctx := context.Background()
 		_, _ = s.Pool.Exec(ctx, `DELETE FROM workspaces WHERE id = $1`, workspaceID) // cascades host, snapshots, ranges
 		_, _ = s.Pool.Exec(ctx, `DELETE FROM software_versions WHERE distro = $1`, tag)
 		s.Close()
 	})
+
 	return f
 }
 
@@ -74,6 +82,7 @@ func pkg(name, version string) inventory.Item {
 func (f *fixture) push(minute int, sets ...inventory.Set) SnapshotResult {
 	f.t.Helper()
 	at := f.t0.Add(time.Duration(minute) * time.Minute)
+
 	res, err := f.s.InsertSnapshot(context.Background(), SnapshotInput{
 		HostID: f.hostID, SchemaVersion: 1, CollectedAt: at, InventoryAt: at,
 		OSID: f.distro, OSVersionID: "22.04", OSCodename: "jammy", Inventory: sets,
@@ -81,6 +90,7 @@ func (f *fixture) push(minute int, sets ...inventory.Set) SnapshotResult {
 	if err != nil {
 		f.t.Fatalf("push at +%dm: %v", minute, err)
 	}
+
 	return res
 }
 
@@ -91,6 +101,7 @@ type rangeRow struct {
 
 func (f *fixture) ranges() []rangeRow {
 	f.t.Helper()
+
 	rows, err := f.s.Pool.Query(context.Background(), `
 		SELECT sv.name, sv.version, hs.first_seen_at, hs.removed_at
 		FROM host_software hs JOIN software_versions sv ON sv.id = hs.software_id
@@ -100,25 +111,33 @@ func (f *fixture) ranges() []rangeRow {
 		f.t.Fatal(err)
 	}
 	defer rows.Close()
+
 	var out []rangeRow
+
 	for rows.Next() {
-		var r rangeRow
-		var first time.Time
-		var removed *time.Time
+		var (
+			r       rangeRow
+			first   time.Time
+			removed *time.Time
+		)
 		if err := rows.Scan(&r.Name, &r.Version, &first, &removed); err != nil {
 			f.t.Fatal(err)
 		}
+
 		r.First, r.Removed = int(first.Sub(f.t0).Minutes()), -1
 		if removed != nil {
 			r.Removed = int(removed.Sub(f.t0).Minutes())
 		}
+
 		out = append(out, r)
 	}
+
 	return out
 }
 
 func (f *fixture) wantRanges(want ...rangeRow) {
 	f.t.Helper()
+
 	if got := f.ranges(); !slices.Equal(got, want) {
 		f.t.Fatalf("ranges:\n got  %v\n want %v", got, want)
 	}
@@ -126,9 +145,11 @@ func (f *fixture) wantRanges(want ...rangeRow) {
 
 func outcome(t *testing.T, res SnapshotResult) InventoryResult {
 	t.Helper()
+
 	if len(res.Inventory) != 1 {
 		t.Fatalf("want 1 inventory result, got %d", len(res.Inventory))
 	}
+
 	return res.Inventory[0]
 }
 
@@ -179,7 +200,9 @@ func TestInventoryLifecycle(t *testing.T) {
 	if r.Removed != 3 {
 		t.Fatalf("empty set: %+v", r)
 	}
+
 	var open int
+
 	_ = f.s.Pool.QueryRow(context.Background(),
 		`SELECT count(*) FROM host_software WHERE host_id = $1 AND removed_at IS NULL`, f.hostID).Scan(&open)
 	if open != 0 {
@@ -187,6 +210,7 @@ func TestInventoryLifecycle(t *testing.T) {
 	}
 
 	var hashes, schema string
+
 	_ = f.s.Pool.QueryRow(context.Background(),
 		`SELECT package_set_hashes::text, schema_version::text FROM snapshots
 		 WHERE host_id = $1 ORDER BY collected_at DESC LIMIT 1`, f.hostID).Scan(&hashes, &schema)
@@ -213,8 +237,12 @@ func TestInferredSourceIsUpgraded(t *testing.T) {
 	if r.Outcome != InventoryDiffed || r.Added != 0 || r.Removed != 0 {
 		t.Fatalf("source upgrade churned ranges: %+v", r)
 	}
-	var src string
-	var inf bool
+
+	var (
+		src string
+		inf bool
+	)
+
 	_ = f.s.Pool.QueryRow(context.Background(),
 		`SELECT source_name, source_inferred FROM software_versions WHERE distro = $1`, f.distro).Scan(&src, &inf)
 	if src != "openssl" || inf {
@@ -222,6 +250,7 @@ func TestInferredSourceIsUpgraded(t *testing.T) {
 	}
 	// An inferred report must never downgrade a real source.
 	f.push(3, f.set(inferred))
+
 	_ = f.s.Pool.QueryRow(context.Background(),
 		`SELECT source_name FROM software_versions WHERE distro = $1`, f.distro).Scan(&src)
 	if src != "openssl" {
@@ -239,19 +268,26 @@ func TestConcurrentPushesSerialise(t *testing.T) {
 	// and leave the stored hash describing a different set than the open
 	// ranges (this test fails within a few rounds if the lock is removed).
 	ctx := context.Background()
+
 	for round := range 8 {
 		base := 10 + round*100
+
 		var wg sync.WaitGroup
+
 		errs := make(chan error, 20)
+
 		for i := range 20 {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
+
 				set := f.set(pkg("a", "1"), pkg("x", "1"))
 				if i%2 == 1 {
 					set = f.set(pkg("a", "2"))
 				}
+
 				at := f.t0.Add(time.Duration(base+i) * time.Minute)
+
 				_, err := f.s.InsertSnapshot(ctx, SnapshotInput{
 					HostID: f.hostID, SchemaVersion: 1, CollectedAt: at, InventoryAt: at,
 					OSID: f.distro, OSCodename: "jammy", Inventory: []inventory.Set{set},
@@ -259,8 +295,10 @@ func TestConcurrentPushesSerialise(t *testing.T) {
 				errs <- err
 			}()
 		}
+
 		wg.Wait()
 		close(errs)
+
 		for err := range errs {
 			if err != nil {
 				t.Fatalf("round %d: %v", round, err)
@@ -270,28 +308,38 @@ func TestConcurrentPushesSerialise(t *testing.T) {
 		// Whatever order they committed in, the open ranges must equal the
 		// set of the push with the newest applied boundary, and the stored
 		// hash must describe exactly that set.
-		var hash string
-		var confirmed time.Time
+		var (
+			hash      string
+			confirmed time.Time
+		)
 		if err := f.s.Pool.QueryRow(ctx, `SELECT package_set_hash, confirmed_at FROM host_inventory_state
 			WHERE host_id = $1 AND ecosystem = 'deb'`, f.hostID).Scan(&hash, &confirmed); err != nil {
 			t.Fatal(err)
 		}
+
 		i := int(confirmed.Sub(f.t0).Minutes()) - base
 		want := []string{"a/1", "x/1"}
+
 		wantHash := f.set(pkg("a", "1"), pkg("x", "1")).Hash
 		if i%2 == 1 {
 			want, wantHash = []string{"a/2"}, f.set(pkg("a", "2")).Hash
 		}
+
 		rows, _ := f.s.Pool.Query(ctx, `SELECT sv.name || '/' || sv.version FROM host_software hs
 			JOIN software_versions sv ON sv.id = hs.software_id
 			WHERE hs.host_id = $1 AND hs.removed_at IS NULL ORDER BY 1`, f.hostID)
+
 		var got []string
+
 		for rows.Next() {
 			var s string
+
 			_ = rows.Scan(&s)
 			got = append(got, s)
 		}
+
 		rows.Close()
+
 		if !slices.Equal(got, want) || hash != wantHash {
 			t.Fatalf("round %d: open=%v want %v (hash match=%v)", round, got, want, hash == wantHash)
 		}

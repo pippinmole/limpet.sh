@@ -22,24 +22,31 @@ func TestEnqueueAfterIngestIsTransactional(t *testing.T) {
 	if dsn == "" {
 		t.Skip("SW_TEST_DATABASE_URL not set")
 	}
+
 	ctx := context.Background()
+
 	s, err := store.Open(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(s.Close) // registered first, so it runs after the cleanups below (LIFO)
+
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
 	tag := "swtest-" + hex.EncodeToString(b)
+
 	var workspaceID string
 	if err := s.Pool.QueryRow(ctx, `INSERT INTO workspaces (name) VALUES ($1) RETURNING id`,
 		tag+"@test.invalid").Scan(&workspaceID); err != nil {
 		t.Fatal(err)
 	}
+
 	hostID, err := s.CreateHost(ctx, workspaceID, tag)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() {
 		ctx := context.Background()
 		_, _ = s.Pool.Exec(ctx, `DELETE FROM river_job WHERE args->>'host_id' = $1 OR kind = 'match_versions' AND args->'ids' @> (
@@ -47,10 +54,12 @@ func TestEnqueueAfterIngestIsTransactional(t *testing.T) {
 		_, _ = s.Pool.Exec(ctx, `DELETE FROM workspaces WHERE id = $1`, workspaceID)
 		_, _ = s.Pool.Exec(ctx, `DELETE FROM software_versions WHERE distro = $1`, tag)
 	})
+
 	client, err := NewInserter(s.Pool)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	jobCount := func() (match, reconcile int) {
 		_ = s.Pool.QueryRow(ctx, `
 			SELECT count(*) FILTER (WHERE kind = 'reconcile_host'),
@@ -58,6 +67,7 @@ func TestEnqueueAfterIngestIsTransactional(t *testing.T) {
 			                        AND EXISTS (SELECT 1 FROM software_versions sv
 			                                    WHERE sv.distro = $2 AND (args->'ids') @> to_jsonb(sv.id)))
 			FROM river_job WHERE args->>'host_id' = $1 OR kind = 'match_versions'`, hostID, tag).Scan(&reconcile, &match)
+
 		return match, reconcile
 	}
 	set := inventory.NewSet("deb", tag, "jammy", []inventory.Item{
@@ -73,24 +83,30 @@ func TestEnqueueAfterIngestIsTransactional(t *testing.T) {
 				if err := EnqueueAfterIngest(ctx, client, tx, hostID, res); err != nil {
 					return err
 				}
+
 				if fail {
 					return errors.New("injected")
 				}
+
 				return nil
 			},
 		})
+
 		return err
 	}
 
 	if err := push(1, true); err == nil {
 		t.Fatal("injected failure did not fail the push")
 	}
+
 	if m, r := jobCount(); m != 0 || r != 0 {
 		t.Fatalf("rolled-back push left jobs: match %d, reconcile %d", m, r)
 	}
+
 	if err := push(2, false); err != nil {
 		t.Fatal(err)
 	}
+
 	if m, r := jobCount(); m != 1 || r != 1 {
 		t.Fatalf("committed push: match %d, reconcile %d; want 1, 1", m, r)
 	}
@@ -98,6 +114,7 @@ func TestEnqueueAfterIngestIsTransactional(t *testing.T) {
 	if err := push(3, false); err != nil {
 		t.Fatal(err)
 	}
+
 	if m, r := jobCount(); m != 1 || r != 1 {
 		t.Fatalf("unchanged push enqueued work: match %d, reconcile %d", m, r)
 	}

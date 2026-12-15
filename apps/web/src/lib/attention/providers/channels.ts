@@ -16,6 +16,7 @@ export const channels: AttentionProvider<ChannelData> = {
   key: "channels",
   load: async (ctx) => {
     const [r] = await ctx.query<{ total: string; enabled: string }>(SQL);
+
     return { total: Number(r?.total ?? 0), enabled: Number(r?.enabled ?? 0) };
   },
   map: ({ total, enabled }) =>

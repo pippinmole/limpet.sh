@@ -35,10 +35,12 @@ func (Dpkg) Collect(_ context.Context, t target.Target) ([]collector.Package, er
 		return nil, target.NotVisible(t, err)
 	}
 	defer f.Close()
+
 	pkgs, err := parseDpkgStatus(f)
 	if err != nil {
 		return nil, fmt.Errorf("parse %s: %w", dpkgStatusPath, err)
 	}
+
 	return pkgs, nil
 }
 
@@ -48,8 +50,10 @@ func (Dpkg) Collect(_ context.Context, t target.Target) ([]collector.Package, er
 // start with whitespace, e.g. Description, Conffiles) never match a field
 // prefix below, so they are ignored without special handling.
 func parseDpkgStatus(r io.Reader) ([]collector.Package, error) {
-	var pkgs []collector.Package
-	var name, version, arch, status, source string
+	var (
+		pkgs                                []collector.Package
+		name, version, arch, status, source string
+	)
 
 	flush := func() {
 		if name != "" && isInstalled(status) {
@@ -59,17 +63,20 @@ func parseDpkgStatus(r io.Reader) ([]collector.Package, error) {
 				Source: srcName, SourceVersion: srcVersion,
 			})
 		}
+
 		name, version, arch, status, source = "", "", "", "", ""
 	}
 
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+
 	for sc.Scan() {
 		line := sc.Text()
 		if strings.TrimSpace(line) == "" {
 			flush()
 			continue
 		}
+
 		if v, ok := field(line, "Package"); ok {
 			name = v
 		} else if v, ok := field(line, "Version"); ok {
@@ -82,10 +89,13 @@ func parseDpkgStatus(r io.Reader) ([]collector.Package, error) {
 			source = v
 		}
 	}
+
 	flush() // last record may have no trailing blank line
+
 	if err := sc.Err(); err != nil {
 		return nil, err
 	}
+
 	return pkgs, nil
 }
 
@@ -94,6 +104,7 @@ func field(line, key string) (string, bool) {
 	if !ok {
 		return "", false
 	}
+
 	return strings.TrimSpace(v), true
 }
 
@@ -115,10 +126,12 @@ func isInstalled(status string) bool {
 	if len(f) != 3 {
 		return false
 	}
+
 	switch f[2] {
 	case "installed", "triggers-pending", "triggers-awaited":
 		return true
 	}
+
 	return false
 }
 
@@ -132,10 +145,12 @@ func parseSource(field, binName, binVersion string) (name, version string) {
 	if field == "" {
 		return binName, binVersion
 	}
+
 	name, rest, hasVersion := strings.Cut(field, " ")
 	if !hasVersion {
 		return name, binVersion
 	}
+
 	rest = strings.TrimSpace(rest)
 	if v, ok := strings.CutPrefix(rest, "("); ok {
 		if v, ok := strings.CutSuffix(v, ")"); ok && strings.TrimSpace(v) != "" {

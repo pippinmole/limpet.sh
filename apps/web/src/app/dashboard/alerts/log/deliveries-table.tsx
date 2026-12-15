@@ -30,6 +30,7 @@ function Attempts({ d }: { d: DeliveryRow }) {
   if (d.attemptLog.length === 0) {
     return <p className="text-chatcn-fg-muted px-12 py-3 text-sm">Not attempted yet.</p>;
   }
+
   return (
     <div className="overflow-x-auto px-4 py-2 sm:pl-12">
       <table className="w-full text-sm">
@@ -103,6 +104,7 @@ const columns = col.columns([
     cell: ({ row }) => {
       const d = row.original;
       const type = `${channelType(d.channelType)?.label ?? d.channelType}${d.channelId === null ? ", deleted" : ""}`;
+
       return (
         <span
           className="inline-flex max-w-64 items-center gap-1.5 whitespace-nowrap"
@@ -165,6 +167,7 @@ const columns = col.columns([
 export function DeliveriesTable({ deliveries }: { deliveries: DeliveryRow[] }) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex justify-end">

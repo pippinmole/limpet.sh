@@ -106,9 +106,12 @@ export function MembersTable({
   // The row a role, status or password change just succeeded on, briefly
   // highlighted (there's no toast).
   const [changedId, setChangedId] = useState<string | null>(null);
+
   useEffect(() => {
     if (!changedId) return;
+
     const t = setTimeout(() => setChangedId(null), HIGHLIGHT_MS);
+
     return () => clearTimeout(t);
   }, [changedId]);
 

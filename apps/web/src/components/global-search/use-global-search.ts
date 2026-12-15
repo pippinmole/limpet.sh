@@ -27,6 +27,7 @@ export function useGlobalSearch(query: string, enabled: boolean): GlobalSearchSt
 
   useEffect(() => {
     if (!q) return;
+
     const ctrl = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -34,12 +35,15 @@ export function useGlobalSearch(query: string, enabled: boolean): GlobalSearchSt
           signal: ctrl.signal,
           headers: { Accept: "application/json" },
         });
+
         if (!res.ok) throw new Error(`search: HTTP ${res.status}`);
+
         setAnswer({ q, data: (await res.json()) as SearchResponse, error: false });
       } catch {
         if (!ctrl.signal.aborted) setAnswer({ q, data: null, error: true });
       }
     }, SEARCH_DEBOUNCE_MS);
+
     return () => {
       clearTimeout(timer);
       ctrl.abort();
@@ -47,6 +51,8 @@ export function useGlobalSearch(query: string, enabled: boolean): GlobalSearchSt
   }, [q]);
 
   if (!q) return IDLE;
+
   const loading = answer?.q !== q;
+
   return { data: answer?.data ?? null, loading, error: !loading && !!answer?.error };
 }

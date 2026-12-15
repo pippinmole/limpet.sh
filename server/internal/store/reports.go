@@ -41,6 +41,7 @@ func (s *Store) LatestReport(ctx context.Context, q pgx.Tx, scheduleID string) (
 		p   PreviousReport
 		raw []byte
 	)
+
 	err := q.QueryRow(ctx, `
 		SELECT id::text, generated_at, snapshot FROM reports
 		WHERE schedule_id = $1
@@ -49,12 +50,15 @@ func (s *Store) LatestReport(ctx context.Context, q pgx.Tx, scheduleID string) (
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
+
 	if err != nil {
 		return nil, err
 	}
+
 	if err := json.Unmarshal(raw, &p.Snapshot); err != nil {
 		return nil, fmt.Errorf("report %s snapshot: %w", p.ID, err)
 	}
+
 	return &p, nil
 }
 
@@ -74,29 +78,38 @@ const workspaceHostsSQL = `h.workspace_id = $1 AND h.archived_at IS NULL`
 // transition, so a finding that flaps several times within one period
 // counts at most one open, one reopen and one resolution.
 func (s *Store) LoadReportInputs(ctx context.Context, tx pgx.Tx, workspaceID string, period reports.Period) (reports.Inputs, error) {
-	var in reports.Inputs
-	var err error
+	var (
+		in  reports.Inputs
+		err error
+	)
 	if in.Hosts, err = loadReportHosts(ctx, tx, workspaceID); err != nil {
 		return in, fmt.Errorf("report hosts: %w", err)
 	}
+
 	if in.Findings, err = loadReportFindings(ctx, tx, workspaceID); err != nil {
 		return in, fmt.Errorf("report findings: %w", err)
 	}
+
 	if in.Containers, err = loadReportContainers(ctx, tx, workspaceID); err != nil {
 		return in, fmt.Errorf("report containers: %w", err)
 	}
+
 	if in.Images, err = loadReportImages(ctx, tx, workspaceID); err != nil {
 		return in, fmt.Errorf("report images: %w", err)
 	}
+
 	if in.Reboots, err = loadReportReboots(ctx, tx, workspaceID); err != nil {
 		return in, fmt.Errorf("report reboots: %w", err)
 	}
+
 	if in.StaleAgents, err = loadReportStaleAgents(ctx, tx, workspaceID, period.End); err != nil {
 		return in, fmt.Errorf("report stale agents: %w", err)
 	}
+
 	if in.HostsWithoutDocker, err = loadReportHostsWithoutDocker(ctx, tx, workspaceID); err != nil {
 		return in, fmt.Errorf("report docker coverage: %w", err)
 	}
+
 	if err := tx.QueryRow(ctx, `
 		SELECT count(*) FILTER (WHERE f.first_seen_at >= $3 AND f.first_seen_at < $4)
 		     + count(*) FILTER (WHERE f.reopened_at >= $3 AND f.reopened_at < $4),
@@ -107,6 +120,7 @@ func (s *Store) LoadReportInputs(ctx context.Context, tx pgx.Tx, workspaceID str
 	`, workspaceID, findings.VulnKinds, period.Start, period.End).Scan(&in.Opened, &in.Resolved); err != nil {
 		return in, fmt.Errorf("report transitions: %w", err)
 	}
+
 	return in, nil
 }
 
@@ -118,9 +132,12 @@ func loadReportHosts(ctx context.Context, tx pgx.Tx, workspaceID string) ([]repo
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (reports.InputHost, error) {
 		var h reports.InputHost
+
 		err := r.Scan(&h.ID, &h.Name)
+
 		return h, err
 	})
 }
@@ -144,6 +161,7 @@ func loadReportFindings(ctx context.Context, tx pgx.Tx, workspaceID string) ([]r
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (reports.InputFinding, error) {
 		var (
 			f                    reports.InputFinding
@@ -151,13 +169,16 @@ func loadReportFindings(ctx context.Context, tx pgx.Tx, workspaceID string) ([]r
 			imgID, imgOS, imgArc *string
 			imgVariant           *string
 		)
+
 		err := r.Scan(&f.HostID, &f.Kind, &f.VulnKey, &f.SourcePackage, &f.Ecosystem, &f.Distro, &f.Release,
 			&f.Packages, &f.FixedVersion, &f.FixChannel, &f.KEV, &rank, &f.EPSS, &f.FirstSeenAt,
 			&imgID, &imgOS, &imgArc, &imgVariant)
+
 		f.Severity = severity.Bucket(rank)
 		if imgID != nil {
 			f.Image = &reports.ImageKey{ImageID: *imgID, OS: deref(imgOS), Arch: deref(imgArc), Variant: deref(imgVariant)}
 		}
+
 		return f, err
 	})
 }
@@ -177,15 +198,18 @@ func loadReportContainers(ctx context.Context, tx pgx.Tx, workspaceID string) ([
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (reports.InputContainer, error) {
 		var (
 			c                     reports.InputContainer
 			id, os, arch, variant *string
 		)
+
 		err := r.Scan(&c.HostID, &c.Name, &id, &os, &arch, &variant)
 		if id != nil {
 			c.Image = &reports.ImageKey{ImageID: *id, OS: deref(os), Arch: deref(arch), Variant: deref(variant)}
 		}
+
 		return c, err
 	})
 }
@@ -225,17 +249,22 @@ func loadReportImages(ctx context.Context, tx pgx.Tx, workspaceID string) ([]rep
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (reports.InputImage, error) {
 		var (
 			im            reports.InputImage
 			tags, digests []string
 		)
+
 		err := r.Scan(&im.Key.ImageID, &im.Key.OS, &im.Key.Arch, &im.Key.Variant, &tags, &digests, &im.NotScored)
+
 		im.Refs = tags
 		if len(im.Refs) == 0 {
 			im.Refs = digests
 		}
+
 		slices.Sort(im.Refs)
+
 		return im, err
 	})
 }
@@ -263,9 +292,12 @@ func loadReportReboots(ctx context.Context, tx pgx.Tx, workspaceID string) ([]re
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (reports.InputReboot, error) {
 		var rb reports.InputReboot
+
 		err := r.Scan(&rb.HostID, &rb.Packages, &rb.Since)
+
 		return rb, err
 	})
 }
@@ -288,9 +320,12 @@ func loadReportStaleAgents(ctx context.Context, tx pgx.Tx, workspaceID string, a
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (reports.InputAgent, error) {
 		var a reports.InputAgent
+
 		err := r.Scan(&a.ID, &a.Name, &a.LastSeenAt, &a.HostIDs)
+
 		return a, err
 	})
 }
@@ -315,5 +350,6 @@ func loadReportHostsWithoutDocker(ctx context.Context, tx pgx.Tx, workspaceID st
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }

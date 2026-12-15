@@ -75,6 +75,7 @@ describe("csvRow / toCsv", () => {
         ["CVE-2024-0002", "=evil()"],
       ],
     );
+
     expect(out).toBe("ID,Package\r\nCVE-2024-0001,openssl\r\nCVE-2024-0002,'=evil()\r\n");
   });
 

@@ -23,6 +23,7 @@ export const dynamic = "force-dynamic";
 
 function hostOf(url: string | null | undefined): string | null {
   if (!url) return null;
+
   try {
     return new URL(url).host;
   } catch {
@@ -52,13 +53,16 @@ export default async function ConsentPage({
 }) {
   const oauthQuery = oauthQueryFrom(await searchParams);
   const viewer = await getViewer();
+
   if (!viewer) redirect(oauthQuery ? `/login?${oauthQuery}` : "/login");
+
   if (
     !oauthQuery ||
     !(await verifyOAuthQueryParams(oauthQuery, process.env.BETTER_AUTH_SECRET ?? ""))
   ) {
     return <Expired />;
   }
+
   // A temporary password is replaced first; the change-password page comes
   // back here afterwards.
   if (viewer.mustChangePassword) {
@@ -72,7 +76,9 @@ export default async function ConsentPage({
     [clientId],
   );
   const client = rows[0];
+
   if (!client) return <Expired />;
+
   // Where the client's identity comes from: the host of its metadata
   // document (CIMD client ids are URLs), else of its redirect URI.
   const from = hostOf(clientId) ?? hostOf(q.get("redirect_uri"));

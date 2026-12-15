@@ -17,12 +17,15 @@ describe("validateCondition matches the Go validator", () => {
   for (const v of vectors.vectors as Vector[]) {
     test(v.name, () => {
       const r = validateCondition(v.input);
+
       if (v.ok) {
         expect(r).toEqual({ ok: true, condition: v.normalized as never });
+
         // Idempotent.
         if (r.ok) expect(validateCondition(r.condition)).toEqual(r);
       } else {
         expect(r.ok).toBe(false);
+
         if (!r.ok) expect(r.field).toBe(v.field!);
       }
     });

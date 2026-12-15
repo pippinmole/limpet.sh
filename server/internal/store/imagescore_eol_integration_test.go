@@ -27,7 +27,9 @@ func TestImageScoreEndOfLifeRelease(t *testing.T) {
 	`, supported, eol); err != nil {
 		t.Fatal(err)
 	}
+
 	var images []string
+
 	t.Cleanup(func() {
 		_, _ = f.s.Pool.Exec(ctx, `DELETE FROM image_sbom_state WHERE image_id = ANY($1)`, images)
 		_, _ = f.s.Pool.Exec(ctx, `DELETE FROM software_versions WHERE distro = 'debian' AND release = ANY($1)`,
@@ -38,9 +40,11 @@ func TestImageScoreEndOfLifeRelease(t *testing.T) {
 
 	write := func(name, release string) ImageScore {
 		t.Helper()
+
 		k := f.image(name)
 		images = append(images, k.ImageID)
 		f.onHost(f.hostID, k, name+":1")
+
 		var pkgs []ImagePackage
 		for _, n := range []string{"libc6", "zlib1g", "bash"} {
 			pkgs = append(pkgs, ImagePackage{Package: purl.Package{
@@ -53,6 +57,7 @@ func TestImageScoreEndOfLifeRelease(t *testing.T) {
 			Ecosystem: "gem", KnownType: true,
 			Item: inventory.Item{Name: "rack-" + f.distro, Version: "2.2.8"},
 		}})
+
 		res, err := f.s.WriteImageSBOM(ctx, ImageSBOMInput{
 			Key: k, Source: SBOMSourceAttestation,
 			OS: purl.OSRelease{ID: "debian", VersionCodename: release}, Release: release, Packages: pkgs,
@@ -60,10 +65,13 @@ func TestImageScoreEndOfLifeRelease(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if _, err := f.s.MatchVersions(ctx, res.RematchSoftwareIDs()); err != nil {
 			t.Fatal(err)
 		}
+
 		f.score(res.SBOMID)
+
 		return f.scoreOf(f.userU, k)
 	}
 

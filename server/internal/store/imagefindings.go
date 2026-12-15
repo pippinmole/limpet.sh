@@ -37,6 +37,7 @@ func (r SnapshotResult) ImageUseChanged() bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -67,9 +68,12 @@ func loadHostImages(ctx context.Context, tx pgx.Tx, hostID, workspaceID string) 
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (hostImage, error) {
 		var h hostImage
+
 		err := r.Scan(&h.img.ID, &h.img.OS, &h.img.Arch, &h.img.Variant, &h.img.Refs, &h.img.Containers, &h.sbomID)
+
 		return h, err
 	})
 }
@@ -81,13 +85,16 @@ func imageListsPending(ctx context.Context, q pgx.Tx, sbomIDs []int64) (bool, er
 	if len(sbomIDs) == 0 {
 		return false, nil
 	}
+
 	var pending bool
+
 	err := q.QueryRow(ctx, `
 		SELECT EXISTS (
 			SELECT 1 FROM image_software isw
 			JOIN software_versions sv ON sv.id = isw.software_id
 			WHERE isw.sbom_id = ANY($1) AND sv.matcher_version IS NULL)
 	`, sbomIDs).Scan(&pending)
+
 	return pending, err
 }
 
@@ -99,6 +106,7 @@ func loadListMatches(ctx context.Context, q pgx.Tx, sbomIDs []int64, vulnKeys ma
 	if len(sbomIDs) == 0 {
 		return out, nil
 	}
+
 	rows, err := q.Query(ctx, `
 		SELECT isw.sbom_id, sv.id, sv.ecosystem, sv.name, sv.match_source, sv.match_version, COALESCE(sv.kernel_release, ''),
 		       sw.vuln_key, sw.advisory_ids, sw.fixed_version, COALESCE(sw.fix_channel, ''),
@@ -112,6 +120,7 @@ func loadListMatches(ctx context.Context, q pgx.Tx, sbomIDs []int64, vulnKeys ma
 		return nil, err
 	}
 	defer rows.Close()
+
 	for rows.Next() {
 		var (
 			id int64
@@ -122,9 +131,11 @@ func loadListMatches(ctx context.Context, q pgx.Tx, sbomIDs []int64, vulnKeys ma
 			&m.Match.FixAdvisoryID, &m.Match.Severity); err != nil {
 			return nil, err
 		}
+
 		out[id] = append(out[id], m)
 		vulnKeys[m.Match.VulnKey] = true
 	}
+
 	return out, rows.Err()
 }
 
@@ -135,6 +146,7 @@ func buildImageFindings(images []hostImage, matches map[int64][]findings.HostMat
 	for _, h := range images {
 		out = append(out, findings.BuildImage(h.img, matches[h.sbomID], cves)...)
 	}
+
 	return out
 }
 
@@ -143,7 +155,9 @@ func sbomIDsOf(images []hostImage) []int64 {
 	for _, h := range images {
 		ids = append(ids, h.sbomID)
 	}
+
 	slices.Sort(ids)
+
 	return slices.Compact(ids)
 }
 
@@ -157,6 +171,7 @@ func (s *Store) HostsWithImageSoftware(ctx context.Context, ids []int64) ([]stri
 	if len(ids) == 0 {
 		return nil, nil
 	}
+
 	rows, err := s.Pool.Query(ctx, `
 		SELECT DISTINCT hi.host_id::text
 		FROM image_sbom_state st
@@ -169,6 +184,7 @@ func (s *Store) HostsWithImageSoftware(ctx context.Context, ids []int64) ([]stri
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
@@ -183,5 +199,6 @@ func (s *Store) HostsWithImage(ctx context.Context, key ImageKey) ([]string, err
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }

@@ -17,6 +17,7 @@ func svcSet(additive bool, svcs ...[2]string) hostfacts.Set {
 			"systemd", s[0], nil, "auto", s[1], "root", "/usr/sbin/" + s[0], map[string]any{"unit_path": "/lib/" + s[0]},
 		}})
 	}
+
 	return hostfacts.NewSet("services:systemd", hostfacts.ServicesTable, "systemd", rows, additive)
 }
 
@@ -28,12 +29,14 @@ func listenerSet(transport string, ports ...int) hostfacts.Set {
 			Values: []any{transport, transport, "0.0.0.0", p, "proc"},
 		})
 	}
+
 	return hostfacts.NewSet("listeners:"+transport, hostfacts.ListenersTable, transport, rows, false)
 }
 
 func (f *fixture) pushFacts(minute int, sets ...hostfacts.Set) SnapshotResult {
 	f.t.Helper()
 	at := f.t0.Add(time.Duration(minute) * time.Minute)
+
 	res, err := f.s.InsertSnapshot(context.Background(), SnapshotInput{
 		HostID: f.hostID, SchemaVersion: 1, CollectedAt: at, InventoryAt: at,
 		OSID: f.distro, OSCodename: "jammy", FactSets: sets,
@@ -41,6 +44,7 @@ func (f *fixture) pushFacts(minute int, sets ...hostfacts.Set) SnapshotResult {
 	if err != nil {
 		f.t.Fatalf("push at +%dm: %v", minute, err)
 	}
+
 	return res
 }
 
@@ -52,6 +56,7 @@ type factRange struct {
 // factRanges lists table's ranges for the host as (row_key, attrCol, first, removed).
 func (f *fixture) factRanges(table, attrCol string) []factRange {
 	f.t.Helper()
+
 	rows, err := f.s.Pool.Query(context.Background(),
 		`SELECT row_key, coalesce(`+attrCol+`::text, ''), first_seen_at, removed_at FROM `+table+`
 		 WHERE host_id = $1 ORDER BY row_key, first_seen_at`, f.hostID)
@@ -59,28 +64,37 @@ func (f *fixture) factRanges(table, attrCol string) []factRange {
 		f.t.Fatal(err)
 	}
 	defer rows.Close()
+
 	var out []factRange
+
 	for rows.Next() {
-		var r factRange
-		var first time.Time
-		var removed *time.Time
+		var (
+			r       factRange
+			first   time.Time
+			removed *time.Time
+		)
 		if err := rows.Scan(&r.Key, &r.Attr, &first, &removed); err != nil {
 			f.t.Fatal(err)
 		}
+
 		r.First, r.Removed = int(first.Sub(f.t0).Minutes()), -1
 		if removed != nil {
 			r.Removed = int(removed.Sub(f.t0).Minutes())
 		}
+
 		out = append(out, r)
 	}
+
 	if err := rows.Err(); err != nil {
 		f.t.Fatal(err)
 	}
+
 	return out
 }
 
 func (f *fixture) wantFactRanges(table, attrCol string, want ...factRange) {
 	f.t.Helper()
+
 	if got := f.factRanges(table, attrCol); !reflect.DeepEqual(got, want) {
 		f.t.Errorf("%s ranges:\n got %+v\nwant %+v", table, got, want)
 	}
@@ -93,11 +107,13 @@ func factOutcome(res SnapshotResult) InventoryOutcome {
 			return r.Outcome
 		}
 	}
+
 	return ""
 }
 
 func TestFactRangesServices(t *testing.T) {
 	f := newFixture(t)
+
 	const k = "services:systemd"
 
 	res := f.pushFacts(0, svcSet(false, [2]string{"a", "running"}, [2]string{"b", "running"}, [2]string{"c", "running"}))
@@ -110,6 +126,7 @@ func TestFactRangesServices(t *testing.T) {
 	if r := res.Facts[0]; r.Opened != 2 || r.Closed != 2 {
 		t.Errorf("second push: %+v", r)
 	}
+
 	want := []factRange{
 		{"systemd/a", "running", 0, -1},
 		{"systemd/b", "running", 0, 10},
@@ -134,6 +151,7 @@ func TestFactRangesServices(t *testing.T) {
 	if r := res.Facts[0]; r.Outcome != InventoryDiffed || r.Opened != 1 || r.Closed != 1 {
 		t.Errorf("additive push: %+v", r)
 	}
+
 	var hash *string
 	if err := f.s.Pool.QueryRow(context.Background(),
 		`SELECT set_hash FROM host_fact_state WHERE host_id = $1 AND kind = $2`, f.hostID, k).Scan(&hash); err != nil || hash != nil {
@@ -152,6 +170,7 @@ func TestFactRangesServices(t *testing.T) {
 	if r := res.Facts[0]; r.Outcome != InventoryDiffed || r.Opened+r.Closed != 0 {
 		t.Errorf("full push after additive: %+v", r)
 	}
+
 	res = f.pushFacts(60, svcSet(false, [2]string{"a", "running"}, [2]string{"b", "stopped"}, [2]string{"d", "stopped"}))
 	if factOutcome(res) != InventoryUnchanged {
 		t.Errorf("hash not restored: %+v", res.Facts)
@@ -159,6 +178,7 @@ func TestFactRangesServices(t *testing.T) {
 
 	// Empty ok set closes everything.
 	f.pushFacts(70, svcSet(false))
+
 	for _, r := range f.factRanges("host_services", "state") {
 		if r.Removed == -1 {
 			t.Errorf("still open after empty set: %+v", r)
@@ -194,6 +214,7 @@ func TestFactRangesUsersAndSnapshotColumns(t *testing.T) {
 	}, false)
 	up := int64(3600)
 	at := f.t0.Add(time.Minute)
+
 	ctx := context.Background()
 	if _, err := f.s.InsertSnapshot(ctx, SnapshotInput{
 		HostID: f.hostID, SchemaVersion: 1, CollectedAt: at, InventoryAt: at, OSID: f.distro,
@@ -210,6 +231,7 @@ func TestFactRangesUsersAndSnapshotColumns(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+
 	later := f.t0.Add(2 * time.Minute)
 	if _, err := f.s.InsertSnapshot(ctx, SnapshotInput{
 		HostID: f.hostID, SchemaVersion: 1, CollectedAt: later, InventoryAt: later, OSID: f.distro,
@@ -221,6 +243,7 @@ func TestFactRangesUsersAndSnapshotColumns(t *testing.T) {
 	if err := f.s.Pool.QueryRow(ctx, `SELECT arch FROM hosts WHERE id = $1`, f.hostID).Scan(&hostArch); err != nil || hostArch == nil || *hostArch != "arm64" {
 		t.Errorf("hosts.arch = %v, %v", hostArch, err)
 	}
+
 	var (
 		uptime *int64
 		arch   *string
@@ -230,16 +253,20 @@ func TestFactRangesUsersAndSnapshotColumns(t *testing.T) {
 		WHERE host_id = $1 AND collected_at = $2`, f.hostID, at).Scan(&uptime, &arch, &facts); err != nil {
 		t.Fatal(err)
 	}
+
 	if uptime == nil || *uptime != 3600 || arch == nil || *arch != "arm64" || facts != `{"needs_restart": {"processes": [], "unreadable_processes": 0}}` {
 		t.Errorf("snapshot columns: uptime=%v arch=%v facts=%s", uptime, arch, facts)
 	}
+
 	if err := f.s.Pool.QueryRow(ctx, `SELECT facts::text FROM snapshots WHERE host_id = $1 AND collected_at = $2`,
 		f.hostID, later).Scan(&facts); err != nil || facts != "{}" {
 		t.Errorf("facts without input = %s, %v", facts, err)
 	}
 
-	var groups []string
-	var admin bool
+	var (
+		groups []string
+		admin  bool
+	)
 	if err := f.s.Pool.QueryRow(ctx, `SELECT groups, admin FROM host_users WHERE host_id = $1 AND name = 'alice' AND removed_at IS NULL`,
 		f.hostID).Scan(&groups, &admin); err != nil || !reflect.DeepEqual(groups, []string{"alice", "sudo"}) || !admin {
 		t.Errorf("alice: groups=%v admin=%v err=%v", groups, admin, err)

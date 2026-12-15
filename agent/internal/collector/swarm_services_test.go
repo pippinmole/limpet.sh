@@ -101,10 +101,12 @@ func TestCollectSwarmServices(t *testing.T) {
 	}
 
 	f := &dockerapitest.Fake{Services: []swarm.Service{web, scaledToZero, gjob, agent, job}}
+
 	got, truncated, err := CollectSwarmServices(context.Background(), f)
 	if err != nil || truncated {
 		t.Fatalf("err=%v truncated=%v", err, truncated)
 	}
+
 	want := []SwarmService{
 		{
 			ID: "svc-a", Name: "monitoring_agent", Image: "agent:2", Mode: "global",
@@ -136,6 +138,7 @@ func TestCollectSwarmServices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	for _, leak := range []string{"hunter2", "secret", "db_password", "cfg1", "creds", "/bin/api", "container-label", "traefik"} {
 		if strings.Contains(string(b), leak) {
 			t.Errorf("payload contains %q: %s", leak, b)
@@ -159,10 +162,12 @@ func TestCollectSwarmServicesCaps(t *testing.T) {
 	for i := range MaxSwarmServices + 5 {
 		list = append(list, swarm.Service{ID: fmt.Sprintf("svc%05d", MaxSwarmServices+5-i)})
 	}
+
 	got, truncated, err := CollectSwarmServices(context.Background(), &dockerapitest.Fake{Services: list})
 	if err != nil || !truncated || len(got) != MaxSwarmServices {
 		t.Fatalf("len=%d truncated=%v err=%v", len(got), truncated, err)
 	}
+
 	if got[0].ID != "svc00001" || got[len(got)-1].ID != fmt.Sprintf("svc%05d", MaxSwarmServices) {
 		t.Errorf("not the lowest ids: first %s last %s", got[0].ID, got[len(got)-1].ID)
 	}
@@ -172,11 +177,14 @@ func TestCollectSwarmServicesCaps(t *testing.T) {
 	for i := range MaxSwarmPortsPerService + 1 {
 		ports = append(ports, swarm.PortConfig{Protocol: "tcp", TargetPort: uint32(20000 - i), PublishedPort: uint32(20000 - i)})
 	}
+
 	svc := swarm.Service{ID: "x", Endpoint: swarm.Endpoint{Ports: ports}}
+
 	got, truncated, err = CollectSwarmServices(context.Background(), &dockerapitest.Fake{Services: []swarm.Service{svc}})
 	if err != nil || !truncated || len(got[0].Ports) != MaxSwarmPortsPerService {
 		t.Fatalf("ports=%d truncated=%v err=%v", len(got[0].Ports), truncated, err)
 	}
+
 	if got[0].Ports[0].Target != 20000-MaxSwarmPortsPerService {
 		t.Errorf("ports not sorted by target before the cut: first %+v", got[0].Ports[0])
 	}
@@ -195,10 +203,12 @@ func TestCollectSwarmServicesErrors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		boom := errors.New(tt.msg)
+
 		_, _, err := CollectSwarmServices(context.Background(), &dockerapitest.Fake{ServicesErr: boom})
 		if !errors.Is(err, boom) || !strings.Contains(err.Error(), "docker service list") {
 			t.Errorf("%q: err = %v", tt.msg, err)
 		}
+
 		for _, s := range []error{ErrNotSwarmManager, ErrNotInSwarm, ErrSwarmLocked} {
 			if errors.Is(err, s) != errors.Is(s, tt.want) {
 				t.Errorf("%q: errors.Is(%v) = %v", tt.msg, s, !errors.Is(s, tt.want))

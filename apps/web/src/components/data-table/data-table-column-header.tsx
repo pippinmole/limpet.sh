@@ -26,6 +26,7 @@ export function DataTableColumnHeader<TData extends object, TValue>({
   const sorted = column.getIsSorted();
   const Icon =
     sorted === "asc" ? ArrowUpIcon : sorted === "desc" ? ArrowDownIcon : ChevronsUpDownIcon;
+
   return (
     <Button
       variant="ghost"

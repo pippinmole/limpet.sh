@@ -14,7 +14,9 @@ export async function SystemOverview({
   hostId: string;
 }) {
   const sys = await getHostSystem(workspaceId, hostId);
+
   if (!sys) return null;
+
   const uu = sys.unattendedUpgrades;
   const nr = sys.needsRestart;
 

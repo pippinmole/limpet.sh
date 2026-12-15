@@ -101,9 +101,11 @@ func (in ImageSBOMInput) validate() error {
 	default:
 		return fmt.Errorf("image sbom: unknown source %q", in.Source)
 	}
+
 	if in.Key.ImageID == "" {
 		return errors.New("image sbom: empty image id")
 	}
+
 	return nil
 }
 
@@ -117,16 +119,19 @@ func (s *Store) WriteImageSBOM(ctx context.Context, in ImageSBOMInput) (res Imag
 	if err := in.validate(); err != nil {
 		return res, err
 	}
+
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return res, err
 	}
+
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	paths, err := internImagePackages(ctx, tx, in.Packages, &res)
 	if err != nil {
 		return res, err
 	}
+
 	res.Packages, res.Key = len(paths), in.Key
 
 	generated := in.GeneratedAt
@@ -160,11 +165,13 @@ func (s *Store) WriteImageSBOM(ctx context.Context, in ImageSBOMInput) (res Imag
 	if err := replaceImageSoftware(ctx, tx, res.SBOMID, paths, &res); err != nil {
 		return res, err
 	}
+
 	if in.AfterWrite != nil {
 		if err := in.AfterWrite(ctx, tx, res); err != nil {
 			return res, err
 		}
 	}
+
 	return res, tx.Commit(ctx)
 }
 
@@ -182,40 +189,50 @@ type imagePkgKey struct {
 func internImagePackages(ctx context.Context, tx pgx.Tx, pkgs []ImagePackage, res *ImageSBOMResult) (map[int64][]string, error) {
 	items := map[imageScope][]inventory.Item{}
 	pathsByKey := map[imagePkgKey][]string{}
+
 	for _, p := range pkgs {
 		sc := imageScope{p.Ecosystem, p.Distro, p.Release}
 		items[sc] = append(items[sc], p.Item)
 		k := imagePkgKey{sc, p.Item.Name, p.Item.Version, p.Item.Arch}
 		pathsByKey[k] = append(pathsByKey[k], p.Paths...)
 	}
+
 	scopes := make([]imageScope, 0, len(items))
 	for sc := range items {
 		scopes = append(scopes, sc)
 	}
+
 	slices.SortFunc(scopes, func(a, b imageScope) int {
 		return cmp.Or(cmp.Compare(a.ecosystem, b.ecosystem), cmp.Compare(a.distro, b.distro),
 			cmp.Compare(a.release, b.release))
 	})
 
 	out := map[int64][]string{}
+
 	for _, sc := range scopes {
 		set := inventory.NewSet(sc.ecosystem, sc.distro, sc.release, items[sc])
+
 		ids, inserted, reset, err := internVersions(ctx, tx, set)
 		if err != nil {
 			return nil, fmt.Errorf("intern %s/%s/%s: %w", sc.ecosystem, sc.distro, sc.release, err)
 		}
+
 		res.NewSoftwareIDs = append(res.NewSoftwareIDs, inserted...)
 		res.ResetSoftwareIDs = append(res.ResetSoftwareIDs, reset...)
+
 		for i, it := range set.Items {
 			ps := slices.Clone(pathsByKey[imagePkgKey{sc, it.Name, it.Version, it.Arch}])
 			slices.Sort(ps)
+
 			ps = slices.Compact(ps)
 			if ps == nil {
 				ps = []string{}
 			}
+
 			out[ids[i]] = ps
 		}
 	}
+
 	return out, nil
 }
 
@@ -226,14 +243,17 @@ func replaceImageSoftware(ctx context.Context, tx pgx.Tx, sbomID int64, paths ma
 	if err != nil {
 		return err
 	}
+
 	old, err := pgx.CollectRows(rows, pgx.RowTo[int64])
 	if err != nil {
 		return err
 	}
+
 	ids := make([]int64, 0, len(paths))
 	for id := range paths {
 		ids = append(ids, id)
 	}
+
 	res.Added, res.Removed = inventory.Diff(old, ids)
 
 	if len(res.Removed) > 0 {
@@ -242,22 +262,28 @@ func replaceImageSoftware(ctx context.Context, tx pgx.Tx, sbomID int64, paths ma
 			return err
 		}
 	}
+
 	if len(ids) == 0 {
 		return nil
 	}
+
 	type row struct {
 		ID    int64    `json:"id"`
 		Paths []string `json:"paths"`
 	}
+
 	slices.Sort(ids)
+
 	recs := make([]row, len(ids))
 	for i, id := range ids {
 		recs[i] = row{id, paths[id]}
 	}
+
 	doc, err := json.Marshal(recs)
 	if err != nil {
 		return err
 	}
+
 	_, err = tx.Exec(ctx, `
 		INSERT INTO image_software (sbom_id, software_id, paths)
 		SELECT $1, t.id, t.paths FROM jsonb_to_recordset($2::jsonb) AS t(id bigint, paths text[])
@@ -265,6 +291,7 @@ func replaceImageSoftware(ctx context.Context, tx pgx.Tx, sbomID int64, paths ma
 		ON CONFLICT (sbom_id, software_id) DO UPDATE SET paths = EXCLUDED.paths
 		WHERE image_software.paths IS DISTINCT FROM EXCLUDED.paths
 	`, sbomID, doc)
+
 	return err
 }
 
@@ -290,10 +317,13 @@ func (s *Store) RecordImageSBOMFailure(ctx context.Context, f ImageSBOMFailure) 
 	if f.Status != SBOMStatusUnavailable && f.Status != SBOMStatusError {
 		return false, fmt.Errorf("image sbom failure: bad status %q", f.Status)
 	}
+
 	if f.Reason == "" {
 		return false, errors.New("image sbom failure: empty reason")
 	}
+
 	var id int64
+
 	err := s.Pool.QueryRow(ctx, `
 		INSERT INTO image_sbom_state
 			(image_id, os, arch, variant, owner_workspace_id, status, reason, attempts, last_attempt_at, next_attempt_at)
@@ -309,5 +339,6 @@ func (s *Store) RecordImageSBOMFailure(ctx context.Context, f ImageSBOMFailure) 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
+
 	return err == nil, err
 }

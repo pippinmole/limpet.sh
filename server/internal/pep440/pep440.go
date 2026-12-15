@@ -61,29 +61,35 @@ var versionRe = regexp.MustCompile(`^v?` +
 // Parse parses a PEP 440 version.
 func Parse(s string) (Version, error) {
 	var v Version
+
 	m := versionRe.FindStringSubmatch(asciiLower(strings.TrimSpace(s)))
 	if m == nil {
 		return v, fmt.Errorf("pep440: invalid version %q", s)
 	}
+
 	v.Epoch = num(m[1])
 	for _, r := range strings.Split(m[2], ".") {
 		v.Release = append(v.Release, num(r))
 	}
+
 	if m[3] != "" {
 		v.Pre, v.PreN = map[string]string{
 			"alpha": "a", "a": "a", "beta": "b", "b": "b",
 			"c": "rc", "pre": "rc", "preview": "rc", "rc": "rc",
 		}[m[3]], num(m[4])
 	}
+
 	switch {
 	case m[5] != "":
 		v.Post, v.PostN = true, num(m[5])
 	case m[6] != "":
 		v.Post, v.PostN = true, num(m[7])
 	}
+
 	if m[8] != "" {
 		v.Dev, v.DevN = true, num(m[9])
 	}
+
 	if m[10] != "" {
 		v.Local = strings.FieldsFunc(m[10], func(r rune) bool { return r == '-' || r == '_' || r == '.' })
 		for i, l := range v.Local {
@@ -92,6 +98,7 @@ func Parse(s string) (Version, error) {
 			}
 		}
 	}
+
 	return v, nil
 }
 
@@ -107,19 +114,25 @@ func (v Version) String() string {
 	if v.Epoch != "0" {
 		b.WriteString(v.Epoch + "!")
 	}
+
 	b.WriteString(strings.Join(v.Release, "."))
+
 	if v.Pre != "" {
 		b.WriteString(v.Pre + v.PreN)
 	}
+
 	if v.Post {
 		b.WriteString(".post" + v.PostN)
 	}
+
 	if v.Dev {
 		b.WriteString(".dev" + v.DevN)
 	}
+
 	if len(v.Local) > 0 {
 		b.WriteString("+" + strings.Join(v.Local, "."))
 	}
+
 	return b.String()
 }
 
@@ -129,10 +142,12 @@ func CompareStrings(a, b string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+
 	vb, err := Parse(b)
 	if err != nil {
 		return 0, err
 	}
+
 	return Compare(va, vb), nil
 }
 
@@ -142,9 +157,11 @@ func Compare(a, b Version) int {
 	if c := cmpNum(a.Epoch, b.Epoch); c != 0 {
 		return c
 	}
+
 	if c := cmpRelease(a.Release, b.Release); c != 0 {
 		return c
 	}
+
 	if c := cmpPre(a, b); c != 0 {
 		return c
 	}
@@ -156,6 +173,7 @@ func Compare(a, b Version) int {
 	if c := cmpOpt(a.Dev, a.DevN, b.Dev, b.DevN, 1); c != 0 {
 		return c
 	}
+
 	return cmpLocal(a.Local, b.Local)
 }
 
@@ -168,15 +186,18 @@ func preRank(v Version) (rank int, n string) {
 	case v.Pre == "":
 		return 4, "" // +Infinity
 	}
+
 	return map[string]int{"a": 1, "b": 2, "rc": 3}[v.Pre], v.PreN
 }
 
 func cmpPre(a, b Version) int {
 	ra, na := preRank(a)
+
 	rb, nb := preRank(b)
 	if ra != rb {
 		return cmpInt(ra, rb)
 	}
+
 	return cmpNum(na, nb)
 }
 
@@ -191,6 +212,7 @@ func cmpOpt(ha bool, na string, hb bool, nb string, absent int) int {
 	case !ha:
 		return absent
 	}
+
 	return -absent
 }
 
@@ -201,6 +223,7 @@ func cmpRelease(a, b []string) int {
 			return c
 		}
 	}
+
 	return cmpInt(len(a), len(b))
 }
 
@@ -208,6 +231,7 @@ func trimZeros(r []string) []string {
 	for len(r) > 0 && r[len(r)-1] == "0" {
 		r = r[:len(r)-1]
 	}
+
 	return r
 }
 
@@ -216,7 +240,9 @@ func trimZeros(r []string) []string {
 func cmpLocal(a, b []string) int {
 	for i := 0; i < len(a) && i < len(b); i++ {
 		an, bn := isDigits(a[i]), isDigits(b[i])
+
 		var c int
+
 		switch {
 		case an && bn:
 			c = cmpNum(a[i], b[i])
@@ -227,10 +253,12 @@ func cmpLocal(a, b []string) int {
 		default:
 			c = strings.Compare(a[i], b[i])
 		}
+
 		if c != 0 {
 			return c
 		}
 	}
+
 	return cmpInt(len(a), len(b))
 }
 
@@ -239,6 +267,7 @@ func cmpNum(a, b string) int {
 	if len(a) != len(b) {
 		return cmpInt(len(a), len(b))
 	}
+
 	return strings.Compare(a, b)
 }
 
@@ -248,6 +277,7 @@ func num(s string) string {
 	if s == "" {
 		return "0"
 	}
+
 	return s
 }
 
@@ -255,11 +285,13 @@ func isDigits(s string) bool {
 	if s == "" {
 		return false
 	}
+
 	for i := 0; i < len(s); i++ {
 		if s[i] < '0' || s[i] > '9' {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -268,6 +300,7 @@ func asciiLower(s string) string {
 		if r >= 'A' && r <= 'Z' {
 			return r + 'a' - 'A'
 		}
+
 		return r
 	}, s)
 }
@@ -279,5 +312,6 @@ func cmpInt(a, b int) int {
 	case a > b:
 		return 1
 	}
+
 	return 0
 }

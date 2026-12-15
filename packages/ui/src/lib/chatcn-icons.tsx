@@ -73,6 +73,7 @@ export function createIcon(name: string, iconNode: IconNode): Icon {
       : strokeWidth;
     const labelled = Boolean(title || rest["aria-label"] || rest["aria-labelledby"]);
     const drawMode = draw === true ? "parent" : draw || undefined;
+
     return createElement(
       "svg",
       {
@@ -107,7 +108,9 @@ export function createIcon(name: string, iconNode: IconNode): Icon {
       children,
     );
   });
+
   Component.displayName = `${toPascal(name)}Icon`;
+
   return Component;
 }
 

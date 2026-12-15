@@ -32,14 +32,18 @@ func Parse(s string) (Version, error) {
 	if s == "" || strings.ContainsAny(s, " \t") {
 		return Version{}, ErrInvalid
 	}
+
 	var v Version
+
 	if colon := strings.IndexByte(s, ':'); colon >= 0 {
 		e, err := strconv.Atoi(s[:colon])
 		if err != nil || e < 0 || e > math.MaxInt32 || colon+1 == len(s) {
 			return Version{}, ErrInvalid
 		}
+
 		v.Epoch, s = e, s[colon+1:]
 	}
+
 	if hyphen := strings.LastIndexByte(s, '-'); hyphen >= 0 {
 		v.Upstream, v.Revision = s[:hyphen], s[hyphen+1:]
 		if v.Revision == "" {
@@ -48,9 +52,11 @@ func Parse(s string) (Version, error) {
 	} else {
 		v.Upstream = s
 	}
+
 	if v.Upstream == "" {
 		return Version{}, ErrInvalid
 	}
+
 	return v, nil
 }
 
@@ -62,9 +68,11 @@ func Compare(a, b Version) int {
 	case a.Epoch > b.Epoch:
 		return 1
 	}
+
 	if c := verrevcmp(a.Upstream, b.Upstream); c != 0 {
 		return c
 	}
+
 	return verrevcmp(a.Revision, b.Revision)
 }
 
@@ -74,10 +82,12 @@ func CompareStrings(a, b string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+
 	vb, err := Parse(b)
 	if err != nil {
 		return 0, err
 	}
+
 	return Compare(va, vb), nil
 }
 
@@ -109,41 +119,52 @@ func verrevcmp(a, b string) int {
 		if k < len(s) {
 			return order(s[k])
 		}
+
 		return 0
 	}
+
 	for i < len(a) || j < len(b) {
 		for (i < len(a) && !isDigit(a[i])) || (j < len(b) && !isDigit(b[j])) {
 			ac, bc := weight(a, i), weight(b, j)
 			if ac != bc {
 				return sign(ac - bc)
 			}
+
 			i++
 			j++
 		}
+
 		for i < len(a) && a[i] == '0' {
 			i++
 		}
+
 		for j < len(b) && b[j] == '0' {
 			j++
 		}
+
 		firstDiff := 0
 		for i < len(a) && j < len(b) && isDigit(a[i]) && isDigit(b[j]) {
 			if firstDiff == 0 {
 				firstDiff = int(a[i]) - int(b[j])
 			}
+
 			i++
 			j++
 		}
+
 		if i < len(a) && isDigit(a[i]) {
 			return 1
 		}
+
 		if j < len(b) && isDigit(b[j]) {
 			return -1
 		}
+
 		if firstDiff != 0 {
 			return sign(firstDiff)
 		}
 	}
+
 	return 0
 }
 
@@ -154,5 +175,6 @@ func sign(n int) int {
 	case n > 0:
 		return 1
 	}
+
 	return 0
 }

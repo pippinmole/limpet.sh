@@ -16,20 +16,28 @@ export function createRateLimiter(opts: {
   const now = opts.now ?? Date.now;
   const windows = new Map<string, { start: number; count: number }>();
   let lastSweep = now();
+
   return {
     hit(key) {
       const t = now();
+
       // Drop finished windows now and then so idle credentials don't pile up.
       if (t - lastSweep >= opts.windowMs) {
         for (const [k, w] of windows) if (t - w.start >= opts.windowMs) windows.delete(k);
+
         lastSweep = t;
       }
+
       const w = windows.get(key);
+
       if (!w || t - w.start >= opts.windowMs) {
         windows.set(key, { start: t, count: 1 });
+
         return true;
       }
+
       w.count++;
+
       return w.count <= opts.limit;
     },
   };

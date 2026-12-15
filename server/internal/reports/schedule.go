@@ -28,11 +28,14 @@ func NextRun(cadence string, weekday, dayOfMonth *int, hour int, tz string, afte
 	if hour < 0 || hour > 23 {
 		return time.Time{}, fmt.Errorf("hour %d out of range", hour)
 	}
+
 	loc, err := time.LoadLocation(tz)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("schedule timezone %q: %w", tz, err)
 	}
+
 	y, m, d := after.In(loc).Date()
+
 	switch cadence {
 	case CadenceWeekly:
 		if weekday == nil || *weekday < 0 || *weekday > 6 {
@@ -44,6 +47,7 @@ func NextRun(cadence string, weekday, dayOfMonth *int, hour int, tz string, afte
 			if int(day.Weekday()) != *weekday {
 				continue
 			}
+
 			if t := wallClock(day.Year(), day.Month(), day.Day(), hour, loc); t.After(after) {
 				return t, nil
 			}
@@ -52,6 +56,7 @@ func NextRun(cadence string, weekday, dayOfMonth *int, hour int, tz string, afte
 		if dayOfMonth == nil || *dayOfMonth < 1 || *dayOfMonth > 28 {
 			return time.Time{}, errors.New("monthly schedule needs a day of month 1-28")
 		}
+
 		for i := range 3 {
 			// Day 28 at most, so the date never spills into the next month.
 			day := time.Date(y, m+time.Month(i), *dayOfMonth, 0, 0, 0, 0, time.UTC)
@@ -62,6 +67,7 @@ func NextRun(cadence string, weekday, dayOfMonth *int, hour int, tz string, afte
 	default:
 		return time.Time{}, fmt.Errorf("unknown cadence %q", cadence)
 	}
+
 	return time.Time{}, errors.New("no next run found") // unreachable for valid input
 }
 
@@ -73,13 +79,16 @@ func NextRun(cadence string, weekday, dayOfMonth *int, hour int, tz string, afte
 // zone offsets in effect around that date.
 func wallClock(y int, m time.Month, d, h int, loc *time.Location) time.Time {
 	naive := time.Date(y, m, d, h, 0, 0, 0, time.UTC)
+
 	var (
 		best  time.Time
 		found bool
 	)
+
 	for _, probe := range []time.Duration{-36 * time.Hour, 0, 36 * time.Hour} {
 		_, off := naive.Add(probe).In(loc).Zone()
 		t := naive.Add(-time.Duration(off) * time.Second)
+
 		lt := t.In(loc)
 		if lt.Year() == y && lt.Month() == m && lt.Day() == d && lt.Hour() == h && lt.Minute() == 0 {
 			if !found || t.Before(best) {
@@ -87,6 +96,7 @@ func wallClock(y int, m time.Month, d, h int, loc *time.Location) time.Time {
 			}
 		}
 	}
+
 	if found {
 		return best
 	}
@@ -94,9 +104,11 @@ func wallClock(y int, m time.Month, d, h int, loc *time.Location) time.Time {
 	// is already past the transition, and the zone in effect there starts
 	// at the transition itself, the first valid instant after the gap.
 	_, off := naive.Add(-36 * time.Hour).In(loc).Zone()
+
 	t := naive.Add(-time.Duration(off) * time.Second)
 	if start, _ := t.In(loc).ZoneBounds(); !start.IsZero() && start.After(t.Add(-24*time.Hour)) {
 		return start
 	}
+
 	return t
 }

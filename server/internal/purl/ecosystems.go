@@ -74,6 +74,7 @@ func DistroScoped(ecosystem string) bool {
 			return r.DistroScoped
 		}
 	}
+
 	return false
 }
 
@@ -81,6 +82,7 @@ func slashName(ns, name string) string {
 	if ns == "" {
 		return name
 	}
+
 	return ns + "/" + name
 }
 
@@ -88,9 +90,11 @@ func npmName(ns, name string) string {
 	if ns == "" {
 		return name
 	}
+
 	if !strings.HasPrefix(ns, "@") {
 		ns = "@" + ns
 	}
+
 	return ns + "/" + name
 }
 
@@ -104,6 +108,7 @@ func mavenName(ns, name string) string {
 	if ns == "" {
 		return name
 	}
+
 	return strings.ReplaceAll(ns, "/", ".") + ":" + name
 }
 
@@ -111,6 +116,7 @@ func mavenName(ns, name string) string {
 func upstreamAt(q string) (string, string, bool) {
 	name, version, _ := strings.Cut(q, "@")
 	name = strings.TrimSpace(name)
+
 	return name, strings.TrimSpace(version), name != ""
 }
 
@@ -123,16 +129,20 @@ func upstreamSRPM(q string) (string, string, bool) {
 	if !ok {
 		base, ok = strings.CutSuffix(q, ".nosrc.rpm")
 	}
+
 	if !ok {
 		return upstreamAt(q)
 	}
+
 	rel := strings.LastIndexByte(base, '-')
 	if rel <= 0 {
 		return "", "", false
 	}
+
 	ver := strings.LastIndexByte(base[:rel], '-')
 	if ver <= 0 {
 		return "", "", false
 	}
+
 	return base[:ver], base[ver+1:], true
 }

@@ -56,6 +56,7 @@ export const getNavCounts = cache(async function getNavCounts(
     [workspaceId],
   );
   const r = rows[0];
+
   return {
     vulnsUrgent: Number(r?.vulns_urgent ?? 0),
     staleHosts: Number(r?.stale_hosts ?? 0),

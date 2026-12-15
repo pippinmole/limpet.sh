@@ -58,9 +58,12 @@ export function MemberRowActions({
   const who = member.username ?? member.email;
   const nextRole = member.role === "admin" ? "member" : "admin";
   const close = (open: boolean) => !open && setDialog(null);
+
   const changed = async (p: Promise<MemberActionResult>) => {
     const res = await p;
+
     if (res.ok) onChanged?.(member.id);
+
     return res;
   };
 

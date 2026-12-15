@@ -50,30 +50,39 @@ type ListenerResult struct {
 // MaxListenersPerTransport.
 func CollectListeners(procRoot string) map[Transport]ListenerResult {
 	out := map[Transport]ListenerResult{}
+
 	for _, tr := range []Transport{TransportTCP, TransportUDP} {
 		var res ListenerResult
+
 		for _, proto := range []string{string(tr), string(tr) + "6"} {
 			entries, err := parseProcNet(filepath.Join(procRoot, "net", proto), tr)
 			if err != nil {
 				if os.IsNotExist(err) {
 					continue // e.g. IPv6 disabled
 				}
+
 				res.Err = err
+
 				break
 			}
+
 			for i := range entries {
 				entries[i].Proto = proto
 			}
+
 			res.Sockets = append(res.Sockets, entries...)
 		}
+
 		if res.Err != nil {
 			res.Sockets = nil
 		}
+
 		out[tr] = res
 	}
 
 	inodeToPID := buildInodeToPIDMap(procRoot)
 	names := map[int]string{}
+
 	for tr, res := range out {
 		for i, s := range res.Sockets {
 			if pid, ok := inodeToPID[s.inode]; ok {
@@ -81,15 +90,19 @@ func CollectListeners(procRoot string) map[Transport]ListenerResult {
 				if _, ok := names[pid]; !ok {
 					names[pid] = processName(procRoot, pid)
 				}
+
 				res.Sockets[i].ProcessName = names[pid]
 			}
 		}
+
 		res.Sockets = dedupeSockets(res.Sockets)
 		if len(res.Sockets) > MaxListenersPerTransport {
 			res.Sockets, res.Truncated = res.Sockets[:MaxListenersPerTransport], true
 		}
+
 		out[tr] = res
 	}
+
 	return out
 }
 
@@ -100,17 +113,22 @@ func dedupeSockets(socks []Socket) []Socket {
 		if c := cmp.Compare(a.Proto, b.Proto); c != 0 {
 			return c
 		}
+
 		if c := cmp.Compare(a.Port, b.Port); c != 0 {
 			return c
 		}
+
 		if c := cmp.Compare(a.LocalAddr, b.LocalAddr); c != 0 {
 			return c
 		}
+
 		if c := cmp.Compare(boolInt(a.PID == 0), boolInt(b.PID == 0)); c != 0 {
 			return c
 		}
+
 		return cmp.Compare(a.PID, b.PID)
 	})
+
 	return slices.CompactFunc(socks, func(a, b Socket) bool {
 		return a.Proto == b.Proto && a.LocalAddr == b.LocalAddr && a.Port == b.Port
 	})
@@ -120,6 +138,7 @@ func boolInt(b bool) int {
 	if b {
 		return 1
 	}
+
 	return 0
 }
 
@@ -135,14 +154,18 @@ func parseProcNet(path string, tr Transport) ([]Socket, error) {
 	defer f.Close()
 
 	var out []Socket
+
 	sc := bufio.NewScanner(f)
 	sc.Scan() // header
+
 	for sc.Scan() {
 		fields := strings.Fields(sc.Text())
 		if len(fields) < 10 {
 			continue
 		}
+
 		local, remote, state := fields[1], fields[2], fields[3]
+
 		switch tr {
 		case TransportTCP:
 			if state != "0A" { // TCP_LISTEN
@@ -153,14 +176,17 @@ func parseProcNet(path string, tr Transport) ([]Socket, error) {
 				continue
 			}
 		}
+
 		addrHex, portHex, ok := strings.Cut(local, ":")
 		if !ok {
 			continue
 		}
+
 		port, err := strconv.ParseInt(portHex, 16, 32)
 		if err != nil || port == 0 {
 			continue
 		}
+
 		ino, _ := strconv.Atoi(fields[9])
 		out = append(out, Socket{
 			LocalAddr: hexToIP(addrHex),
@@ -168,6 +194,7 @@ func parseProcNet(path string, tr Transport) ([]Socket, error) {
 			inode:     ino,
 		})
 	}
+
 	return out, sc.Err()
 }
 
@@ -179,17 +206,21 @@ func zeroEndpoint(ep string) bool {
 
 func buildInodeToPIDMap(procRoot string) map[int]int {
 	m := map[int]int{}
+
 	for _, pid := range listPIDs(procRoot) {
 		fdDir := filepath.Join(procRoot, strconv.Itoa(pid), "fd")
+
 		fds, err := os.ReadDir(fdDir)
 		if err != nil {
 			continue
 		}
+
 		for _, fd := range fds {
 			link, err := os.Readlink(filepath.Join(fdDir, fd.Name()))
 			if err != nil {
 				continue
 			}
+
 			var inode int
 			if _, err := fmt.Sscanf(link, "socket:[%d]", &inode); err == nil {
 				if _, seen := m[inode]; !seen {
@@ -198,6 +229,7 @@ func buildInodeToPIDMap(procRoot string) map[int]int {
 			}
 		}
 	}
+
 	return m
 }
 
@@ -207,13 +239,17 @@ func listPIDs(procRoot string) []int {
 	if err != nil {
 		return nil
 	}
+
 	var pids []int
+
 	for _, d := range entries {
 		if pid, err := strconv.Atoi(d.Name()); err == nil && pid > 0 {
 			pids = append(pids, pid)
 		}
 	}
+
 	slices.Sort(pids)
+
 	return pids
 }
 
@@ -222,6 +258,7 @@ func processName(procRoot string, pid int) string {
 	if err != nil {
 		return ""
 	}
+
 	return strings.TrimSpace(string(b))
 }
 
@@ -236,19 +273,24 @@ func hexToIP(hexAddr string) string {
 		if err != nil {
 			return hexAddr
 		}
+
 		raw[i] = byte(b)
 	}
+
 	if len(raw) != 4 && len(raw) != 16 {
 		return hexAddr
 	}
+
 	out := make([]byte, len(raw))
 	for w := 0; w < len(raw)/4; w++ {
 		for b := 0; b < 4; b++ {
 			out[w*4+b] = raw[w*4+(3-b)]
 		}
 	}
+
 	if len(out) == 4 {
 		return netip.AddrFrom4([4]byte(out)).String()
 	}
+
 	return netip.AddrFrom16([16]byte(out)).String()
 }

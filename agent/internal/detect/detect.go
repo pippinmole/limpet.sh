@@ -51,6 +51,7 @@ func (o OS) Like(ids ...string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -86,21 +87,28 @@ func Detect(fsys fs.FS) (OS, error) {
 			if errors.Is(err, fs.ErrNotExist) {
 				continue
 			}
+
 			return OS{Family: FamilyLinux}, fmt.Errorf("open %s: %w", p, err)
 		}
+
 		o, err := parseOSRelease(f)
 		f.Close()
+
 		if err != nil {
 			return OS{Family: FamilyLinux}, fmt.Errorf("read %s: %w", p, err)
 		}
+
 		return o, nil
 	}
+
 	if exists(fsys, windowsMarker) {
 		return OS{Family: FamilyWindows}, nil
 	}
+
 	if exists(fsys, macOSMarker) {
 		return OS{Family: FamilyMacOS}, nil
 	}
+
 	return OS{}, ErrUnknownOS
 }
 
@@ -111,21 +119,26 @@ func exists(fsys fs.FS, name string) bool {
 
 func parseOSRelease(r io.Reader) (OS, error) {
 	fields := map[string]string{}
+
 	sc := bufio.NewScanner(r)
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
+
 		k, v, ok := strings.Cut(line, "=")
 		if !ok {
 			continue
 		}
+
 		fields[k] = unquote(v)
 	}
+
 	if err := sc.Err(); err != nil {
 		return OS{}, err
 	}
+
 	o := OS{
 		Family:    FamilyLinux,
 		ID:        fields["ID"],
@@ -135,6 +148,7 @@ func parseOSRelease(r io.Reader) (OS, error) {
 	if like := strings.Fields(fields["ID_LIKE"]); len(like) > 0 {
 		o.IDLike = like
 	}
+
 	return o, nil
 }
 
@@ -145,5 +159,6 @@ func unquote(v string) string {
 	if len(v) >= 2 && (v[0] == '"' || v[0] == '\'') && v[len(v)-1] == v[0] {
 		return v[1 : len(v)-1]
 	}
+
 	return v
 }

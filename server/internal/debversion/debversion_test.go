@@ -50,6 +50,7 @@ func TestParseDpkgVectors(t *testing.T) {
 			t.Errorf("ParseStrict(%q): unexpected error %v", tc.in, err)
 			continue
 		}
+
 		if got != tc.want {
 			t.Errorf("ParseStrict(%q) = %+v, want %+v", tc.in, got, tc.want)
 		}
@@ -70,6 +71,7 @@ func TestParseDpkgVectors(t *testing.T) {
 	}
 	for _, in := range errs {
 		_, err := Parse(in)
+
 		var pe *ParseError
 		if !errors.As(err, &pe) || pe.Warning || !errors.Is(err, ErrInvalid) {
 			t.Errorf("Parse(%q): want hard *ParseError, got %v", in, err)
@@ -83,12 +85,15 @@ func TestParseDpkgVectors(t *testing.T) {
 	for _, c := range "!#@$%&/|\\<>()[]{};,_=*^'" {
 		warns = append(warns, "0:0"+string(c)+"-0", "0:0-"+string(c))
 	}
+
 	warns = append(warns, "1.0é-1", "1.0-1\x00")
 	for _, in := range warns {
 		if _, err := Parse(in); err != nil {
 			t.Errorf("Parse(%q): warning-class version must be accepted, got %v", in, err)
 		}
+
 		_, err := ParseStrict(in)
+
 		var pe *ParseError
 		if !errors.As(err, &pe) || !pe.Warning {
 			t.Errorf("ParseStrict(%q): want warning *ParseError, got %v", in, err)
@@ -244,6 +249,7 @@ func TestCompareCases(t *testing.T) {
 			t.Errorf("CompareStrings(%q, %q): %v", tc.a, tc.b, err)
 			continue
 		}
+
 		if got != tc.want {
 			t.Errorf("CompareStrings(%q, %q) = %d, want %d", tc.a, tc.b, got, tc.want)
 		}
@@ -262,34 +268,44 @@ func TestDpkgVectors(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
+
 	n := 0
+
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
 		line := sc.Text()
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
+
 		fields := strings.Fields(line)
 		if len(fields) != 3 {
 			t.Fatalf("bad vector line %q", line)
 		}
+
 		a, b := fields[0], fields[1]
+
 		got, err := CompareStrings(a, b)
 		if fields[2] == "ERR" {
 			if err == nil {
 				t.Errorf("CompareStrings(%q, %q): dpkg rejects this, want error", a, b)
 			}
+
 			continue
 		}
+
 		want, _ := strconv.Atoi(fields[2])
 		if err != nil || got != want {
 			t.Errorf("CompareStrings(%q, %q) = %d, %v; dpkg says %d", a, b, got, err, want)
 		}
+
 		n++
 	}
+
 	if err := sc.Err(); err != nil {
 		t.Fatal(err)
 	}
+
 	if n < 500 {
 		t.Fatalf("only %d vectors checked", n)
 	}
@@ -299,6 +315,7 @@ func TestCompareStringsError(t *testing.T) {
 	if _, err := CompareStrings("1.0", ""); !errors.Is(err, ErrInvalid) {
 		t.Errorf("want ErrInvalid, got %v", err)
 	}
+
 	if _, err := CompareStrings("a:1", "1.0"); !errors.Is(err, ErrInvalid) {
 		t.Errorf("want ErrInvalid, got %v", err)
 	}
@@ -323,6 +340,7 @@ func TestStringRoundTrip(t *testing.T) {
 		if got := v.String(); got != want {
 			t.Errorf("Parse(%q).String() = %q, want %q", in, got, want)
 		}
+
 		again, err := Parse(v.String())
 		if err != nil || again != v {
 			t.Errorf("round trip of %q: got %+v, %v; want %+v", in, again, err, v)
@@ -336,6 +354,7 @@ func TestMustParsePanics(t *testing.T) {
 			t.Error("MustParse(\"\") did not panic")
 		}
 	}()
+
 	MustParse("")
 }
 
@@ -343,18 +362,22 @@ func FuzzCompare(f *testing.F) {
 	for _, tc := range compareCases {
 		f.Add(tc.a, tc.b)
 	}
+
 	f.Add("1:~", "~~a0")
 	f.Add("1.0\xff-1", "1.0.-1")
 	f.Fuzz(func(t *testing.T, a, b string) {
 		va, errA := Parse(a)
+
 		vb, errB := Parse(b)
 		if errA != nil || errB != nil {
 			return
 		}
+
 		ab, ba := Compare(va, vb), Compare(vb, va)
 		if ab != -ba || ab < -1 || ab > 1 {
 			t.Fatalf("not antisymmetric: cmp(%q,%q)=%d cmp(%q,%q)=%d", a, b, ab, b, a, ba)
 		}
+
 		if Compare(va, va) != 0 || Compare(vb, vb) != 0 {
 			t.Fatalf("not reflexive: %q or %q", a, b)
 		}
@@ -370,6 +393,7 @@ func FuzzCompare(f *testing.F) {
 		} else {
 			lower.Upstream += "~"
 		}
+
 		if Compare(lower, va) != -1 {
 			t.Fatalf("%q with trailing ~ does not sort lower", a)
 		}

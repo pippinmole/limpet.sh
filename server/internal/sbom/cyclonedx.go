@@ -55,47 +55,60 @@ func parseCycloneDX(b []byte) (*Document, error) {
 	if err := json.Unmarshal(b, &d); err != nil {
 		return nil, fmt.Errorf("sbom: cyclonedx: %w", err)
 	}
+
 	if d.BOMFormat != "CycloneDX" {
 		return nil, fmt.Errorf("sbom: cyclonedx: bomFormat %q", d.BOMFormat)
 	}
+
 	doc := &Document{Format: FormatCycloneDX, Created: parseTime(d.Metadata.Timestamp)}
 	doc.ToolName, doc.ToolVersion = pickTool(cdxTools(d.Metadata.Tools))
 
 	var walk func([]cdxComponent)
+
 	walk = func(cs []cdxComponent) {
 		for _, c := range cs {
 			walk(c.Components)
+
 			if c.Type == "operating-system" {
 				if doc.OS.ID == "" {
 					doc.OS = cdxOS(c)
 				}
+
 				continue
 			}
+
 			if c.PURL == "" {
 				doc.Skipped++
 				continue
 			}
+
 			u, err := purl.Parse(c.PURL)
 			if err != nil {
 				doc.Skipped++
 				continue
 			}
+
 			var paths []string
+
 			for _, p := range c.Properties {
 				if strings.HasPrefix(p.Name, "syft:location:") && strings.HasSuffix(p.Name, ":path") {
 					paths = append(paths, p.Value)
 				}
 			}
+
 			for _, o := range c.Evidence.Occurrences {
 				paths = append(paths, o.Location)
 			}
+
 			doc.Packages = append(doc.Packages, Package{PURL: u, Paths: cleanPaths(u.Type, paths)})
 		}
 	}
 	walk(d.Components)
+
 	if doc.OS.ID == "" {
 		doc.OS = osFromPURLs(doc.Packages)
 	}
+
 	return doc, nil
 }
 
@@ -110,14 +123,17 @@ func cdxTools(raw json.RawMessage) [][2]string {
 		if json.Unmarshal(raw, &obj) != nil {
 			return nil
 		}
+
 		list = slices.Concat(obj.Components, obj.Services)
 	}
+
 	out := make([][2]string, 0, len(list))
 	for _, t := range list {
 		if t.Name != "" {
 			out = append(out, [2]string{t.Name, t.Version})
 		}
 	}
+
 	return out
 }
 
@@ -137,5 +153,6 @@ func cdxOS(c cdxComponent) purl.OSRelease {
 			o.PrettyName = p.Value
 		}
 	}
+
 	return o
 }

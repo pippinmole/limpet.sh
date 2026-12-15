@@ -44,6 +44,7 @@ async function repoName(params: Params): Promise<string> {
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const repo = await repoName(params);
+
   return { title: `${repo === UNTAGGED_REPO ? "Untagged" : repo} · Images` };
 }
 
@@ -60,6 +61,7 @@ function summarizeTags(rows: RepoHostImage[]): TagSummary[] {
     string,
     { ids: Set<string>; digests: Set<string>; platforms: Set<string>; hosts: Set<string> }
   >();
+
   for (const r of rows) {
     for (const tag of r.tags.length ? r.tags : [NO_TAG]) {
       const e = m.get(tag) ?? {
@@ -68,13 +70,18 @@ function summarizeTags(rows: RepoHostImage[]): TagSummary[] {
         platforms: new Set(),
         hosts: new Set(),
       };
+
       e.ids.add(r.imageId);
+
       for (const d of r.digests) e.digests.add(d);
+
       if (r.platform) e.platforms.add(r.platform);
+
       e.hosts.add(r.hostId);
       m.set(tag, e);
     }
   }
+
   return [...m.entries()]
     .map(([tag, e]) => ({
       tag,
@@ -88,6 +95,7 @@ function summarizeTags(rows: RepoHostImage[]): TagSummary[] {
 
 function matchesId(full: string, q: string): boolean {
   const bare = (s: string) => s.replace(/^sha256:/, "").toLowerCase();
+
   return bare(full).startsWith(bare(q));
 }
 
@@ -194,6 +202,7 @@ export default async function FleetImagePage({
                       imageIds: t.imageIds.length,
                       platforms: t.platforms.length,
                     });
+
                   return (
                     <TableRow key={t.tag}>
                       <TableCell className="align-top">

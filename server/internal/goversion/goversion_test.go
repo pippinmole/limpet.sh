@@ -14,32 +14,41 @@ func TestXModSemverTable(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
+
 	type row struct{ in, out string }
+
 	var rows []row
+
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
 		line := sc.Text()
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
+
 		in, out, _ := strings.Cut(line, "\t")
 		rows = append(rows, row{in, out})
 	}
+
 	if len(rows) < 30 {
 		t.Fatalf("only %d rows", len(rows))
 	}
+
 	for i, ri := range rows {
 		if Valid(ri.in) != (ri.out != "") {
 			t.Errorf("Valid(%q) = %v", ri.in, ri.out == "")
 		}
+
 		for j, rj := range rows {
 			if ri.out == "" || rj.out == "" {
 				continue
 			}
+
 			want := 0
 			if ri.out != rj.out {
 				want = map[bool]int{true: -1, false: 1}[i < j]
 			}
+
 			if got, err := Compare(ri.in, rj.in); err != nil || got != want {
 				t.Errorf("Compare(%q, %q) = %d, %v; want %d", ri.in, rj.in, got, err, want)
 			}
@@ -73,6 +82,7 @@ func TestCompareGo(t *testing.T) {
 			t.Errorf("Compare(%q, %q) = %d, %v; want %d", c.a, c.b, got, err, c.want)
 		}
 	}
+
 	for _, bad := range []string{"", "latest", "v1.2.3.4", "master", "1.2.3-", "gox1.2"} {
 		if Valid(bad) {
 			t.Errorf("Valid(%q) = true", bad)

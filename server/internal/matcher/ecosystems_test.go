@@ -53,6 +53,7 @@ func alpineCVE(cve, introduced string, fixed *string) Row {
 	if fixed != nil {
 		r.Status = "fixed"
 	}
+
 	return r
 }
 
@@ -62,7 +63,9 @@ func TestEvaluateApk(t *testing.T) {
 	if !ok {
 		t.Fatal("apk not registered")
 	}
+
 	const cve = "CVE-2024-6119"
+
 	tests := []struct {
 		name, v string
 		row     Row
@@ -85,6 +88,7 @@ func TestEvaluateApk(t *testing.T) {
 		if st.BadVersions != 0 {
 			t.Errorf("%s: bad versions %d", tt.name, st.BadVersions)
 		}
+
 		if got := len(ms) == 1; got != tt.want {
 			t.Errorf("%s: matched = %v, want %v (%+v)", tt.name, got, tt.want, ms)
 		}
@@ -116,6 +120,7 @@ func langRow(id, vulnKey string, cves []string, introduced string, fixed, last *
 	if fixed != nil {
 		r.Status = "fixed"
 	}
+
 	return r
 }
 
@@ -123,9 +128,11 @@ func TestAdvisoryScope(t *testing.T) {
 	if d, r := AdvisoryScope("npm", "", ""); d != "" || r != "npm" {
 		t.Errorf("npm scope = %q/%q", d, r)
 	}
+
 	if d, r := AdvisoryScope("deb", "debian", "bookworm"); d != "debian" || r != "bookworm" {
 		t.Errorf("deb scope = %q/%q", d, r)
 	}
+
 	if !Language("npm") || Language("deb") || Language("gem") {
 		t.Error("Language")
 	}
@@ -138,13 +145,16 @@ func TestEvaluateNpmRanges(t *testing.T) {
 	if !ok {
 		t.Fatal("npm not registered")
 	}
+
 	const cve = "CVE-2021-23337"
+
 	ghsa := "GHSA-35jh-r3h4-6jhm"
 	// One record, two branches: [0, 3.10.2) and [4.0.0, 4.17.21).
 	branches := []Row{
 		langRow(ghsa, cve, []string{cve}, "0", sp("3.10.2"), nil),
 		langRow(ghsa, cve, []string{cve}, "4.0.0", sp("4.17.21"), nil),
 	}
+
 	tests := []struct {
 		v       string
 		rows    []Row
@@ -174,6 +184,7 @@ func TestEvaluateNpmRanges(t *testing.T) {
 		if st.BadVersions != 0 {
 			t.Errorf("%s: bad versions %d", tt.v, st.BadVersions)
 		}
+
 		switch {
 		case tt.wantFix == "" && len(ms) != 0:
 			t.Errorf("%s: matched %+v, want none", tt.v, ms)
@@ -207,7 +218,9 @@ func TestEvaluatePyPI(t *testing.T) {
 	if !ok {
 		t.Fatal("pypi not registered")
 	}
+
 	const cve = "CVE-2025-27516"
+
 	rows := []Row{
 		langRow("GHSA-cpwx-vrp4-4pq7", cve, []string{cve}, "0", sp("3.1.6"), nil),
 		langRow("PYSEC-2026-1471", cve, []string{cve}, "0", sp("3.1.6"), nil),
@@ -230,6 +243,7 @@ func TestEvaluatePyPI(t *testing.T) {
 			t.Errorf("%s: %+v %+v, want matched=%v", tt.v, ms, st, tt.want)
 			continue
 		}
+
 		if tt.want && (ms[0].VulnKey != cve || strings.Join(ms[0].AdvisoryIDs, ",") != "GHSA-cpwx-vrp4-4pq7,PYSEC-2026-1471" ||
 			*ms[0].FixedVersion != "3.1.6") {
 			t.Errorf("%s: %+v", tt.v, ms[0])
@@ -248,7 +262,9 @@ func TestEvaluateGo(t *testing.T) {
 	if !ok {
 		t.Fatal("golang not registered")
 	}
+
 	const cve = "CVE-2025-22873"
+
 	stdlib := []Row{
 		langRow("GO-2026-4403", cve, []string{cve}, "0", sp("1.23.9"), nil),
 		langRow("GO-2026-4403", cve, []string{cve}, "1.24.0-0", sp("1.24.3"), nil),
@@ -275,6 +291,7 @@ func TestEvaluateGo(t *testing.T) {
 		if st.BadVersions != 0 {
 			t.Errorf("%s: bad versions %d", tt.v, st.BadVersions)
 		}
+
 		switch {
 		case tt.fix == "" && len(ms) != 0:
 			t.Errorf("%s: matched %+v", tt.v, ms)

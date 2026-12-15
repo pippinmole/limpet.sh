@@ -13,8 +13,10 @@ import type { Viewer } from "./viewer";
 let calls: { sql: string; params: unknown[] }[];
 const query = mock(async (sql: string, params: unknown[] = []) => {
   calls.push({ sql, params });
+
   return { rows: [] };
 });
+
 mock.module("./db", () => ({ pool: { query } }));
 
 const { getMcpActivity, getMcpActivityFacets, mcpActivityFilters } =
@@ -85,6 +87,7 @@ describe("getMcpActivity scope", () => {
       mcpActivityFilters(state({ columnFilters: [{ id: "user", value: [OTHER] }] })),
     );
     const { sql, params } = calls[0];
+
     expect(sql).toContain("m.workspace_id = $1");
     expect(sql).toContain("($2::uuid IS NULL OR m.user_id = $2)");
     expect(params.slice(0, 2)).toEqual([WORKSPACE, ME]);
@@ -109,14 +112,17 @@ describe("getMcpActivity scope", () => {
 describe("getMcpActivityFacets scope", () => {
   test("a member: no user facet; clients and tools from their own calls", async () => {
     const facets = await getMcpActivityFacets(viewer(false));
+
     expect(facets.users).toEqual([]);
     expect(calls).toHaveLength(2);
+
     for (const c of calls) expect(c.params).toEqual([WORKSPACE, ME]);
   });
 
   test("an administrator: all three facets over the workspace", async () => {
     await getMcpActivityFacets(viewer(true));
     expect(calls).toHaveLength(3);
+
     for (const c of calls) expect(c.params).toEqual([WORKSPACE, null]);
   });
 });

@@ -11,11 +11,13 @@ import (
 // vectors reads testdata/packaging.txt: pypa/packaging's own tests.
 func vectors(t *testing.T) (order, invalid []string, normalized [][2]string) {
 	t.Helper()
+
 	f, err := os.Open("testdata/packaging.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer f.Close()
+
 	sc := bufio.NewScanner(f)
 	section := ""
 	str := func(s string) string {
@@ -23,8 +25,10 @@ func vectors(t *testing.T) (order, invalid []string, normalized [][2]string) {
 		if err := json.Unmarshal([]byte(s), &v); err != nil {
 			t.Fatalf("bad line %q: %v", s, err)
 		}
+
 		return v
 	}
+
 	for sc.Scan() {
 		line := sc.Text()
 		switch {
@@ -40,9 +44,11 @@ func vectors(t *testing.T) (order, invalid []string, normalized [][2]string) {
 			normalized = append(normalized, [2]string{str(a), str(b)})
 		}
 	}
+
 	if len(order) < 90 || len(invalid) < 15 || len(normalized) < 100 {
 		t.Fatalf("vectors: %d order, %d invalid, %d normalized", len(order), len(invalid), len(normalized))
 	}
+
 	return order, invalid, normalized
 }
 
@@ -55,6 +61,7 @@ func TestPackagingOrder(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%q vs %q: %v", a, b, err)
 			}
+
 			want := cmpInt(i, j)
 			// The list holds no two equal versions.
 			if got != want {
@@ -71,6 +78,7 @@ func TestPackagingInvalid(t *testing.T) {
 			t.Errorf("Valid(%q) = true", v)
 		}
 	}
+
 	for _, v := range []string{"", "1.0-", "1.2.3.post.dev.x", "latest", "1.0.0_rc1+"} {
 		if Valid(v) {
 			t.Errorf("Valid(%q) = true", v)
@@ -86,9 +94,11 @@ func TestPackagingNormalized(t *testing.T) {
 			t.Errorf("Parse(%q): %v", n[0], err)
 			continue
 		}
+
 		if v.String() != n[1] {
 			t.Errorf("Parse(%q) = %s, want %s", n[0], v, n[1])
 		}
+
 		if c, _ := CompareStrings(n[0], n[1]); c != 0 {
 			t.Errorf("Compare(%q, %q) = %d, want 0", n[0], n[1], c)
 		}
@@ -126,12 +136,15 @@ func FuzzCompare(f *testing.F) {
 	for _, s := range []string{"1.0", "1!2.0a1.post2.dev3+abc.1", "v1.0-rc1", "x"} {
 		f.Add(s, "1.0")
 	}
+
 	f.Fuzz(func(t *testing.T, a, b string) {
 		c1, e1 := CompareStrings(a, b)
+
 		c2, e2 := CompareStrings(b, a)
 		if (e1 == nil) != (e2 == nil) || c1 != -c2 {
 			t.Fatalf("asymmetric: %q %q: %d %v / %d %v", a, b, c1, e1, c2, e2)
 		}
+
 		if e1 == nil {
 			va, _ := Parse(a)
 			if c, err := CompareStrings(va.String(), a); err != nil || c != 0 {

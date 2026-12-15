@@ -92,6 +92,7 @@ func Parse(data []byte) (*Record, error) {
 	if err := json.Unmarshal(data, &top); err != nil {
 		return nil, err
 	}
+
 	var r Record
 	for _, f := range []struct {
 		key string
@@ -115,6 +116,7 @@ func Parse(data []byte) (*Record, error) {
 			}
 		}
 	}
+
 	if r.ID == "" {
 		return nil, errors.New("osv record without id")
 	}
@@ -128,13 +130,16 @@ func Parse(data []byte) (*Record, error) {
 			r.GHSASeverity, _ = ds.Severity.(string)
 		}
 	}
+
 	r.Affected = make([]Affected, len(r.rawAffected))
 	for i, raw := range r.rawAffected {
 		if err := json.Unmarshal(raw, &r.Affected[i]); err != nil {
 			return nil, fmt.Errorf("osv %s: affected[%d]: %w", r.ID, i, err)
 		}
 	}
+
 	r.rawTop = top
+
 	return &r, nil
 }
 
@@ -144,7 +149,9 @@ func (r *Record) versions(i int) ([]string, error) {
 	var a struct {
 		Versions []string `json:"versions"`
 	}
+
 	err := json.Unmarshal(r.rawAffected[i], &a)
+
 	return a.Versions, err
 }
 
@@ -159,37 +166,47 @@ func (r *Record) trimmedRaw(keep []int, keepVersions map[int]bool) ([]byte, erro
 	for k, v := range r.rawTop {
 		out[k] = v
 	}
+
 	aff := make([]json.RawMessage, 0, len(keep))
 	for _, i := range keep {
 		var m map[string]json.RawMessage
 		if err := json.Unmarshal(r.rawAffected[i], &m); err != nil {
 			return nil, err
 		}
+
 		if !keepVersions[i] {
 			delete(m, "versions")
 		}
+
 		if es, ok := m["ecosystem_specific"]; ok {
 			var esm map[string]json.RawMessage
 			if json.Unmarshal(es, &esm) == nil {
 				delete(esm, "binaries")
+
 				b, err := json.Marshal(esm)
 				if err != nil {
 					return nil, err
 				}
+
 				m["ecosystem_specific"] = b
 			}
 		}
+
 		b, err := json.Marshal(m)
 		if err != nil {
 			return nil, err
 		}
+
 		aff = append(aff, b)
 	}
+
 	b, err := json.Marshal(aff)
 	if err != nil {
 		return nil, err
 	}
+
 	out["affected"] = b
+
 	return json.Marshal(out)
 }
 
@@ -197,10 +214,13 @@ func parseTime(s string) (*time.Time, error) {
 	if s == "" {
 		return nil, nil
 	}
+
 	t, err := time.Parse(time.RFC3339Nano, s)
 	if err != nil {
 		return nil, err
 	}
+
 	t = t.UTC()
+
 	return &t, nil
 }

@@ -77,8 +77,11 @@ export function trendPoints(start: number, now: number): number[] {
           ? DAY_MS
           : WEEK_MS;
   const points: number[] = [];
+
   for (let at = now; at > from; at -= step) points.push(at);
+
   points.push(from);
+
   return points.reverse();
 }
 
@@ -95,13 +98,17 @@ export function accumulate(points: number[], deltas: SeverityDelta[]): TrendPoin
     low: 0,
     other: 0,
   }));
+
   for (const d of deltas) {
     const row = out[d.bucket];
+
     if (row) row[trendSeries(d.severity)] += d.delta;
   }
+
   for (let i = 1; i < out.length; i++) {
     for (const s of TREND_SERIES) out[i][s] += out[i - 1][s];
   }
+
   return out;
 }
 
@@ -112,6 +119,7 @@ export function pointTotal(p: TrendPoint): number {
 // Monday 00:00 UTC of the week containing `at` (1970-01-01 was a Thursday).
 export function weekStart(at: number): number {
   const monday = 4 * DAY_MS;
+
   return Math.floor((at - monday) / WEEK_MS) * WEEK_MS + monday;
 }
 
@@ -124,10 +132,13 @@ export function weekFlows(
 ): WeekFlow[] {
   const byWeek = new Map(rows.map((r) => [r.week, r]));
   const out: WeekFlow[] = [];
+
   for (let week = weekStart(start); week <= now; week += WEEK_MS) {
     const r = byWeek.get(week);
+
     out.push({ week, opened: r?.opened ?? 0, fixed: r?.fixed ?? 0 });
   }
+
   return out;
 }
 
@@ -136,10 +147,14 @@ export function weekFlows(
 export function axisTicks(from: number, to: number, max = 5): number[] {
   const span = to - from;
   const unit = span <= 2 * DAY_MS ? HOUR_MS : DAY_MS;
+
   if (span < 2 * unit) return [];
+
   const step = Math.max(1, Math.ceil(span / unit / max)) * unit;
   const ticks: number[] = [];
+
   for (let at = Math.ceil(from / unit) * unit; at <= to; at += step) ticks.push(at);
+
   return ticks.filter((t) => t - from > span * 0.03 && to - t > span * 0.03);
 }
 

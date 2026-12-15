@@ -26,6 +26,7 @@ const DISABLED = {
 // result: the table shows its own no-results message.
 export function Pager({ basePath, searchParams, page, pageSize, total }: Props) {
   if (total === 0) return null;
+
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const first = (page - 1) * pageSize + 1;
   const last = Math.min(total, page * pageSize);

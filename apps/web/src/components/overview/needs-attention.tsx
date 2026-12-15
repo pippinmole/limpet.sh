@@ -20,6 +20,7 @@ export function NeedsAttention({
   className?: string;
 }) {
   const { shown, hidden } = capItems(items, OVERVIEW_MAX_ITEMS);
+
   return (
     <Card className={cn("gap-3", className)}>
       <CardHeader>

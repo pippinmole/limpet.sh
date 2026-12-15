@@ -40,6 +40,7 @@ function row(vulnKey: string, over: Partial<ResolvedFindingRow> = {}): ResolvedF
 
 function fakes(rows: ResolvedFindingRow[] = []) {
   const calls: ResolvedQuery[] = [];
+
   return {
     calls,
     deps: {
@@ -48,6 +49,7 @@ function fakes(rows: ResolvedFindingRow[] = []) {
       getResolvedFindings: async (ws: string, q: ResolvedQuery) => {
         expect(ws).toBe(WORKSPACE);
         calls.push(q);
+
         return { rows: rows.slice(0, q.limit), total: rows.length };
       },
     },
@@ -66,12 +68,14 @@ type Out = {
 async function call(args: unknown, f = fakes()) {
   const { deps, logged } = testDeps();
   const res = await resolvedTool(f.deps).call(args, testCtx, deps);
+
   return { res, out: res.structuredContent as Out | undefined, logged, calls: f.calls };
 }
 
 describe("list_resolved arguments", () => {
   test("defaults: the last 7 days, the whole fleet, limit 15", async () => {
     const { calls, out } = await call(undefined);
+
     expect(calls).toEqual([{ since: "2026-09-27T12:00:00.000Z", hostId: null, limit: 15 }]);
     expect(out).toMatchObject({
       since: "2026-09-27T12:00:00.000Z",
@@ -83,6 +87,7 @@ describe("list_resolved arguments", () => {
   test("since as a date or a date-time with an offset; host by name", async () => {
     expect((await call({ since: "2026-10-01" })).calls[0].since).toBe("2026-10-01T00:00:00.000Z");
     const { calls, out } = await call({ since: "2026-10-01T12:00:00+02:00", host: "web-01" });
+
     expect(calls[0]).toEqual({ since: "2026-10-01T10:00:00.000Z", hostId: HOST.id, limit: 15 });
     expect(out!.dashboard_url).toBe(
       `${BASE}/dashboard/hosts/${HOST.id}/vulnerabilities?status=resolved`,
@@ -97,6 +102,7 @@ describe("list_resolved arguments", () => {
     [{ limit: 0 }, "limit"],
   ])("rejects %p", async (args, field) => {
     const { res, calls } = await call(args);
+
     expect(res.isError).toBe(true);
     expect(resultText(res)).toStartWith(`Invalid arguments: ${field}:`);
     expect(calls).toHaveLength(0);
@@ -126,6 +132,7 @@ describe("list_resolved results", () => {
         }),
       ]),
     );
+
     expect(out!.items[0]).toMatchObject({
       kind: "host",
       id: "CVE-2024-1",
@@ -152,6 +159,7 @@ describe("list_resolved results", () => {
   test("truncated", async () => {
     const rows = Array.from({ length: 5 }, (_, i) => row(`CVE-2024-${i}`));
     const { out, logged, res } = await call({ limit: 2 }, fakes(rows));
+
     expect(out).toMatchObject({ total: 5, truncated: true });
     expect(out!.items).toHaveLength(2);
     expect(logged[0].resultItems).toBe(2);
@@ -160,6 +168,7 @@ describe("list_resolved results", () => {
 
   test("nothing resolved", async () => {
     const { res } = await call({ host: "web-01" });
+
     expect(resultText(res)).toContain(
       "No findings resolved on web-01 since 2026-09-27T12:00:00.000Z",
     );

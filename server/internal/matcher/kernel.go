@@ -65,9 +65,11 @@ func Resolve(b Binary) Target {
 	if _, ok := ComparatorFor(b.Ecosystem); !ok || b.Source == "" || b.SourceVersion == "" {
 		return Target{}
 	}
+
 	if b.Ecosystem != "deb" {
 		return Target{Source: b.Source, Version: b.SourceVersion}
 	}
+
 	if b.SourceInferred {
 		// Older agents send no Source: field, so the source was defaulted to
 		// the binary name. For ordinary packages that is often right (and
@@ -78,20 +80,25 @@ func Resolve(b Binary) Target {
 		if _, ok := KernelRelease(b.Name); ok {
 			return Target{}
 		}
+
 		return Target{Source: b.Source, Version: b.SourceVersion}
 	}
+
 	src, wrapped := KernelSource(b.Distro, b.Source)
 	if !IsKernelSource(src) {
 		return Target{Source: b.Source, Version: b.SourceVersion}
 	}
+
 	rel, ok := KernelRelease(b.Name)
 	if !ok {
 		return Target{} // metapackage, headers, tools, libc-dev, ...
 	}
+
 	v := b.SourceVersion
 	if wrapped {
 		v = b.Version
 	}
+
 	return Target{Source: src, Version: v, KernelRelease: rel}
 }
 
@@ -117,6 +124,7 @@ func KernelSource(distro, source string) (string, bool) {
 		if !ok || (rest != "" && rest[0] != '-') {
 			continue
 		}
+
 		rest = strings.TrimPrefix(rest, "-")
 		if distro == "debian" {
 			// Debian signs per architecture: linux-signed-<arch>, and for
@@ -127,11 +135,14 @@ func KernelSource(distro, source string) (string, bool) {
 				rest = ""
 			}
 		}
+
 		if rest == "" {
 			return "linux", true
 		}
+
 		return "linux-" + rest, true
 	}
+
 	return source, false
 }
 
@@ -157,14 +168,17 @@ func IsKernelSource(src string) bool {
 	if src == "linux" {
 		return true
 	}
+
 	if !strings.HasPrefix(src, "linux-") || nonKernelSources[src] {
 		return false
 	}
+
 	for _, p := range binaryLike {
 		if strings.HasPrefix(src, p) {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -182,10 +196,12 @@ func KernelRelease(binary string) (string, bool) {
 	if m == nil {
 		return "", false
 	}
+
 	rel := m[1]
 	if strings.HasSuffix(rel, "-dbg") || strings.HasSuffix(rel, "-dbgsym") {
 		return "", false
 	}
+
 	return strings.TrimSuffix(rel, "-unsigned"), true
 }
 
@@ -200,8 +216,10 @@ func RaisesFinding(kernelRelease, runningKernel string) (raise, runningUnknown b
 	if kernelRelease == "" {
 		return true, false
 	}
+
 	if runningKernel == "" {
 		return true, true
 	}
+
 	return kernelRelease == runningKernel, false
 }

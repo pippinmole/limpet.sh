@@ -79,11 +79,14 @@ export function ScheduleDialog({
       const res = schedule
         ? await updateReportSchedule(schedule.id, v)
         : await createReportSchedule(v);
+
       if (!res.ok) {
         setError(res.error);
         setErrors(res.fieldErrors ?? {});
+
         return;
       }
+
       onOpenChange(false);
     });
   }

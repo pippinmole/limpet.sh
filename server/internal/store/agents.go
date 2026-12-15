@@ -103,8 +103,10 @@ func (s *Store) EnrollAgent(ctx context.Context, in EnrollInput) (agentID string
 
 	// The token belongs to the workspace; created_by (the admin who issued
 	// it, NULL once that user is removed) is kept on the agent as enrolled_by.
-	var workspaceID string
-	var tokenName, issuedBy *string
+	var (
+		workspaceID         string
+		tokenName, issuedBy *string
+	)
 	if err := tx.QueryRow(ctx, `
 		DELETE FROM enrollment_tokens
 		WHERE token = $1 AND expires_at > now()
@@ -112,13 +114,16 @@ func (s *Store) EnrollAgent(ctx context.Context, in EnrollInput) (agentID string
 	`, in.Token).Scan(&workspaceID, &tokenName, &issuedBy); err != nil {
 		return "", err
 	}
+
 	name := in.Hostname
 	if tokenName != nil && *tokenName != "" {
 		name = *tokenName
 	}
+
 	if name == "" {
 		name = "unknown-host"
 	}
+
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO agents (workspace_id, name, agent_version, platform, enrolled_by)
 		VALUES ($1, $2, NULLIF($3, ''), NULLIF($4, ''), $5)
@@ -126,10 +131,12 @@ func (s *Store) EnrollAgent(ctx context.Context, in EnrollInput) (agentID string
 	`, workspaceID, name, in.Version, in.Platform, issuedBy).Scan(&agentID); err != nil {
 		return "", err
 	}
+
 	if _, err := tx.Exec(ctx, `INSERT INTO agent_credentials (agent_id, secret_hash) VALUES ($1, $2)`,
 		agentID, in.SecretHash); err != nil {
 		return "", err
 	}
+
 	return agentID, tx.Commit(ctx)
 }
 
@@ -167,6 +174,7 @@ type HostResolution struct {
 // is locked first, so one agent's pushes resolve one at a time.
 func resolveHost(ctx context.Context, tx pgx.Tx, agentID string, claim HostClaim, rep AgentReport) (res HostResolution, err error) {
 	var workspaceID, agentName string
+
 	err = tx.QueryRow(ctx, `SELECT workspace_id, name FROM agents WHERE id = $1 FOR UPDATE`, agentID).Scan(&workspaceID, &agentName)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return res, ErrAgentNotFound
@@ -178,11 +186,13 @@ func resolveHost(ctx context.Context, tx pgx.Tx, agentID string, claim HostClaim
 	if ref == "" {
 		ref = LocalRef
 	}
+
 	if ref == LocalRef {
 		res, err = resolveLocalHost(ctx, tx, workspaceID, agentID, agentName, claim)
 	} else {
 		res, err = resolveRemoteHost(ctx, tx, workspaceID, agentID, ref, claim)
 	}
+
 	if err != nil {
 		return res, err
 	}
@@ -191,6 +201,7 @@ func resolveHost(ctx context.Context, tx pgx.Tx, agentID string, claim HostClaim
 	if rep.IntervalSeconds > 0 {
 		interval = rep.IntervalSeconds
 	}
+
 	if _, err := tx.Exec(ctx, `
 		UPDATE agents SET last_seen_at = now(),
 			agent_version = COALESCE(NULLIF($2, ''), agent_version),
@@ -200,12 +211,14 @@ func resolveHost(ctx context.Context, tx pgx.Tx, agentID string, claim HostClaim
 	`, agentID, rep.Version, rep.Platform, interval); err != nil {
 		return res, err
 	}
+
 	if _, err := tx.Exec(ctx, `
 		UPDATE agent_hosts SET last_collected_at = now(), last_error = NULL, last_error_code = NULL
 		WHERE agent_id = $1 AND host_id = $2
 	`, agentID, res.HostID); err != nil {
 		return res, err
 	}
+
 	return res, nil
 }
 
@@ -220,6 +233,7 @@ func resolveLocalHost(ctx context.Context, tx pgx.Tx, workspaceID, agentID, agen
 	}
 
 	var current string // the agent's existing local host
+
 	err = tx.QueryRow(ctx, `SELECT host_id FROM agent_hosts WHERE agent_id = $1 AND mode = 'local'`, agentID).Scan(&current)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return res, err
@@ -244,10 +258,12 @@ func resolveLocalHost(ctx context.Context, tx pgx.Tx, workspaceID, agentID, agen
 			if err != nil {
 				return res, err
 			}
+
 			if flagged {
 				res.DuplicateOf = owner
 			}
 		}
+
 		return res, nil
 	}
 
@@ -261,6 +277,7 @@ func resolveLocalHost(ctx context.Context, tx pgx.Tx, workspaceID, agentID, agen
 			)`, owner, agentID).Scan(&taken); err != nil {
 			return res, err
 		}
+
 		if !taken {
 			if err := assignLocal(ctx, tx, agentID, owner); err != nil {
 				return res, err
@@ -271,7 +288,9 @@ func resolveLocalHost(ctx context.Context, tx pgx.Tx, workspaceID, agentID, agen
 			if _, err := tx.Exec(ctx, `UPDATE hosts SET archived_at = NULL WHERE id = $1 AND merged_into IS NULL`, owner); err != nil {
 				return res, err
 			}
+
 			res.HostID, res.Reattached = owner, true
+
 			return res, nil
 		}
 	}
@@ -280,24 +299,30 @@ func resolveLocalHost(ctx context.Context, tx pgx.Tx, workspaceID, agentID, agen
 	if hostname == "" {
 		hostname = agentName
 	}
+
 	if hostname == "" {
 		hostname = "unknown-host"
 	}
+
 	var dup any
 	if owner != "" {
 		dup = owner
 	}
+
 	if err := tx.QueryRow(ctx, `INSERT INTO hosts (workspace_id, hostname, duplicate_of) VALUES ($1, $2, $3) RETURNING id`,
 		workspaceID, hostname, dup).Scan(&res.HostID); err != nil {
 		return res, err
 	}
+
 	res.Created = true
+
 	res.DuplicateOf = owner
 	if owner == "" && claim.MachineID != "" {
 		if err := addIdentity(ctx, tx, workspaceID, IdentityMachineID, claim.MachineID, res.HostID); err != nil {
 			return res, err
 		}
 	}
+
 	return res, assignLocal(ctx, tx, agentID, res.HostID)
 }
 
@@ -313,13 +338,16 @@ func resolveRemoteHost(ctx context.Context, tx pgx.Tx, workspaceID, agentID, ref
 	} else if err != nil {
 		return res, err
 	}
+
 	if claim.MachineID == "" {
 		return res, nil
 	}
+
 	owner, err := identityOwner(ctx, tx, workspaceID, IdentityMachineID, claim.MachineID)
 	if err != nil {
 		return res, err
 	}
+
 	switch owner {
 	case res.HostID:
 	case "":
@@ -330,6 +358,7 @@ func resolveRemoteHost(ctx context.Context, tx pgx.Tx, workspaceID, agentID, ref
 			res.DuplicateOf = owner
 		}
 	}
+
 	return res, err
 }
 
@@ -337,12 +366,15 @@ func identityOwner(ctx context.Context, tx pgx.Tx, workspaceID, kind, value stri
 	if value == "" {
 		return "", nil
 	}
+
 	var hostID string
+
 	err := tx.QueryRow(ctx, `SELECT host_id FROM host_identities WHERE workspace_id = $1 AND kind = $2 AND value = $3`,
 		workspaceID, kind, value).Scan(&hostID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
+
 	return hostID, err
 }
 
@@ -351,6 +383,7 @@ func addIdentity(ctx context.Context, tx pgx.Tx, workspaceID, kind, value, hostI
 		INSERT INTO host_identities (workspace_id, kind, value, host_id) VALUES ($1, $2, $3, $4)
 		ON CONFLICT DO NOTHING
 	`, workspaceID, kind, value, hostID)
+
 	return err
 }
 
@@ -362,6 +395,7 @@ func flagDuplicate(ctx context.Context, tx pgx.Tx, hostID, other string) (bool, 
 		UPDATE hosts SET duplicate_of = $2
 		WHERE id = $1 AND duplicate_of IS NULL AND duplicate_dismissed_of IS DISTINCT FROM $2
 	`, hostID, other)
+
 	return tag.RowsAffected() > 0, err
 }
 
@@ -369,5 +403,6 @@ func assignLocal(ctx context.Context, tx pgx.Tx, agentID, hostID string) error {
 	_, err := tx.Exec(ctx, `
 		INSERT INTO agent_hosts (agent_id, host_id, mode, target_ref) VALUES ($1, $2, 'local', 'local')
 	`, agentID, hostID)
+
 	return err
 }

@@ -47,6 +47,7 @@ func inventoryFake() *dockerapitest.Fake {
 		ID: "n1", Name: "bridge", Driver: "bridge", Scope: "local",
 		IPAM: network.IPAM{Config: []network.IPAMConfig{{Subnet: netip.MustParsePrefix("172.17.0.0/16")}}},
 	}}}
+
 	return f
 }
 
@@ -55,12 +56,14 @@ func inventoryFake() *dockerapitest.Fake {
 func TestDockerInventory(t *testing.T) {
 	fake := inventoryFake()
 	c, _ := dockerCollector(fake, nil)
+
 	snap := c.Collect(context.Background(), ubuntu())
 	for _, name := range []string{collector.CollectorDockerContainers, collector.CollectorDockerImages, collector.CollectorDockerNetworks} {
 		if st := snap.Collectors[name]; st != collector.OK() {
 			t.Errorf("%s = %+v, want ok", name, st)
 		}
 	}
+
 	b, _ := json.Marshal(snap.Docker)
 	for _, want := range []string{
 		`"containers":[{"id":"c1","name":"web","image":"nginx:1","image_id":"sha256:i1","state":"running","started_at":"2026-09-27T10:00:00Z","ports":[{"host_ip":"0.0.0.0","host_port":8080,"container_port":80,"proto":"tcp"}],"networks":["bridge"],"network_mode":"bridge","privileged":false,"restart_policy":"always","mounts":[{"type":"volume","destination":"/data","rw":true}]}]`,
@@ -71,6 +74,7 @@ func TestDockerInventory(t *testing.T) {
 			t.Errorf("docker block missing %s\n%s", want, b)
 		}
 	}
+
 	if strings.Contains(string(b), "hunter2") || strings.Contains(string(b), "secretvol") {
 		t.Errorf("docker block leaks: %s", b)
 	}
@@ -82,11 +86,13 @@ func TestDockerInventoryErrors(t *testing.T) {
 	fake := inventoryFake()
 	fake.ContainerInspectErr = errors.New("inspect boom")
 	fake.NetworksErr = errors.New("network boom")
+
 	many := make([]image.Summary, collector.MaxDockerImages+1)
 	for i := range many {
 		many[i].ID = fmt.Sprintf("sha256:%064x", i)
 		fake.ImageInspects[many[i].ID] = image.InspectResponse{ID: many[i].ID}
 	}
+
 	fake.Images = many
 	c, _ := dockerCollector(fake, nil)
 	snap := c.Collect(context.Background(), ubuntu())
@@ -96,16 +102,20 @@ func TestDockerInventoryErrors(t *testing.T) {
 	if st := snap.Collectors[collector.CollectorDockerContainers]; st != collector.OK() {
 		t.Errorf("docker_containers = %+v, want ok", st)
 	}
+
 	if st := snap.Collectors[collector.CollectorDockerNetworks]; st.Status != collector.StatusError || !strings.Contains(st.Error, "network boom") {
 		t.Errorf("docker_networks = %+v, want error", st)
 	}
+
 	if st := snap.Collectors[collector.CollectorDockerImages]; st != collector.OKTruncated(true) {
 		t.Errorf("docker_images = %+v, want ok truncated", st)
 	}
+
 	if snap.Docker == nil || snap.Docker.Networks != nil || len(snap.Docker.Images) != collector.MaxDockerImages ||
 		len(snap.Docker.Containers) != 1 || snap.Docker.Containers[0].InspectError != "inspect boom" {
 		t.Errorf("docker = %+v", snap.Docker)
 	}
+
 	if st := snap.Collectors[collector.CollectorDockerEngine]; st != collector.OK() {
 		t.Errorf("docker_engine = %+v, want ok", st)
 	}
@@ -154,6 +164,7 @@ func TestDockerCollectorOrder(t *testing.T) {
 	c.DockerSocket = "/var/run/docker.sock"
 	c.OpenDocker = func(context.Context, string) (dockerapi.Client, error) { return rec, nil }
 	c.Collect(context.Background(), ubuntu())
+
 	if want := []string{"version", "networks", "services", "containers", "images"}; !reflect.DeepEqual(rec.calls, want) {
 		t.Errorf("calls = %v, want %v", rec.calls, want)
 	}

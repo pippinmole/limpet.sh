@@ -23,15 +23,19 @@ func TestReportInputs(t *testing.T) {
 	db := f.s.Pool
 	exec := func(sql string, args ...any) {
 		t.Helper()
+
 		if _, err := db.Exec(ctx, sql, args...); err != nil {
 			t.Fatalf("%s: %v", sql, err)
 		}
 	}
+
 	var workspaceID string
 	if err := db.QueryRow(ctx, `SELECT workspace_id FROM hosts WHERE id = $1`, f.hostID).Scan(&workspaceID); err != nil {
 		t.Fatal(err)
 	}
+
 	img1, img2 := "sha256:"+f.distro+"-app", "sha256:"+f.distro+"-private"
+
 	t.Cleanup(func() {
 		// Before the fixture's cleanup: host_images reference the keys.
 		_, _ = db.Exec(context.Background(), `DELETE FROM workspaces WHERE id = $1`, workspaceID)
@@ -47,14 +51,17 @@ func TestReportInputs(t *testing.T) {
 	// data must not show anywhere.
 	web := f.hostID
 	exec(`UPDATE hosts SET label = 'web-1' WHERE id = $1`, web)
+
 	dbHost, err := f.s.CreateHost(ctx, workspaceID, "db-1")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	archived, err := f.s.CreateHost(ctx, workspaceID, "old-1")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	exec(`UPDATE hosts SET archived_at = now() WHERE id = $1`, archived)
 
 	// Agents: web's is fresh, db's has been silent for an hour (stale at a
@@ -65,9 +72,11 @@ func TestReportInputs(t *testing.T) {
 			VALUES ($1, $2, 60, $3) RETURNING id`, workspaceID, name, lastSeen).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
+
 		for _, h := range hosts {
 			exec(`INSERT INTO agent_hosts (agent_id, host_id, mode) VALUES ($1, $2, 'local')`, id, h)
 		}
+
 		return id
 	}
 	agent("web-agent", now, web)
@@ -105,7 +114,9 @@ func TestReportInputs(t *testing.T) {
 		reopened, resolved    *time.Time
 		image                 string
 	}
+
 	std := sp("standard")
+
 	reopenedAt, resolvedAt := ago(day), ago(2*day)
 	for _, x := range []fnd{
 		// openssl on web and db: CVE-A needs 1.2-1, CVE-B (KEV) 1.10-1.
@@ -150,6 +161,7 @@ func TestReportInputs(t *testing.T) {
 		if x.image != "" {
 			imgID, imgOS, imgArch, imgVariant = &x.image, sp("linux"), sp("amd64"), sp("")
 		}
+
 		exec(`INSERT INTO findings (host_id, kind, dedup_key, vuln_key, source_package, fixed_version, fix_channel,
 				severity, severity_rank, is_kev, status, first_seen_at, reopened_at, resolved_at, software_ids, packages,
 				image_id, image_os, image_arch, image_variant)
@@ -170,6 +182,7 @@ func TestReportInputs(t *testing.T) {
 			web, id, map[string][]string{img1: {"app:2", "app:latest"}, img2: {}}[id],
 			[]string{"reg.example/private@sha256:1"}, ago(day))
 	}
+
 	for i, c := range []struct{ name, image string }{{"app-1", img1}, {"app-2", img1}, {"private", img2}} {
 		exec(`INSERT INTO host_containers (host_id, container_id, name, image_id, state, row_key, row_hash,
 				detail_hash, live_hash, first_seen_at)
@@ -181,21 +194,27 @@ func TestReportInputs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	in, err := f.s.LoadReportInputs(ctx, tx, workspaceID, period)
 	_ = tx.Rollback(ctx)
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	sched := reports.ScheduleRef{ID: "s", Name: "Weekly", Cadence: reports.CadenceWeekly, Timezone: "UTC"}
 	s := reports.Build(in, sched, reports.TriggerManual, period, now)
 
 	webRef, dbRef := reports.HostRef{ID: web, Name: "web-1"}, reports.HostRef{ID: dbHost, Name: "db-1"}
+
 	if s.Estate != (reports.Estate{Hosts: 2, Containers: 3, Images: 2}) {
 		t.Errorf("estate = %+v", s.Estate)
 	}
+
 	if len(s.HostActions) != 1 {
 		t.Fatalf("host actions = %+v", s.HostActions)
 	}
+
 	a := s.HostActions[0]
 	if a.Package != "openssl" || a.FixedVersion != "1.10-1" || a.Tier != reports.TierPatchNow || !a.KEV ||
 		a.WorstSeverity != "critical" || !slices.Equal(a.CVEs, []string{"CVE-A", "CVE-B"}) ||
@@ -203,31 +222,38 @@ func TestReportInputs(t *testing.T) {
 		!reflect.DeepEqual(a.Hosts, []reports.HostRef{dbRef, webRef}) || !a.OldestOpenAt.Equal(ago(40*day)) {
 		t.Errorf("host action = %+v", a)
 	}
+
 	if len(s.ImageActions) != 1 {
 		t.Fatalf("image actions = %+v", s.ImageActions)
 	}
+
 	ia := s.ImageActions[0]
 	if ia.ImageID != img1 || ia.Tier != reports.TierWhenConvenient || ia.FixableFindings != 1 ||
 		!slices.Equal(ia.ImageRefs, []string{"app:2", "app:latest"}) ||
 		!slices.Equal(ia.Containers, []string{"app-1", "app-2"}) || !reflect.DeepEqual(ia.Hosts, []reports.HostRef{webRef}) {
 		t.Errorf("image action = %+v", ia)
 	}
+
 	if s.NoFix.Findings != 1 || s.NoFix.HostPackageFindings != 1 || s.NoFix.WorstSeverity == nil || *s.NoFix.WorstSeverity != "medium" {
 		t.Errorf("no fix = %+v", s.NoFix)
 	}
+
 	if len(s.RebootsRequired) != 1 || s.RebootsRequired[0].HostID != web ||
 		!slices.Equal(s.RebootsRequired[0].Packages, []string{"libc6", "linux-image-6.8"}) ||
 		s.RebootsRequired[0].Since == nil || !s.RebootsRequired[0].Since.Equal(ago(2*day)) {
 		t.Errorf("reboots = %+v", s.RebootsRequired)
 	}
+
 	c := s.Coverage
 	if len(c.StaleAgents) != 1 || c.StaleAgents[0].AgentID != staleID || c.StaleAgents[0].LastSeenAt == nil ||
 		!c.StaleAgents[0].LastSeenAt.Equal(ago(time.Hour)) || !reflect.DeepEqual(c.StaleAgents[0].Hosts, []reports.HostRef{dbRef}) {
 		t.Errorf("stale agents = %+v", c.StaleAgents)
 	}
+
 	if !reflect.DeepEqual(c.HostsWithoutDocker, []reports.HostRef{dbRef}) {
 		t.Errorf("hosts without docker = %+v", c.HostsWithoutDocker)
 	}
+
 	wantNotScored := []reports.ImageNotScored{
 		{ImageID: img1, ImageRefs: []string{"app:2", "app:latest"}, OS: "linux", Arch: "amd64", Status: "none"},
 		{ImageID: img2, ImageRefs: []string{"reg.example/private@sha256:1"}, OS: "linux", Arch: "amd64", Status: "none"},
@@ -244,6 +270,7 @@ func TestReportInputs(t *testing.T) {
 	if s.Headline != want {
 		t.Errorf("headline = %+v, want %+v", s.Headline, want)
 	}
+
 	wantHosts := []reports.HostSummary{
 		{ID: dbHost, Name: "db-1", PatchNow: 1, NoFixFindings: 1, TotalOpenFindings: 2},
 		{ID: web, Name: "web-1", PatchNow: 1, WhenConvenient: 1, ImagesToUpdate: 1, RebootRequired: true, TotalOpenFindings: 3},
@@ -258,18 +285,23 @@ func TestReportInputs(t *testing.T) {
 		VALUES ($1, 'Weekly', 'weekly', 1, 7, 'UTC') RETURNING id`, workspaceID).Scan(&schedID); err != nil {
 		t.Fatal(err)
 	}
+
 	tx, err = f.s.BeginReportRead(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if p, err := f.s.LatestReport(ctx, tx, schedID); err != nil || p != nil {
 		t.Errorf("latest report of a new schedule = %+v, %v", p, err)
 	}
+
 	_ = tx.Rollback(ctx)
+
 	raw, err := json.Marshal(s)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	var newest string
 	for i, at := range []time.Time{ago(14 * day), ago(7 * day)} {
 		if err := db.QueryRow(ctx, `INSERT INTO reports (schedule_id, workspace_id, generated_at, period_start, period_end,
@@ -279,18 +311,23 @@ func TestReportInputs(t *testing.T) {
 			t.Fatal(i, err)
 		}
 	}
+
 	tx, err = f.s.BeginReportRead(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = tx.Rollback(ctx) }()
+
 	p, err := f.s.LatestReport(ctx, tx, schedID)
 	if err != nil || p == nil {
 		t.Fatalf("latest report = %+v, %v", p, err)
 	}
+
 	if p.ID != newest || !p.GeneratedAt.Equal(ago(7*day)) || !reflect.DeepEqual(p.Snapshot.Hosts, s.Hosts) {
 		t.Errorf("latest report = %s %v", p.ID, p.GeneratedAt)
 	}
+
 	if ch := reports.Compare(&p.Snapshot, p.ID, s); ch == nil || !ch.Comparable || ch.Metrics["patch_now"].Delta != 0 ||
 		len(ch.HostsAdded) != 0 || len(ch.HostsArchived) != 0 {
 		t.Errorf("changes = %+v", ch)

@@ -28,5 +28,6 @@ export function osName(id: string): string {
 // "Ubuntu 24.04", or just the name without a version. Null/empty id → null.
 export function osLabel(id: string | null | undefined, version?: string | null): string | null {
   if (!id) return null;
+
   return version ? `${osName(id)} ${version}` : osName(id);
 }

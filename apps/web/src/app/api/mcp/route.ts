@@ -19,7 +19,9 @@ import { bearerApiToken, getMcpApiTokenViewer, getMcpViewer, type McpViewer } fr
 const handler = createMcpHandler(
   ({ authInfo }) => {
     const viewer = authInfo?.extra?.viewer as McpViewer | undefined;
+
     if (!viewer) throw new Error("mcp: request reached the server without a viewer");
+
     return createMcpServer(viewer);
   },
   { responseMode: "json", onerror: (err) => console.error("mcp:", err) },
@@ -40,8 +42,11 @@ function allowedOriginHosts(): string[] {
 
 function withoutCookies(request: Request): Request {
   if (!request.headers.has("cookie")) return request;
+
   const headers = new Headers(request.headers);
+
   headers.delete("cookie");
+
   return new Request(request, { headers });
 }
 
@@ -51,6 +56,7 @@ function withoutCookies(request: Request): Request {
 // rather than retrying.
 function invalidToken(): Response {
   const resourceMetadata = `${appBaseUrl()}/.well-known/oauth-protected-resource/api/mcp`;
+
   return Response.json(
     { jsonrpc: "2.0", error: { code: -32000, message: "Invalid or revoked credential" }, id: null },
     {
@@ -64,6 +70,7 @@ function invalidToken(): Response {
 
 function serve(request: Request, viewer: McpViewer, expiresAt?: number): Promise<Response> {
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+
   return handler.fetch(request, {
     authInfo: {
       token,
@@ -78,10 +85,13 @@ function serve(request: Request, viewer: McpViewer, expiresAt?: number): Promise
 
 async function apiTokenHandler(request: Request, token: string): Promise<Response> {
   const viewer = await getMcpApiTokenViewer(token);
+
   if (!viewer) {
     console.warn(`mcp: refused an API token (${token.slice(0, API_TOKEN_PREFIX.length + 8)}…)`);
+
     return invalidToken();
   }
+
   return serve(request, viewer);
 }
 
@@ -89,12 +99,15 @@ const protectedHandler = requireMcpAuth(
   authServer,
   async (request, claims) => {
     const viewer = await getMcpViewer(claims);
+
     if (!viewer) {
       console.warn(
         `mcp: refused a verified token (sub ${claims.sub ?? "?"}, client ${String(claims.azp)})`,
       );
+
       return invalidToken();
     }
+
     return serve(request, viewer, claims.exp);
   },
   {
@@ -110,9 +123,12 @@ const protectedHandler = requireMcpAuth(
 
 export async function POST(request: Request): Promise<Response> {
   const rejected = originValidationResponse(request, allowedOriginHosts());
+
   if (rejected) return rejected;
+
   const req = withoutCookies(request);
   const apiToken = bearerApiToken(req);
+
   return apiToken ? apiTokenHandler(req, apiToken) : protectedHandler(req);
 }
 
@@ -120,5 +136,6 @@ export async function POST(request: Request): Promise<Response> {
 function methodNotAllowed(): Response {
   return new Response(null, { status: 405, headers: { Allow: "POST" } });
 }
+
 export const GET = methodNotAllowed;
 export const DELETE = methodNotAllowed;

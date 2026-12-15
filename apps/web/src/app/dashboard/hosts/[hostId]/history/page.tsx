@@ -29,6 +29,7 @@ type Params = Promise<{ hostId: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { host } = await requireHost((await params).hostId);
+
   return { title: `History · ${hostTitle(host)}` };
 }
 
@@ -50,7 +51,9 @@ type PairKind = "upgraded" | "downgraded" | "changed";
 
 function direction(from: RangeEvent, to: RangeEvent): PairKind {
   if (from.ecosystem !== "deb") return "changed";
+
   const c = compareDebVersions(from.version, to.version);
+
   return c === -1 ? "upgraded" : c === 1 ? "downgraded" : "changed";
 }
 
@@ -59,13 +62,18 @@ const pairKey = (from: RangeEvent, to: RangeEvent) => `${from.softwareId}>${to.s
 
 function pairChanges(events: RangeEvent[]): Change[] {
   const groups = new Map<string, { opens: RangeEvent[]; closes: RangeEvent[] }>();
+
   for (const e of events) {
     const k = `${e.ecosystem}\0${e.name}\0${e.arch}`;
     let g = groups.get(k);
+
     if (!g) groups.set(k, (g = { opens: [], closes: [] }));
+
     (e.kind === "open" ? g.opens : g.closes).push(e);
   }
+
   const out: Change[] = [];
+
   for (const g of groups.values()) {
     // Only an unambiguous 1:1 pair is a change. Anything else (an
     // ecosystem allowing several versions of one name side by side) is
@@ -73,13 +81,17 @@ function pairChanges(events: RangeEvent[]): Change[] {
     if (g.opens.length === 1 && g.closes.length === 1) {
       const from = g.closes[0];
       const to = g.opens[0];
+
       out.push({ kind: direction(from, to), from, to });
     } else {
       for (const e of g.closes) out.push({ kind: "removed", e });
+
       for (const e of g.opens) out.push({ kind: "installed", e });
     }
   }
+
   const name = (c: Change) => (isPair(c) ? c.to : c.e);
+
   return out.sort(
     (a, b) => name(a).name.localeCompare(name(b).name) || name(a).arch.localeCompare(name(b).arch),
   );
@@ -99,6 +111,7 @@ function EffectCell({ effect }: { effect: ChangeEffect | undefined }) {
   if (!effect || (effect.fixed === 0 && effect.introduced === 0)) {
     return <span className="text-chatcn-fg-muted">—</span>;
   }
+
   return (
     <div className="flex flex-col text-xs">
       {effect.fixed > 0 && (
@@ -193,6 +206,7 @@ export default async function HostHistoryPage({
     const baseline = new Set(b?.baselineEcosystems ?? []);
     const baselineCount = new Map<string, number>();
     const rest: RangeEvent[] = [];
+
     for (const e of b?.events ?? []) {
       if (e.kind === "open" && baseline.has(e.ecosystem)) {
         baselineCount.set(e.ecosystem, (baselineCount.get(e.ecosystem) ?? 0) + 1);
@@ -200,6 +214,7 @@ export default async function HostHistoryPage({
         rest.push(e);
       }
     }
+
     // Docker: the first list of a kind is a baseline too (a count, not
     // every container / image).
     const d = dockerByAt.get(at);
@@ -207,9 +222,12 @@ export default async function HostHistoryPage({
     const dockerBaselineCount = { containers: 0, images: 0 };
     const dockerRest = (d?.events ?? []).filter((e) => {
       if (e.kind !== "open" || !dockerBaseline.has(e.factKind)) return true;
+
       dockerBaselineCount[e.factKind === "containers:docker" ? "containers" : "images"]++;
+
       return false;
     });
+
     return {
       at,
       hasPackages: b !== undefined,
@@ -225,6 +243,7 @@ export default async function HostHistoryPage({
   const effects = await getChangeEffects(workspaceId, host.id, pairs);
 
   const days = ats.map((at) => formatDate(at));
+
   return (
     <div className="flex flex-col gap-4">
       <p className="text-chatcn-fg-muted text-sm">
@@ -241,7 +260,9 @@ export default async function HostHistoryPage({
           downgraded: 0,
           changed: 0,
         };
+
         for (const c of changes) counts[c.kind]++;
+
         const day = days[i];
         const showDay = i === 0 || day !== days[i - 1];
 
@@ -296,6 +317,7 @@ export default async function HostHistoryPage({
                     {changes.map((c) => {
                       const e = isPair(c) ? c.to : c.e;
                       const badge = KIND_BADGE[c.kind];
+
                       return (
                         <TableRow key={`${c.kind}:${e.ecosystem}:${e.name}:${e.arch}:${e.version}`}>
                           <TableCell>

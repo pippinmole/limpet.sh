@@ -58,6 +58,7 @@ function imagePkg(over: Partial<ImagePackageMatchRow> = {}): ImagePackageMatchRo
 function fakes(rows: PackageInstallRow[] = [], images: ImagePackageMatchRow[] = []) {
   const calls: PackageSearch[] = [];
   const imageCalls: PackageSearch[] = [];
+
   return {
     calls,
     imageCalls,
@@ -65,6 +66,7 @@ function fakes(rows: PackageInstallRow[] = [], images: ImagePackageMatchRow[] = 
       findPackageInImages: async (ws: string, q: PackageSearch) => {
         expect(ws).toBe(WORKSPACE);
         imageCalls.push(q);
+
         return {
           rows: images.slice(0, q.limit),
           total: images.length,
@@ -74,6 +76,7 @@ function fakes(rows: PackageInstallRow[] = [], images: ImagePackageMatchRow[] = 
       findPackageOnHosts: async (ws: string, q: PackageSearch) => {
         expect(ws).toBe(WORKSPACE);
         calls.push(q);
+
         return {
           rows: rows.slice(0, q.limit),
           total: rows.length,
@@ -95,6 +98,7 @@ type Out = {
 async function call(args: unknown, f = fakes()) {
   const { deps, logged } = testDeps();
   const res = await findPackageTool(f.deps).call(args, testCtx, deps);
+
   return {
     res,
     out: res.structuredContent as Out | undefined,
@@ -116,6 +120,7 @@ describe("find_package", () => {
       install("web-02", { version: "3.0.13-0ubuntu3.4", sourceVersion: "3.0.13-0ubuntu3.4" }),
     ];
     const { out, calls, res } = await call({ name: " openssl ", version: "3.0.13" }, fakes(rows));
+
     expect(calls).toEqual([{ name: "openssl", version: "3.0.13", limit: 15 }]);
     expect(out).toMatchObject({ hosts: 2, total: 2, truncated: false });
     expect(out!.dashboard_url).toBe(`${BASE}/dashboard/packages/openssl`);
@@ -145,6 +150,7 @@ describe("find_package", () => {
     });
     expect(out!.matches[1]).toMatchObject({ vulnerable: false, open_findings: 0 });
     const text = resultText(res);
+
     expect(text).toContain(
       "- host web-01: libssl3 3.0.13-0ubuntu3.1 amd64 (source openssl 3.0.13-0ubuntu3.1); vulnerable: 3 open finding(s), worst high, 1 KEV.",
     );
@@ -154,6 +160,7 @@ describe("find_package", () => {
   test("truncated", async () => {
     const rows = Array.from({ length: 4 }, (_, i) => install(`h${i}`));
     const { out, logged, res } = await call({ name: "libssl3", limit: 3 }, fakes(rows));
+
     expect(out).toMatchObject({ total: 4, truncated: true });
     expect(out!.matches).toHaveLength(3);
     expect(logged[0].resultItems).toBe(3);
@@ -162,6 +169,7 @@ describe("find_package", () => {
 
   test("not installed anywhere", async () => {
     const { out, res } = await call({ name: "nginx" });
+
     expect(out).toMatchObject({ matches: [], total: 0, truncated: false });
     expect(resultText(res)).toContain("nginx is not installed on any host or in any image on them");
   });
@@ -182,6 +190,7 @@ describe("find_package", () => {
       }),
     ];
     const { out, res, calls, imageCalls } = await call({ name: "openssl" }, fakes([], images));
+
     expect(calls).toEqual([{ name: "openssl", version: null, limit: 15 }]);
     expect(imageCalls).toEqual(calls);
     expect(out).toMatchObject({ hosts: 0, images: 1, total: 2, truncated: false });
@@ -217,6 +226,7 @@ describe("find_package", () => {
       vulnerable: false,
     });
     const text = resultText(res);
+
     expect(text).toContain(
       "- image nginx:1.27 (linux/amd64): libssl3 3.0.11-1~deb12u2 (source openssl 3.0.11-1~deb12u2) [os, deb] at /var/lib/dpkg/status; vulnerable: 3 vulnerabilities, worst critical, 1 KEV; on 2 host(s).",
     );
@@ -227,6 +237,7 @@ describe("find_package", () => {
     const rows = Array.from({ length: 3 }, (_, i) => install(`h${i}`));
     const images = Array.from({ length: 3 }, () => imagePkg());
     const { out } = await call({ name: "libssl3", limit: 2 }, fakes(rows, images));
+
     expect(out!.matches.map((m) => m.kind)).toEqual(["host", "host", "image", "image"]);
     expect(out).toMatchObject({ total: 6, truncated: true });
   });
@@ -236,6 +247,7 @@ describe("find_package", () => {
     ["image", 0, 1],
   ] as const)("kind %s queries only that kind", async (kind, hostCalls, imageCalls) => {
     const r = await call({ name: "libssl3", kind });
+
     expect(r.calls).toHaveLength(hostCalls);
     expect(r.imageCalls).toHaveLength(imageCalls);
   });
@@ -249,6 +261,7 @@ describe("find_package", () => {
     [{ name: "openssl", limit: 0 }, "limit"],
   ])("rejects %p", async (args, field) => {
     const { res, calls } = await call(args);
+
     expect(res.isError).toBe(true);
     expect(resultText(res)).toStartWith(`Invalid arguments: ${field}:`);
     expect(calls).toHaveLength(0);

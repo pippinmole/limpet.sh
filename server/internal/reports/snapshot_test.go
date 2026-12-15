@@ -24,23 +24,29 @@ func TestExampleRoundTrips(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
+
 	var s Snapshot
 	if err := dec.Decode(&s); err != nil {
 		t.Fatalf("decode %s: %v", ExampleFile, err)
 	}
+
 	out, err := json.Marshal(s)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	var want, got any
 	if err := json.Unmarshal(raw, &want); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := json.Unmarshal(out, &got); err != nil {
 		t.Fatal(err)
 	}
+
 	if !reflect.DeepEqual(want, got) {
 		t.Fatalf("round trip differs:\nfixture: %s\nencoded: %s", compact(t, raw), out)
 	}
@@ -48,9 +54,11 @@ func TestExampleRoundTrips(t *testing.T) {
 	if s.SchemaVersion != SchemaVersion || s.RankingVersion != RankingVersion {
 		t.Errorf("fixture versions %d/%d, want %d/%d", s.SchemaVersion, s.RankingVersion, SchemaVersion, RankingVersion)
 	}
+
 	if s.Changes == nil || len(s.Changes.HostsAdded) == 0 {
 		t.Error("fixture should exercise changes with a host added")
 	}
+
 	assertNoNilLists(t, s)
 }
 
@@ -58,7 +66,9 @@ func TestExampleRoundTrips(t *testing.T) {
 // would encode as null, and the contract says lists are always [].
 func assertNoNilLists(t *testing.T, v any) {
 	t.Helper()
+
 	var walk func(rv reflect.Value, path string)
+
 	walk = func(rv reflect.Value, path string) {
 		switch rv.Kind() {
 		case reflect.Pointer:
@@ -69,6 +79,7 @@ func assertNoNilLists(t *testing.T, v any) {
 			if rv.Type() == reflect.TypeFor[time.Time]() {
 				return
 			}
+
 			for i := range rv.NumField() {
 				walk(rv.Field(i), path+"."+rv.Type().Field(i).Name)
 			}
@@ -76,6 +87,7 @@ func assertNoNilLists(t *testing.T, v any) {
 			if rv.IsNil() {
 				t.Errorf("%s is nil (encodes as null, want [])", path)
 			}
+
 			for i := range rv.Len() {
 				walk(rv.Index(i), fmt.Sprintf("%s[%d]", path, i))
 			}
@@ -83,6 +95,7 @@ func assertNoNilLists(t *testing.T, v any) {
 			if rv.IsNil() {
 				t.Errorf("%s is nil (encodes as null, want {})", path)
 			}
+
 			for _, k := range rv.MapKeys() {
 				walk(rv.MapIndex(k), fmt.Sprintf("%s[%v]", path, k))
 			}
@@ -93,9 +106,11 @@ func assertNoNilLists(t *testing.T, v any) {
 
 func compact(t *testing.T, raw []byte) []byte {
 	t.Helper()
+
 	var buf bytes.Buffer
 	if err := json.Compact(&buf, raw); err != nil {
 		t.Fatal(err)
 	}
+
 	return buf.Bytes()
 }

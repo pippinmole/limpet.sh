@@ -25,6 +25,7 @@ export function ImagePackagesTable({
   ecosystems: { ecosystem: string; packages: number }[];
 }) {
   const server = useServerTable(state, total, PACKAGES_TABLE);
+
   return (
     <DataTable
       columns={packageColumns}

@@ -44,16 +44,22 @@ const containerdSnapshotterType = "io.containerd.snapshotter.v1"
 func CollectDockerEngine(ctx context.Context, c dockerapi.Client) (DockerEngine, *DockerSwarm, error) {
 	vctx, cancel := context.WithTimeout(ctx, DockerCallTimeout)
 	ver, err := c.Version(vctx)
+
 	cancel()
+
 	if err != nil {
 		return DockerEngine{}, nil, fmt.Errorf("docker version: %w", err)
 	}
+
 	ictx, cancel := context.WithTimeout(ctx, DockerCallTimeout)
 	info, err := c.Info(ictx)
+
 	cancel()
+
 	if err != nil {
 		return DockerEngine{}, nil, fmt.Errorf("docker info: %w", err)
 	}
+
 	return dockerEngine(ver, info), dockerSwarm(info.Swarm), nil
 }
 
@@ -75,6 +81,7 @@ func dockerEngine(ver client.ServerVersionResult, info system.Info) DockerEngine
 	if e.Version == "" {
 		e.Version = info.ServerVersion
 	}
+
 	return e
 }
 
@@ -97,14 +104,17 @@ func dockerImageStore(ver client.ServerVersionResult, info system.Info) string {
 			return "containerd"
 		}
 	}
+
 	if info.Driver == "" {
 		return ""
 	}
+
 	for _, comp := range ver.Components {
 		if comp.Name == "Engine" {
 			return "graphdriver"
 		}
 	}
+
 	return ""
 }
 
@@ -127,9 +137,11 @@ func dockerSwarm(s swarm.Info) *DockerSwarm {
 	default:
 		return nil
 	}
+
 	if s.NodeID == "" {
 		return nil
 	}
+
 	out := &DockerSwarm{State: SwarmStateActive, NodeID: s.NodeID, Role: SwarmRoleWorker}
 	if s.ControlAvailable {
 		out.Role = SwarmRoleManager
@@ -139,5 +151,6 @@ func dockerSwarm(s swarm.Info) *DockerSwarm {
 	if s.Cluster != nil {
 		out.ClusterID = s.Cluster.ID
 	}
+
 	return out
 }

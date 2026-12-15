@@ -48,7 +48,9 @@ export default async function HostLayout({
   const skipped = statuses.filter(([, s]) => s.status === "skipped");
 
   const meta: ReactNode[] = [];
+
   if (os) meta.push(<span key="os">{os}</span>);
+
   if (snap) {
     meta.push(
       host.runningKernel ? (
@@ -70,8 +72,11 @@ export default async function HostLayout({
       ),
     );
   }
+
   meta.push(...systemMeta(sys));
+
   if (collectors.length > 0) meta.push(<CollectedBy key="collected" agents={collectors} />);
+
   meta.push(
     <span key="seen">
       Last seen{" "}

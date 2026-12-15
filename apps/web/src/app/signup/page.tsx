@@ -42,6 +42,7 @@ export default async function SignupPage() {
       </AuthShell>
     );
   }
+
   return (
     <AuthShell
       title="Set up upkeep.sh"

@@ -85,6 +85,7 @@ describe("row mapping", () => {
       image: "ghcr.io/me/api:1.0",
       state: "exited",
     });
+
     expect(r).toEqual({
       id: `h1/${"c".repeat(64)}`,
       title: "api-1",
@@ -143,12 +144,14 @@ describe("mergeVulns", () => {
 
   test("the exact id's feed entry goes first, within the limit", () => {
     const out = mergeVulns([r("a"), r("b"), r("c")], [r("x")], 3);
+
     expect(out.map((x) => x.id)).toEqual(["x", "a", "b"]);
   });
 
   test("an id in both isn't listed twice; the feed entry wins", () => {
     const x = { ...r("x"), subtitle: "via USN-1-1" };
     const out = mergeVulns([r("x"), r("a")], [x], 5);
+
     expect(out).toEqual([x, r("a")]);
   });
 });

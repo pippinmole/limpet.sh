@@ -12,6 +12,7 @@ import { channelType } from "@/lib/notifiers";
 // warning, not an error: nothing went wrong.
 export function SecretOnce({ type, secrets }: { type: string; secrets: Record<string, string> }) {
   const spec = channelType(type);
+
   return (
     <div className="flex flex-col gap-4">
       <Alert className="border-warning/40 bg-warning/10 text-warning-fg [&>svg]:text-warning-fg">
@@ -24,6 +25,7 @@ export function SecretOnce({ type, secrets }: { type: string; secrets: Record<st
       </Alert>
       {Object.entries(secrets).map(([key, value]) => {
         const field = spec?.fields.find((f) => f.key === key);
+
         return (
           <div key={key} className="flex flex-col gap-1.5">
             <Label htmlFor={`secret-${key}`}>{field?.label ?? key}</Label>

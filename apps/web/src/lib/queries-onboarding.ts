@@ -36,6 +36,7 @@ export async function getOnboardingState(workspaceId: string): Promise<Onboardin
     [workspaceId],
   );
   const r = rows[0];
+
   return {
     agent: r.agent,
     hostReported: r.host_reported,

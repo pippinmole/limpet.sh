@@ -20,15 +20,20 @@ func TestOSVSyncIsUniquePerEcosystem(t *testing.T) {
 	if dsn == "" {
 		t.Skip("SW_TEST_DATABASE_URL not set")
 	}
+
 	ctx := context.Background()
+
 	s, err := store.Open(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(s.Close) // registered first, so it runs after the cleanups below (LIFO)
+
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
 	eco := "swtest-" + hex.EncodeToString(b)
+
 	t.Cleanup(func() {
 		_, _ = s.Pool.Exec(context.Background(), `DELETE FROM river_job WHERE args->>'ecosystem' = $1`, eco)
 	})
@@ -37,6 +42,7 @@ func TestOSVSyncIsUniquePerEcosystem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	first, err := client.Insert(ctx, OSVSyncArgs{Ecosystem: eco}, nil)
 	if err != nil || first.UniqueSkippedAsDuplicate {
 		t.Fatalf("first insert: %+v, %v", first, err)
@@ -50,6 +56,7 @@ func TestOSVSyncIsUniquePerEcosystem(t *testing.T) {
 	if _, err := s.Pool.Exec(ctx, `UPDATE river_job SET state = 'completed', finalized_at = now() WHERE id = $1`, first.Job.ID); err != nil {
 		t.Fatal(err)
 	}
+
 	again, err := client.Insert(ctx, OSVSyncArgs{Ecosystem: eco}, nil)
 	if err != nil || again.UniqueSkippedAsDuplicate {
 		t.Fatalf("insert after completion: %+v, %v", again, err)

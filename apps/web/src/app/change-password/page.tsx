@@ -21,10 +21,13 @@ export default async function ChangePasswordPage({
   searchParams: Promise<{ next?: string | string[] }>;
 }) {
   const viewer = await getViewer();
+
   if (!viewer) redirect("/login");
+
   const temporary = viewer.mustChangePassword;
   const { next: nextParam } = await searchParams;
   const next = safeReturnPath(typeof nextParam === "string" ? nextParam : null);
+
   return (
     <AuthShell
       title={temporary ? "Choose a new password" : "Change password"}

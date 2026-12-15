@@ -37,9 +37,11 @@ export function TrendsView({ filters, children }: { filters: TrendFilters; child
       const qs = new URLSearchParams(searchParams);
       const put = (key: string, value: string, fallback: string) =>
         value === fallback ? qs.delete(key) : qs.set(key, value);
+
       put("range", next.range, DEFAULT_TREND_FILTERS.range);
       put("show", next.source, DEFAULT_TREND_FILTERS.source);
       const query = qs.toString();
+
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
     });
 

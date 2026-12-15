@@ -60,6 +60,7 @@ export function ConditionFields({
               onValueChange={(k) => {
                 const next = property.operators.find((o) => o.key === k);
                 const keepValue = next?.value.kind === operator?.value.kind;
+
                 onChange({
                   ...draft,
                   operator: k,
@@ -151,6 +152,7 @@ function ValueField({
         : v.kind === "int"
           ? `${v.min} to ${v.max}${v.unit ? ` ${v.unit}` : ""}.`
           : "";
+
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor="cond-value">{v.label ?? "Value"}</Label>

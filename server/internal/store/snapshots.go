@@ -114,6 +114,7 @@ func (r SnapshotResult) InventoryChanged() bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -126,6 +127,7 @@ func (r SnapshotResult) RematchSoftwareIDs() []int64 {
 		ids = append(ids, inv.NewSoftwareIDs...)
 		ids = append(ids, inv.ResetSoftwareIDs...)
 	}
+
 	return ids
 }
 
@@ -155,11 +157,14 @@ func (s *Store) InsertSnapshot(ctx context.Context, in SnapshotInput) (res Snaps
 		if in.HostID != "" {
 			return res, errors.New("SnapshotInput: AgentID and HostID are mutually exclusive")
 		}
+
 		if res.Host, err = resolveHost(ctx, tx, in.AgentID, in.Host, in.Agent); err != nil {
 			return res, err
 		}
+
 		in.HostID = res.Host.HostID
 	}
+
 	res.HostID = in.HostID
 
 	var locked string
@@ -168,15 +173,18 @@ func (s *Store) InsertSnapshot(ctx context.Context, in SnapshotInput) (res Snaps
 	}
 
 	var hashes []byte // snapshots.package_set_hashes: {"deb": "<hex>"}, NULL if none
+
 	if len(in.Inventory) > 0 {
 		m := make(map[string]string, len(in.Inventory))
 		for _, set := range in.Inventory {
 			m[set.Ecosystem] = set.Hash
 		}
+
 		if hashes, err = json.Marshal(m); err != nil {
 			return res, err
 		}
 	}
+
 	var collectorStatus any
 	if len(in.CollectorStatus) > 0 {
 		collectorStatus = string(in.CollectorStatus)
@@ -199,6 +207,7 @@ func (s *Store) InsertSnapshot(ctx context.Context, in SnapshotInput) (res Snaps
 		prevCollected time.Time
 		havePrev      = true
 	)
+
 	err = tx.QueryRow(ctx, `
 		SELECT kernel_release, collected_at FROM snapshots WHERE host_id = $1
 		ORDER BY collected_at DESC, received_at DESC LIMIT 1
@@ -208,6 +217,7 @@ func (s *Store) InsertSnapshot(ctx context.Context, in SnapshotInput) (res Snaps
 	} else if err != nil {
 		return res, err
 	}
+
 	newest := !havePrev || !in.CollectedAt.Before(prevCollected)
 	if !havePrev {
 		res.KernelChanged = in.KernelRelease != ""
@@ -221,6 +231,7 @@ func (s *Store) InsertSnapshot(ctx context.Context, in SnapshotInput) (res Snaps
 	}
 
 	var snapshotID string
+
 	err = tx.QueryRow(ctx, `
 		INSERT INTO snapshots (
 			host_id, schema_version, collected_at, os_id, os_version_id,
@@ -238,6 +249,7 @@ func (s *Store) InsertSnapshot(ctx context.Context, in SnapshotInput) (res Snaps
 	if err != nil {
 		return res, err
 	}
+
 	res.SnapshotID = snapshotID
 
 	// Host summary: last seen always; hostname and OS only from the newest
@@ -270,16 +282,21 @@ func (s *Store) InsertSnapshot(ctx context.Context, in SnapshotInput) (res Snaps
 		proto, addr string
 		port        int
 	}
+
 	seenSock := map[sockKey]bool{}
+
 	sockRows := make([][]any, 0, len(in.ListeningSockets))
 	for _, sock := range in.ListeningSockets {
 		k := sockKey{sock.Proto, sock.LocalAddr, sock.Port}
 		if seenSock[k] {
 			continue
 		}
+
 		seenSock[k] = true
+
 		sockRows = append(sockRows, []any{snapshotID, sock.Proto, sock.LocalAddr, sock.Port, nullableInt(sock.PID), sock.ProcessName, sock.IsPublic})
 	}
+
 	if len(sockRows) > 0 {
 		if _, err := tx.CopyFrom(ctx,
 			pgx.Identifier{"listening_sockets"},
@@ -295,27 +312,33 @@ func (s *Store) InsertSnapshot(ctx context.Context, in SnapshotInput) (res Snaps
 		if err != nil {
 			return res, fmt.Errorf("apply %s inventory: %w", set.Ecosystem, err)
 		}
+
 		res.Inventory = append(res.Inventory, r)
 	}
 	// Image content first: host_images references it.
 	if err := internContainerImages(ctx, tx, in.DockerImages); err != nil {
 		return res, err
 	}
+
 	for _, set := range in.FactSets {
 		r, err := applyFactSet(ctx, tx, in.HostID, snapshotID, in.InventoryAt, set)
 		if err != nil {
 			return res, fmt.Errorf("apply %s: %w", set.Kind, err)
 		}
+
 		res.Facts = append(res.Facts, r)
 	}
+
 	if err := applyDockerHost(ctx, tx, in.HostID, snapshotID, in.InventoryAt, in.DockerEngine, in.DockerNetworks); err != nil {
 		return res, err
 	}
+
 	if in.SwarmServices != nil {
 		r, err := applySwarmServices(ctx, tx, in.HostID, snapshotID, in.InventoryAt, *in.SwarmServices)
 		if err != nil {
 			return res, fmt.Errorf("apply swarm services: %w", err)
 		}
+
 		res.SwarmServices = &r
 	}
 
@@ -328,6 +351,7 @@ func (s *Store) InsertSnapshot(ctx context.Context, in SnapshotInput) (res Snaps
 	if err := tx.Commit(ctx); err != nil {
 		return res, err
 	}
+
 	return res, nil
 }
 
@@ -335,6 +359,7 @@ func nullableJSON(b []byte) any {
 	if b == nil {
 		return nil
 	}
+
 	return string(b)
 }
 
@@ -342,5 +367,6 @@ func nullableInt(v int) any {
 	if v == 0 {
 		return nil
 	}
+
 	return v
 }

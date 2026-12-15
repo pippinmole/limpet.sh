@@ -12,6 +12,7 @@ const initial: ConsentState = { error: null };
 
 export function ConsentForm({ oauthQuery }: { oauthQuery: string }) {
   const [state, action, pending] = useActionState(decideConsent, initial);
+
   return (
     <form action={action} className="flex flex-col gap-3">
       <input type="hidden" name="oauth_query" value={oauthQuery} />

@@ -19,7 +19,9 @@ export function SearchStatus({
 }) {
   const q = query.trim();
   let text: React.ReactNode = null;
+
   if (!q) return null;
+
   if (loading) {
     text = (
       <>
@@ -33,7 +35,9 @@ export function SearchStatus({
   } else if (empty) {
     text = <>No hosts, vulnerabilities, packages, images, containers or agents match.</>;
   }
+
   if (!text) return null;
+
   return (
     <div
       role="status"

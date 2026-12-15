@@ -18,12 +18,15 @@ const col = dataTableColumnHelper<AlertRow>();
 function detailText(r: AlertRow): string | null {
   const d = r.details;
   const list = (v: unknown) => (Array.isArray(v) ? v.join(", ") : null);
+
   switch (r.property) {
     case "listening_port": {
       const addrs = list(d.addresses);
       const procs = list(d.processes);
+
       return [addrs && `on ${addrs}`, procs && `(${procs})`].filter(Boolean).join(" ") || null;
     }
+
     case "package_installed":
       return list(d.versions) ? `version ${list(d.versions)}` : null;
     case "collector_failed":
@@ -42,8 +45,11 @@ function detailText(r: AlertRow): string | null {
 function duration(from: string, to: string | null): string {
   const ms = new Date(to ?? Date.now()).getTime() - new Date(from).getTime();
   const m = Math.max(0, Math.round(ms / 60000));
+
   if (m < 60) return `${m}m`;
+
   if (m < 1440) return `${Math.floor(m / 60)}h ${m % 60}m`;
+
   return `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h`;
 }
 
@@ -65,6 +71,7 @@ export const alertColumns = col.columns([
     cell: ({ row }) => {
       const r = row.original;
       const detail = detailText(r);
+
       return (
         <div className="flex max-w-md min-w-0 flex-col">
           <span className="font-medium">{r.title}</span>
@@ -110,6 +117,7 @@ export const alertColumns = col.columns([
     header: ({ column }) => <DataTableColumnHeader column={column} title="Resolved" />,
     cell: ({ row }) => {
       const r = row.original;
+
       if (!r.resolvedAt) {
         return (
           <span className="text-chatcn-fg-muted whitespace-nowrap text-xs">
@@ -117,6 +125,7 @@ export const alertColumns = col.columns([
           </span>
         );
       }
+
       return (
         <div className="flex flex-col whitespace-nowrap">
           <span title={formatDateTime(r.resolvedAt)}>{relativeTime(r.resolvedAt)}</span>

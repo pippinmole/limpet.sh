@@ -42,6 +42,7 @@ describe("releaseStatusOf", () => {
 describe("assessedSql", () => {
   test("requires a supported release for distro packages", () => {
     const sql = assessedSql("e", "d", "r", "s");
+
     expect(sql).toContain("(e = 'deb' AND d IN ('debian', 'ubuntu'))");
     expect(sql).toContain("(e = 'apk' AND d IN ('alpine'))");
     expect(sql).toContain("(e = 'npm' AND d IN (''))");

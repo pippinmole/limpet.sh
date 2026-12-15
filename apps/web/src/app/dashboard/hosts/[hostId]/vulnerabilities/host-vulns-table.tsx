@@ -30,6 +30,7 @@ export function HostVulnsTable({
   const server = useServerTable(state, total, hostVulnsTable(status));
   const columns = useMemo(() => hostVulnColumns(status), [status]);
   const data = useMemo(() => rows.map((r) => ({ ...r, hostId })), [rows, hostId]);
+
   return (
     <DataTable
       columns={columns}

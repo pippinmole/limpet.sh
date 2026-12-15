@@ -58,6 +58,7 @@ describe("rankItems", () => {
       item("high-b", "high"),
       item("low-b", "low"),
     ]);
+
     expect(ranked.map((i) => i.key)).toEqual([
       "critical",
       "high-a",
@@ -70,6 +71,7 @@ describe("rankItems", () => {
 
   test("capItems keeps the top items and counts the rest", () => {
     const items = ["a", "b", "c", "d"].map((k) => item(k, "high"));
+
     expect(capItems(items, 3)).toEqual({ shown: items.slice(0, 3), hidden: 1 });
     expect(capItems(items, 6)).toEqual({ shown: items, hidden: 0 });
   });
@@ -113,6 +115,7 @@ describe("providers", () => {
       criticalFixable: 7,
       criticalFixableHosts: 1,
     });
+
     expect(items.map((i) => [i.key, i.severity, i.count])).toEqual([
       ["kev", "critical", 4],
       ["critical-fixable", "high", 7],
@@ -131,6 +134,7 @@ describe("providers", () => {
       { id: "b", name: "db-1", socketsExposed: false, failed: ["deb_packages", "tcp_listeners"] },
     ];
     const items = collectors.map(hosts);
+
     expect(items.map((i) => [i.key, i.severity, i.count, i.href])).toEqual([
       ["host-sockets", "critical", 1, "/dashboard/hosts/a"],
       ["collectors", "medium", 1, "/dashboard/hosts/b"],
@@ -144,6 +148,7 @@ describe("providers", () => {
       past: { n: 5, names: ["a (Ubuntu 20.04)", "b (Debian 11)", "c (Debian 11)"], firstId: "a" },
       soon: { n: 1, names: ["d (Alpine 3.21)"], firstId: "d" },
     });
+
     expect(items.map((i) => [i.key, i.severity, i.count, i.href])).toEqual([
       ["eol", "high", 5, "/dashboard/hosts"],
       ["eol-soon", "low", 1, "/dashboard/hosts/d"],
@@ -178,6 +183,7 @@ describe("providers", () => {
       ],
       { firingAlerts: 1 },
     );
+
     expect(staleHosts.map(e)[0]).toMatchObject({
       count: 1,
       subject: "a",
@@ -193,6 +199,7 @@ describe("providers", () => {
 describe("registry", () => {
   test("keys are unique", () => {
     const keys = ATTENTION_PROVIDERS.map((p) => p.key);
+
     expect(new Set(keys).size).toBe(keys.length);
   });
 
@@ -202,6 +209,7 @@ describe("registry", () => {
       estate: estate([]),
     };
     const lists = await Promise.all(ATTENTION_PROVIDERS.map((p) => p.run(ctx)));
+
     // With no rows and no channel, only "no channel" remains.
     expect(rankItems(lists.flat()).map((i) => i.key)).toEqual(["channels"]);
   });

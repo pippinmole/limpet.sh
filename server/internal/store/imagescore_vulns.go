@@ -27,9 +27,11 @@ func writeImageSBOMVulns(ctx context.Context, tx pgx.Tx, sbomID int64, groups []
 	if _, err := tx.Exec(ctx, `DELETE FROM image_sbom_vulns WHERE sbom_id = $1`, sbomID); err != nil {
 		return err
 	}
+
 	if len(groups) == 0 {
 		return nil
 	}
+
 	rows := make([][]any, len(groups))
 	for i, d := range groups {
 		rows[i] = []any{
@@ -40,8 +42,10 @@ func writeImageSBOMVulns(ctx context.Context, tx pgx.Tx, sbomID int64, groups []
 			d.CVE.KEV, d.CVE.EPSS, d.CVE.CVSS,
 		}
 	}
+
 	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"image_sbom_vulns"}, imageSBOMVulnCols, pgx.CopyFromRows(rows)); err != nil {
 		return fmt.Errorf("write image_sbom_vulns: %w", err)
 	}
+
 	return nil
 }

@@ -1,6 +1,18 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["react", "typescript", "import", "unicorn"],
+  "jsPlugins": ["@stylistic/eslint-plugin"],
+  "rules": {
+    // A blank line after declarations and around control flow and blocks, so a
+    // function reads as steps rather than one packed run of statements.
+    "@stylistic/padding-line-between-statements": [
+      "error",
+      { "blankLine": "always", "prev": ["const", "let"], "next": "*" },
+      { "blankLine": "any", "prev": ["const", "let"], "next": ["const", "let"] },
+      { "blankLine": "always", "prev": "*", "next": ["return", "if", "for", "block-like"] },
+      { "blankLine": "always", "prev": ["if", "for", "block-like"], "next": "*" }
+    ]
+  },
   "categories": {
     "correctness": "error"
   },
@@ -21,7 +33,8 @@
       "rules": {
         "react/refs": "off",
         "react/immutability": "off",
-        "react/set-state-in-effect": "off"
+        "react/set-state-in-effect": "off",
+        "@stylistic/padding-line-between-statements": "off"
       }
     }
   ]

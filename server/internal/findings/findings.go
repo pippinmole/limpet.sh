@@ -98,6 +98,7 @@ func Assess(distroSeverity *string, fixChannel string, c CVE) severity.Result {
 	if distroSeverity != nil {
 		pri = severity.ParsePriority(*distroSeverity)
 	}
+
 	return severity.Assess(severity.Input{
 		KEV: c.KEV, EPSS: c.EPSS, CVSS: c.CVSS, DistroPriority: pri,
 		FixAvailable: fixChannel == matcher.ChannelStandard,
@@ -124,18 +125,22 @@ func group(rows []HostMatch, cves map[string]CVE, keyOf func(HostMatch) (string,
 		d  Desired
 		ok bool // d.InstalledVersion is a valid version of its ecosystem
 	}
+
 	by := map[string]*acc{}
+
 	for _, r := range rows {
 		key, raise, unknown := keyOf(r)
 		if !raise || r.Source == "" {
 			continue
 		}
+
 		a := by[key]
 		if a == nil {
 			a = &acc{d: Desired{DedupKey: key, VulnKey: r.Match.VulnKey, Source: r.Source}}
 			init(&a.d)
 			by[key] = a
 		}
+
 		a.d.SoftwareIDs = append(a.d.SoftwareIDs, r.SoftwareID)
 		a.d.Packages = append(a.d.Packages, r.Package)
 		a.d.AdvisoryIDs = append(a.d.AdvisoryIDs, r.Match.AdvisoryIDs...)
@@ -157,6 +162,7 @@ func group(rows []HostMatch, cves map[string]CVE, keyOf func(HostMatch) (string,
 			a.d.KernelRelease = r.KernelRelease
 		}
 	}
+
 	out := make([]Desired, 0, len(by))
 	for _, a := range by {
 		d := a.d
@@ -170,7 +176,9 @@ func group(rows []HostMatch, cves map[string]CVE, keyOf func(HostMatch) (string,
 		d.Severity = Assess(d.DistroSeverity, d.FixChannel, d.CVE)
 		out = append(out, d)
 	}
+
 	slices.SortFunc(out, func(a, b Desired) int { return strings.Compare(a.DedupKey, b.DedupKey) })
+
 	return out
 }
 
@@ -182,14 +190,18 @@ func compareInstalled(r HostMatch, cur string, curOK bool) (valid, lower bool) {
 	if eco == "" {
 		eco = "deb"
 	}
+
 	c, ok := matcher.ComparatorFor(eco)
 	if !ok || c.Validate(r.Version) != nil {
 		return false, false
 	}
+
 	if !curOK {
 		return true, true
 	}
+
 	n, err := c.Compare(r.Version, cur)
+
 	return true, err == nil && n < 0
 }
 
@@ -231,6 +243,7 @@ func (p Plan) Counts() (opened, reopened, kept, resolved int) {
 			kept++
 		}
 	}
+
 	return opened, reopened, kept, len(p.Resolve)
 }
 
@@ -241,11 +254,14 @@ func Reconcile(existing []Existing, desired []Desired, now time.Time) Plan {
 	for _, e := range existing {
 		byKey[e.DedupKey] = e
 	}
+
 	var p Plan
+
 	want := make(map[string]bool, len(desired))
 	for _, d := range desired {
 		want[d.DedupKey] = true
 		u := Upsert{Desired: d}
+
 		e, ok := byKey[d.DedupKey]
 		switch {
 		case !ok:
@@ -257,13 +273,17 @@ func Reconcile(existing []Existing, desired []Desired, now time.Time) Plan {
 		default:
 			u.FirstSeenAt, u.ReopenedAt, u.ReopenCount = e.FirstSeenAt, e.ReopenedAt, e.ReopenCount
 		}
+
 		p.Upserts = append(p.Upserts, u)
 	}
+
 	for _, e := range existing {
 		if e.Status == StatusOpen && !want[e.DedupKey] {
 			p.Resolve = append(p.Resolve, e.ID)
 		}
 	}
+
 	slices.Sort(p.Resolve)
+
 	return p
 }

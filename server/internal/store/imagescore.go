@@ -35,22 +35,27 @@ type ScoreResult struct {
 // are).
 func (s *Store) ScoreImageSBOM(ctx context.Context, sbomID int64) (ScoreResult, error) {
 	var res ScoreResult
+
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return res, err
 	}
+
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	var id int64
+
 	err = tx.QueryRow(ctx, `
 		SELECT id FROM image_sbom_state WHERE id = $1 AND status = 'ok' FOR NO KEY UPDATE
 	`, sbomID).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return res, nil // gone, or never ok (a failure never replaces an ok list)
 	}
+
 	if err != nil {
 		return res, err
 	}
+
 	res.Found = true
 
 	// Package counts per (ecosystem, distro, release), for "not assessed"
@@ -67,7 +72,9 @@ func (s *Store) ScoreImageSBOM(ctx context.Context, sbomID int64) (ScoreResult, 
 	if err != nil {
 		return res, err
 	}
+
 	var packages, notAssessed int
+
 	for rows.Next() {
 		var (
 			eco, distro, release string
@@ -78,28 +85,35 @@ func (s *Store) ScoreImageSBOM(ctx context.Context, sbomID int64) (ScoreResult, 
 			rows.Close()
 			return res, err
 		}
+
 		packages += n
 		res.Pending += pending
+
 		if !matcher.Assessed(eco, distro, release, supported) {
 			notAssessed += n
 		}
 	}
+
 	if err := rows.Err(); err != nil {
 		return res, err
 	}
+
 	if res.Pending > 0 {
 		return res, nil
 	}
 
 	vulnKeys := map[string]bool{}
+
 	matches, err := loadListMatches(ctx, tx, []int64{sbomID}, vulnKeys)
 	if err != nil {
 		return res, err
 	}
+
 	cves, err := loadCVEs(ctx, tx, vulnKeys)
 	if err != nil {
 		return res, err
 	}
+
 	groups := findings.BuildImage(findings.Image{}, matches[sbomID], cves)
 	sc := findings.ScoreGroups(groups)
 	res.Score = sc
@@ -108,6 +122,7 @@ func (s *Store) ScoreImageSBOM(ctx context.Context, sbomID int64) (ScoreResult, 
 	if sc.Worst > 0 {
 		worst = sc.Worst.String()
 	}
+
 	b := sc.ByBucket
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO image_sbom_scores (sbom_id, package_count, not_assessed_count, pending_count, vuln_count,
@@ -131,9 +146,11 @@ func (s *Store) ScoreImageSBOM(ctx context.Context, sbomID int64) (ScoreResult, 
 		worst, int(sc.Worst), int64(sc.TopKey), sc.KEV, sc.Fixable, sc.MaxCVSS, matcher.Version); err != nil {
 		return res, err
 	}
+
 	if err := writeImageSBOMVulns(ctx, tx, sbomID, groups); err != nil {
 		return res, err
 	}
+
 	return res, tx.Commit(ctx)
 }
 
@@ -148,6 +165,7 @@ func (s *Store) ImageSBOMIDs(ctx context.Context, key ImageKey) ([]int64, error)
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, pgx.RowTo[int64])
 }
 
@@ -167,6 +185,7 @@ func (s *Store) ImageSBOMsWithCVEsChangedSince(ctx context.Context, since time.T
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, pgx.RowTo[int64])
 }
 
@@ -190,5 +209,6 @@ func (s *Store) StaleImageScores(ctx context.Context, limit int) ([]int64, error
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, pgx.RowTo[int64])
 }

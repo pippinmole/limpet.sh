@@ -36,7 +36,9 @@ export async function signUp(_prev: SignUpState, formData: FormData): Promise<Si
     .toLowerCase()
     .trim();
   const password = String(formData.get("password") ?? "");
+
   if (!username) return { error: "Choose a username.", email };
+
   if (!USERNAME_PATTERN.test(username)) {
     return {
       error: "Usernames are 3 to 30 characters: letters, numbers, underscores and dots.",
@@ -44,7 +46,9 @@ export async function signUp(_prev: SignUpState, formData: FormData): Promise<Si
       email,
     };
   }
+
   if (!email) return { error: "Enter your email address.", username };
+
   if (password.length < 8) {
     return { error: "Use at least 8 characters for the password.", username, email };
   }
@@ -55,6 +59,7 @@ export async function signUp(_prev: SignUpState, formData: FormData): Promise<Si
   // explicitly afterwards.
   try {
     const h = await headers();
+
     await authServer.api.signUpEmail({
       body: { email, password, name: username, username },
       headers: h,
@@ -70,7 +75,9 @@ export async function signUp(_prev: SignUpState, formData: FormData): Promise<Si
         email,
       };
     }
+
     throw err;
   }
+
   redirect("/dashboard");
 }

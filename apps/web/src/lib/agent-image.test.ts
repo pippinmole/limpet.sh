@@ -27,6 +27,7 @@ describe("agent image pin", () => {
       join(import.meta.dir, "../../../../agent/docker-compose.example.yml"),
       "utf8",
     );
+
     expect(compose).toContain(`image: ${DEFAULT_AGENT_IMAGE}\n`);
   });
 });
@@ -34,12 +35,14 @@ describe("agent image pin", () => {
 describe("dockerRunCommand", () => {
   test("runs the image it's given, as the last line", () => {
     const cmd = dockerRunCommand("https://upkeep.example", "tok", false, DEFAULT_AGENT_IMAGE);
+
     expect(cmd.trimEnd().split("\n").at(-1)?.trim()).toBe(DEFAULT_AGENT_IMAGE);
     expect(cmd).not.toContain(":latest");
   });
 
   test("has no image hard-coded in the dialog", () => {
     const cmd = dockerRunCommand("https://upkeep.example", "tok", true, "mirror/agent:9.9.9");
+
     expect(cmd).not.toContain("ghcr.io");
     expect(cmd.trimEnd().endsWith("mirror/agent:9.9.9")).toBe(true);
   });

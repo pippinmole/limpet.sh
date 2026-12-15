@@ -10,13 +10,16 @@ import (
 func writeOSRelease(t *testing.T, content string) string {
 	t.Helper()
 	root := t.TempDir()
+
 	dir := filepath.Join(root, "sys", "kernel")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.WriteFile(filepath.Join(dir, "osrelease"), []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	return root
 }
 
@@ -31,11 +34,13 @@ func TestCollectKernelRelease(t *testing.T) {
 			t.Errorf("CollectKernelRelease(%q) = %q, %v; want %q", content, got, err, want)
 		}
 	}
+
 	for _, bad := range []string{"", "\n", "two words"} {
 		if _, err := CollectKernelRelease(os.DirFS(writeOSRelease(t, bad))); err == nil {
 			t.Errorf("CollectKernelRelease(%q): want error", bad)
 		}
 	}
+
 	if _, err := CollectKernelRelease(os.DirFS(t.TempDir())); err == nil || !strings.Contains(err.Error(), "osrelease") {
 		t.Errorf("missing file: err = %v", err)
 	}

@@ -101,6 +101,7 @@ export async function getHostFindingsForExport(
   f: HostVulnFilters,
 ): Promise<ExportFindingRow[]> {
   if (!isUuid(hostId)) return [];
+
   const { where, orderBy, params } = hostVulnListSql(workspaceId, hostId, f);
   const { rows } = await pool.query<DbRow>(
     `SELECT f.kind, f.image_id, f.image_os, f.image_arch, f.image_variant,
@@ -131,8 +132,10 @@ export async function getHostFindingsForExport(
      ORDER BY ${orderBy}`,
     params,
   );
+
   return rows.map((r) => {
     const image = r.kind === "vulnerable_image" && r.image_id !== null;
+
     return {
       kind: image ? "image" : "package",
       image: image

@@ -30,20 +30,25 @@ import (
 func CollectDockerImages(ctx context.Context, c dockerapi.Client) (images []DockerImage, truncated bool, err error) {
 	lctx, cancel := context.WithTimeout(ctx, DockerCallTimeout)
 	list, err := c.ImageList(lctx)
+
 	cancel()
+
 	if err != nil {
 		return nil, false, fmt.Errorf("docker image list: %w", err)
 	}
 
 	slices.SortFunc(list, func(a, b image.Summary) int { return cmp.Compare(a.ID, b.ID) })
+
 	list = slices.CompactFunc(list, func(a, b image.Summary) bool { return a.ID == b.ID })
 	if len(list) > MaxDockerImages {
 		list, truncated = list[:MaxDockerImages], true
 	}
+
 	ids := make([]string, len(list))
 	for i, s := range list {
 		ids[i] = s.ID
 	}
+
 	inspects, errs, err := dockerInspectAll(ctx, "image", ids, c.ImageInspect)
 	if err != nil {
 		return nil, false, err
@@ -55,6 +60,7 @@ func CollectDockerImages(ctx context.Context, c dockerapi.Client) (images []Dock
 			img DockerImage
 			cut bool
 		)
+
 		switch {
 		case errors.Is(errs[i], errDockerGone):
 			continue
@@ -63,9 +69,12 @@ func CollectDockerImages(ctx context.Context, c dockerapi.Client) (images []Dock
 		default:
 			img, cut = dockerImage(s, inspects[i])
 		}
+
 		truncated = truncated || cut
+
 		images = append(images, img)
 	}
+
 	return images, truncated, nil
 }
 
@@ -88,12 +97,15 @@ func dockerImage(s image.Summary, in image.InspectResponse) (DockerImage, bool) 
 	if out.Created == "" {
 		out.Created = dockerUnixTime(s.Created)
 	}
+
 	var tagsCut, digestsCut, layersCut bool
+
 	out.RepoTags, tagsCut = dockerRefs(in.RepoTags, danglingRepoTag, MaxDockerRepoTagsPerImage)
 	out.RepoDigests, digestsCut = dockerRefs(in.RepoDigests, danglingRepoDigest, MaxDockerRepoDigestsPerImage)
 	// Layer order is the chain, base first: not sorted, and a cut keeps
 	// the base-most layers (MaxDockerLayersPerImage).
 	out.Layers, layersCut = capList(slices.Clone(in.RootFS.Layers), MaxDockerLayersPerImage)
+
 	return out, tagsCut || digestsCut || layersCut
 }
 
@@ -107,9 +119,12 @@ func dockerImagePartial(s image.Summary, err error) (DockerImage, bool) {
 		Labels:       FilterDockerLabels(s.Labels),
 		InspectError: dockerInspectError(err),
 	}
+
 	var tagsCut, digestsCut bool
+
 	out.RepoTags, tagsCut = dockerRefs(s.RepoTags, danglingRepoTag, MaxDockerRepoTagsPerImage)
 	out.RepoDigests, digestsCut = dockerRefs(s.RepoDigests, danglingRepoDigest, MaxDockerRepoDigestsPerImage)
+
 	return out, tagsCut || digestsCut
 }
 
@@ -119,6 +134,7 @@ func dockerUnixTime(sec int64) string {
 	if sec <= 0 {
 		return ""
 	}
+
 	return time.Unix(sec, 0).UTC().Format(time.RFC3339)
 }
 
@@ -126,12 +142,15 @@ func dockerUnixTime(sec int64) string {
 // dedupes and caps what's left.
 func dockerRefs(refs []string, placeholder string, limit int) ([]string, bool) { //nolint:unparam // tag and digest caps are separate settings that happen to match
 	var out []string
+
 	for _, r := range refs {
 		if r != "" && r != placeholder {
 			out = append(out, r)
 		}
 	}
+
 	slices.Sort(out)
 	out = slices.Compact(out)
+
 	return capList(out, limit)
 }

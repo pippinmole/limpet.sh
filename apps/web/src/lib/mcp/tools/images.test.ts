@@ -44,12 +44,14 @@ function row(id: string, over: Partial<ImageListRow> = {}): ImageListRow {
 
 function fakes(rows: ImageListRow[] = []) {
   const calls: ImageListQuery[] = [];
+
   return {
     calls,
     deps: {
       getImageList: async (ws: string, q: ImageListQuery) => {
         expect(ws).toBe(WORKSPACE);
         calls.push(q);
+
         return { rows: rows.slice(0, q.limit), total: rows.length };
       },
     },
@@ -61,6 +63,7 @@ type Out = { images: Record<string, unknown>[]; total: number; truncated: boolea
 async function call(args: unknown, f = fakes()) {
   const { deps } = testDeps();
   const res = await imagesTool(f.deps).call(args, testCtx, deps);
+
   return { res, out: res.structuredContent as Out | undefined, calls: f.calls };
 }
 
@@ -74,6 +77,7 @@ describe("list_images", () => {
       { query: " nginx ", limit: 5 },
       fakes([row("nginx", { openFindings: 4, hosts })]),
     );
+
     expect(calls).toEqual([{ q: "nginx", limit: 5 }]);
     expect(out!.images[0]).toEqual({
       image: {
@@ -141,6 +145,7 @@ describe("list_images", () => {
     [null, "not_scanned"],
   ])("scan state %#: %p", async (s, state) => {
     const { out } = await call({}, fakes([row("a", { score: s })]));
+
     expect(out!.images[0].scan_state).toBe(state);
   });
 
@@ -149,6 +154,7 @@ describe("list_images", () => {
       {},
       fakes([row("a", { score: ok({ listStatus: "error", listReason: "registry\ntimeout" }) })]),
     );
+
     expect(out!.images[0]).toMatchObject({
       vulnerabilities: null,
       by_severity: null,
@@ -165,6 +171,7 @@ describe("list_images", () => {
         row("a", { score: ok({ vulns: 0, releaseSupported: false, releaseEol: "2024-06-10" }) }),
       ]),
     );
+
     expect(out!.images[0].scan_note).toMatchObject({
       text: "Debian GNU/Linux 12 (bookworm): out of support since 2024-06-10",
     });
@@ -179,6 +186,7 @@ describe("list_images", () => {
     }));
     const { out } = await call({}, fakes([row("a", { hosts })]));
     const it = out!.images[0] as { hosts: { more_containers: number }[]; more_hosts: number };
+
     expect(it.hosts).toHaveLength(10);
     expect(it.more_hosts).toBe(2);
     expect(it.hosts[0].more_containers).toBe(1);
@@ -186,9 +194,11 @@ describe("list_images", () => {
 
   test("truncated, and none", async () => {
     const { out, res } = await call({ limit: 2 }, fakes([row("a"), row("b"), row("c")]));
+
     expect(out).toMatchObject({ total: 3, truncated: true });
     expect(resultText(res)).toContain("1 more not shown");
     const none = await call({ query: "zzz" });
+
     expect(resultText(none.res)).toStartWith("No images match");
   });
 });

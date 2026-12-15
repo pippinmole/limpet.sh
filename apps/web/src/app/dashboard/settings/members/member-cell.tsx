@@ -6,6 +6,7 @@ export function MemberCell({ member, isYou }: { member: MemberRow; isYou: boolea
   const username = member.username ?? member.email;
   const secondary =
     member.name && member.name !== username ? `${member.name} · ${member.email}` : member.email;
+
   return (
     <div className="flex max-w-72 min-w-0 flex-col lg:max-w-none" title={member.email}>
       <span className="truncate font-medium">

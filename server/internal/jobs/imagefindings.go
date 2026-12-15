@@ -84,10 +84,12 @@ func scoreLists(ctx context.Context, st *store.Store, ids []int64) (pending int,
 		if err != nil {
 			return pending, err
 		}
+
 		if r.Pending > 0 {
 			pending++
 		}
 	}
+
 	return pending, nil
 }
 
@@ -98,28 +100,35 @@ type ReconcileImageWorker struct {
 
 func (w *ReconcileImageWorker) Work(ctx context.Context, job *river.Job[ReconcileImageArgs]) error {
 	key := job.Args.key()
+
 	ids, err := w.Store.ImageSBOMIDs(ctx, key)
 	if err != nil {
 		return err
 	}
+
 	pending, err := scoreLists(ctx, w.Store, ids)
 	if err != nil {
 		return err
 	}
+
 	if pending > 0 {
 		// The list's match_versions job (inserted with it) hasn't run
 		// yet. reconcile_host would snooze on the same versions anyway.
 		return river.JobSnooze(3 * time.Second)
 	}
+
 	hosts, err := w.Store.HostsWithImage(ctx, key)
 	if err != nil {
 		return err
 	}
+
 	if err := insertReconcileHosts(ctx, hosts); err != nil {
 		return err
 	}
+
 	log.Printf("reconcile_image %s (%s/%s%s): %d lists scored; %d host reconciles queued",
 		key.ImageID, key.OS, key.Arch, key.Variant, len(ids), len(hosts))
+
 	return nil
 }
 
@@ -133,9 +142,11 @@ func (w *ImageScoreWorker) Work(ctx context.Context, job *river.Job[ImageScoreAr
 	if err != nil {
 		return err
 	}
+
 	if pending > 0 {
 		return river.JobSnooze(3 * time.Second)
 	}
+
 	return nil
 }
 
@@ -150,7 +161,9 @@ func (w *ImageScoreSweepWorker) Timeout(*river.Job[ImageScoreSweepArgs]) time.Du
 
 func (w *ImageScoreSweepWorker) Work(ctx context.Context, _ *river.Job[ImageScoreSweepArgs]) error {
 	var scored, pending int
+
 	seen := map[int64]bool{}
+
 	for {
 		ids, err := w.Store.StaleImageScores(ctx, 500)
 		if err != nil {
@@ -159,27 +172,33 @@ func (w *ImageScoreSweepWorker) Work(ctx context.Context, _ *river.Job[ImageScor
 		// Lists still waiting for the matcher stay stale; stop once a
 		// round brings nothing new.
 		var fresh []int64
+
 		for _, id := range ids {
 			if !seen[id] {
 				seen[id] = true
 				fresh = append(fresh, id)
 			}
 		}
+
 		if len(fresh) == 0 {
 			break
 		}
+
 		p, err := scoreLists(ctx, w.Store, fresh)
 		if err != nil {
 			return err
 		}
+
 		scored, pending = scored+len(fresh)-p, pending+p
 		if len(ids) < 500 {
 			break
 		}
 	}
+
 	if scored+pending > 0 {
 		log.Printf("image_score_sweep: %d lists scored, %d waiting for the matcher", scored, pending)
 	}
+
 	return nil
 }
 
@@ -190,32 +209,40 @@ func imageWorkOf(ctx context.Context, st *store.Store, changed []int64, skip []s
 	if len(changed) == 0 {
 		return 0, nil
 	}
+
 	lists, err := st.ImageSBOMsContaining(ctx, changed)
 	if err != nil || len(lists) == 0 {
 		return 0, err
 	}
+
 	ids := make([]int64, len(lists))
 	for i, l := range lists {
 		ids[i] = l.SBOMID
 	}
+
 	client := river.ClientFromContext[pgx.Tx](ctx)
 	if _, err := client.Insert(ctx, ImageScoreArgs{SBOMIDs: ids}, nil); err != nil {
 		return 0, err
 	}
+
 	hosts, err := st.HostsWithImageSoftware(ctx, changed)
 	if err != nil {
 		return 0, err
 	}
+
 	done := make(map[string]bool, len(skip))
 	for _, h := range skip {
 		done[h] = true
 	}
+
 	var todo []string
+
 	for _, h := range hosts {
 		if !done[h] {
 			todo = append(todo, h)
 		}
 	}
+
 	return len(todo), insertReconcileHosts(ctx, todo)
 }
 
@@ -226,7 +253,9 @@ func rescoreForCVEs(ctx context.Context, st *store.Store, since time.Time) (int,
 	if err != nil {
 		return 0, err
 	}
+
 	_, err = scoreLists(ctx, st, ids)
+
 	return len(ids), err
 }
 
@@ -234,12 +263,16 @@ func insertReconcileHosts(ctx context.Context, hosts []string) error {
 	if len(hosts) == 0 {
 		return nil
 	}
+
 	client := river.ClientFromContext[pgx.Tx](ctx)
+
 	params := make([]river.InsertManyParams, len(hosts))
 	for i, h := range hosts {
 		params[i] = river.InsertManyParams{Args: ReconcileHostArgs{HostID: h}}
 	}
+
 	_, err := client.InsertMany(ctx, params)
+
 	return err
 }
 

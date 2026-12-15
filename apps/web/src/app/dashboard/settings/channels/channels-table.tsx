@@ -66,6 +66,7 @@ function TestResultDialog({
   error: string | null;
 }) {
   const ok = result?.status === "delivered";
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -125,6 +126,7 @@ function ChannelActionsControl({ channel }: { channel: ChannelRow }) {
     setTestOpen(true);
     startTest(async () => {
       const res = await sendTestNotification(channel.id);
+
       setTest(res.ok ? { result: res, error: null } : { result: null, error: res.error });
     });
   }
@@ -253,6 +255,7 @@ const columns = col.columns([
 // an icon in channelTypeIcon.
 function AddChannelButtonControl() {
   const [type, setType] = useState<string | null>(null);
+
   return (
     <>
       <Menu>
@@ -264,6 +267,7 @@ function AddChannelButtonControl() {
         <MenuContent align="end">
           {CHANNEL_TYPES.map((t) => {
             const Icon = channelTypeIcon(t.type);
+
             return (
               <MenuItem key={t.type} onClick={() => setType(t.type)}>
                 <Icon />
@@ -297,4 +301,5 @@ export function ChannelsTable({ channels }: { channels: ChannelRow[] }) {
 
 // Write controls: admins only (docs/MEMBERS.md); the server re-checks.
 const ChannelActions = adminOnly(ChannelActionsControl);
+
 export const AddChannelButton = adminOnly(AddChannelButtonControl);

@@ -49,6 +49,7 @@ function deps(limit = 100) {
     limiter: createRateLimiter({ limit, windowMs: 60_000, now: () => 0 }),
     now: () => (t += 5),
   };
+
   return { d, logged };
 }
 
@@ -63,8 +64,11 @@ const listHosts = defineTool({
   }),
   async run({ limit }, { dashboardUrl }) {
     if (limit === 13) throw new ToolError("No host named web-13.");
+
     if (limit === 66) throw new Error("connection refused");
+
     if (limit === 99) return { items: "nope" } as never;
+
     return {
       items: Array.from({ length: Math.min(limit, 2) }, (_, i) => ({
         name: `host-${i}`,
@@ -83,6 +87,7 @@ describe("defineTool", () => {
   test("structured content, a text rendering, dashboard links and a log row", async () => {
     const { d, logged } = deps();
     const res = await listHosts.call({ limit: 5 }, ctx(), d);
+
     expect(res.isError).toBeUndefined();
     expect(res.structuredContent).toEqual({
       items: [
@@ -106,6 +111,7 @@ describe("defineTool", () => {
 
   test("defaults from the input schema are applied and logged", async () => {
     const { d, logged } = deps();
+
     await listHosts.call(undefined, ctx(), d);
     expect(logged[0].arguments).toEqual({ limit: 15 });
   });
@@ -113,6 +119,7 @@ describe("defineTool", () => {
   test("invalid arguments: a tool error naming the field, logged", async () => {
     const { d, logged } = deps();
     const res = await listHosts.call({ limit: 500 }, ctx(), d);
+
     expect(res.isError).toBe(true);
     expect(text(res)).toStartWith("Invalid arguments: limit:");
     expect(logged[0]).toMatchObject({ arguments: { limit: 500 }, resultItems: null });
@@ -122,6 +129,7 @@ describe("defineTool", () => {
   test("a ToolError's message reaches the client", async () => {
     const { d, logged } = deps();
     const res = await listHosts.call({ limit: 13 }, ctx(), d);
+
     expect(res).toEqual({
       isError: true,
       content: [{ type: "text", text: "No host named web-13." }],
@@ -132,6 +140,7 @@ describe("defineTool", () => {
   test("other errors are hidden from the client but logged", async () => {
     const { d, logged } = deps();
     const res = await listHosts.call({ limit: 66 }, ctx(), d);
+
     expect(res.isError).toBe(true);
     expect(text(res)).not.toContain("connection refused");
     expect(logged[0].error).toBe("connection refused");
@@ -140,6 +149,7 @@ describe("defineTool", () => {
   test("a result that doesn't match the output schema is an internal error", async () => {
     const { d, logged } = deps();
     const res = await listHosts.call({ limit: 99 }, ctx(), d);
+
     expect(res.isError).toBe(true);
     expect(res.structuredContent).toBeUndefined();
     expect(logged[0].error).not.toBeNull();
@@ -148,6 +158,7 @@ describe("defineTool", () => {
   test("a temporary password: refused with the change-password message, logged", async () => {
     const { d, logged } = deps();
     const res = await listHosts.call({ limit: 5 }, ctx({ mustChangePassword: true }), d);
+
     expect(res.isError).toBe(true);
     expect(text(res)).toBe(TEMPORARY_PASSWORD_MESSAGE);
     expect(logged[0].error).toBe(TEMPORARY_PASSWORD_MESSAGE);
@@ -155,19 +166,24 @@ describe("defineTool", () => {
 
   test("the call still returns when logging fails", async () => {
     const { d } = deps();
+
     d.log = async () => {
       throw new Error("db down");
     };
+
     const res = await listHosts.call({ limit: 5 }, ctx(), d);
+
     expect(res.isError).toBeUndefined();
     expect(text(res)).toBe("host-0, host-1");
   });
 
   test("the rate limit: a tool error, per credential, not logged", async () => {
     const { d, logged } = deps(2);
+
     await listHosts.call({}, ctx(), d);
     await listHosts.call({}, ctx(), d);
     const limited = await listHosts.call({}, ctx(), d);
+
     expect(limited).toEqual({
       isError: true,
       content: [{ type: "text", text: RATE_LIMITED_MESSAGE }],
@@ -179,6 +195,7 @@ describe("defineTool", () => {
       ctx({ userId: "33333333-3333-4333-8333-333333333333" }),
       d,
     );
+
     expect(other.isError).toBeUndefined();
   });
 });

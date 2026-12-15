@@ -27,15 +27,19 @@ import (
 // fake (or err) and records the sockets it was asked to open.
 func dockerCollector(fake *dockerapitest.Fake, err error) (*Collector, *[]string) {
 	var opened []string
+
 	c := testCollector()
 	c.DockerSocket = "/var/run/docker.sock"
 	c.OpenDocker = func(_ context.Context, socket string) (dockerapi.Client, error) {
 		opened = append(opened, socket)
+
 		if err != nil {
 			return nil, err
 		}
+
 		return fake, nil
 	}
+
 	return c, &opened
 }
 
@@ -55,11 +59,13 @@ func engineFake(sw swarm.Info) *dockerapitest.Fake {
 
 func dockerStatuses(snap collector.Snapshot) map[string]collector.CollectorStatus {
 	out := map[string]collector.CollectorStatus{}
+
 	for _, name := range dockerCollectors {
 		if st, ok := snap.Collectors[name]; ok {
 			out[name] = st
 		}
 	}
+
 	return out
 }
 
@@ -68,6 +74,7 @@ func allDocker(st collector.CollectorStatus) map[string]collector.CollectorStatu
 	for _, name := range dockerCollectors {
 		out[name] = st
 	}
+
 	return out
 }
 
@@ -85,12 +92,15 @@ func ubuntu() target.Target { return target.NewLocal("testdata/ubuntu", "testdat
 func TestDockerRemoteHost(t *testing.T) {
 	c, opened := dockerCollector(engineFake(swarm.Info{}), nil)
 	snap := c.Collect(context.Background(), sshTarget{os.DirFS("testdata/ubuntu")})
+
 	if len(*opened) != 0 {
 		t.Errorf("remote target opened the docker socket: %v", *opened)
 	}
+
 	if got, want := dockerStatuses(snap), allDocker(collector.Skipped("remote host")); !reflect.DeepEqual(got, want) {
 		t.Errorf("statuses = %+v, want %+v", got, want)
 	}
+
 	if snap.Docker != nil {
 		t.Errorf("docker = %+v, want nil", snap.Docker)
 	}
@@ -99,14 +109,17 @@ func TestDockerRemoteHost(t *testing.T) {
 func TestDockerNotLinux(t *testing.T) {
 	c, opened := dockerCollector(engineFake(swarm.Info{}), nil)
 	snap := c.Collect(context.Background(), fsTarget{fstest.MapFS{"Windows/System32/kernel32.dll": {}}})
+
 	if len(*opened) != 0 {
 		t.Errorf("non-Linux target opened the docker socket: %v", *opened)
 	}
+
 	for name, st := range dockerStatuses(snap) {
 		if st.Status != collector.StatusSkipped || !strings.Contains(st.Reason, "windows") {
 			t.Errorf("%s = %+v, want skipped (not implemented for windows)", name, st)
 		}
 	}
+
 	if len(dockerStatuses(snap)) != len(dockerCollectors) {
 		t.Errorf("statuses = %+v, want all Docker collectors", dockerStatuses(snap))
 	}
@@ -116,18 +129,22 @@ func TestDockerSocketNotMounted(t *testing.T) {
 	notMounted := fmt.Errorf("%w: nothing at /var/run/docker.sock", dockerapi.ErrSocketNotMounted)
 	c, opened := dockerCollector(nil, notMounted)
 	snap := c.Collect(context.Background(), ubuntu())
+
 	if !reflect.DeepEqual(*opened, []string{"/var/run/docker.sock"}) {
 		t.Errorf("opened = %v", *opened)
 	}
+
 	if got, want := dockerStatuses(snap), allDocker(collector.Skipped("docker socket not mounted")); !reflect.DeepEqual(got, want) {
 		t.Errorf("statuses = %+v, want %+v", got, want)
 	}
+
 	if snap.Docker != nil {
 		t.Errorf("docker = %+v, want nil", snap.Docker)
 	}
 
 	// No socket configured is the same state.
 	c.DockerSocket = ""
+
 	snap = c.Collect(context.Background(), ubuntu())
 	if got, want := dockerStatuses(snap), allDocker(collector.Skipped("docker socket not mounted")); !reflect.DeepEqual(got, want) {
 		t.Errorf("no socket: statuses = %+v, want %+v", got, want)
@@ -147,10 +164,12 @@ func TestDockerEngineUnavailable(t *testing.T) {
 	c, _ := dockerCollector(nil, errors.New("docker engine at /var/run/docker.sock: connection refused"))
 	snap := c.Collect(context.Background(), ubuntu())
 	want := allDocker(collector.Skipped("docker engine unavailable"))
+
 	want[collector.CollectorDockerEngine] = collector.Failed(errors.New("docker engine at /var/run/docker.sock: connection refused"))
 	if got := dockerStatuses(snap); !reflect.DeepEqual(got, want) {
 		t.Errorf("statuses = %+v, want %+v", got, want)
 	}
+
 	if snap.Docker != nil {
 		t.Errorf("docker = %+v, want nil", snap.Docker)
 	}
@@ -162,6 +181,7 @@ func TestDockerEngineOK(t *testing.T) {
 		Cluster: &swarm.ClusterInfo{ID: "c1"},
 	}
 	worker := swarm.Info{NodeID: "n2", LocalNodeState: swarm.LocalNodeStateActive}
+
 	tests := []struct {
 		name      string
 		swarm     swarm.Info
@@ -194,16 +214,20 @@ func TestDockerEngineOK(t *testing.T) {
 			if tt.wantServices != nil {
 				want[collector.CollectorSwarmServices] = *tt.wantServices
 			}
+
 			if got := dockerStatuses(snap); !reflect.DeepEqual(got, want) {
 				t.Errorf("statuses = %+v, want %+v", got, want)
 			}
+
 			wantEngine := &collector.DockerEngine{Version: "29.8.0", APIVersion: "1.56", StorageDriver: "overlayfs", ImageStore: "containerd"}
 			if snap.Docker == nil || !reflect.DeepEqual(snap.Docker.Engine, wantEngine) || !reflect.DeepEqual(snap.Docker.Swarm, tt.wantSwarm) {
 				t.Fatalf("docker = %+v", snap.Docker)
 			}
+
 			if !fake.Closed {
 				t.Error("docker client not closed")
 			}
+
 			b, _ := json.Marshal(snap)
 			if !strings.Contains(string(b), `"docker":{"engine":{"version":"29.8.0","api_version":"1.56","storage_driver":"overlayfs","image_store":"containerd","rootless":false}`) {
 				t.Errorf("payload docker block: %s", b)
@@ -219,10 +243,12 @@ func TestDockerEngineCollectFails(t *testing.T) {
 	fake.InfoErr = errors.New("boom")
 	c, _ := dockerCollector(fake, nil)
 	snap := c.Collect(context.Background(), ubuntu())
+
 	st := snap.Collectors[collector.CollectorDockerEngine]
 	if st.Status != collector.StatusError || !strings.Contains(st.Error, "boom") {
 		t.Errorf("docker_engine = %+v, want error", st)
 	}
+
 	if st := snap.Collectors[collector.CollectorSwarmServices]; st != collector.Skipped("docker engine unavailable") {
 		t.Errorf("swarm_services = %+v", st)
 	}
@@ -233,9 +259,11 @@ func TestDockerEngineCollectFails(t *testing.T) {
 			t.Errorf("%s = %+v, want ok", name, st)
 		}
 	}
+
 	if snap.Docker != nil {
 		t.Errorf("docker = %+v, want nil", snap.Docker)
 	}
+
 	if !fake.Closed {
 		t.Error("docker client not closed")
 	}
@@ -264,10 +292,12 @@ func TestDockerSwarmServices(t *testing.T) {
 		}},
 		ServiceStatus: &swarm.ServiceStatus{RunningTasks: 2, DesiredTasks: 3},
 	}
+
 	many := make([]swarm.Service, collector.MaxSwarmServices+1)
 	for i := range many {
 		many[i].ID = fmt.Sprintf("s%05d", i)
 	}
+
 	tests := []struct {
 		name     string
 		services []swarm.Service
@@ -286,10 +316,12 @@ func TestDockerSwarmServices(t *testing.T) {
 			fake := engineFake(manager)
 			fake.Services, fake.ServicesErr = tt.services, tt.err
 			c, _ := dockerCollector(fake, nil)
+
 			snap := c.Collect(context.Background(), ubuntu())
 			if st := snap.Collectors[collector.CollectorSwarmServices]; st != tt.want {
 				t.Errorf("swarm_services = %+v, want %+v", st, tt.want)
 			}
+
 			if snap.Docker == nil || len(snap.Docker.SwarmServices) != tt.wantLen {
 				t.Fatalf("docker = %+v, want %d services", snap.Docker, tt.wantLen)
 			}
@@ -299,10 +331,12 @@ func TestDockerSwarmServices(t *testing.T) {
 	fake := engineFake(manager)
 	fake.Services = []swarm.Service{svc}
 	c, _ := dockerCollector(fake, nil)
+
 	b, _ := json.Marshal(c.Collect(context.Background(), ubuntu()))
 	if !strings.Contains(string(b), `"swarm_services":[{"id":"s1","name":"web_api","image":"api:1","mode":"replicated","replicas":3,"running_tasks":2,"desired_tasks":3,"labels":{"com.docker.stack.namespace":"web"},"ports":[{"published":443,"target":8443,"proto":"tcp","publish_mode":"ingress"}]}]`) {
 		t.Errorf("payload swarm_services: %s", b)
 	}
+
 	if strings.Contains(string(b), "hunter2") || strings.Contains(string(b), "traefik") {
 		t.Errorf("payload leaks the service spec: %s", b)
 	}
@@ -311,10 +345,12 @@ func TestDockerSwarmServices(t *testing.T) {
 	fake = engineFake(manager)
 	fake.ServicesErr = errors.New("rpc error: code = Unknown desc = The swarm does not have a leader.") //nolint:revive // the engine's error text, verbatim
 	c, _ = dockerCollector(fake, nil)
+
 	snap := c.Collect(context.Background(), ubuntu())
 	if st := snap.Collectors[collector.CollectorSwarmServices]; st.Status != collector.StatusError || !strings.Contains(st.Error, "does not have a leader") {
 		t.Errorf("swarm_services = %+v, want error", st)
 	}
+
 	if snap.Docker == nil || snap.Docker.SwarmServices != nil {
 		t.Errorf("docker = %+v, want no swarm_services", snap.Docker)
 	}

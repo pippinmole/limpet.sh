@@ -13,8 +13,11 @@ const searchHosts: FilterFn<DataTableFeatures, HostListRow> = (row, _columnId, v
   const q = String(value ?? "")
     .trim()
     .toLowerCase();
+
   if (!q) return true;
+
   const h = row.original;
+
   return (
     h.hostname.toLowerCase().includes(q) ||
     !!h.label?.toLowerCase().includes(q) ||

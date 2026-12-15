@@ -27,14 +27,18 @@ export function AnimatedTerminal({
 
   React.useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
     let timer: ReturnType<typeof setTimeout>;
     let start = 0;
+
     const step = (n: number) => {
       if (n === 0) {
         start = Date.now();
         setStartedAt(start);
       }
+
       setCount(n);
+
       if (n < script.length) {
         timer = setTimeout(() => step(n + 1), script[n]![1]);
       } else {
@@ -42,11 +46,14 @@ export function AnimatedTerminal({
         timer = setTimeout(() => step(0), HOLD_MS);
       }
     };
+
     timer = setTimeout(() => step(0), 400);
+
     return () => clearTimeout(timer);
   }, [script]);
 
   const running = count < script.length;
+
   return (
     <Terminal
       command={command}

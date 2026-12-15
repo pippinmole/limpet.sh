@@ -11,12 +11,15 @@ function hostsWord(n: number): string {
 // exact strings).
 function explain(status: string, reason: string | null, n: number): string {
   const hosts = hostsWord(n);
+
   if (status === "missing") {
     return `${hosts}: the agent doesn't report Docker (an older agent build, or no report yet).`;
   }
+
   if (status === "error") {
     return `${hosts}: Docker collection failed in the latest report.`;
   }
+
   switch (reason) {
     case "remote host":
       return `${hosts}: collected over SSH, which can only read files, not the Docker socket. Docker data needs an agent on the host itself.`;
@@ -33,6 +36,7 @@ function explain(status: string, reason: string | null, n: number): string {
 // report Docker at all: an empty list shouldn't read as "no containers".
 export function DockerCoverageNote({ coverage }: { coverage: DockerCoverage }) {
   if (coverage.hosts === 0 || coverage.missing.length === 0) return null;
+
   return (
     <div className="bg-chatcn-fill/40 text-chatcn-fg-muted flex gap-2 rounded-lg border px-4 py-3 text-sm">
       <InfoIcon className="mt-0.5 size-4 shrink-0" />

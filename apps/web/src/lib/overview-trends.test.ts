@@ -34,10 +34,12 @@ describe("parseTrendFilters", () => {
 describe("trendPoints", () => {
   test("daily over 90 days, weekly over a year, both ending now", () => {
     const quarter = trendPoints(rangeStart("90d", NOW), NOW);
+
     expect(quarter).toHaveLength(91);
     expect(quarter[0]).toBe(NOW - 90 * DAY_MS);
     expect(quarter.at(-1)).toBe(NOW);
     const year = trendPoints(rangeStart("1y", NOW), NOW);
+
     expect(year).toHaveLength(54);
     expect(year[0]).toBe(NOW - 365 * DAY_MS);
   });
@@ -45,6 +47,7 @@ describe("trendPoints", () => {
   test("young history gets finer points and starts where it starts", () => {
     const start = NOW - 5 * HOUR_MS - 1000;
     const points = trendPoints(start, NOW);
+
     expect(points).toHaveLength(7);
     expect(points[0]).toBe(start);
   });
@@ -68,6 +71,7 @@ describe("accumulate", () => {
         { severity: "high", bucket: 3, delta: 9 }, // after the last point
       ],
     );
+
     expect(points.map((p) => p.critical)).toEqual([2, 2, 1]);
     expect(points.map((p) => p.other)).toEqual([0, 4, 4]);
     expect(points.map(pointTotal)).toEqual([2, 6, 5]);
@@ -77,6 +81,7 @@ describe("accumulate", () => {
 describe("weeks", () => {
   test("start on Monday, UTC", () => {
     const monday = Date.parse("2026-12-07T00:00:00Z");
+
     expect(weekStart(NOW)).toBe(monday);
     expect(weekStart(monday)).toBe(monday);
     expect(weekStart(monday - 1)).toBe(monday - 7 * DAY_MS);
@@ -86,6 +91,7 @@ describe("weeks", () => {
     const flows = weekFlows(NOW - 14 * DAY_MS, NOW, [
       { week: Date.parse("2026-11-30T00:00:00Z"), opened: 4, fixed: 1 },
     ]);
+
     expect(flows.map((f) => [f.opened, f.fixed])).toEqual([
       [0, 0],
       [4, 1],
@@ -98,6 +104,7 @@ describe("axisTicks", () => {
   test("a handful inside the range, none for a span too short to label", () => {
     const from = rangeStart("90d", NOW);
     const ticks = axisTicks(from, NOW);
+
     expect(ticks.length).toBeGreaterThanOrEqual(3);
     expect(ticks.length).toBeLessThanOrEqual(5);
     expect(ticks.every((t) => t > from && t < NOW && t % DAY_MS === 0)).toBe(true);

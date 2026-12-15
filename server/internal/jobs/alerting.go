@@ -98,6 +98,7 @@ func NextDeliverRetry(n int) time.Duration {
 	if n < 1 {
 		n = 1
 	}
+
 	return deliverBackoff[min(n, len(deliverBackoff))-1]
 }
 
@@ -113,17 +114,21 @@ func (c AlertingConfig) now() time.Time {
 	if c.Now != nil {
 		return c.Now().UTC()
 	}
+
 	return time.Now().UTC()
 }
 
 // enqueueDeliveries is store.EnqueueDeliveries on the job's River client.
 func enqueueDeliveries(ctx context.Context, tx pgx.Tx, ids []string) error {
 	client := river.ClientFromContext[pgx.Tx](ctx)
+
 	params := make([]river.InsertManyParams, len(ids))
 	for i, id := range ids {
 		params[i] = river.InsertManyParams{Args: AlertDeliverArgs{DeliveryID: id}}
 	}
+
 	_, err := client.InsertManyTx(ctx, tx, params)
+
 	return err
 }
 
@@ -135,7 +140,9 @@ func enqueueHostAlertRules(hostID string) store.AfterReconcile {
 		if !res.Changed() {
 			return nil
 		}
+
 		_, err := river.ClientFromContext[pgx.Tx](ctx).InsertTx(ctx, tx, AlertRulesEvaluateArgs{HostID: hostID}, nil)
+
 		return err
 	}
 }
@@ -153,10 +160,12 @@ func (w *AlertEvaluateWorker) Work(ctx context.Context, _ *river.Job[AlertEvalua
 	if err != nil {
 		return err
 	}
+
 	if res.Events > 0 {
 		log.Printf("alert_evaluate: %d events, %d sent, %d skipped, %d to digests, %d notifications, %d deliveries",
 			res.Events, res.Sent, res.Skipped, res.Digested, res.Notifications, res.Deliveries)
 	}
+
 	return nil
 }
 
@@ -173,10 +182,12 @@ func (w *AlertDigestWorker) Work(ctx context.Context, _ *river.Job[AlertDigestAr
 	if err != nil {
 		return err
 	}
+
 	if res.Rules > 0 {
 		log.Printf("alert_digest: %d rules, %d events, %d notifications, %d deliveries",
 			res.Rules, res.Events, res.Notifications, res.Deliveries)
 	}
+
 	return nil
 }
 
@@ -196,20 +207,25 @@ func (w *AlertRulesEvaluateWorker) Work(ctx context.Context, job *river.Job[Aler
 			if res.Events == 0 {
 				return nil
 			}
+
 			_, err := river.ClientFromContext[pgx.Tx](ctx).InsertTx(ctx, tx, AlertEvaluateArgs{}, nil)
+
 			return err
 		})
 	if err != nil {
 		return err
 	}
+
 	if res.Fired+res.Resolved > 0 {
 		scope := "all hosts"
 		if job.Args.HostID != "" {
 			scope = "host " + job.Args.HostID
 		}
+
 		log.Printf("alert_rules_evaluate (%s): %d rules, %d fired, %d resolved, %d refreshed, %d events",
 			scope, res.Rules, res.Fired, res.Resolved, res.Refreshed, res.Events)
 	}
+
 	return nil
 }
 
@@ -225,10 +241,12 @@ func (w *AlertPruneWorker) Work(ctx context.Context, _ *river.Job[AlertPruneArgs
 	if err != nil {
 		return err
 	}
+
 	if res.Events+res.Notifications+res.Instances+res.Reports+res.MCPCalls > 0 {
 		log.Printf("alert_prune: %d events, %d notifications, %d resolved alerts, %d reports, %d MCP calls",
 			res.Events, res.Notifications, res.Instances, res.Reports, res.MCPCalls)
 	}
+
 	return nil
 }
 
@@ -249,16 +267,20 @@ func (w *AlertDeliverWorker) Work(ctx context.Context, job *river.Job[AlertDeliv
 	if errors.Is(err, store.ErrNotFound) {
 		return nil // pruned or its workspace deleted
 	}
+
 	if err != nil {
 		return err
 	}
+
 	if d.Status == store.DeliveryDelivered || d.Status == store.DeliveryFailed {
 		return nil // already final (duplicate job)
 	}
+
 	fail := func(msg string) error {
 		_, err := w.Store.RecordAttempt(ctx, d.ID, store.Attempt{Error: msg, Status: store.DeliveryFailed}, w.Cfg.now())
 		return err
 	}
+
 	switch {
 	case d.ReportDeleted:
 		return fail("report was deleted (its schedule was deleted)")
@@ -267,10 +289,12 @@ func (w *AlertDeliverWorker) Work(ctx context.Context, job *river.Job[AlertDeliv
 	case !d.ChannelEnabled && d.Kind != notify.KindTest:
 		return fail("channel is disabled")
 	}
+
 	n, ok := w.Cfg.Notifiers.Get(d.ChannelType)
 	if !ok {
 		return fail("unknown channel type " + d.ChannelType)
 	}
+
 	if r := d.Notification.Report; r != nil {
 		// Built at send time: the snapshot has no URLs (the dashboard's base
 		// URL can change after a report is stored).
@@ -280,6 +304,7 @@ func (w *AlertDeliverWorker) Work(ctx context.Context, job *river.Job[AlertDeliv
 	start := time.Now()
 	res, sendErr := n.Send(ctx, d.Config, d.Notification)
 	a := store.Attempt{StatusCode: res.StatusCode, Duration: time.Since(start)}
+
 	final := job.Attempt >= job.MaxAttempts
 	switch {
 	case sendErr == nil:
@@ -289,17 +314,21 @@ func (w *AlertDeliverWorker) Work(ctx context.Context, job *river.Job[AlertDeliv
 	default:
 		a.Status = store.DeliveryRetrying
 	}
+
 	if sendErr != nil {
 		a.Error = sendErr.Error()
 		if res.Response != "" {
 			a.Error += ": " + res.Response
 		}
 	}
+
 	if _, err := w.Store.RecordAttempt(ctx, d.ID, a, w.Cfg.now()); err != nil {
 		return err
 	}
+
 	if a.Status == store.DeliveryRetrying {
 		return sendErr // River retries at NextRetry
 	}
+
 	return nil
 }

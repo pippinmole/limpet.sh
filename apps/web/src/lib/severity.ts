@@ -29,7 +29,9 @@ export function emptySeverityCounts(): SeverityCounts {
 // "0.81422" -> "81.4%"; EPSS scores are probabilities (0..1).
 export function formatEpss(score: number | null): string | null {
   if (score === null) return null;
+
   const pct = score * 100;
+
   return `${pct < 0.1 ? pct.toFixed(2) : pct.toFixed(1)}%`;
 }
 
@@ -39,16 +41,24 @@ export function advisoryUrl(id: string): string | null {
   if (/^(DSA|DLA|DTSA)-\d+(-\d+)?$/.test(id)) {
     return `https://security-tracker.debian.org/tracker/${id}`;
   }
+
   let m = /^DEBIAN-(CVE-\d{4}-\d+)$/.exec(id);
+
   if (m) return `https://security-tracker.debian.org/tracker/${m[1]}`;
+
   if (/^(USN|LSN)-\d+-\d+$/.test(id)) return `https://ubuntu.com/security/notices/${id}`;
+
   m = /^UBUNTU-(CVE-\d{4}-\d+)$/.exec(id);
+
   if (m) return `https://ubuntu.com/security/${m[1]}`;
+
   if (/^CVE-\d{4}-\d+$/.test(id)) return `https://www.cve.org/CVERecord?id=${id}`;
+
   // Language advisories (and vuln_keys without a CVE): GitHub, PyPA, Go.
   if (/^(GHSA(-[23456789cfghjmpqrvwx]{4}){3}|PYSEC-\d{4}-\d+|GO-\d{4}-\d+)$/.test(id)) {
     return `https://osv.dev/vulnerability/${id}`;
   }
+
   return null;
 }
 

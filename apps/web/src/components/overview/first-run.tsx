@@ -110,6 +110,7 @@ export function WaitingForFirstReport({ names }: { names: string[] }) {
       : names.length <= 2
         ? names.join(" and ")
         : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+
   return (
     <OverBlankTrends>
       <AutoRefresh />

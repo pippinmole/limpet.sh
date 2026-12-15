@@ -18,6 +18,7 @@ func TestNormalize(t *testing.T) {
 			t.Errorf("Normalize(%q) = %q, %v; want %q", in, got, err, want)
 		}
 	}
+
 	bad := []string{
 		"",
 		"ssh-ed25519",

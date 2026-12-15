@@ -31,22 +31,31 @@ const clone = (t: Tables): Tables => structuredClone(t);
 const db = {
   async query(sql: string, params: unknown[] = []): Promise<{ rows: never[] }> {
     log.push(sql.split(/\s+/).slice(0, 3).join(" "));
+
     if (sql === "BEGIN") {
       snapshot = clone(tables);
+
       return { rows: [] };
     }
+
     if (sql === "COMMIT") {
       snapshot = null;
+
       return { rows: [] };
     }
+
     if (sql === "ROLLBACK") {
       if (snapshot) tables = snapshot;
+
       snapshot = null;
+
       return { rows: [] };
     }
+
     if (sql.startsWith("SELECT client_id, user_id FROM oauth_consents")) {
       return { rows: tables.consents.filter((c) => c.id === params[0]) as never[] };
     }
+
     const table = sql.startsWith("DELETE FROM oauth_access_tokens")
       ? "access"
       : sql.startsWith("DELETE FROM oauth_refresh_tokens")
@@ -54,12 +63,16 @@ const db = {
         : sql.startsWith("DELETE FROM oauth_consents")
           ? "consents"
           : null;
+
     if (!table) throw new Error(`unexpected query: ${sql}`);
+
     const keep =
       table === "consents"
         ? (r: Row) => r.id !== params[0]
         : (r: Row) => !(r.client_id === params[0] && r.user_id === params[1]);
+
     tables[table] = tables[table].filter(keep);
+
     return { rows: [] };
   },
 };
@@ -132,6 +145,7 @@ describe("revokeConsent", () => {
         error: REVOKE_ERRORS.notFound,
       });
     }
+
     expect(log).toEqual([]);
   });
 
@@ -139,9 +153,11 @@ describe("revokeConsent", () => {
     const failing: Db = {
       async query(sql: string, params?: unknown[]) {
         if (sql.startsWith("DELETE FROM oauth_refresh_tokens")) throw new Error("boom");
+
         return db.query(sql, params) as never;
       },
     };
+
     await expect(revokeConsent(failing, member, MEMBER_CONSENT)).rejects.toThrow("boom");
     expect(tables.access).toHaveLength(4);
     expect(tables.consents).toHaveLength(3);

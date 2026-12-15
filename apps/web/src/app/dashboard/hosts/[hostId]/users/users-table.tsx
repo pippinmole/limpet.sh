@@ -48,6 +48,7 @@ const columns = col.columns([
     sortFn: (a, b) => ACCESS_RANK[access(a.original)] - ACCESS_RANK[access(b.original)],
     cell: ({ row }) => {
       const u = row.original;
+
       return (
         <span className="inline-flex flex-wrap gap-1">
           {u.uid === 0 && <Badge variant="danger">uid 0</Badge>}
@@ -106,8 +107,11 @@ const search: FilterFn<DataTableFeatures, HostUserRow> = (row, _id, value) => {
   const q = String(value ?? "")
     .trim()
     .toLowerCase();
+
   if (!q) return true;
+
   const u = row.original;
+
   return (
     u.name.toLowerCase().includes(q) ||
     String(u.uid) === q ||
