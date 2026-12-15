@@ -15,6 +15,7 @@ import { isUuid } from "@/lib/queries-inventory";
 import { isRole, type Role } from "@/lib/roles";
 import type { Account, Viewer } from "@/lib/viewer";
 
+import { assertMayOwnAnother, OwnerLimitError } from "./manage";
 import { MEMBER_ERRORS } from "./member-input";
 import {
   actorError,
@@ -178,7 +179,7 @@ async function changeInvitation(
 
 type Acceptance =
   | { ok: true; slug: string }
-  | { ok: false; reason: "not_found" | "expired" | "wrong_address" | "unverified" };
+  | { ok: false; reason: "not_found" | "expired" | "wrong_address" | "unverified" | "owner_limit" };
 
 export async function acceptInvitation(db: Db, account: Account, id: string): Promise<Acceptance> {
   const missing = { ok: false, reason: "not_found" } as const;
@@ -212,6 +213,19 @@ export async function acceptInvitation(db: Db, account: Account, id: string): Pr
     if (row.expired) return { ok: false, reason: "expired" };
     if (!row.matches) return { ok: false, reason: "wrong_address" };
     if (!user.email_verified) return { ok: false, reason: "unverified" };
+    if (row.role === "owner") {
+      const existing = await db.query("SELECT 1 FROM workspace_members WHERE workspace_id=$1 AND user_id=$2", [
+        org.id, account.userId,
+      ]);
+      if (!existing.rows.length) {
+        try {
+          await assertMayOwnAnother(db, account.userId);
+        } catch (error) {
+          if (error instanceof OwnerLimitError) return { ok: false, reason: "owner_limit" };
+          throw error;
+        }
+      }
+    }
     await db.query(
       `INSERT INTO workspace_members (workspace_id, user_id, role)
        VALUES ($1, $2, $3) ON CONFLICT (workspace_id, user_id) DO NOTHING`,

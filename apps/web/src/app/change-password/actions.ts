@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { authServer } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { safeReturnPath } from "@/lib/oauth-query";
-import { getAccount, landingPath } from "@/lib/viewer";
+import { getAccount, landingPath, needsVerification } from "@/lib/viewer";
 
 export type ChangePasswordState = { error: string | null };
 
@@ -20,6 +20,7 @@ export async function changePassword(
   formData: FormData,
 ): Promise<ChangePasswordState> {
   const account = await getAccount();
+  if (account && needsVerification(account)) redirect("/verify-email");
   if (!account) redirect("/login");
   const currentPassword = String(formData.get("currentPassword") ?? "");
   const newPassword = String(formData.get("newPassword") ?? "");

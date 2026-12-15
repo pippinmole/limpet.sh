@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { invitationIdFromNext } from "@/lib/organizations/invitation-link";
+import { Button } from "@/components/ui/button";
+import { isHosted } from "@/lib/settings";
+import { getAccount, landingPath } from "@/lib/viewer";
 import { AuthShell } from "../login/auth-shell";
-import { verifyEmail } from "./actions";
+import { resendVerification, verifyEmail } from "./actions";
 
 export const metadata = { referrer: "no-referrer" } as const;
 export default async function VerifyEmailPage({
@@ -12,6 +15,15 @@ export default async function VerifyEmailPage({
 }) {
   const { token, next } = await searchParams;
   const status = await verifyEmail(token ?? "");
+  if (isHosted() && !token) {
+    const account = await getAccount();
+    if (account?.emailVerified) redirect(await landingPath(account.userId));
+    return (
+      <AuthShell title="Verify your email address" description="Open the link in your inbox to continue." footer={<Link href="/login">Sign in</Link>}>
+        {account && <form action={resendVerification}><Button type="submit">Send verification email</Button></form>}
+      </AuthShell>
+    );
+  }
   const invitationId = invitationIdFromNext(next);
   if (invitationId && status !== "invalid") redirect("/invite/" + invitationId);
   return (
@@ -26,8 +38,8 @@ export default async function VerifyEmailPage({
       }
       footer={<Link href="/login">Sign in</Link>}
     >
-      <Link href="/account" className="text-sm hover:underline">
-        Go to your account
+      <Link href={isHosted() ? "/new" : "/account"} className="text-sm hover:underline">
+        {isHosted() ? "Continue to upkeep.sh" : "Go to your account"}
       </Link>
     </AuthShell>
   );
