@@ -10,6 +10,9 @@ import { nextCookies } from "better-auth/next-js";
 import { jwt, organization, username } from "better-auth/plugins";
 import bcrypt from "bcryptjs";
 import { headers } from "next/headers";
+import type { PoolClient } from "pg";
+
+import { isRole, type Role } from "./roles";
 
 import { oauthChoice, oauthOrganizations, selectedOrganization } from "./oauth-organization";
 import { pool } from "./db";
@@ -280,7 +283,54 @@ const disabledApiKeyPaths = [
 // (server/migrations/0029_organizations). Teams and dynamic roles are off.
 // activeOrganizationId records the OAuth selection. Dashboard access
 // always uses the membership at the requested address.
+export const MAX_PENDING_INVITATIONS = 20;
+
+// Creating an invitation needs the plugin's statements on the same connection
+// as the workspace lock. A second connection could deadlock on the inviter's
+// foreign key or exhaust the pool. Only the caller releases this connection.
+// Keep delivery outside this context and after the commit.
+export const creatingInvitation = new AsyncLocalStorage<{
+  client: PoolClient;
+  deliver?: () => void;
+}>();
+
+const authPool = {
+  options: pool.options,
+  end: () => pool.end(),
+  async connect() {
+    const client = creatingInvitation.getStore()?.client;
+
+    return client ? { query: client.query.bind(client), release() {} } : pool.connect();
+  },
+};
+
+export function sendInvitation(
+  email: string,
+  id: string,
+  organization: string,
+  inviter: string,
+  role: Role,
+) {
+  sendAccountEmail(email, {
+    kind: "invitation",
+    url: `${appBaseUrl()}/invite/${id}`,
+    organization,
+    inviter,
+    role,
+  });
+}
+
 export const organizationPlugin = organization({
+  invitationExpiresIn: 604800,
+  invitationLimit: MAX_PENDING_INVITATIONS,
+  requireEmailVerificationOnInvitation: true,
+  async sendInvitationEmail({ email, id, organization, inviter, role }) {
+    const current = creatingInvitation.getStore();
+
+    if (!current || !isRole(role)) throw new APIError("FORBIDDEN");
+
+    current.deliver = () => sendInvitation(email, id, organization.name, inviter.user.name, role);
+  },
   teams: { enabled: false },
   dynamicAccessControl: { enabled: false },
   schema: {
@@ -365,7 +415,7 @@ export const authServer = betterAuth({
     "/oauth2/consent",
     "/oauth2/continue",
   ],
-  database: pool,
+  database: authPool,
   advanced: {
     database: { generateId: "uuid" },
   },

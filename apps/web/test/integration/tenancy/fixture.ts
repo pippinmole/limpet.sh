@@ -26,6 +26,13 @@ async function seed(label: string) {
     owner.id,
   ]);
 
+  const invitation = await one(
+    `INSERT INTO workspace_invitations (workspace_id,email,role,inviter_id,expires_at)
+       VALUES ($1,$2,'member',$3,now()+interval '1 day') RETURNING id`,
+    workspaceId,
+    marker + "-invitation@test.example",
+    owner.id,
+  );
   const host = await one(
     `INSERT INTO hosts (workspace_id,hostname,label,last_seen_at)
     VALUES ($1,'web-1',$2,now()) RETURNING id`,
@@ -178,6 +185,7 @@ async function seed(label: string) {
     cookie: await signIn(owner),
     marker,
     ids: {
+      invitation,
       host,
       duplicate,
       agent,

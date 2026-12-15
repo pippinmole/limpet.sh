@@ -140,6 +140,13 @@ test.each(pages())("page %s", async (page) => {
   expect(control.status).toBe(200);
   expectContent(page, control.body, alpha);
 
+  if (page === "/settings/members") {
+    expect(control.body).toContain(alpha.marker + "-invitation@test.example");
+    expect(control.body.includes("Invite by email")).toBe(
+      Boolean(process.env.SW_SMTP_HOST?.trim()),
+    );
+  }
+
   if (page === "/settings/integrations/api-tokens") expect(control.body).toContain(alpha.ids.token);
 
   if (page === "/settings/integrations/connected-apps")
