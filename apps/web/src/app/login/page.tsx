@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { emailConfigured } from "@/lib/email";
+import { invitationIdFromNext } from "@/lib/organizations/invitation-link";
 import { installHasUsers } from "@/lib/auth";
 import { oauthQueryFrom, type PageSearchParams } from "@/lib/oauth-query";
 
@@ -14,8 +15,7 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-// Sign-up is only offered while the install has no account yet (it creates
-// the administrator); afterwards administrators create accounts.
+// Sign-up is offered for the first account or through an invitation.
 //
 // An MCP client's authorization request lands here (as signed query
 // parameters) when the user isn't signed in; signing in continues it
@@ -29,6 +29,8 @@ export default async function LoginPage({
     installHasUsers().then((has) => !has),
     searchParams.then(oauthQueryFrom),
   ]);
+  const id = oauthQuery ? null : invitationIdFromNext((await searchParams).next);
+  const next = id ? "/invite/" + id : undefined;
   return (
     <AuthShell
       title="Sign in"
@@ -38,7 +40,14 @@ export default async function LoginPage({
           : "Welcome back. Sign in to see your estate."
       }
       footer={
-        bootstrapping ? (
+        next ? (
+          <Link
+            href={"/signup?next=" + encodeURIComponent(next)}
+            className="text-chatcn-fg font-medium hover:underline"
+          >
+            Create an account for this invitation
+          </Link>
+        ) : bootstrapping ? (
           <p>
             New install?{" "}
             <Link href="/signup" className="text-chatcn-fg font-medium hover:underline">
@@ -50,7 +59,7 @@ export default async function LoginPage({
         )
       }
     >
-      <LoginForm oauthQuery={oauthQuery} />
+      <LoginForm next={next} oauthQuery={oauthQuery} />
       {emailConfigured() && (
         <Link className="mt-4 block text-center text-sm hover:underline" href="/forgot-password">
           Forgot password?
