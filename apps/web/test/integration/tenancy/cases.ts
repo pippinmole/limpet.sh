@@ -1,9 +1,9 @@
-import * as enrollment from "@/app/[org]/actions";
-import * as rules from "@/app/[org]/alert-rule-actions";
-import * as manage from "@/app/[org]/manage-actions";
-import * as notify from "@/app/[org]/notification-actions";
-import * as integrations from "@/app/[org]/settings/integrations/actions";
-import * as members from "@/app/[org]/settings/members/actions";
+import * as enrollment from "@/app/dashboard/[org]/actions";
+import * as rules from "@/app/dashboard/[org]/alert-rule-actions";
+import * as manage from "@/app/dashboard/[org]/manage-actions";
+import * as notify from "@/app/dashboard/[org]/notification-actions";
+import * as integrations from "@/app/dashboard/[org]/settings/integrations/actions";
+import * as members from "@/app/dashboard/[org]/settings/members/actions";
 
 import type { Bravo, Organization } from "./fixture";
 
@@ -172,8 +172,8 @@ type Route = {
   marker?: true;
 };
 export const ROUTE_CASES: Record<string, Route> = {
-  "/[org]/hosts/[hostId]/vulnerabilities/export": {
-    path: (o, a) => `/${o.slug}/hosts/${a.ids.host}/vulnerabilities/export`,
+  "/dashboard/[org]/hosts/[hostId]/vulnerabilities/export": {
+    path: (o, a) => `/dashboard/${o.slug}/hosts/${a.ids.host}/vulnerabilities/export`,
     status: 200,
     wrongOrg: 404,
     wrongId: 404,
@@ -193,7 +193,6 @@ export const ROUTE_CASES: Record<string, Route> = {
     wrongOrg: 404,
     marker: true,
   },
-  "/dashboard/[[...path]]": { path: (_o, a) => `/dashboard/hosts/${a.ids.host}`, status: 307 },
   "/api/auth/[...all]": { path: () => "/api/auth/get-session", status: 200, marker: true },
   "/api/internal/render/report": {
     path: () => "/api/internal/render/report",

@@ -1,7 +1,7 @@
 import { TriangleAlertIcon, NetworkIcon, type LucideIcon } from "@upkeep/ui/lib/chatcn-icons";
 import { Boxes, PlugZap } from "lucide-react";
 
-import { RegisterAgentDialog } from "@/app/[org]/agents/register-agent-dialog";
+import { RegisterAgentDialog } from "@/app/dashboard/[org]/agents/register-agent-dialog";
 import {
   DOCKER_SOCKET_MOUNT,
   DockerSocketAlternatives,

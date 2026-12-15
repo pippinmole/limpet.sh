@@ -86,16 +86,16 @@ test("landing: the last-used organization, else the oldest membership, else none
 
   await addMember(second.id, person.id, "member");
   await addMember(first.id, person.id, "member");
-  expect(await lands()).toBe(`/${second.slug}`);
+  expect(await lands()).toBe(`/dashboard/${second.slug}`);
   await use(first);
-  expect(await lands()).toBe(`/${first.slug}`);
+  expect(await lands()).toBe(`/dashboard/${first.slug}`);
 
   // removed from the one used last
   await testPool.query(`DELETE FROM workspace_members WHERE user_id = $1 AND workspace_id = $2`, [
     person.id,
     first.id,
   ]);
-  expect(await lands()).toBe(`/${second.slug}`);
+  expect(await lands()).toBe(`/dashboard/${second.slug}`);
 });
 
 test("deleting the last-used organization keeps the account", async () => {

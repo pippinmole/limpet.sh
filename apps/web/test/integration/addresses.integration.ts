@@ -120,25 +120,25 @@ async function pageOf(path: string, slug: string, as: string) {
   return { status: res.status, headers, body };
 }
 
-// Every page and route handler under app/[org], with an id filled in.
+// Every page and route handler under app/dashboard/[org], with an id filled in.
 const APP = join(import.meta.dir, "../../src/app");
-const addresses = [...new Bun.Glob("\\[org\\]/**/{page.tsx,route.ts}").scanSync(APP)]
+const addresses = [...new Bun.Glob("dashboard/\\[org\\]/**/{page.tsx,route.ts}").scanSync(APP)]
   .map((file) =>
     file
       .replace(/\/?(page\.tsx|route\.ts)$/, "")
-      .replace("[org]", "")
+      .replace("dashboard/[org]", "")
       .replaceAll(/\[[^\]]+\]/g, randomUUID()),
   )
   .sort();
 
 describe("signed out", () => {
   test("an organization's pages go to sign-in", async () => {
-    expect(await locationOf(`/${first.slug}/hosts`, null)).toBe("/login");
-    expect(await locationOf(`/${MADE_UP}/hosts`, null)).toBe("/login");
+    expect(await locationOf(`/dashboard/${first.slug}/hosts`, null)).toBe("/login");
+    expect(await locationOf(`/dashboard/${MADE_UP}/hosts`, null)).toBe("/login");
   });
 
-  test("so do old addresses and the no-organization page", async () => {
-    expect(await locationOf("/dashboard/hosts?q=a", null)).toBe("/login");
+  test("so do /dashboard and the no-organization page", async () => {
+    expect(await locationOf("/dashboard", null)).toBe("/login");
     expect(await locationOf("/no-organization", null)).toBe("/login");
     expect(await locationOf("/", null)).toBe(200);
   });
@@ -148,7 +148,7 @@ describe("on a temporary password", () => {
   test("everything goes to the change-password page", async () => {
     const { cookie: as } = await signedIn({ temporary: true, member: true });
 
-    for (const path of [`/${first.slug}/hosts`, "/dashboard/hosts", "/no-organization"]) {
+    for (const path of [`/dashboard/${first.slug}/hosts`, "/dashboard", "/no-organization"]) {
       expect(await locationOf(path, as)).toBe("/change-password");
     }
 
@@ -165,27 +165,26 @@ describe("on a temporary password", () => {
 describe("access", () => {
   test("a member gets every page that needs no id", async () => {
     for (const path of addresses.filter((a) => !/[0-9a-f]{8}-/.test(a))) {
-      const at = await arrivesAt(`/${first.slug}${path}`);
+      const at = await arrivesAt(`/dashboard/${first.slug}${path}`);
 
-      expect(at.startsWith(`/${first.slug}`)).toBe(true);
+      expect(at.startsWith(`/dashboard/${first.slug}`)).toBe(true);
     }
   }, 60_000);
 
   test("the sidebar links stay in the organization asked for", async () => {
-    const html = await (await app.get(`/${second.slug}/hosts`, cookie)).text();
+    const html = await (await app.get(`/dashboard/${second.slug}/hosts`, cookie)).text();
 
     expect(html).toContain(`href="/dashboard/${second.slug}/vulnerabilities"`);
     expect(html).toContain(`href="/dashboard/${second.slug}"`);
-    expect(html).not.toContain(`/${first.slug}`);
-    expect(html).not.toContain('"/dashboard');
+    expect(html).not.toContain(`/dashboard/${first.slug}`);
   });
 
   test("someone else's organization and a made-up one are the same 404", async () => {
     expect(addresses.length).toBeGreaterThan(30);
 
     for (const path of addresses) {
-      const real = await pageOf(`/${foreign.slug}${path}`, foreign.slug, cookie);
-      const madeUp = await pageOf(`/${MADE_UP}${path}`, MADE_UP, cookie);
+      const real = await pageOf(`/dashboard/${foreign.slug}${path}`, foreign.slug, cookie);
+      const madeUp = await pageOf(`/dashboard/${MADE_UP}${path}`, MADE_UP, cookie);
 
       expect({ path, status: real.status }).toEqual({ path, status: 404 });
       expect(real).toEqual(madeUp);
@@ -193,8 +192,8 @@ describe("access", () => {
   }, 60_000);
 
   test("an address that can't be an organization is a 404 for anyone", async () => {
-    expect(await locationOf("/Not_A_Slug/hosts", null)).toBe(404);
-    expect(await locationOf("/oauth/hosts")).toBe(404);
+    expect(await locationOf("/dashboard/Not_A_Slug/hosts", null)).toBe(404);
+    expect(await locationOf("/dashboard/oauth/hosts")).toBe(404);
   });
 
   test("search answers for the organization asked for, and 404 for any other", async () => {
@@ -217,7 +216,7 @@ describe("access", () => {
 
 describe("the last-used organization", () => {
   test("is the one whose page was opened last", async () => {
-    await (await app.get(`/${second.slug}/hosts`, cookie)).text();
+    await (await app.get(`/dashboard/${second.slug}/hosts`, cookie)).text();
     const deadline = Date.now() + 2000; // written after the response
 
     while ((await lastOrganization(user.id)) !== second.id && Date.now() < deadline) {
@@ -225,81 +224,37 @@ describe("the last-used organization", () => {
     }
 
     expect(await lastOrganization(user.id)).toBe(second.id);
-    expect(await arrivesAt("/")).toBe(`/${second.slug}`);
+    expect(await arrivesAt("/")).toBe(`/dashboard/${second.slug}`);
   });
 
   test("isn't changed by an organization the person can't open", async () => {
     await setLast(user.id, second.id);
-    await (await app.get(`/${foreign.slug}`, cookie)).text();
+    await (await app.get(`/dashboard/${foreign.slug}`, cookie)).text();
     await Bun.sleep(200);
     expect(await lastOrganization(user.id)).toBe(second.id);
   });
 
   test("without one, the oldest membership", async () => {
-    expect(await locationOf("/dashboard")).toBe(`/${first.slug}`);
-    expect(await locationOf("/no-organization")).toBe(`/${first.slug}`);
+    expect(await locationOf("/dashboard")).toBe(`/dashboard/${first.slug}`);
+    expect(await locationOf("/no-organization")).toBe(`/dashboard/${first.slug}`);
   });
 
   test("one the person was removed from is skipped", async () => {
     await setLast(user.id, foreign.id);
-    expect(await locationOf("/")).toBe(`/${first.slug}`);
-    expect(await locationOf("/dashboard/hosts")).toBe(`/${first.slug}/hosts`);
+    expect(await locationOf("/")).toBe(`/dashboard/${first.slug}`);
+    expect(await locationOf("/dashboard")).toBe(`/dashboard/${first.slug}`);
   });
 });
 
-describe("old addresses", () => {
-  beforeEach(() => setLast(user.id, second.id));
+describe("addresses from before organizations", () => {
+  // /dashboard/<page> used to redirect into the person's organization. Now
+  // the part after /dashboard is always an organization's slug.
+  test("name an organization, so are the same 404 as a made-up one", async () => {
+    const old = await pageOf("/dashboard/hosts", "hosts", cookie);
+    const madeUp = await pageOf(`/dashboard/${MADE_UP}`, MADE_UP, cookie);
 
-  test("go to the same page, keeping the query, for now", async () => {
-    const res = await app.get("/dashboard/hosts?q=a+b&sort=-risk", cookie);
-
-    expect(res.status).toBe(307);
-    expect(res.headers.get("location")).toBe(`/${second.slug}/hosts?q=a+b&sort=-risk`);
-    expect(res.headers.get("cache-control")).toContain("no-store");
-  });
-
-  test("the query and the path arrive as they were sent", async () => {
-    for (const rest of [
-      "?kind=image&v=CVE-2026-1&x=%2F%26+%E2%9C%93&x=&y=",
-      "/packages/libstdc%2B%2B6?q=a+b",
-      "/images/ghcr.io/acme/app%3Alatest",
-      "/images/-/sha256%3Aabc?tab=packages",
-    ]) {
-      expect(await locationOf(`/dashboard${rest}`)).toBe(`/${second.slug}${rest}`);
-    }
-  });
-
-  // Next re-encodes the query before a route handler sees it: the spelling can
-  // change, the values can't.
-  test("a query spelled differently arrives with the same values", async () => {
-    const sent = "q=a%20b&x=1&y&x=2&z=%2B%25&path=p";
-    const to = new URL(String(await locationOf(`/dashboard/hosts?${sent}`)), "http://app.test/");
-    const values = (query: URLSearchParams) =>
-      [...new Set(query.keys())].map((key) => [key, query.getAll(key)]);
-
-    expect(values(to.searchParams)).toEqual(values(new URLSearchParams(sent)));
-  });
-
-  test("renamed pages still arrive", async () => {
-    const id = randomUUID();
-    const to = (path: string) => `/${second.slug}${path}`;
-
-    const follow = async (path: string) => {
-      const hop = await locationOf(path);
-
-      return typeof hop === "string" ? locationOf(hop) : hop;
-    };
-
-    expect(await follow(`/dashboard/settings/notifications/reports/${id}`)).toBe(
-      to(`/reports/schedules/${id}`),
-    );
-    expect(await arrivesAt("/dashboard/settings/notifications")).toBe(to("/settings/channels"));
-    expect(await arrivesAt("/dashboard/reports/schedules")).toBe(to("/reports"));
-    expect(await arrivesAt("/dashboard/notifications/channels")).toBe(to("/settings/channels"));
-    expect(await arrivesAt("/dashboard/notifications/log?state=failed")).toBe(
-      to("/alerts/log?state=failed"),
-    );
-    expect(await arrivesAt("/dashboard/notifications")).toBe(to("/alerts"));
+    expect(old.status).toBe(404);
+    expect(old.status).toBe(madeUp.status);
   });
 
   test("never lead to another host", async () => {
@@ -331,7 +286,7 @@ describe("in no organization", () => {
   test("every way in ends at the page that says so, with a way out", async () => {
     const { cookie: as } = await signedIn();
 
-    for (const path of ["/", "/dashboard", "/dashboard/hosts?q=a"]) {
+    for (const path of ["/", "/dashboard"]) {
       expect(await arrivesAt(path, as)).toBe("/no-organization");
     }
 
@@ -339,7 +294,7 @@ describe("in no organization", () => {
 
     expect(html).toContain("Ask an owner");
     expect(html).toContain("Log out");
-    expect((await app.get(`/${first.slug}`, as)).status).toBe(404);
+    expect((await app.get(`/dashboard/${first.slug}`, as)).status).toBe(404);
   });
 
   test("the password can still be changed", async () => {

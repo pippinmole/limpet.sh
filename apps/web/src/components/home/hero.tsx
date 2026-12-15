@@ -19,7 +19,7 @@ const agentScript: TerminalScript = [
   [`${E}32m✔${E}0m Report sent ${E}2m(38 KB, outbound only)${E}0m`, 900],
   ["", 300],
   [`${E}1mweb-01 is reporting.${E}0m Next report in 15m.`, 200],
-  [`  ${E}36mhttps://upkeep.example.com/acme/hosts/web-01${E}0m`, 150],
+  [`  ${E}36mhttps://upkeep.example.com/dashboard/acme/hosts/web-01${E}0m`, 150],
 ];
 // Matched against OSV: Debian and Ubuntu hosts, plus the OS and language
 // packages inside Docker images.

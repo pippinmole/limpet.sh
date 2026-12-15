@@ -42,7 +42,7 @@ import {
   sendTestNotification,
   setChannelEnabled,
   type TestResult,
-} from "@/app/[org]/notification-actions";
+} from "@/app/dashboard/[org]/notification-actions";
 import { ChannelDialog } from "./channel-dialog";
 import {
   channelTypeIcon,

@@ -24,7 +24,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(
   request: NextRequest,
-  ctx: RouteContext<"/[org]/hosts/[hostId]/vulnerabilities/export">,
+  ctx: RouteContext<"/dashboard/[org]/hosts/[hostId]/vulnerabilities/export">,
 ) {
   const { org, hostId } = await ctx.params;
   const account = await getAccount();

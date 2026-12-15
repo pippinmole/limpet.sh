@@ -121,12 +121,10 @@ func (e eventRow) event() (notify.Event, error) {
 // given slug; "" when base (SW_DASHBOARD_URL) is unset or the event names no
 // host.
 func eventURL(base, slug string, ev notify.Event) string {
-	base = strings.TrimRight(base, "/")
-	if base == "" {
+	org := OrgURL(base, slug)
+	if org == "" {
 		return ""
 	}
-
-	org := base + "/" + url.PathEscape(slug)
 
 	switch {
 	case ev.Finding != nil && ev.Host != nil && ev.Finding.ImageID != "":
@@ -144,8 +142,20 @@ func eventURL(base, slug string, ev notify.Event) string {
 	return ""
 }
 
+// OrgURL is an organization's home in the dashboard, base
+// (SW_DASHBOARD_URL) + /dashboard/<slug>, as apps/web/src/lib/organizations/
+// path.ts builds it; "" when base is unset. Every dashboard link starts here.
+func OrgURL(base, slug string) string {
+	base = strings.TrimRight(base, "/")
+	if base == "" {
+		return ""
+	}
+
+	return base + "/dashboard/" + url.PathEscape(slug)
+}
+
 // ImageFindingURL is the dashboard link for an image finding: the image
-// detail page (/<organization slug>/images/-/<image id>, see
+// detail page (/dashboard/<organization slug>/images/-/<image id>, see
 // apps/web/src/lib/image-key.ts) on its Vulnerabilities tab, filtered to the
 // vulnerability, with the host choosing the platform.
 func ImageFindingURL(base, slug, imageID, hostID, vulnKey string) string {
@@ -154,7 +164,7 @@ func ImageFindingURL(base, slug, imageID, hostID, vulnKey string) string {
 	q.Set("tab", "vulnerabilities")
 	q.Set("q", vulnKey)
 
-	return strings.TrimRight(base, "/") + "/" + url.PathEscape(slug) + "/images/-/" + url.PathEscape(imageID) + "?" + q.Encode()
+	return OrgURL(base, slug) + "/images/-/" + url.PathEscape(imageID) + "?" + q.Encode()
 }
 
 // EvaluateAlerts drains the alert_events outbox: every pending event
@@ -513,10 +523,7 @@ func (d *Delivery) SetLinks(base string) {
 		n.Report.URL = ReportURL(base, d.WorkspaceSlug, n.Report.ID)
 	}
 
-	n.OrgURL = ""
-	if base = strings.TrimRight(base, "/"); base != "" {
-		n.OrgURL = base + "/" + url.PathEscape(d.WorkspaceSlug)
-	}
+	n.OrgURL = OrgURL(base, d.WorkspaceSlug)
 }
 
 // LoadDelivery loads a delivery with its channel config (secrets merged)

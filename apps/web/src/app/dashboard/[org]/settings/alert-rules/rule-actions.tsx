@@ -17,7 +17,7 @@ import {
 import type { AlertRuleRow } from "@/lib/queries-alerts";
 import type { ChannelRow, ScopeHost } from "@/lib/queries-notifications";
 
-import { deleteAlertRule, setAlertRuleEnabled } from "@/app/[org]/alert-rule-actions";
+import { deleteAlertRule, setAlertRuleEnabled } from "@/app/dashboard/[org]/alert-rule-actions";
 
 import { RuleDialog } from "./rule-dialog";
 

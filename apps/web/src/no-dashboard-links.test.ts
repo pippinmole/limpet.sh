@@ -4,8 +4,8 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// Pages live under /<organization>/…. Code builds their addresses with
-// orgPath on the server, and OrgLink or useOrgPath in the browser.
+// Pages live under /dashboard/<organization>/…. Code builds their addresses
+// with orgPath on the server, and OrgLink or useOrgPath in the browser.
 
 const files = [...new Bun.Glob("**/*.{ts,tsx}").scanSync(import.meta.dir)]
   .filter((f) => !/\.test\.tsx?$/.test(f))
@@ -14,16 +14,18 @@ const files = [...new Bun.Glob("**/*.{ts,tsx}").scanSync(import.meta.dir)]
 const matching = (pattern: RegExp, list = files) =>
   list.filter(({ source }) => pattern.test(source)).map(({ file }) => file);
 
-test("nothing links to /dashboard, which only redirects old addresses", () => {
-  const rest = files.filter(({ file }) => !file.startsWith("app/dashboard/"));
+test("only orgPath spells out a /dashboard address", () => {
+  const rest = files.filter(
+    ({ file }) => !file.startsWith("app/dashboard/") && file !== "lib/organizations/path.ts",
+  );
 
   expect(rest.length).toBeGreaterThan(100);
-  expect(matching(/["'`]\/dashboard/, rest)).toEqual([]);
+  expect(matching(/["'`]\/dashboard(?!\/\[org\])/, rest)).toEqual([]);
 });
 
 // A plain Link to "/hosts" would leave the organization out.
 test("an organization's pages link with OrgLink", () => {
-  const pages = files.filter(({ file }) => file.startsWith("app/[org]/"));
+  const pages = files.filter(({ file }) => file.startsWith("app/dashboard/[org]/"));
 
   expect(pages.length).toBeGreaterThan(100);
   // The change-password page is nobody's: it lives outside the organization.

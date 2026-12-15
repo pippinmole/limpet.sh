@@ -92,8 +92,10 @@ organization", can't be undone.
 
 ## Addresses
 
-An organization's pages live under its slug: `/acme/hosts`, files in
-`apps/web/src/app/[org]/`.
+An organization's pages live under `/dashboard/<slug>`: `/dashboard/acme/hosts`,
+files in `apps/web/src/app/dashboard/[org]/`. Keeping them under `/dashboard`
+means no slug can shadow a top-level route such as `/login`; the reserved slug
+list stays as a second line of defense.
 
 - **Links**: server code builds them with `orgPath(viewer.slug, "/hosts")`,
   client components with `<OrgLink href="/hosts">` or `useOrgPath()`.
@@ -102,19 +104,20 @@ An organization's pages live under its slug: `/acme/hosts`, files in
   (`users.last_workspace_id`, written by the organization layout), else the one
   they have been in longest, else `/no-organization`, which says to ask an
   owner to add them back.
-- **Old addresses**: `/dashboard/<page>` redirects to the same page of the
-  organization the person starts in, so old bookmarks and emails keep working.
+- **`/dashboard` on its own** redirects to where the person starts. Addresses
+  from before organizations (`/dashboard/hosts`) no longer redirect: `hosts`
+  now names an organization.
 
 ## Enforcement
 
 - **Pages**: every page, data-loading layout and route handler under
-  `app/[org]` calls `requireViewer(slug)` (or `requireHost`, or `getViewer`
+  `app/dashboard/[org]` calls `requireViewer(slug)` (or `requireHost`, or `getViewer`
   for a route handler) itself, `generateMetadata` included. Nothing in front of
   them checks: there is no `proxy.ts`, and a layout isn't rendered again on
   navigation between its pages. `src/org-pages.test.ts` fails for one that
   doesn't. Signed out goes to `/login`. An organization the person isn't in
   and one that doesn't exist give the same 404.
-- **Server side** (the actual control): every server action under `app/[org]`
+- **Server side** (the actual control): every server action under `app/dashboard/[org]`
   takes the organization's address as its first argument, `org`, and passes
   it to `requireAdmin(org)` (`apps/web/src/lib/viewer.ts`) before touching
   the database. The Integrations actions, which members use too, call
@@ -127,7 +130,7 @@ An organization's pages live under its slug: `/acme/hosts`, files in
   with the same message. An id in a request is only looked up together with
   that organization's workspace id, except an API token's or a connected
   app's: those belong to a person, not yet to an organization. There are no mutating route handlers
-  under `app/[org]` today; any new one must check for an administrator of its
+  under `app/dashboard/[org]` today; any new one must check for an administrator of its
   organization too. The one user-facing route handler outside Better
   Auth, `GET /api/search` (the command menu's search), only reads, so any
   member of the organization in its `org` parameter may call it: 401 when
@@ -255,7 +258,7 @@ and the agent.
   control. Direct calls to every write action with a member's session were
   checked end to end (see the PR's test plan).
 - Server actions return a refusal as `{ ok: false, error }`, which the
-  dialogs show. The enrollment ones in `app/[org]/actions.ts` return
+  dialogs show. The enrollment ones in `app/dashboard/[org]/actions.ts` return
   something else, so they throw (production masks the message as a digest)
   and the install panel shows its own message.
 - A member can still call Better Auth's own user endpoints for their own

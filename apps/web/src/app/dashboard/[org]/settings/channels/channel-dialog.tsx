@@ -24,7 +24,7 @@ import {
   createChannel,
   rotateChannelSecret,
   updateChannel,
-} from "@/app/[org]/notification-actions";
+} from "@/app/dashboard/[org]/notification-actions";
 import { ChannelFields } from "./channel-forms";
 import { SecretOnce } from "./secret-once";
 

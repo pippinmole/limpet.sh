@@ -460,7 +460,7 @@ describe("requireAccount", () => {
 
 describe("landingPath", () => {
   test("the organization's home, or the page for people in none", async () => {
-    expect(await landingPath(USER)).toBe("/acme");
+    expect(await landingPath(USER)).toBe("/dashboard/acme");
     memberships = {};
     expect(await landingPath(USER)).toBe("/no-organization");
   });

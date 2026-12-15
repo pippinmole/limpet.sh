@@ -4,12 +4,12 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// Every page, layout and route handler under app/[org] checks for itself
+// Every page, layout and route handler under app/dashboard/[org] checks for itself
 // that the person is in that organization: a layout's check isn't repeated
 // when someone moves between its pages, and nothing runs before these.
 // test/integration/addresses.integration.ts checks what each one answers.
 
-const ORG = join(import.meta.dir, "app/[org]");
+const ORG = join(import.meta.dir, "app/dashboard/[org]");
 
 // The checks, given the organization from the address. resolve and loadReport
 // are a page's own: they are entry points below and must call one of these.

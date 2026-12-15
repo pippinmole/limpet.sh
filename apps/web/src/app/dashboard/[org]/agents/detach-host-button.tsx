@@ -3,7 +3,7 @@
 import { Unlink } from "lucide-react";
 import { useState } from "react";
 
-import { detachHost } from "@/app/[org]/manage-actions";
+import { detachHost } from "@/app/dashboard/[org]/manage-actions";
 import { ActionDialog } from "@/components/action-dialog";
 import { Button } from "@/components/ui/button";
 import type { AgentHostRow, AgentWithHosts } from "@/lib/queries";

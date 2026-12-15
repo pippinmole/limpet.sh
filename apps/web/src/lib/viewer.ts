@@ -17,10 +17,11 @@ import { ADMIN_ONLY_MESSAGE, canAdminister, isRole, type Role } from "./roles";
 // mutating server action calls requireAdmin before touching the database.
 // Hiding controls in the UI is only the UX layer.
 //
-// The organization is the first part of a page's address (/acme/hosts), and
-// nothing outside the page checks it: every page, layout that loads data and
-// route handler under app/[org] calls requireViewer (or getViewer) with it,
-// and every server action there takes it as its first argument.
+// The organization is the part of a page's address after /dashboard
+// (/dashboard/acme/hosts), and nothing outside the page checks it: every
+// page, layout that loads data and route handler under app/dashboard/[org]
+// calls requireViewer (or getViewer) with it, and every server action there
+// takes it as its first argument.
 
 export type Viewer = {
   userId: string;

@@ -16,9 +16,9 @@ func TestLinks(t *testing.T) {
 		ev   notify.Event
 		want string
 	}{
-		"host finding":  {vuln, "https://x.test/acme/hosts/h1/vulnerabilities?v=CVE-2026-1"},
-		"image finding": {image, "https://x.test/acme/images/-/sha256:ab?host=h1&q=CVE-2026-1&tab=vulnerabilities"},
-		"alert":         {alert, "https://x.test/acme/alerts?host=h1"},
+		"host finding":  {vuln, "https://x.test/dashboard/acme/hosts/h1/vulnerabilities?v=CVE-2026-1"},
+		"image finding": {image, "https://x.test/dashboard/acme/images/-/sha256:ab?host=h1&q=CVE-2026-1&tab=vulnerabilities"},
+		"alert":         {alert, "https://x.test/dashboard/acme/alerts?host=h1"},
 		"no host":       {notify.Event{}, ""},
 	} {
 		if got := eventURL("https://x.test", "acme", tc.ev); got != tc.want {
@@ -34,7 +34,7 @@ func TestLinks(t *testing.T) {
 		}
 	}
 
-	if got := ReportURL("https://x.test/", "acme", "r-1"); got != "https://x.test/acme/reports/r-1" {
+	if got := ReportURL("https://x.test/", "acme", "r-1"); got != "https://x.test/dashboard/acme/reports/r-1" {
 		t.Errorf("report: %q", got)
 	}
 
@@ -55,19 +55,19 @@ func TestSetLinks(t *testing.T) {
 	}
 	d.SetLinks("https://x.test/")
 
-	if got := d.Notification.Events[0].URL; got != "https://x.test/acme/alerts?host=h1" {
+	if got := d.Notification.Events[0].URL; got != "https://x.test/dashboard/acme/alerts?host=h1" {
 		t.Errorf("event 0: %q", got)
 	}
 
-	if got := d.Notification.Events[1].URL; got != "https://x.test/acme/alerts?host=h2" {
+	if got := d.Notification.Events[1].URL; got != "https://x.test/dashboard/acme/alerts?host=h2" {
 		t.Errorf("event 1: %q", got)
 	}
 
-	if got := d.Notification.Report.URL; got != "https://x.test/acme/reports/r-1" {
+	if got := d.Notification.Report.URL; got != "https://x.test/dashboard/acme/reports/r-1" {
 		t.Errorf("report: %q", got)
 	}
 
-	if got := d.Notification.OrgURL; got != "https://x.test/acme" {
+	if got := d.Notification.OrgURL; got != "https://x.test/dashboard/acme" {
 		t.Errorf("org link: %q", got)
 	}
 

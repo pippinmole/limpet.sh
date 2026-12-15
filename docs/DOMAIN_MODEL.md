@@ -90,7 +90,7 @@ implemented".)*
 - `POST /v1/snapshots` reads `X-Agent-ID`, looks up
   `agent_credentials.host_id` and writes `snapshots.host_id` from it. There is
   no `agents` table. "Agent" and "host" are the same row.
-- In the dashboard, `apps/web/src/app/[org]/agents/page.tsx` ("Agents") lists
+- In the dashboard, `apps/web/src/app/dashboard/[org]/agents/page.tsx` ("Agents") lists
   `hosts` through `getHostsForUser` (`apps/web/src/lib/queries.ts`). The
   "Register agent" dialog issues an enrollment token. The UI uses the two
   words for the same thing.
@@ -972,17 +972,17 @@ filter) and a small pagination component. Tables use the shadcn data table
 
 ```text
 General
-  Overview          /[org]
-  Hosts             /[org]/hosts            (machine list; built with P1.5 management)
-  Vulnerabilities   /[org]/vulnerabilities
-  Packages          /[org]/packages
-  Agents            /[org]/agents           (deployed collectors, after the split in §4)
+  Overview          /dashboard/[org]
+  Hosts             /dashboard/[org]/hosts            (machine list; built with P1.5 management)
+  Vulnerabilities   /dashboard/[org]/vulnerabilities
+  Packages          /dashboard/[org]/packages
+  Agents            /dashboard/[org]/agents           (deployed collectors, after the split in §4)
 ```
 
 As built, Agents sits under General next to Hosts (no Settings group yet);
-host detail pages hang off `/[org]/hosts/[hostId]`.
+host detail pages hang off `/dashboard/[org]/hosts/[hostId]`.
 
-### 3.2 Host detail shell: `/[org]/hosts/[hostId]/layout.tsx`
+### 3.2 Host detail shell: `/dashboard/[org]/hosts/[hostId]/layout.tsx`
 
 - **Header**:
   - hostname and label
@@ -1006,7 +1006,7 @@ unknown". Counts come from `getHostVulnSummary` (open/resolved
 `getHost`. Tabs: Overview · Packages · Vulnerabilities (with count) ·
 History. `requireHost()` gates the layout and every tab page.
 
-### 3.3 Per-host packages: `/[org]/hosts/[hostId]/packages`
+### 3.3 Per-host packages: `/dashboard/[org]/hosts/[hostId]/packages`
 
 Search params:
 
@@ -1028,7 +1028,7 @@ Search params:
 | Installed since | `host_software.first_seen_at` |
 
 - **Row click** opens a `Sheet` listing that package's vulnerabilities:
-  - CVE id, linked to `/[org]/vulnerabilities/[vulnKey]`
+  - CVE id, linked to `/dashboard/[org]/vulnerabilities/[vulnKey]`
   - summary
   - KEV, EPSS, CVSS, distro severity
   - fixed version
@@ -1076,7 +1076,7 @@ The row sheet is `?pkg=<software_id>`: honoured only if this host has
 host's open finding (`$sid = ANY(software_ids)`), KEV/EPSS/CVSS, fix
 and advisory links.
 
-### 3.4 Per-host change history: `/[org]/hosts/[hostId]/history`
+### 3.4 Per-host change history: `/dashboard/[org]/hosts/[hostId]/history`
 
 Search params: `from`, `to` (default: last 30 days), `q`, `type` =
 `installed` | `upgraded` | `downgraded` | `removed`.
@@ -1117,7 +1117,7 @@ vectors; unparseable versions and other ecosystems stay "Changed").
 query per page, labelled as today's advisory knowledge. No `type`/`from`/
 `to` filters yet; cursor paging by boundary.
 
-### 3.5 Per-host vulnerabilities: `/[org]/hosts/[hostId]/vulnerabilities`
+### 3.5 Per-host vulnerabilities: `/dashboard/[org]/hosts/[hostId]/vulnerabilities`
 
 This is the existing task item ([tasks/phase-1c-packages-ui.md](tasks/phase-1c-packages-ui.md)) "findings list/detail page", now scoped per
 host. There is one row per open finding, `(source package, vuln_key)`:
@@ -1174,13 +1174,13 @@ urgent" ranks both kinds. The `?v=` sheet lists both kinds.
 
 ### 3.6 Fleet-wide views
 
-**`/[org]/packages`**. Search box first (`?q=openssl`), no giant
+**`/dashboard/[org]/packages`**. Search box first (`?q=openssl`), no giant
 unfiltered list. Results are grouped by package name:
 
 | Package | Versions in fleet | Hosts | Vulnerable hosts |
 |---|---|---|---|
 
-Drill down to **`/[org]/packages/[name]`**. It has a versions table
+Drill down to **`/dashboard/[org]/packages/[name]`**. It has a versions table
 (version, release, host count, vuln count, "fixed in") and a hosts table:
 
 | Host | Release | Installed version | Since | Status |
@@ -1189,7 +1189,7 @@ Drill down to **`/[org]/packages/[name]`**. It has a versions table
 Query: `software_versions WHERE name = $1` ⋈ `host_software (current)` ⋈
 `hosts WHERE user_id = $1`, grouped by version.
 
-**`/[org]/vulnerabilities`**. Fleet CVE list. Filters: `kev`,
+**`/dashboard/[org]/vulnerabilities`**. Fleet CVE list. Filters: `kev`,
 `severity`, `fix` = `available` | `none`, `q` (CVE id or package).
 
 | Vulnerability | Severity (KEV/EPSS/priority) | Affected hosts | Packages | Fix available | First seen in fleet |
@@ -1198,7 +1198,7 @@ Query: `software_versions WHERE name = $1` ⋈ `host_software (current)` ⋈
 Query: open `findings` for the user's hosts, grouped by `vuln_key`, joined
 to `cves`.
 
-**`/[org]/vulnerabilities/[vulnKey]`**. The CVE detail page:
+**`/dashboard/[org]/vulnerabilities/[vulnKey]`**. The CVE detail page:
 
 - description, KEV/EPSS/CVSS
 - all advisories with links
@@ -1210,19 +1210,19 @@ to `cves`.
   the CVE was even published. This is the payoff of keeping history
   server-side.
 
-**Overview (`/[org]`)**. What needs attention now, then how the estate
+**Overview (`/dashboard/[org]`)**. What needs attention now, then how the estate
 is doing over time. See "Overview" under "As implemented" below.
 
 **As implemented (P1c).**
 
-- `/[org]/vulnerabilities`: the user's findings grouped by
+- `/dashboard/[org]/vulnerabilities`: the user's findings grouped by
   `vuln_key`: affected hosts (open), previously affected (resolved),
   top severity, KEV, EPSS/CVSS, source packages, fix availability
   (any standard fix / some Pro-only / some unfixed), first seen.
   `status=resolved` shows "resolved everywhere" (no open finding left).
   Same filters as the host tab plus `sort=hosts|recent`. The "Vulnerable
-  hosts" column on `/[org]/packages` is not built.
-- `/[org]/vulnerabilities/[vulnKey]` (key validated, 404 when no
+  hosts" column on `/dashboard/[org]/packages` is not built.
+- `/dashboard/[org]/vulnerabilities/[vulnKey]` (key validated, 404 when no
   `cves` row, advisory or finding of this user exists): CVE facts,
   affected hosts (open findings), affected versions currently installed
   on the user's hosts (`software_vulnerabilities` ⋈ open
@@ -1231,7 +1231,7 @@ is doing over time. See "Overview" under "As implemented" below.
   from inventory ranges), per-release fixes from `advisory_affected`
   (capped at 200 rows) and all advisories
   (`vuln_key = $1 OR cve_ids @> ARRAY[$1]`, so the GIN index is used).
-- Overview (`/[org]`): the Getting started checklist, "Needs
+- Overview (`/dashboard/[org]`): the Getting started checklist, "Needs
   attention" (`docs/NEEDS_ATTENTION.md`), then graphs
   (`apps/web/src/components/overview/trends/`,
   `apps/web/src/lib/queries-overview-trends.ts`): open
@@ -1244,7 +1244,7 @@ is doing over time. See "Overview" under "As implemented" below.
   Each vulnerability counts once per finding, so once per server (and
   image) it is on. Until a host has reported, the page is a popup (connect
   a server, then waiting for its first report) over blank, blurred graphs.
-- Fleet list with container images (P2a): `/[org]/vulnerabilities`
+- Fleet list with container images (P2a): `/dashboard/[org]/vulnerabilities`
   lists `vulnerable_package` and `vulnerable_image` findings in one
   server-mode DataTable (`getFleetVulnList`,
   `apps/web/src/lib/queries-vuln-list.ts`; URL state `FLEET_VULNS_TABLE`).
@@ -1290,8 +1290,8 @@ is doing over time. See "Overview" under "As implemented" below.
 
 ### 3.8 Container images (P2a, as built)
 
-**Image detail: `/[org]/images/-/<image id>`** (folder
-`apps/web/src/app/[org]/images/-/[imageId]`; key and URL rules in
+**Image detail: `/dashboard/[org]/images/-/<image id>`** (folder
+`apps/web/src/app/dashboard/[org]/images/-/[imageId]`; key and URL rules in
 `apps/web/src/lib/image-key.ts`). The key is `container_images`'
 (image_id, os, arch, variant): `?platform=linux/arm64/v8` selects it,
 else the platform the image has on `?host=`, else the user's first (a
@@ -1467,7 +1467,7 @@ remote collection would need the fixed read-only commands Q3 allows.
   (`target_ref` = the host id) exist before the first push; its identity
   and hostname fill in from that push.
 
-**Management (migration 0011, `apps/web/src/app/[org]/manage-actions.ts`).**
+**Management (migration 0011, `apps/web/src/app/dashboard/[org]/manage-actions.ts`).**
 Every dashboard mutation on these Go-owned tables is a server action that
 calls one `mgmt_*` SQL function with the session user's id; the function
 scopes every row it touches by that id and returns a status (`ok`,
@@ -2166,7 +2166,7 @@ Linux/Debian-family only. Nothing else is collected today.
      on a Postgres job queue
 3. **P1c, packages UI.**
    - host detail shell; Packages, Vulnerabilities and History tabs
-   - fleet `/[org]/vulnerabilities` and `/[org]/packages`
+   - fleet `/dashboard/[org]/vulnerabilities` and `/dashboard/[org]/packages`
    - Overview cards
 4. **P1.5, agent/host split.**
    - migration §4.7, v2 payload with `host` + `collectors`

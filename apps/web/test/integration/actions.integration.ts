@@ -21,12 +21,12 @@ import {
 mock.module("next/cache", () => ({ revalidatePath: () => {} }));
 
 // Loaded after the harness, which sets DATABASE_URL and mocks next/headers.
-const enrollment = await import("@/app/[org]/actions");
-const manage = await import("@/app/[org]/manage-actions");
-const rules = await import("@/app/[org]/alert-rule-actions");
-const notifications = await import("@/app/[org]/notification-actions");
-const integrations = await import("@/app/[org]/settings/integrations/actions");
-const members = await import("@/app/[org]/settings/members/actions");
+const enrollment = await import("@/app/dashboard/[org]/actions");
+const manage = await import("@/app/dashboard/[org]/manage-actions");
+const rules = await import("@/app/dashboard/[org]/alert-rule-actions");
+const notifications = await import("@/app/dashboard/[org]/notification-actions");
+const integrations = await import("@/app/dashboard/[org]/settings/integrations/actions");
+const members = await import("@/app/dashboard/[org]/settings/members/actions");
 
 const NOT_IN_IT = "This organization doesn't exist, or you are not in it.";
 const MEMBER_DOMAIN = "members.example";

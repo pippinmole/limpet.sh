@@ -18,7 +18,7 @@ import {
   mergeHost,
   renameHost,
   setHostArchived,
-} from "@/app/[org]/manage-actions";
+} from "@/app/dashboard/[org]/manage-actions";
 import { ActionDialog } from "@/components/action-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";

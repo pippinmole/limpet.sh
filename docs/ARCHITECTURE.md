@@ -382,7 +382,7 @@ alerts queue:
   ./internal/notify/notifiers -update` writes
   `apps/web/src/lib/notifier-types.json` (a golden test fails when it is stale);
   the channel dialog renders any type from it, with a per-type override map
-  in `apps/web/src/app/[org]/settings/channels/channel-forms.tsx` for
+  in `apps/web/src/app/dashboard/[org]/settings/channels/channel-forms.tsx` for
   forms that need more.
 - **Secrets**: fields declared secret live in `notification_channels.secrets`,
   which dashboard queries never select; generated ones (the webhook
@@ -444,8 +444,8 @@ and a priority (Automatic, or a fixed 1–5 that overrides the mapping).
   patch now.
 - **click**: the event's dashboard link (only when `SW_DASHBOARD_URL` is
   set); for several events, their shared link, else the organization's root
-  (`<SW_DASHBOARD_URL>/<slug>`). For a report, its page
-  (`/<slug>/reports/<id>`).
+  (`<SW_DASHBOARD_URL>/dashboard/<slug>`). For a report, its page
+  (`/dashboard/<slug>/reports/<id>`).
 - **Errors**: non-2xx fails the attempt with ntfy's error text (its JSON
   `error`, else the truncated body) in the delivery log. 408/425/429/5xx
   are retried with backoff; other 4xx (bad topic, 401/403 token) and 3xx
@@ -607,7 +607,7 @@ alerts queue (server/internal/jobs/reports.go):
                    one notification_deliveries row per enabled schedule
                    channel + alert_deliver (InsertTx)
   alert_deliver    loads the snapshot through notifications.report_id and
-                   builds the links (SW_DASHBOARD_URL + /<slug>/reports/<id>,
+                   builds the links (SW_DASHBOARD_URL + /dashboard/<slug>/reports/<id>,
                    the slug being the organization's now) at send time:
                      webhook  the snapshot JSON (WEBHOOKS.md)
                      ntfy     summary title, headline numbers, click -> link
@@ -677,11 +677,11 @@ alerts queue (server/internal/jobs/reports.go):
 - **Channels**: [WEBHOOKS.md](WEBHOOKS.md#report-notifications),
   "ntfy channel" and "Email (SMTP) channel" above. Only report emails
   are HTML; alert emails stay plain text rendered in Go.
-- **Dashboard**: schedules and recent reports at `/[org]/reports` (with
+- **Dashboard**: schedules and recent reports at `/dashboard/[org]/reports` (with
   "Send now"), past reports per schedule at
-  `/[org]/reports/schedules/<schedule id>`, and one
-  report at `/[org]/reports/<report id>`. Emails and ntfy link to
-  `/<slug>/reports/<report id>`; the worker builds the link when it sends,
+  `/dashboard/[org]/reports/schedules/<schedule id>`, and one
+  report at `/dashboard/[org]/reports/<report id>`. Emails and ntfy link to
+  `/dashboard/<slug>/reports/<report id>`; the worker builds the link when it sends,
   from the organization's slug at that moment (see
   [Addresses](MEMBERS.md#addresses)). Deliveries appear in the delivery log.
 - **Retention**: `alert_prune` deletes reports generated more than a year

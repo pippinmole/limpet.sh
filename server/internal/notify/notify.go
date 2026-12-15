@@ -223,8 +223,8 @@ type Notification struct {
 	Events  []Event `json:"events"`
 	// Report is set for KindReport only (events is then empty).
 	Report *Report `json:"report,omitempty"`
-	// OrgURL is the organization's root link (SW_DASHBOARD_URL + "/" +
-	// slug), set at send time for notifiers that link several events at
+	// OrgURL is the organization's root link (SW_DASHBOARD_URL +
+	// /dashboard/<slug>), set at send time for notifiers that link several events at
 	// once; "" when SW_DASHBOARD_URL is unset. It is not part of the
 	// payload: webhook bodies and stored payloads never carry it.
 	OrgURL string `json:"-"`
@@ -236,7 +236,7 @@ type Notification struct {
 // URL at send time, so every channel and retry sends the stored report.
 type Report struct {
 	ID string `json:"id"` // reports.id
-	// URL is the report page (SW_DASHBOARD_URL + /<organization slug>/reports/<id>);
+	// URL is the report page (SW_DASHBOARD_URL + /dashboard/<organization slug>/reports/<id>);
 	// omitted when SW_DASHBOARD_URL is unset.
 	URL      string            `json:"url,omitempty"`
 	Snapshot *reports.Snapshot `json:"snapshot,omitempty"`

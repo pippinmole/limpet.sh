@@ -5,7 +5,7 @@ import { createContext, useContext } from "react";
 import { canAdminister, type Role } from "@/lib/roles";
 
 // The organization in the address and the signed-in user's role in it, for
-// client components, provided by the app/[org] layout. The role is UX only:
+// client components, provided by the app/dashboard/[org] layout. The role is UX only:
 // it decides which write controls to show. The server re-checks the role on
 // every write (lib/viewer.ts requireAdmin).
 type ClientViewer = { slug: string; role: Role; isAdmin: boolean; isOwner: boolean };
@@ -35,7 +35,7 @@ export function ViewerProvider({
 export function useViewer(): ClientViewer {
   const viewer = useContext(ViewerContext);
 
-  if (!viewer) throw new Error("useViewer needs a ViewerProvider (the app/[org] layout)");
+  if (!viewer) throw new Error("useViewer needs a ViewerProvider (the app/dashboard/[org] layout)");
 
   return viewer;
 }

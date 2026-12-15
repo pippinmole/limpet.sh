@@ -30,6 +30,7 @@ test("only known public and account pages live outside [org]", () => {
   expect(globalPages()).toEqual([
     "/",
     "/change-password",
+    "/dashboard",
     "/login",
     "/no-organization",
     "/oauth/consent",
@@ -74,7 +75,7 @@ function fill(page: string, slug: string, ids: Organization["ids"]) {
   const param = PAGE_PARAMS[page];
   const value = typeof param === "string" ? encodeURIComponent(ids[param]) : param?.shared;
 
-  return "/" + slug + (page === "/" ? "" : page.replace(/\[[^\]]+\]/, value ?? ""));
+  return "/dashboard/" + slug + (page === "/" ? "" : page.replace(/\[[^\]]+\]/, value ?? ""));
 }
 
 function hasIdParam(page: string) {
@@ -109,7 +110,7 @@ test.each(pages())("page %s", async (page) => {
       [own, bravo],
       [control, alpha],
     ] as const) {
-      expect(response.location).toBe("/" + org.slug + "/settings/alert-rules");
+      expect(response.location).toBe("/dashboard/" + org.slug + "/settings/alert-rules");
       expect((await get(response.location!, org.cookie)).body).toContain(org.marker);
     }
 
@@ -151,9 +152,6 @@ test.each(Object.entries(ROUTE_CASES))("handler %s", async (name, c) => {
 
     if (c.marker && status === 200)
       expect(body).toContain(name === "/api/auth/[...all]" ? viewer.owner.email : viewer.marker);
-
-    if (name === "/dashboard/[[...path]]")
-      expect(res.headers.get("location")).toBe(`/${viewer.slug}/hosts/${alpha.ids.host}`);
   }
 });
 

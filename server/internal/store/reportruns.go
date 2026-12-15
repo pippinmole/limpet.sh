@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -340,13 +339,13 @@ func (s *Store) StoreReport(ctx context.Context, r NewReport, enqueue EnqueueDel
 }
 
 // ReportURL is the dashboard page of a stored report
-// (web: /<organization slug>/reports/<id>); "" when base (SW_DASHBOARD_URL)
-// is unset.
+// (web: /dashboard/<organization slug>/reports/<id>); "" when base
+// (SW_DASHBOARD_URL) is unset.
 func ReportURL(base, slug, reportID string) string {
-	base = strings.TrimRight(base, "/")
-	if base == "" {
+	org := OrgURL(base, slug)
+	if org == "" {
 		return ""
 	}
 
-	return base + "/" + url.PathEscape(slug) + "/reports/" + url.PathEscape(reportID)
+	return org + "/reports/" + url.PathEscape(reportID)
 }

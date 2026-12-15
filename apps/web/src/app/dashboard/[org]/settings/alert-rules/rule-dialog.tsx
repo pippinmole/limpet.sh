@@ -31,7 +31,7 @@ import { DIGEST_INTERVALS, durationLabel } from "@/lib/notifiers";
 import type { AlertRuleRow } from "@/lib/queries-alerts";
 import type { ChannelRow, ScopeHost } from "@/lib/queries-notifications";
 
-import { createAlertRule, updateAlertRule } from "@/app/[org]/alert-rule-actions";
+import { createAlertRule, updateAlertRule } from "@/app/dashboard/[org]/alert-rule-actions";
 
 import {
   conditionFromDraft,

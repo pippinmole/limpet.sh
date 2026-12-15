@@ -24,11 +24,11 @@ import { createVirtualFileSystem } from "typescript/unstable/fs";
 
 // Next turns every export of a "use server" file, and every function with
 // "use server" in it, into something anyone can call over the network. So
-// each one under app/[org] has to be told which organization it is for
+// each one under app/dashboard/[org] has to be told which organization it is for
 // (org: string, first), and can't work it out from something else.
 // test/integration/actions.integration.ts checks what they do with it.
 
-const ORG = join(import.meta.dir, "app/[org]");
+const ORG = join(import.meta.dir, "app/dashboard/[org]");
 
 // Other ways to guess the organization.
 const GUESSES = /referer|last_workspace_id|landingPath/gi;
@@ -173,7 +173,7 @@ async function checkAll(files: Record<string, string>): Promise<Map<string, Chec
   }
 }
 
-describe("the server actions under app/[org]", () => {
+describe("the server actions under app/dashboard/[org]", () => {
   let checked: Map<string, Checked>;
 
   beforeAll(async () => {

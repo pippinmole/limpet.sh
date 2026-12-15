@@ -79,8 +79,8 @@ export function NavGroup({ title, items, navUrls }: NavGroup & { navUrls: string
 }
 
 // navUrls (every url in the nav) turns on prefix matching: an item stays
-// active on its sub-pages, e.g. /acme/reports/<id> keeps Reports active. An
-// item whose url is a prefix of another nav url (Overview's /acme) only
+// active on its sub-pages, e.g. /dashboard/acme/reports/<id> keeps Reports active. An
+// item whose url is a prefix of another nav url (Overview's /dashboard/acme) only
 // matches exactly, so it doesn't light up on every page.
 export function checkIsActive(href: string, item: Pick<NavItem, "url">, navUrls?: string[]) {
   const currentPath = normalizePath(href);

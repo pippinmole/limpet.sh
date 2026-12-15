@@ -1,12 +1,13 @@
-// An organization's slug is the first part of its dashboard addresses
-// (/acme/hosts). Pure and free of server-only imports, so client components
-// can use it.
+// An organization's slug follows /dashboard in its addresses
+// (/dashboard/acme/hosts). Pure and free of server-only imports, so client
+// components can use it.
 
 const MIN_LENGTH = 3;
 const MAX_LENGTH = 40;
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-// Top-level routes and words an organization must not take. Keep in step with
+// Top-level routes and words an organization must not take. Slugs live
+// under /dashboard, so this is a second line of defense. Keep in step with
 // the list in server/migrations/0029_organizations.up.sql (a test compares them).
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "account",

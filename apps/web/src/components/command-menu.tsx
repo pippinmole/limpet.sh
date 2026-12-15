@@ -83,7 +83,7 @@ function matches(c: Command, q: string): boolean {
   return !q || defaultFilter(c.title, q, c.keywords) > 0;
 }
 
-// Rendered by the app/[org] layout, inside SidebarProvider.
+// Rendered by the app/dashboard/[org] layout, inside SidebarProvider.
 export function CommandMenu({ hasSwarm }: { hasSwarm: boolean }) {
   const router = useRouter();
   const { setTheme } = useTheme();

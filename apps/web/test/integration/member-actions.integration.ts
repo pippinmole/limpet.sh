@@ -31,7 +31,7 @@ const {
   resetMemberPassword,
   setMemberDisabled,
   setMemberRole,
-} = await import("@/app/[org]/settings/members/actions");
+} = await import("@/app/dashboard/[org]/settings/members/actions");
 const { pool } = await import("@/lib/db");
 
 const NEW_DOMAIN = "actions.example";

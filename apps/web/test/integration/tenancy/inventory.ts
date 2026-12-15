@@ -4,7 +4,7 @@ import { MCP_TOOLS } from "@/lib/mcp/server";
 
 const src = join(import.meta.dir, "../../../src");
 const app = join(src, "app");
-const org = join(app, "[org]");
+const org = join(app, "dashboard", "[org]");
 
 function paths(root: string, file: string) {
   return [...new Bun.Glob("**/" + file + ".{ts,tsx,js,jsx}").scanSync({ cwd: root, dot: true })]
@@ -14,7 +14,7 @@ function paths(root: string, file: string) {
 
 export const pages = () => paths(org, "page");
 export const globalPages = () =>
-  paths(app, "page").filter((p) => p !== "/[org]" && !p.startsWith("/[org]/"));
+  paths(app, "page").filter((p) => p !== "/dashboard/[org]" && !p.startsWith("/dashboard/[org]/"));
 export const routeHandlers = () => paths(app, "route");
 export const mcpTools = () => MCP_TOOLS.map((tool) => tool.name).sort();
 
@@ -36,7 +36,7 @@ export function serverActions() {
     const parser = new Bun.Transpiler({ loader: file.endsWith("x") ? "tsx" : "ts" });
 
     for (const name of parser.scan(source).exports)
-      names.push(file.startsWith("app/[org]/") ? name : file + "#" + name);
+      names.push(file.startsWith("app/dashboard/[org]/") ? name : file + "#" + name);
   }
 
   if (names.length !== new Set(names).size)

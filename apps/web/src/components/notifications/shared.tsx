@@ -2,7 +2,7 @@
 
 import { type ComponentType, type ReactNode, useState, useTransition } from "react";
 
-import type { ActionResult } from "@/app/[org]/notification-actions";
+import type { ActionResult } from "@/app/dashboard/[org]/notification-actions";
 import { ChannelIcon } from "@/components/brand/channel-icon";
 import { DELIVERY_STATUS_LABEL, deliveryStatusTone, StatusBadge } from "@/components/status";
 import { Button } from "@/components/ui/button";

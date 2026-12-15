@@ -3,7 +3,7 @@ import { ShieldCheckIcon } from "@upkeep/ui/lib/chatcn-icons";
 import { Container, Radar } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { AddHostDialog } from "@/app/[org]/hosts/add-host-dialog";
+import { AddHostDialog } from "@/app/dashboard/[org]/hosts/add-host-dialog";
 import { OrgLink } from "@/components/org-link";
 import { Button } from "@/components/ui/button";
 import type { CollectorAgent } from "@/lib/queries-remote";

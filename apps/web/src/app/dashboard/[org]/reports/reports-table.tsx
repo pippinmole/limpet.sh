@@ -37,7 +37,7 @@ import {
   deleteReportSchedule,
   sendReportNow,
   setReportScheduleEnabled,
-} from "@/app/[org]/notification-actions";
+} from "@/app/dashboard/[org]/notification-actions";
 import { ScheduleDialog } from "./schedule-dialog";
 
 type SendState = { pending: boolean; error: string | null };

@@ -37,7 +37,10 @@ import {
   WEEKDAYS,
 } from "@/lib/report-schedules";
 
-import { createReportSchedule, updateReportSchedule } from "@/app/[org]/notification-actions";
+import {
+  createReportSchedule,
+  updateReportSchedule,
+} from "@/app/dashboard/[org]/notification-actions";
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const DAYS = Array.from({ length: MAX_DAY_OF_MONTH }, (_, i) => i + 1);

@@ -3,7 +3,7 @@
 import { BanIcon, KeyRoundIcon, EllipsisIcon } from "@upkeep/ui/lib/chatcn-icons";
 import { useState } from "react";
 
-import { requestAgentRotation, revokeAgent } from "@/app/[org]/manage-actions";
+import { requestAgentRotation, revokeAgent } from "@/app/dashboard/[org]/manage-actions";
 import { ActionDialog } from "@/components/action-dialog";
 import { Button } from "@/components/ui/button";
 import {

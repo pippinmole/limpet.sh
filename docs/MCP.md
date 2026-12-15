@@ -122,7 +122,7 @@ Both paths read the membership with the same query (`findViewer`), so the two ca
 All read-only, all scoped to the install's workspace, all available to members and administrators. Each tool
 returns **structured content** (JSON matching a declared output schema) plus a short text rendering for clients
 that ignore structured content. Every item carries a `dashboard_url`, inside that workspace's organization
-(`/<slug>/…`), so Claude can link the user to the page.
+(`/dashboard/<slug>/…`), so Claude can link the user to the page.
 
 Hosts are addressed by id or hostname; an ambiguous hostname returns an error listing the candidates. Images
 are addressed by id (or the 12-character short id), digest or reference (`nginx:1.27`, `repo@sha256:…`, or a bare

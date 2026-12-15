@@ -4,7 +4,7 @@ import { osLabel as osNameVersion } from "./os";
 import { getHost, type HostDetail } from "./queries-inventory";
 import { requireViewer } from "./viewer";
 
-// Auth + ownership gate for every /[org]/hosts/[hostId] layout and page.
+// Auth + ownership gate for every /dashboard/[org]/hosts/[hostId] layout and page.
 // Layouts don't re-render on client navigation between tabs, so each page
 // must call this itself rather than relying on the layout's check.
 // getHost is React-cached, so layout + page share one query per request.

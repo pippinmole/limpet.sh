@@ -8,7 +8,7 @@ import {
   type EnrollmentStatus,
   getEnrollmentStatus,
   issueEnrollmentToken,
-} from "@/app/[org]/actions";
+} from "@/app/dashboard/[org]/actions";
 import { OrgLink } from "@/components/org-link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";

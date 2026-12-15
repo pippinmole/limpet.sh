@@ -3,7 +3,7 @@
 Status: shipped on the Overview, no migration. Code:
 `apps/web/src/lib/attention/` (providers, ranking, ownership) and
 `apps/web/src/components/attention/` + `components/overview/needs-attention.tsx`
-(UI). Full list at `/[org]/attention`.
+(UI). Full list at `/dashboard/[org]/attention`.
 
 ## What it is
 
@@ -21,7 +21,7 @@ now**, most urgent first. Every item has:
 
 Items are ranked by severity, then by registry order (the more important
 kinds are listed first). The Overview shows the top **6**, with
-"View all N (M more)" linking to `/[org]/attention`, which shows every
+"View all N (M more)" linking to `/dashboard/[org]/attention`, which shows every
 item. With nothing to do, the card says "All clear".
 
 Before this change the card had 8 kinds hard-coded in one component
