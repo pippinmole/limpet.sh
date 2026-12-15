@@ -37,7 +37,7 @@ async function freePort(): Promise<number> {
 
 // Call in beforeAll, and stop() in afterAll, which runs after a failed test
 // too. Should the test process end without it, the server is killed with it.
-export async function startApp(): Promise<AppServer> {
+export async function startApp(env: Record<string, string> = {}): Promise<AppServer> {
   if (!existsSync(join(DIR, "server.js"))) {
     throw new Error("The app isn't built: run `bun run build` first.");
   }
@@ -45,7 +45,13 @@ export async function startApp(): Promise<AppServer> {
   const origin = `http://127.0.0.1:${port}`;
   const child = Bun.spawn(["node", "server.js"], {
     cwd: DIR,
-    env: { ...process.env, NODE_ENV: "production", HOSTNAME: "127.0.0.1", PORT: String(port) },
+    env: {
+      ...process.env,
+      ...env,
+      NODE_ENV: "production",
+      HOSTNAME: "127.0.0.1",
+      PORT: String(port),
+    },
     stdout: "ignore",
     stderr: "inherit",
   });
