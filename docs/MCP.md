@@ -108,13 +108,14 @@ The dashboard resolves a `Viewer` from the session cookie (`lib/viewer.ts`). MCP
 1. Verify the credential, which gives a user id: a bearer credential starting `upk_` is an API token, checked
    by the API key plugin (`getMcpApiTokenViewer`); anything else is an OAuth access token (`requireMcpAuth`,
    then `getMcpViewer`). Both answer 401 when the credential is invalid, revoked or expired.
-2. Load the user exactly as `getViewer` does: role, `disabled_at`, `must_change_password`, from `users` on
-   every call. Disabled or unknown users are refused (401). A user on a temporary password gets a tool error
+2. Load the user exactly as `getViewer` does: role from `workspace_members`, `disabled_at` and
+   `must_change_password` from `users`, on every call. Disabled users and users without a membership are refused
+   (401). A user on a temporary password gets a tool error
    telling them to sign in to the dashboard and choose a password.
-3. The workspace is the install's workspace (`getWorkspaceId()`), as for every other request.
+3. The workspace is the one of the user's oldest membership, as for every other request.
 
-Refactor `getViewer` so the cookie path and the bearer path share the user lookup (`viewerForUser(userId)`),
-so the two can't drift.
+The cookie path and the bearer path share the lookup (`viewerForOnlyMembership(userId)`), so the two can't
+drift.
 
 ## Tools
 

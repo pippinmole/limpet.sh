@@ -4,56 +4,45 @@ import { cache } from "react";
 import { API_TOKEN_PREFIX, auth, authServer } from "./auth";
 import { pool } from "./db";
 import { isUuid } from "./queries-inventory";
-import { ADMIN_ONLY_MESSAGE, isRole, type Role } from "./roles";
+import { ADMIN_ONLY_MESSAGE, canAdminister, isRole, type Role } from "./roles";
 
-// Who is looking, and at which workspace (docs/MEMBERS.md).
+// Who is looking, and at which organization (docs/MEMBERS.md).
 //
-// An install has one workspace (server/migrations/0023_members): every signed-in
-// user reads the same hosts, agents, channels, rules and reports, and every
-// query is scoped by viewer.workspaceId. Writes additionally need the admin
-// role: every mutating server action and route handler calls requireAdmin()
-// before touching the database. Hiding controls in the UI is only the UX
-// layer.
+// An organization is a workspaces row. A person's role is the one on their
+// membership of it (workspace_members): members read its hosts, agents,
+// channels, rules and reports, and every query is scoped by
+// viewer.workspaceId. Writes additionally need an owner or admin: every
+// mutating server action and route handler calls requireAdmin() before
+// touching the database. Hiding controls in the UI is only the UX layer.
 
 export type Viewer = {
   userId: string;
   workspaceId: string;
+  slug: string;
+  organizationName: string;
   role: Role;
-  isAdmin: boolean;
+  isAdmin: boolean; // owners and admins
+  isOwner: boolean;
   email: string;
   name: string;
   username: string | null;
   mustChangePassword: boolean;
 };
 
-// The install's workspace. There is exactly one in a real install; the Go
-// integration tests create more in their own database, so pick the oldest
-// rather than assuming a single row. Resolved once per server process.
-let workspaceIdPromise: Promise<string> | null = null;
-
-export function getWorkspaceId(): Promise<string> {
-  workspaceIdPromise ??= pool
-    .query<{ id: string }>(`SELECT id FROM workspaces ORDER BY created_at, id LIMIT 1`)
-    .then(({ rows }) => {
-      if (!rows[0]) throw new Error("no workspace: run the database migrations (0023_members)");
-
-      return rows[0].id;
-    })
-    .catch((err) => {
-      workspaceIdPromise = null;
-      throw err;
-    });
-
-  return workspaceIdPromise;
-}
-
-// The enabled user with this id as a Viewer, or null when the user is
-// unknown or disabled. Role and flags come from the users row on every call
-// (never from a session or a token), so a role change or a disable applies
-// on the next request. Shared by the dashboard (session cookie, getViewer)
-// and /api/mcp (bearer credential, getMcpViewer) so the two can't drift.
-export async function viewerForUser(userId: string): Promise<Viewer | null> {
+// Role and flags come from the membership and users rows on every call
+// (never from a session or a token), so a role change, a removal or a
+// disable applies on the next request. Shared by the dashboard (session
+// cookie, getViewer) and /api/mcp (bearer credential, getMcpViewer) so the
+// two can't drift.
+async function findViewer(
+  userId: string,
+  which: string,
+  params: string[] = [],
+): Promise<Viewer | null> {
   const { rows } = await pool.query<{
+    workspace_id: string;
+    slug: string;
+    organization_name: string;
     role: string;
     must_change_password: boolean;
     disabled: boolean;
@@ -61,24 +50,49 @@ export async function viewerForUser(userId: string): Promise<Viewer | null> {
     name: string;
     username: string | null;
   }>(
-    `SELECT role, must_change_password, disabled_at IS NOT NULL AS disabled, email, name, username
-       FROM users WHERE id = $1`,
-    [userId],
+    `SELECT w.id AS workspace_id, w.slug, w.name AS organization_name, m.role,
+            u.must_change_password, u.disabled_at IS NOT NULL AS disabled,
+            u.email, u.name, u.username
+       FROM workspace_members m
+       JOIN workspaces w ON w.id = m.workspace_id
+       JOIN users u ON u.id = m.user_id
+      WHERE m.user_id = $1 ${which}`,
+    [userId, ...params],
   );
-  const u = rows[0];
+  const v = rows[0];
 
-  if (!u || u.disabled || !isRole(u.role)) return null;
+  if (!v || v.disabled || !isRole(v.role)) return null;
 
   return {
     userId,
-    workspaceId: await getWorkspaceId(),
-    role: u.role,
-    isAdmin: u.role === "admin",
-    email: u.email,
-    name: u.name,
-    username: u.username,
-    mustChangePassword: u.must_change_password,
+    workspaceId: v.workspace_id,
+    slug: v.slug,
+    organizationName: v.organization_name,
+    role: v.role,
+    isAdmin: canAdminister(v.role),
+    isOwner: v.role === "owner",
+    email: v.email,
+    name: v.name,
+    username: v.username,
+    mustChangePassword: v.must_change_password,
   };
+}
+
+// The user as a Viewer of this organization, or null when they have no
+// membership in it or their account is disabled.
+export function viewerForMembership(
+  userId: string,
+  by: { slug: string } | { workspaceId: string },
+): Promise<Viewer | null> {
+  return "slug" in by
+    ? findViewer(userId, "AND w.slug = $2", [by.slug])
+    : findViewer(userId, "AND w.id = $2", [by.workspaceId]);
+}
+
+// The user as a Viewer of their oldest membership. Temporary: for callers
+// that don't say which organization they mean yet.
+export function viewerForOnlyMembership(userId: string): Promise<Viewer | null> {
+  return findViewer(userId, "ORDER BY m.created_at, m.id LIMIT 1");
 }
 
 // The signed-in, enabled user, or null. React-cached: one query per request.
@@ -88,7 +102,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
 
   if (!id) return null;
 
-  return viewerForUser(id);
+  return viewerForOnlyMembership(id);
 });
 
 // The credential an /api/mcp call was made with (docs/MCP.md#the-mcp-viewer).
@@ -116,8 +130,8 @@ export type McpViewer = Viewer & { credential: McpCredential };
 export type McpAccessTokenClaims = { sub?: string; azp?: unknown; scope?: unknown };
 
 // /api/mcp: the Viewer behind a verified bearer credential, or null (the
-// route answers 401, so the client signs in again) when the user is unknown
-// or disabled, the client is gone or disabled, or the user no longer
+// route answers 401, so the client signs in again) when the user has no
+// membership or is disabled, the client is gone or disabled, or the user no longer
 // consents to the client. The consent check makes revoking a connected app
 // take effect on the next call rather than when the access token expires.
 // A user on a temporary password still resolves (mustChangePassword): the
@@ -129,7 +143,7 @@ export async function getMcpViewer(claims: McpAccessTokenClaims): Promise<McpVie
   if (!userId || !isUuid(userId) || !clientId) return null;
 
   const [viewer, client] = await Promise.all([
-    viewerForUser(userId),
+    viewerForOnlyMembership(userId),
     pool.query<{ id: string; name: string | null }>(
       `SELECT c.id, c.name
          FROM oauth_clients c
@@ -163,8 +177,8 @@ export function bearerApiToken(request: Request): string | null {
 // /api/mcp with an API token: the Viewer it belongs to, or null (401) when
 // the token is unknown, revoked, disabled or expired (the plugin checks the
 // hash, enabled and expires_at, and records the use as last_request), or
-// its user is unknown or disabled. The rest is getMcpViewer's: role and
-// flags from users on every call; a temporary password still resolves.
+// its user has no membership or is disabled. The rest is getMcpViewer's:
+// role and flags from the database on every call; a temporary password still resolves.
 // Tokens carry mcp:read only.
 export async function getMcpApiTokenViewer(token: string): Promise<McpViewer | null> {
   const res = await authServer.api.verifyApiKey({ body: { key: token } });
@@ -172,7 +186,7 @@ export async function getMcpApiTokenViewer(token: string): Promise<McpViewer | n
 
   if (!key || !isUuid(key.referenceId)) return null;
 
-  const viewer = await viewerForUser(key.referenceId);
+  const viewer = await viewerForOnlyMembership(key.referenceId);
 
   if (!viewer) return null;
 
@@ -222,7 +236,7 @@ export async function requireActionViewer(): Promise<Viewer> {
   return viewer;
 }
 
-// Every server action or route handler that writes: an admin, or throws.
+// Every server action or route handler that writes: an owner or admin, or throws.
 export async function requireAdmin(): Promise<Viewer> {
   const viewer = await requireActionViewer();
 

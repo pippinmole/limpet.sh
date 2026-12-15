@@ -25,7 +25,7 @@ const signInLink = (
 );
 
 // Sign-up only bootstraps the install's first account, which becomes its
-// administrator (docs/MEMBERS.md). After that, accounts are created by an
+// owner (docs/MEMBERS.md). After that, accounts are created by an owner or
 // administrator under Settings > Members; the server refuses sign-ups too
 // (lib/auth.ts), this page only explains it.
 export default async function SignupPage() {
@@ -46,7 +46,7 @@ export default async function SignupPage() {
   return (
     <AuthShell
       title="Set up upkeep.sh"
-      description="Create the first account. It becomes the administrator, who adds everyone else."
+      description="Create the first account. It becomes the owner, who adds everyone else."
       footer={signInLink}
     >
       <SignupForm />

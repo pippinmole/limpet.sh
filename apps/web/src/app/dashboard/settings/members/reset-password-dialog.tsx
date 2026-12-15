@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { MemberRow } from "@/lib/queries-members";
+import type { AccountRow } from "@/lib/queries-members";
 
 import { resetMemberPassword } from "./actions";
 import { TemporaryPasswordField } from "./password-field";
@@ -30,7 +30,7 @@ export function ResetPasswordDialog({
   onOpenChange,
   onDone,
 }: {
-  member: MemberRow;
+  member: AccountRow;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDone?: () => void;

@@ -2,7 +2,7 @@ name: upkeep-sh-dev
 
 services:
   postgres:
-    image: postgres:18.6-alpine
+    image: postgres:19.0-alpine
     environment:
       POSTGRES_USER: swuser
       POSTGRES_PASSWORD: swpass

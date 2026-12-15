@@ -23,7 +23,7 @@ silencing them; a `//nolint` must name the linter and give a reason (`//nolint:g
 
 ## CI
 
-GitHub Actions is currently unavailable. Verify locally: `go vet ./...` and `go test ./...` in `server/` and
+Before pushing, verify locally: `go vet ./...` and `go test ./...` in `server/` and
 `agent/` (integration tests: `-tags integration` with `SW_TEST_DATABASE_URL` pointing at a migrated, throwaway
 database), plus `bun run typecheck`, `lint`, `format:check`, `test` and `build` from the repo root.
 

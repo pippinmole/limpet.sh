@@ -21,3 +21,6 @@ Thumbs.db
 
 # Agent local state (dev)
 *.credentials.json
+
+# Local planning notes (specs, plans, handoffs); not part of the repo
+/docs/superpowers/
