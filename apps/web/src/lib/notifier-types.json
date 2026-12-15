@@ -110,6 +110,7 @@
           "help": "Letters, digits, - and _ only. Topics on ntfy.sh are public to anyone who knows the name, so pick a hard-to-guess one or use an access token.",
           "placeholder": "upkeep-alerts-7f3k9q",
           "required": true,
+          "sealed": true,
           "maxLength": 64
         },
         {
@@ -168,6 +169,7 @@
           "help": "Public https endpoint (port 443 or 8443). Private and internal addresses are refused.",
           "placeholder": "https://example.com/hooks/upkeep",
           "required": true,
+          "sealed": true,
           "maxLength": 2048
         },
         {

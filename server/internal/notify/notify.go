@@ -77,6 +77,8 @@ type Field struct {
 	// Secret values are stored apart from the rest of the config and never
 	// shown again after they are saved.
 	Secret bool `json:"secret,omitempty"`
+	// Sealed config fields remain editable by admins but are encrypted at rest.
+	Sealed bool `json:"sealed,omitempty"`
 	// Generated secrets are created by the server (never typed by the
 	// user) and shown once, at creation or rotation.
 	Generated bool     `json:"generated,omitempty"`

@@ -464,7 +464,7 @@ func (s *Store) LoadDelivery(ctx context.Context, id string) (Delivery, error) {
 		FROM notification_deliveries d
 		JOIN notifications n ON n.id = d.notification_id
 		JOIN workspaces w ON w.id = d.workspace_id
-		LEFT JOIN notification_channels c ON c.id = d.channel_id
+		LEFT JOIN notification_channels c ON c.id = d.channel_id AND c.workspace_id = d.workspace_id
 		LEFT JOIN reports r ON r.id = n.report_id
 		WHERE d.id = $1
 	`, id).Scan(&d.ID, &d.WorkspaceID, &d.WorkspaceSlug, &d.Status, &d.Kind, &d.NotificationID, &d.ChannelID, &d.ChannelType,
@@ -481,7 +481,7 @@ func (s *Store) LoadDelivery(ctx context.Context, id string) (Delivery, error) {
 		d.ChannelEnabled = *enabled
 	}
 	d.Config = notify.Config{}
-	for _, raw := range [][]byte{config, secrets} {
+	for i, raw := range [][]byte{config, secrets} {
 		if len(raw) == 0 {
 			continue
 		}
@@ -492,6 +492,12 @@ func (s *Store) LoadDelivery(ctx context.Context, id string) (Delivery, error) {
 		for k, v := range m {
 			switch v := v.(type) {
 			case string:
+				if i == 1 || s.sealedFields[d.ChannelType][k] {
+					v, err = s.channelKeys.Open(v, d.WorkspaceID)
+					if err != nil {
+						return d, fmt.Errorf("open channel value: %w", err)
+					}
+				}
 				d.Config[k] = v
 			case nil:
 			default:

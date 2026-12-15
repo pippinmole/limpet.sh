@@ -15,8 +15,8 @@ export const metadata: Metadata = { title: "Channels" };
 const linkClass = "text-chatcn-fg font-medium underline underline-offset-4";
 
 export default async function ChannelsPage({ params }: { params: Promise<{ org: string }> }) {
-  const { workspaceId } = await requireViewer((await params).org);
-  const channels = await getChannels(workspaceId);
+  const { workspaceId, isAdmin } = await requireViewer((await params).org);
+  const channels = await getChannels(workspaceId, isAdmin);
 
   return (
     <div className="flex flex-col gap-4">

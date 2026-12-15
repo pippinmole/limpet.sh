@@ -3,6 +3,7 @@
 import { randomBytes } from "crypto";
 
 import { pool } from "@/lib/db";
+import { seal, channelConfig, channelSecrets } from "@/lib/sealed";
 import { channelType, validateChannelValues } from "@/lib/notifiers";
 import { refreshOrganization } from "@/lib/organizations/refresh";
 import {
@@ -75,7 +76,13 @@ export async function createChannel(
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO notification_channels (workspace_id, name, type, config, secrets)
      VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-    [workspaceId, name, spec.type, v.config, { ...v.secrets, ...generated }],
+    [
+      workspaceId,
+      name,
+      spec.type,
+      channelConfig(spec.type, workspaceId, v.config, "seal"),
+      channelSecrets(workspaceId, { ...v.secrets, ...generated }),
+    ],
   );
   refreshOrganization();
   return { ok: true, id: rows[0].id, generated };
@@ -113,7 +120,13 @@ export async function updateChannel(
     `UPDATE notification_channels
      SET name = $3, config = $4, secrets = secrets || $5::jsonb, updated_at = now()
      WHERE id = $1 AND workspace_id = $2`,
-    [id, workspaceId, name, v.config, v.secrets],
+    [
+      id,
+      workspaceId,
+      name,
+      channelConfig(spec.type, workspaceId, v.config, "seal"),
+      channelSecrets(workspaceId, v.secrets),
+    ],
   );
   refreshOrganization();
   return { ok: true };
@@ -140,7 +153,7 @@ export async function rotateChannelSecret(
   await pool.query(
     `UPDATE notification_channels SET secrets = secrets || jsonb_build_object($3::text, $4::text), updated_at = now()
      WHERE id = $1 AND workspace_id = $2`,
-    [id, workspaceId, key, secret],
+    [id, workspaceId, key, seal(secret, workspaceId)],
   );
   refreshOrganization();
   return { ok: true, secret };
