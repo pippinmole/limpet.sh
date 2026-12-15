@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { OrganizationInput, SaveResult } from "@/lib/organizations/manage";
 import { orgPath } from "@/lib/organizations/path";
-import { slugError, suggestSlug } from "@/lib/organizations/slug";
+import { randomSlug, slugError, suggestSlug } from "@/lib/organizations/slug";
 
 export function OrganizationForm({
   initial,
@@ -21,10 +21,13 @@ export function OrganizationForm({
 }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [address, setAddress] = useState(initial?.slug);
+  // Kept between keystrokes, so a name that gives no address doesn't get a new
+  // random one each time it changes.
+  const [fallback] = useState(randomSlug);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
-  const slug = address ?? (name.trim() ? suggestSlug(name) : "");
+  const slug = address ?? (name.trim() ? suggestSlug(name, fallback) : "");
   const invalid = slugError(slug);
   const moving = initial && slug !== initial.slug;
 
