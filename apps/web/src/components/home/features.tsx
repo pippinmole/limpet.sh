@@ -27,7 +27,7 @@ const features = [
     icon: NetworkIcon,
     preview: PortsPreview,
     title: "See what's really exposed",
-    body: "Listening sockets checked against ufw and Docker's published ports, so you learn that Docker skips ufw for port 5432.",
+    body: "Every listening port, and the ones Docker publishes. Docker's ports skip ufw, so your firewall may not cover a database.",
   },
   {
     icon: RefreshCwIcon,

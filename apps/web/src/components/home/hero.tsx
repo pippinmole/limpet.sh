@@ -13,7 +13,7 @@ const agentScript: TerminalScript = [
   [`${E}32m✔${E}0m Enrolled as ${E}1mweb-01${E}0m ${E}2m(token exchanged, key stored)${E}0m`, 900],
   [`${E}2m→ Collecting facts (read-only)…${E}0m`, 500],
   [`${E}32m✔${E}0m 612 packages ${E}2m(dpkg)${E}0m`, 700],
-  [`${E}32m✔${E}0m 9 listening sockets, ufw active`, 500],
+  [`${E}32m✔${E}0m 9 listening sockets`, 500],
   [`${E}32m✔${E}0m 14 containers, 11 images`, 600],
   [`${E}33m!${E}0m Reboot required ${E}2m(linux-image 6.8.0-49)${E}0m`, 500],
   [`${E}32m✔${E}0m Report sent ${E}2m(38 KB, outbound only)${E}0m`, 900],

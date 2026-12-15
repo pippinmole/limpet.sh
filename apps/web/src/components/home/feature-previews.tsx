@@ -13,9 +13,9 @@ const SERVERS = [
 ];
 
 const PORTS = [
-  { port: 5432, process: "postgres", state: "Docker skips ufw", color: "var(--chart-critical)" },
-  { port: 443, process: "nginx", state: "Open", color: "var(--chart-medium)" },
-  { port: 6379, process: "redis", state: "Blocked by ufw", color: "var(--chart-fixed)" },
+  { port: 5432, process: "postgres", state: "Published by Docker", color: "var(--chart-critical)" },
+  { port: 443, process: "nginx", state: "All interfaces", color: "var(--chart-medium)" },
+  { port: 6379, process: "redis", state: "Loopback only", color: "var(--chart-fixed)" },
 ];
 
 const ANSWER = [
@@ -89,7 +89,7 @@ export function ServersPreview() {
 
 export function PortsPreview() {
   return (
-    <Preview title="Open ports">
+    <Preview title="Listening ports">
       {PORTS.map((p) => (
         <div key={p.port} className="grid grid-cols-[2.5rem_1fr_auto] items-center gap-2">
           <span className="font-mono text-chatcn-fg">{p.port}</span>

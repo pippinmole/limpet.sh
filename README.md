@@ -39,9 +39,9 @@ Dokploy or Coolify, you mostly need answers to a few questions:
   ranked by [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)
   (actively exploited) and [FIRST EPSS](https://www.first.org/epss/)
   (predicted exploitation), with CVSS only as a tiebreaker.
-- **What is actually exposed?** Listening sockets, combined with your ufw
-  rules and Docker's published ports: *"port 5432 is published by Docker,
-  and ufw doesn't apply to it."*
+- **What is actually exposed?** Listening sockets and the ports Docker
+  publishes. ufw rules don't apply to those, so a database on port 5432 can
+  be open even with a firewall on. upkeep.sh doesn't read your ufw rules.
 - **Did the patch actually take?** Pending reboots, and services still
   running old library versions after an upgrade.
 - **What's in my containers?** Containers, images, networks and Swarm
@@ -241,7 +241,7 @@ ports, port exposure, restart-needed processes or public IP.
 │ upkeep-agent          │ ──────────────────▶ │ api     enroll + ingest       │
 │  packages (dpkg)      │    facts only       │ worker  OSV / KEV / EPSS sync │
 │  listening sockets    │                     │         matching, alerts,     │
-│  ufw + Docker ports   │                     │         image scans, reports  │
+│  Docker ports         │                     │         image scans, reports  │
 │  reboot / restarts    │                     │ web     dashboard (Next.js)   │
 │  containers, images   │                     │ postgres                      │
 └───────────────────────┘                     └───────────────────────────────┘
