@@ -5,6 +5,7 @@ import { AuthShell } from "@/app/login/auth-shell";
 import { Button } from "@/components/ui/button";
 import { emailConfigured } from "@/lib/email";
 import { invitationLink } from "@/lib/organizations/invitation-link";
+import { THROTTLED } from "@/lib/throttle";
 import { ROLE_LABELS } from "@/lib/roles";
 import { getAccount } from "@/lib/viewer";
 
@@ -81,15 +82,17 @@ export default async function InvitePage({
   if (account.mustChangePassword) redirect("/change-password?next=" + next);
 
   if (!account.emailVerified) {
-    const sent = (await searchParams).sent === "1";
+    const sent = (await searchParams).sent;
 
     return (
       <AuthShell
         title="Verify your email address"
         description={
-          sent
-            ? "Check your inbox. The verification link will bring you back to this invitation."
-            : "Verify your address before joining this organization."
+          sent === "limited"
+            ? THROTTLED
+            : sent
+              ? "Check your inbox. The verification link will bring you back to this invitation."
+              : "Verify your address before joining this organization."
         }
         footer={signOut}
       >
