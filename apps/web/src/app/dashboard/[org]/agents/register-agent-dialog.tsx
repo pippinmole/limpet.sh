@@ -89,7 +89,10 @@ export function EnrollAgentPanel({
     setError(null);
     startTransition(async () => {
       try {
-        setIssued(await issueEnrollmentToken(slug, agentName));
+        const result = await issueEnrollmentToken(slug, agentName);
+
+        if (result.ok) setIssued(result);
+        else setError(result.error);
       } catch {
         setError("Could not generate a token. Please try again.");
       }
@@ -322,15 +325,24 @@ function DockerCollectionOption({
 // remote host's Containers / Images tabs open it to install an agent there.
 function RegisterAgentDialogControl({
   serverUrl,
+  limitMessage,
   triggerLabel = "Install an agent",
   triggerVariant = "default",
   defaultWithDocker = false,
 }: {
   serverUrl: string;
+  limitMessage?: string | null;
   triggerLabel?: string;
   triggerVariant?: "default" | "outline";
   defaultWithDocker?: boolean;
 }) {
+  if (limitMessage)
+    return (
+      <p role="status" className="text-chatcn-fg-muted max-w-sm text-sm">
+        {limitMessage}
+      </p>
+    );
+
   return (
     <Dialog>
       <DialogTrigger asChild>

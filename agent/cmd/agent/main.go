@@ -139,7 +139,7 @@ func pushLocal(ctx context.Context, client *transport.Client, collect *snapshot.
 	snap := collect.Collect(ctx, t)
 	logCollectorErrors(t, snap)
 
-	res, err := client.PushSnapshot(creds.AgentID, creds.AgentSecret, snap)
+	res, err := client.PushSnapshot(creds.AgentID, creds.AgentSecret, &snap)
 	if err != nil {
 		log.Printf("[%s] push failed: %v", t.Ref(), err)
 		return false
