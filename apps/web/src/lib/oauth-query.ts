@@ -24,11 +24,14 @@ export function oauthQueryFrom(params: PageSearchParams): string | null {
 }
 
 // Where to send a user who must choose a new password first and then come
-// back: only the consent page, so `next` can't become an open redirect.
+// back: only the OAuth pages, so `next` can't become an open redirect.
 export function safeReturnPath(next: string | null | undefined): string | null {
   if (!next) return null;
 
-  return next.startsWith("/oauth/consent?") && !next.includes("\\") ? next : null;
+  return (next.startsWith("/oauth/consent?") || next.startsWith("/oauth/organization?")) &&
+    !next.includes("\\")
+    ? next
+    : null;
 }
 
 // The URL Better Auth answers an OAuth step with when asked for JSON:

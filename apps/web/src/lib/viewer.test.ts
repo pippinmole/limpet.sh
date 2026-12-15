@@ -25,6 +25,7 @@ const TOKEN = "upk_aBcDeFgHiJkLmNoPqRsTuVwXyZ";
 const TOKEN_ID = "44444444-4444-4444-8444-444444444444";
 
 // By user id; a user without one has no membership.
+let tokenWorkspace: string | null;
 let memberships: Record<string, MembershipRow>;
 let accounts: Record<string, Account>; // enabled ones, by user id
 let signedInAs: string | null;
@@ -33,6 +34,12 @@ let clients: { clientId: string; userId: string; id: string; name: string }[];
 const query = mock(async (sql: string, params: unknown[] = []) => {
   if (sql.includes("FROM workspace_members")) {
     const m = memberships[String(params[0])];
+
+    if (
+      sql.includes("FROM api_tokens") &&
+      (params[1] !== TOKEN_ID || tokenWorkspace !== m?.workspace_id)
+    )
+      return { rows: [] };
 
     return { rows: m ? [m] : [] };
   }
@@ -97,7 +104,6 @@ const {
   requireOwner,
   requireViewer,
   viewerForMembership,
-  viewerForOnlyMembership,
 } = await import("./viewer");
 
 const member = (over: Partial<MembershipRow> = {}): MembershipRow => ({
@@ -124,6 +130,7 @@ const account = (over: Partial<Account> = {}): Account => ({
 });
 
 beforeEach(() => {
+  tokenWorkspace = WORKSPACE;
   memberships = { [USER]: member() };
   accounts = { [USER]: account() };
   signedInAs = USER;
@@ -135,10 +142,9 @@ beforeEach(() => {
   verifyApiKey.mockClear();
 });
 
-describe.each([
-  ["viewerForMembership", (id: string) => viewerForMembership(id, { workspaceId: WORKSPACE })],
-  ["viewerForOnlyMembership", viewerForOnlyMembership],
-])("%s", (_name, viewerFor) => {
+describe("viewerForMembership", () => {
+  const viewerFor = (id: string) => viewerForMembership(id, { workspaceId: WORKSPACE });
+
   test("an enabled member, with the organization and the account's flags", async () => {
     expect(await viewerFor(USER)).toEqual({
       userId: USER,
@@ -181,7 +187,12 @@ describe.each([
 });
 
 describe("getMcpViewer", () => {
-  const claims = { sub: USER, azp: CLIENT, scope: "mcp:read offline_access" };
+  const claims = {
+    sub: USER,
+    azp: CLIENT,
+    upkeep_org: WORKSPACE,
+    scope: "mcp:read offline_access",
+  };
 
   test("resolves the user and the OAuth client", async () => {
     expect(await getMcpViewer(claims)).toMatchObject({
@@ -220,6 +231,7 @@ describe("getMcpViewer", () => {
   test("null for claims without a uuid subject or a client", async () => {
     expect(await getMcpViewer({ ...claims, sub: "not-a-uuid" })).toBeNull();
     expect(await getMcpViewer({ ...claims, sub: undefined })).toBeNull();
+    expect(await getMcpViewer({ ...claims, upkeep_org: undefined })).toBeNull();
     expect(await getMcpViewer({ ...claims, azp: undefined })).toBeNull();
   });
 });
@@ -258,6 +270,10 @@ describe("getMcpApiTokenViewer", () => {
       },
     });
     expect(verifyApiKey).toHaveBeenCalledWith({ body: { key: TOKEN } });
+  });
+
+  test("a token cannot fall back to another membership", async () => {
+    for (tokenWorkspace of [null, USER]) expect(await getMcpApiTokenViewer(TOKEN)).toBeNull();
   });
 
   test("a never-expiring token and one expiring later both resolve", async () => {

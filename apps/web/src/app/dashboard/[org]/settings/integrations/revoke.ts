@@ -32,7 +32,7 @@ export async function revokeConsent(
   try {
     const { rows } = await db.query<{ client_id: string; user_id: string | null }>(
       `SELECT client_id, user_id FROM oauth_consents
-        WHERE id = $1 AND user_id IN (SELECT user_id FROM workspace_members WHERE workspace_id = $2)
+        WHERE id = $1 AND reference_id = $2
         FOR UPDATE`,
       [consentId, viewer.workspaceId],
     );
@@ -44,18 +44,21 @@ export async function revokeConsent(
       return { ok: false, error: consent ? REVOKE_ERRORS.forbidden : REVOKE_ERRORS.notFound };
     }
 
-    const params = [consent.client_id, consent.user_id];
+    const params = [consent.client_id, consent.user_id, viewer.workspaceId];
 
     // Access tokens first: they reference refresh tokens (refresh_id).
     await db.query(
-      `DELETE FROM oauth_access_tokens WHERE client_id = $1 AND user_id IS NOT DISTINCT FROM $2`,
+      `DELETE FROM oauth_access_tokens WHERE client_id = $1 AND user_id IS NOT DISTINCT FROM $2 AND reference_id = $3`,
       params,
     );
     await db.query(
-      `DELETE FROM oauth_refresh_tokens WHERE client_id = $1 AND user_id IS NOT DISTINCT FROM $2`,
+      `DELETE FROM oauth_refresh_tokens WHERE client_id = $1 AND user_id IS NOT DISTINCT FROM $2 AND reference_id = $3`,
       params,
     );
-    await db.query(`DELETE FROM oauth_consents WHERE id = $1`, [consentId]);
+    await db.query(`DELETE FROM oauth_consents WHERE id = $1 AND reference_id = $2`, [
+      consentId,
+      viewer.workspaceId,
+    ]);
     await db.query("COMMIT");
 
     return { ok: true };

@@ -135,7 +135,7 @@ describe("get_host", () => {
       host: {
         id: HOST.id,
         hostname: "web-01",
-        dashboard_url: `${BASE}/hosts/${HOST.id}`,
+        dashboard_url: `${BASE}/dashboard/acme/hosts/${HOST.id}`,
       },
       os: { id: "ubuntu", version: "24.04", codename: "noble", name: "Ubuntu 24.04" },
       kernel: {
@@ -161,7 +161,7 @@ describe("get_host", () => {
         kev: 1,
         top_severity: "critical",
         requires_ubuntu_pro: 1,
-        dashboard_url: `${BASE}/hosts/${HOST.id}/vulnerabilities?kind=package`,
+        dashboard_url: `${BASE}/dashboard/acme/hosts/${HOST.id}/vulnerabilities?kind=package`,
       },
       image_findings: { open: 2 },
     });

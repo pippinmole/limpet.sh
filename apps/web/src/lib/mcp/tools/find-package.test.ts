@@ -123,14 +123,14 @@ describe("find_package", () => {
 
     expect(calls).toEqual([{ name: "openssl", version: "3.0.13", limit: 15 }]);
     expect(out).toMatchObject({ hosts: 2, total: 2, truncated: false });
-    expect(out!.dashboard_url).toBe(`${BASE}/packages/openssl`);
+    expect(out!.dashboard_url).toBe(`${BASE}/dashboard/acme/packages/openssl`);
     expect(out!.matches[0]).toEqual({
       kind: "host",
       host: {
         id: "id-web-01",
         hostname: "web-01",
         label: null,
-        dashboard_url: `${BASE}/hosts/id-web-01`,
+        dashboard_url: `${BASE}/dashboard/acme/hosts/id-web-01`,
       },
       package: "libssl3",
       version: "3.0.13-0ubuntu3.1",
@@ -146,7 +146,7 @@ describe("find_package", () => {
       kev_findings: 1,
       fixable_findings: 2,
       top_severity: "high",
-      dashboard_url: `${BASE}/hosts/id-web-01/packages?q=libssl3`,
+      dashboard_url: `${BASE}/dashboard/acme/hosts/id-web-01/packages?q=libssl3`,
     });
     expect(out!.matches[1]).toMatchObject({ vulnerable: false, open_findings: 0 });
     const text = resultText(res);
@@ -201,7 +201,7 @@ describe("find_package", () => {
         platform: "linux/amd64",
         refs: IMAGE.refs,
         more_refs: 0,
-        dashboard_url: `${BASE}/images/-/${encodeURIComponent(IMAGE.key.imageId)}?platform=linux%2Famd64`,
+        dashboard_url: `${BASE}/dashboard/acme/images/-/${encodeURIComponent(IMAGE.key.imageId)}?platform=linux%2Famd64`,
       },
       package: "libssl3",
       version: "3.0.11-1~deb12u2",
@@ -218,7 +218,7 @@ describe("find_package", () => {
       kev_vulnerabilities: 1,
       fixable_vulnerabilities: 2,
       top_severity: "critical",
-      dashboard_url: `${BASE}/images/-/${encodeURIComponent(IMAGE.key.imageId)}?platform=linux%2Famd64&q=libssl3`,
+      dashboard_url: `${BASE}/dashboard/acme/images/-/${encodeURIComponent(IMAGE.key.imageId)}?platform=linux%2Famd64&q=libssl3`,
     });
     expect(out!.matches[1]).toMatchObject({
       origin: "application",

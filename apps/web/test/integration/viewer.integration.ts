@@ -12,8 +12,7 @@ import {
 } from "./harness";
 
 // Loaded after the harness, which sets DATABASE_URL and mocks next/headers.
-const { landingPath, rememberOrganization, viewerForMembership, viewerForOnlyMembership } =
-  await import("@/lib/viewer");
+const { landingPath, rememberOrganization, viewerForMembership } = await import("@/lib/viewer");
 
 // A user who owns one organization and is a plain member of another.
 let user: TestUser;
@@ -62,18 +61,12 @@ test("null for an organization the user isn't in", async () => {
   expect(await viewerForMembership(user.id, { slug: "no-such-organization" })).toBeNull();
 });
 
-test("the only membership is the oldest one, not the oldest organization's", async () => {
-  expect((await viewerForOnlyMembership(user.id))?.workspaceId).toBe(first.id);
-  expect(await viewerForOnlyMembership((await createUser()).id)).toBeNull();
-});
-
 test("null for a disabled account", async () => {
   const disabled = await createUser();
 
   await addMember(first.id, disabled.id, "owner");
   await testPool.query(`UPDATE users SET disabled_at = now() WHERE id = $1`, [disabled.id]);
   expect(await viewerForMembership(disabled.id, { workspaceId: first.id })).toBeNull();
-  expect(await viewerForOnlyMembership(disabled.id)).toBeNull();
 });
 
 test("landing: the last-used organization, else the oldest membership, else none", async () => {
@@ -124,4 +117,45 @@ test("remembering the same organization again writes nothing", async () => {
   expect(written).not.toBe(before);
   await rememberOrganization({ userId: person.id, workspaceId: first.id });
   expect(await version()).toBe(written);
+});
+
+test("an API token is bound to its own membership even for a multi-organization user", async () => {
+  const { authServer } = await import("@/lib/auth");
+  const { getMcpApiTokenViewer } = await import("@/lib/viewer");
+  const { createToken, revokeToken, TOKEN_ERRORS } =
+    await import("@/app/dashboard/[org]/settings/integrations/tokens");
+  const { getApiTokens } = await import("@/lib/queries-integrations");
+  const admin = await viewerForMembership(user.id, { workspaceId: first.id });
+  const member = await viewerForMembership(user.id, { workspaceId: second.id });
+
+  if (!admin || !member) throw new Error("missing membership");
+
+  const issued = await createToken(
+    (body) => authServer.api.createApiKey({ body }),
+    testPool,
+    member,
+    { name: "second", expiry: "30" },
+  );
+
+  if (!issued.ok) throw new Error(issued.error);
+
+  const resolve = () => getMcpApiTokenViewer(issued.token);
+
+  expect(await resolve()).toMatchObject({ workspaceId: second.id, role: "member" });
+  const [row] = await getApiTokens(member);
+
+  expect(await getApiTokens(admin)).toEqual([]);
+  expect(await revokeToken(testPool, admin, row.id)).toEqual({
+    ok: false,
+    error: TOKEN_ERRORS.notFound,
+  });
+  await testPool.query("UPDATE api_tokens SET workspace_id=NULL WHERE id=$1", [row.id]);
+  expect(await resolve()).toBeNull();
+  await testPool.query("UPDATE api_tokens SET workspace_id=$2 WHERE id=$1", [row.id, second.id]);
+  expect(await resolve()).toMatchObject({ workspaceId: second.id });
+  await testPool.query("DELETE FROM workspace_members WHERE user_id=$1 AND workspace_id=$2", [
+    user.id,
+    second.id,
+  ]);
+  expect(await resolve()).toBeNull();
 });

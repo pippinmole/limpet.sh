@@ -488,3 +488,27 @@ func TestUpgradeImageSBOMRemovedPublisher(t *testing.T) {
 		t.Fatalf("sweep %+v, %v", keys, err)
 	}
 }
+
+func TestUpgradeMCPOrganizations(t *testing.T) {
+	db, dsn := newDatabaseAt28(t)
+	mustExec(t, db, `INSERT INTO users (email, role) VALUES ('admin@test.invalid','admin');
+		INSERT INTO api_tokens (user_id,key) SELECT id,'test' FROM users;
+		INSERT INTO oauth_clients (client_id,redirect_uris) VALUES ('app','[]');
+		INSERT INTO oauth_consents (client_id,user_id,scopes) SELECT 'app',id,'[]' FROM users;
+		INSERT INTO oauth_refresh_tokens (client_id,user_id,token,expires_at,scopes)
+			SELECT 'app',id,'refresh',now(),'[]' FROM users`)
+	migrateTo(t, dsn, 32)
+
+	want := queryString(t, db, "SELECT id::text FROM workspaces")
+	for _, query := range []string{
+		"SELECT workspace_id::text FROM api_tokens",
+		"SELECT reference_id FROM oauth_consents",
+		"SELECT reference_id FROM oauth_refresh_tokens",
+	} {
+		if got := queryString(t, db, query); got != want {
+			t.Fatalf("%s = %q, want %q", query, got, want)
+		}
+	}
+
+	migrateTo(t, dsn, 31)
+}

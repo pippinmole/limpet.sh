@@ -87,8 +87,7 @@ export async function changeRole(
 }
 
 // Ends the membership and what it gave access to: the person's connected
-// apps, API tokens and pending invitations to this organization. Consents
-// and tokens don't say which organization they're for yet, so all go.
+// apps, API tokens and pending invitations to this organization.
 async function endMembership(db: Db, workspaceId: string, userId: string): Promise<void> {
   await db.query(`DELETE FROM workspace_members WHERE workspace_id = $1 AND user_id = $2`, [
     workspaceId,
@@ -104,10 +103,22 @@ async function endMembership(db: Db, workspaceId: string, userId: string): Promi
   // locks the consent first: the other way around, revoking an app while its
   // user is removed could deadlock. Access tokens go before the refresh
   // tokens they reference; nothing references a consent.
-  await db.query(`DELETE FROM oauth_consents WHERE user_id = $1`, [userId]);
-  await db.query(`DELETE FROM oauth_access_tokens WHERE user_id = $1`, [userId]);
-  await db.query(`DELETE FROM oauth_refresh_tokens WHERE user_id = $1`, [userId]);
-  await db.query(`DELETE FROM api_tokens WHERE user_id = $1`, [userId]);
+  await db.query(`DELETE FROM oauth_consents WHERE user_id = $1 AND reference_id = $2`, [
+    userId,
+    workspaceId,
+  ]);
+  await db.query(`DELETE FROM oauth_access_tokens WHERE user_id = $1 AND reference_id = $2`, [
+    userId,
+    workspaceId,
+  ]);
+  await db.query(`DELETE FROM oauth_refresh_tokens WHERE user_id = $1 AND reference_id = $2`, [
+    userId,
+    workspaceId,
+  ]);
+  await db.query(`DELETE FROM api_tokens WHERE user_id = $1 AND workspace_id = $2`, [
+    userId,
+    workspaceId,
+  ]);
 }
 
 // Takes someone out of the actor's organization. Their account stays.
