@@ -18,8 +18,8 @@ the file could replace the list too.
 ## Verify an image
 
 ```sh
-cosign verify ghcr.io/pippinmole/upkeep-agent:0.1.2 \
-  --certificate-identity https://github.com/pippinmole/upkeep.sh/.github/workflows/release.yml@refs/tags/v0.1.2 \
+cosign verify ghcr.io/pippinmole/upkeep-agent:0.2.0 \
+  --certificate-identity https://github.com/pippinmole/upkeep.sh/.github/workflows/release.yml@refs/tags/v0.2.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -44,7 +44,7 @@ To check a binary yourself, download it with the signed checksum list. On arm64,
 
 ```sh
 mkdir upkeep-verify && cd upkeep-verify
-url=https://github.com/pippinmole/upkeep.sh/releases/download/v0.1.2
+url=https://github.com/pippinmole/upkeep.sh/releases/download/v0.2.0
 curl -fsSL --remote-name-all \
   "$url/upkeep-agent_linux_amd64" \
   "$url/SHA256SUMS" \
@@ -59,7 +59,7 @@ curl -fsSL --remote-name-all \
 ```sh
 cosign verify-blob \
   --bundle SHA256SUMS.sigstore.json \
-  --certificate-identity https://github.com/pippinmole/upkeep.sh/.github/workflows/release.yml@refs/tags/v0.1.2 \
+  --certificate-identity https://github.com/pippinmole/upkeep.sh/.github/workflows/release.yml@refs/tags/v0.2.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   SHA256SUMS
 ```
@@ -91,14 +91,14 @@ A tag can be moved to a different image. A digest can't, so pinning it means you
 Get the digest, which starts with `sha256:`:
 
 ```sh
-docker buildx imagetools inspect ghcr.io/pippinmole/upkeep-agent:0.1.2 --format '{{.Manifest.Digest}}'
+docker buildx imagetools inspect ghcr.io/pippinmole/upkeep-agent:0.2.0 --format '{{.Manifest.Digest}}'
 ```
 
 Run the `cosign verify` command above with `ghcr.io/pippinmole/upkeep-agent@<digest>` as the image, then put the same
 digest in your Compose file:
 
 ```yaml
-image: ghcr.io/pippinmole/upkeep-agent:0.1.2@<digest>
+image: ghcr.io/pippinmole/upkeep-agent:0.2.0@<digest>
 ```
 
 Docker now uses the digest and ignores the tag, so change both when you [upgrade](/docs/core/upgrade).

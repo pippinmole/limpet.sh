@@ -9,7 +9,7 @@
 # agents report to), UPKEEP_DIR / --dir (default /opt/upkeep), UPKEEP_VERSION / --version X.Y.Z. --help lists them.
 set -eu
 
-DEFAULT_VERSION="0.1.2"
+DEFAULT_VERSION="0.2.0"
 RAW_URL=${UPKEEP_RAW_URL:-https://raw.githubusercontent.com/pippinmole/upkeep.sh}
 VOLUME=upkeep-sh_pgdata
 
