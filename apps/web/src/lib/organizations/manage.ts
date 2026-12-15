@@ -1,5 +1,4 @@
 import { pool, type Db } from "@/lib/db";
-import { multipleOrganizations } from "@/lib/settings";
 import type { Account, Viewer } from "@/lib/viewer";
 
 import { slugError } from "./slug";
@@ -9,7 +8,7 @@ export type OrganizationInput = { name: string; slug: string };
 export type SaveResult = { ok: true; slug: string } | { ok: false; error: string };
 
 const ownerOnly = "Only owners can do this.";
-const cannotCreate = "You can't create an organization on this install.";
+const cannotCreate = "Only owners can create organizations.";
 
 async function ownedCount(db: Db, userId: string): Promise<number> {
   const { rows } = await db.query<{ owned: number }>(
@@ -24,7 +23,7 @@ async function ownedCount(db: Db, userId: string): Promise<number> {
 }
 
 export async function mayCreateOrganization(account: Pick<Account, "userId">): Promise<boolean> {
-  return multipleOrganizations() && (await ownedCount(pool, account.userId)) > 0;
+  return (await ownedCount(pool, account.userId)) > 0;
 }
 
 // Membership changes also lock the user first. Count after acquiring the
@@ -89,7 +88,7 @@ export async function createOrganization(
   account: Account,
   input: OrganizationInput,
 ): Promise<SaveResult> {
-  if (!multipleOrganizations() || account.mustChangePassword) return refuse(cannotCreate);
+  if (account.mustChangePassword) return refuse(cannotCreate);
 
   return save(db, input, async ({ name, slug }) => {
     const { owned } = await lockOwner(db, account.userId);

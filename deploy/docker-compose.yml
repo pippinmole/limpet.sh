@@ -83,7 +83,6 @@ services:
       BETTER_AUTH_URL: ${PUBLIC_WEB_URL:?}
       # Other origins serving the dashboard, comma-separated.
       BETTER_AUTH_TRUSTED_ORIGINS: ${BETTER_AUTH_TRUSTED_ORIGINS:-}
-      SW_MULTIPLE_ORGANIZATIONS: "${SW_MULTIPLE_ORGANIZATIONS:-false}"
       SW_WEB_INTERNAL_URL: http://web:3000
       SW_INTERNAL_RENDER_SECRET: ${SW_INTERNAL_RENDER_SECRET:?}
     ports:

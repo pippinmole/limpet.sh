@@ -94,7 +94,6 @@ services:
       # Auth requests are only accepted from PUBLIC_WEB_URL's origin. List
       # any other origins serving this app here, comma-separated.
       BETTER_AUTH_TRUSTED_ORIGINS: "${BETTER_AUTH_TRUSTED_ORIGINS:-}"
-      SW_MULTIPLE_ORGANIZATIONS: "${SW_MULTIPLE_ORGANIZATIONS:-false}"
       # The report render route (/api/internal/render/report) only answers
       # requests addressed to this host, never the public domain, and with
       # the shared secret. Must match the worker's values above.

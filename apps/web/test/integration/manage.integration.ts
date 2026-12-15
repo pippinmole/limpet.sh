@@ -24,20 +24,14 @@ const { saveOrganization, removeOrganization, leaveCurrentOrganization } =
 let app: AppServer;
 let alpha: Organization;
 let bravo: Organization;
-const flag = process.env.SW_MULTIPLE_ORGANIZATIONS;
 const created: string[] = [];
 
 beforeAll(async () => {
-  process.env.SW_MULTIPLE_ORGANIZATIONS = "true";
   ({ alpha, bravo } = await seedTwoOrganizations());
   app = await startApp();
 }, 60000);
 afterAll(async () => {
   await app?.stop();
-
-  if (flag === undefined) delete process.env.SW_MULTIPLE_ORGANIZATIONS;
-  else process.env.SW_MULTIPLE_ORGANIZATIONS = flag;
-
   await testPool.query("DELETE FROM workspaces WHERE slug=ANY($1)", [created]);
   await cleanupOrganizations();
 });
@@ -69,21 +63,13 @@ async function viewer(org: Organization, user = org.owner.id) {
   return v;
 }
 
-test("creation is opt-in for owners and every request checks it", async () => {
+test("only owners can create and every request checks it", async () => {
   const account = await owner(alpha);
   const input = { name: "Client", slug: "client-" + randomUUID().slice(0, 8) };
 
   created.push(input.slug);
   expect((await app.get("/new", alpha.cookie)).status).toBe(200);
-  process.env.SW_MULTIPLE_ORGANIZATIONS = "false";
-
-  try {
-    expect(await mayCreateOrganization(account)).toBe(false);
-    expect(await createNewOrganization(input)).toMatchObject({ ok: false });
-  } finally {
-    process.env.SW_MULTIPLE_ORGANIZATIONS = "true";
-  }
-
+  expect(await mayCreateOrganization(account)).toBe(true);
   const admin = await createUser();
 
   await addMember(alpha.workspaceId, admin.id, "admin");
