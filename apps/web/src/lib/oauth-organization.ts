@@ -9,7 +9,7 @@ export async function oauthOrganizations(userId: string) {
   const { rows } = await pool.query<{ id: string; name: string; slug: string }>(
     `SELECT w.id,w.name,w.slug FROM workspace_members m
  JOIN workspaces w ON w.id=m.workspace_id JOIN users u ON u.id=m.user_id
- WHERE m.user_id=$1 AND u.disabled_at IS NULL ORDER BY w.name,w.slug`,
+ WHERE m.user_id=$1 AND u.disabled_at IS NULL AND w.suspended_at IS NULL ORDER BY w.name,w.slug`,
     [userId],
   );
 

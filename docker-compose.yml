@@ -42,6 +42,7 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-swuser}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-security_whatnot}?sslmode=disable
       SW_LISTEN_ADDR: ":8080"
+      SW_MIN_PUSH_INTERVAL: "${SW_MIN_PUSH_INTERVAL:-10s}"
     # In Dokploy, point a domain at this service (port 8080) instead of
     # publishing a host port here.
     expose:

@@ -30,6 +30,7 @@ type remoteTarget struct {
 	hostKey ssh.PublicKey // parsed cfg.HostKey; nil if none confirmed
 	nextAt  time.Time
 	fails   int
+	retry   retryState
 }
 
 type remoteRunner struct {
@@ -133,10 +134,18 @@ func (r *remoteRunner) runDue(ctx context.Context, creds storedCredentials, now 
 			continue
 		}
 
-		st, rot := r.run(ctx, creds, t)
+		st, rot, pushErr := r.run(ctx, creds, t)
 		rotate = rotate || rot
 
 		report = append(report, st)
+
+		var retry *transport.RetryAfterError
+		if errors.As(pushErr, &retry) {
+			t.nextAt = time.Now().Add(t.retry.next(pushErr, r.interval))
+			continue
+		}
+
+		t.retry.retrying = false
 		if st.ErrorCode == "" || st.ErrorCode == target.CodeHostKeyUnconfirmed {
 			// Collected, or waiting for the user to confirm the key (a
 			// confirmation changes the config, which makes it due again).
@@ -178,13 +187,13 @@ func backoff(fails int, interval time.Duration) time.Duration {
 
 // run makes one attempt at a target: fetch its host key if none is
 // confirmed yet, otherwise connect, collect and push.
-func (r *remoteRunner) run(ctx context.Context, creds storedCredentials, t *remoteTarget) (transport.TargetStatus, bool) {
+func (r *remoteRunner) run(ctx context.Context, creds storedCredentials, t *remoteTarget) (transport.TargetStatus, bool, error) {
 	st := transport.TargetStatus{Ref: t.cfg.Ref}
 	cfg := target.SSHConfig{
 		Ref: t.cfg.Ref, Address: t.cfg.Address, Port: t.cfg.Port, Username: t.cfg.Username,
 		HostKey: t.hostKey, Signer: r.signer,
 	}
-	fail := func(err error) (transport.TargetStatus, bool) {
+	fail := func(err error) (transport.TargetStatus, bool, error) {
 		var ce *target.ConnError
 		if errors.As(err, &ce) {
 			st.ErrorCode = ce.Code
@@ -198,7 +207,7 @@ func (r *remoteRunner) run(ctx context.Context, creds storedCredentials, t *remo
 		st.Error = err.Error()
 		log.Printf("[%s] %s@%s:%d: %v", t.cfg.Ref, t.cfg.Username, t.cfg.Address, t.cfg.Port, err)
 
-		return st, false
+		return st, false, nil
 	}
 
 	if t.hostKey == nil {
@@ -211,7 +220,7 @@ func (r *remoteRunner) run(ctx context.Context, creds storedCredentials, t *remo
 		st.Error = "host key " + ssh.FingerprintSHA256(key) + " waits for confirmation in the dashboard"
 		log.Printf("[%s] %q", t.cfg.Ref, st.Error)
 
-		return st, false
+		return st, false, nil
 	}
 
 	conn, err := target.DialSSH(ctx, cfg)
@@ -237,13 +246,13 @@ func (r *remoteRunner) run(ctx context.Context, creds storedCredentials, t *remo
 		st.ErrorCode, st.Error = "push_failed", err.Error()
 		log.Printf("[%s] push failed: %v", t.cfg.Ref, err)
 
-		return st, false
+		return st, false, err
 	}
 
 	log.Printf("[%s] pushed snapshot: %s@%s, os=%s/%s, %d packages, %d services, %d users",
 		t.cfg.Ref, t.cfg.Username, t.cfg.Address, snap.Host.OSFamily, snap.OS.ID, len(snap.Packages), len(snap.Services), len(snap.Users))
 
-	return st, res.RotateCredentials
+	return st, res.RotateCredentials, nil
 }
 
 // keyLine is a public key as "type base64".

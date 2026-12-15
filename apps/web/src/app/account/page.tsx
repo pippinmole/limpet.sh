@@ -12,13 +12,28 @@ export const metadata = { title: "Account" };
 // With one they can use, inside its dashboard (the one used last, without
 // recording this visit as a use). With none, on its own like the other pages
 // outside an organization.
-export default async function AccountPage() {
+export default async function AccountPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ suspended?: string }>;
+}) {
+  const { suspended } = await searchParams;
   const account = await requireAccount();
   const [organizations, viewer] = await Promise.all([
     getOrganizationsFor(account.userId),
     lastUsedViewer(account.userId),
   ]);
-  const sections = <AccountSections account={account} organizations={organizations} />;
+  const paused = organizations.find((o) => o.slug === suspended);
+  const sections = (
+    <>
+      {paused && (
+        <p role="alert">
+          {paused.name} is suspended. Contact the installation administrator for help.
+        </p>
+      )}
+      <AccountSections account={account} organizations={organizations} />
+    </>
+  );
 
   if (!viewer) {
     return (

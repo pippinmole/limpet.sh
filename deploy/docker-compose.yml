@@ -47,6 +47,7 @@ services:
     environment:
       DATABASE_URL: *database-url
       SW_LISTEN_ADDR: ":8080"
+      SW_MIN_PUSH_INTERVAL: "${SW_MIN_PUSH_INTERVAL:-10s}"
     ports:
       - "${UPKEEP_API_PORT:-8080}:8080"
   # Background jobs on River: OSV advisory sync, CISA KEV + FIRST EPSS,

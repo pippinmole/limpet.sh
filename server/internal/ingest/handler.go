@@ -21,7 +21,8 @@ import (
 )
 
 type Handler struct {
-	Store *store.Store
+	MinPushInterval time.Duration
+	Store           *store.Store
 	// Jobs is an insert-only River client. Snapshot ingest enqueues the
 	// matcher/findings jobs a push implies inside its own transaction.
 	// nil disables enqueueing (tests); the worker's matcher_sweep then
@@ -116,6 +117,11 @@ func (h *Handler) Enroll(w http.ResponseWriter, r *http.Request) {
 		Platform:   clip(req.Platform, 64),
 		SecretHash: hash,
 	})
+	if errors.Is(err, store.ErrSuspended) {
+		http.Error(w, store.ErrSuspended.Error(), http.StatusForbidden)
+		return
+	}
+
 	if errors.Is(err, pgx.ErrNoRows) {
 		http.Error(w, "invalid or expired enrollment token", http.StatusUnauthorized)
 		return
@@ -188,10 +194,22 @@ func (h *Handler) Snapshot(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	in.MinPushInterval = h.MinPushInterval
 	res, err := h.Store.InsertSnapshot(ctx, in)
 
-	var limit store.HostLimitError
+	var (
+		early store.TooSoonError
+		limit store.HostLimitError
+	)
 	switch {
+	case errors.As(err, &early):
+		w.Header().Set("Retry-After", fmt.Sprint(int64((early.RetryAfter-1)/time.Second+1)))
+		http.Error(w, early.Error(), http.StatusTooManyRequests)
+
+		return
+	case errors.Is(err, store.ErrSuspended):
+		http.Error(w, store.ErrSuspended.Error(), http.StatusForbidden)
+		return
 	case errors.As(err, &limit):
 		http.Error(w, fmt.Sprintf("server limit reached: this organization can have %d servers. Archive or delete one and this server will appear on its own.", limit.Limit), http.StatusForbidden)
 		return
@@ -298,6 +316,11 @@ func (h *Handler) authenticate(w http.ResponseWriter, r *http.Request) (agentID 
 
 	if cred.Revoked {
 		http.Error(w, "agent revoked", http.StatusUnauthorized)
+		return "", a, false
+	}
+
+	if cred.Suspended {
+		http.Error(w, store.ErrSuspended.Error(), http.StatusForbidden)
 		return "", a, false
 	}
 

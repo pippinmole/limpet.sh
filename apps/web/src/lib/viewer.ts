@@ -65,7 +65,7 @@ async function findViewer(
        FROM workspace_members m
        JOIN workspaces w ON w.id = m.workspace_id
        JOIN users u ON u.id = m.user_id
-      WHERE m.user_id = $1 ${which}`,
+      WHERE m.user_id = $1 AND w.suspended_at IS NULL ${which}`,
     [userId, ...params],
   );
   const v = rows[0];
@@ -269,10 +269,20 @@ export async function requireAccount(): Promise<Account> {
 export async function requireViewer(slug: string): Promise<Viewer> {
   if (slugError(slug)) notFound();
 
-  await requireAccount();
+  const account = await requireAccount();
   const viewer = await getViewer(slug);
 
-  if (!viewer) notFound();
+  if (!viewer) {
+    const { rows } = await pool.query(
+      `SELECT 1 FROM workspaces w JOIN workspace_members m ON m.workspace_id=w.id
+       WHERE w.slug=$1 AND m.user_id=$2 AND w.suspended_at IS NOT NULL`,
+      [slug, account.userId],
+    );
+
+    if (rows.length) redirect("/account?suspended=" + slug);
+
+    notFound();
+  }
 
   return viewer;
 }

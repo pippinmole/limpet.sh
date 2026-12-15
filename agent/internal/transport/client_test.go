@@ -1,9 +1,11 @@
 package transport
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/pippinmole/upkeep.sh/agent/internal/collector"
 )
@@ -56,5 +58,21 @@ func TestRotateCredentialsRejectsMismatchedAgent(t *testing.T) {
 
 	if _, err := New(srv.URL).RotateCredentials("a", "s"); err == nil {
 		t.Error("accepted a response for another agent")
+	}
+}
+
+func TestRetryAfter(t *testing.T) {
+	for header, want := range map[string]time.Duration{"7": 7, "": 60, "61": 60, "invalid": 60, "-2": 60} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Retry-After", header)
+			w.WriteHeader(http.StatusTooManyRequests)
+		}))
+		_, err := New(srv.URL).PushSnapshot("agent", "secret", &collector.Snapshot{})
+		srv.Close()
+
+		var retry *RetryAfterError
+		if !errors.As(err, &retry) || retry.After != want*time.Second {
+			t.Fatalf("%q: %v", header, err)
+		}
 	}
 }

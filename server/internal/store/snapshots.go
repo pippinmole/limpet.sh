@@ -14,6 +14,7 @@ import (
 )
 
 type SnapshotInput struct {
+	MinPushInterval time.Duration
 	// AgentID is the authenticated agent. When set, the host is resolved
 	// from Host inside the snapshot transaction (resolveHost) and HostID
 	// must be empty. When empty (tests, tools), HostID names the host
@@ -158,7 +159,7 @@ func (s *Store) InsertSnapshot(ctx context.Context, in SnapshotInput) (res Snaps
 			return res, errors.New("SnapshotInput: AgentID and HostID are mutually exclusive")
 		}
 
-		if res.Host, err = resolveHost(ctx, tx, in.AgentID, in.Host, in.Agent); err != nil {
+		if res.Host, err = resolveHost(ctx, tx, in.AgentID, in.Host, in.Agent, in.MinPushInterval); err != nil {
 			var limit HostLimitError
 			if errors.As(err, &limit) || errors.Is(err, ErrHostArchived) {
 				// Release the connection first, even if the pool has only one.

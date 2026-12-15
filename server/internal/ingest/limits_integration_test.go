@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestUploadLimits(t *testing.T) {
@@ -105,5 +106,81 @@ func TestHostLimitHTTP(t *testing.T) {
 
 	if rec := e.push(secret); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "this server is archived") {
 		t.Fatalf("%d: %s", rec.Code, rec.Body)
+	}
+}
+
+func TestSuspendedAgent(t *testing.T) {
+	e, secret := newRotateEnv(t)
+
+	ctx := t.Context()
+	if _, err := e.s.Pool.Exec(ctx, `INSERT INTO enrollment_tokens (token,workspace_id,expires_at) VALUES($1,$2,now()+interval '1 hour')`, e.agent, e.workspaceID); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := e.s.Pool.Exec(ctx, `UPDATE workspaces SET suspended_at=now() WHERE id=$1`, e.workspaceID); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, handler := range []http.HandlerFunc{e.h.Enroll, e.h.Snapshot, e.h.Rotate, e.h.Config, e.h.Status} {
+		rec := e.do(handler, secret, enrollRequest{EnrollmentToken: e.agent})
+		if rec.Code != 403 || strings.TrimSpace(rec.Body.String()) != "this organization is suspended" {
+			t.Fatalf("got %d %s", rec.Code, rec.Body)
+		}
+	}
+
+	if _, err := e.s.Pool.Exec(ctx, `UPDATE workspaces SET suspended_at=NULL WHERE id=$1`, e.workspaceID); err != nil {
+		t.Fatal(err)
+	}
+
+	if rec := e.do(e.h.Enroll, "", enrollRequest{EnrollmentToken: e.agent}); rec.Code != 200 {
+		t.Fatalf("token consumed: %s", rec.Body)
+	}
+}
+
+func TestPushInterval(t *testing.T) {
+	e, secret := newRotateEnv(t)
+	e.h.MinPushInterval = 10 * time.Second
+	refs := []string{"local"}
+
+	for _, name := range []string{"one.example", "two.example"} {
+		var ref string
+		if err := e.s.Pool.QueryRow(t.Context(), `SELECT mgmt_add_remote_host($1,$2,$3,22,'upkeep','')`, e.workspaceID, e.agent, name).Scan(&ref); err != nil {
+			t.Fatal(err)
+		}
+
+		refs = append(refs, strings.TrimPrefix(ref, "ok:"))
+	}
+
+	push := func(ref string) *httptest.ResponseRecorder {
+		return e.do(e.h.Snapshot, secret, map[string]any{"schema_version": 1, "host": map[string]string{"ref": ref}})
+	}
+
+	responses := make(chan *httptest.ResponseRecorder, len(refs))
+	for _, ref := range refs {
+		go func() { responses <- push(ref) }()
+	}
+
+	for range refs {
+		if r := <-responses; r.Code != 202 {
+			t.Fatalf("%d %s", r.Code, r.Body)
+		}
+	}
+
+	for _, ref := range refs {
+		if r := push(ref); r.Code != 429 || r.Header().Get("Retry-After") == "" {
+			t.Fatalf("expected 429 with Retry-After: %d %s", r.Code, r.Body)
+		}
+	}
+
+	e.exec("UPDATE agent_hosts SET last_collected_at=now()-interval '11 seconds' WHERE agent_id=$1")
+
+	if r := push("local"); r.Code != 202 {
+		t.Fatal(r.Body)
+	}
+
+	e.h.MinPushInterval = 0
+
+	if r := push("local"); r.Code != 202 {
+		t.Fatal(r.Body)
 	}
 }
