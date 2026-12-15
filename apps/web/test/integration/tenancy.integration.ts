@@ -20,6 +20,10 @@ const { TOOL_CASES, PAGE_PARAMS, ACTION_CASES, ROUTE_CASES } = await import("./t
 // Account and session flows have no organization argument. Keep their exact
 // locations explicit so a new entry point outside [org] still needs review.
 const ACCOUNT_ACTIONS = {
+  "app/forgot-password/actions.ts#forgotPassword": "account",
+  "app/reset-password/actions.ts#resetPassword": "account",
+  "app/verify-email/actions.ts#verifyEmail": "account",
+  "app/verify-email/actions.ts#resendVerification": "account",
   "app/new/actions.ts#createNewOrganization": "account",
   "app/change-password/actions.ts#changePassword": "account",
   "app/login/actions.ts#signInWithPassword": "session",
@@ -34,12 +38,15 @@ test("only known public and account pages live outside [org]", () => {
     "/",
     "/change-password",
     "/dashboard",
+    "/forgot-password",
     "/login",
     "/new",
     "/no-organization",
     "/oauth/consent",
     "/oauth/organization",
+    "/reset-password",
     "/signup",
+    "/verify-email",
   ]);
 });
 
