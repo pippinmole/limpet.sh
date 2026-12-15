@@ -63,7 +63,7 @@ export function Features() {
         {features.map(({ icon: Icon, title, body }) => (
           <li
             key={title}
-            className="rounded-chatcn-xl border border-chatcn-border bg-chatcn-card p-6 shadow-chatcn-xs"
+            className="rounded-chatcn-xl border border-chatcn-border bg-chatcn-card gloss p-6 shadow-chatcn-md"
           >
             <span className="grid size-9 place-items-center rounded-chatcn-md bg-chatcn-fill text-chatcn-fg">
               <Icon aria-hidden="true" className="size-4" />
