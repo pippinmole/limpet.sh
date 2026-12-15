@@ -4,7 +4,9 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { RESERVED_SLUGS, slugError, suggestSlug } from "./slug";
+import { RESERVED_SLUGS, randomSlug, slugError, suggestSlug } from "./slug";
+
+const FALLBACK = "org-0123456789ab";
 
 describe("slugError", () => {
   test.each(["abc", "a1b", "acme-ltd", "a".repeat(40), "123", "a-b-c"])("accepts %p", (slug) => {
@@ -73,23 +75,23 @@ describe("RESERVED_SLUGS", () => {
 
 describe("suggestSlug", () => {
   test("lowercases and hyphenates", () => {
-    expect(suggestSlug("Acme Ltd")).toBe("acme-ltd");
-    expect(suggestSlug("  Acme,  Ltd.  ")).toBe("acme-ltd");
-    expect(suggestSlug("R&D 2026")).toBe("r-d-2026");
+    expect(suggestSlug("Acme Ltd", FALLBACK)).toBe("acme-ltd");
+    expect(suggestSlug("  Acme,  Ltd.  ", FALLBACK)).toBe("acme-ltd");
+    expect(suggestSlug("R&D 2026", FALLBACK)).toBe("r-d-2026");
   });
 
   test("accents become hyphens, as in the migration", () => {
-    expect(suggestSlug("Café Society")).toBe("caf-society");
+    expect(suggestSlug("Café Society", FALLBACK)).toBe("caf-society");
   });
 
   test("a hyphen landing at the cut is trimmed", () => {
     const name = `${"a".repeat(39)} bcd`;
 
-    expect(suggestSlug(name)).toBe("a".repeat(39));
+    expect(suggestSlug(name, FALLBACK)).toBe("a".repeat(39));
   });
 
   test("cuts to 40 characters", () => {
-    expect(suggestSlug("a".repeat(100))).toBe("a".repeat(40));
+    expect(suggestSlug("a".repeat(100), FALLBACK)).toBe("a".repeat(40));
   });
 
   test.each([
@@ -105,13 +107,26 @@ describe("suggestSlug", () => {
     ["100 words", "word ".repeat(20)],
     ["only a short ASCII part", "é a é"],
   ])("always returns a valid slug: %s", (_label, name) => {
-    expect(slugError(suggestSlug(name))).toBeNull();
+    expect(slugError(suggestSlug(name, FALLBACK))).toBeNull();
   });
 
-  test("names that give nothing usable become default", () => {
-    expect(suggestSlug("")).toBe("default");
-    expect(suggestSlug("🚀")).toBe("default");
-    expect(suggestSlug("ab")).toBe("default");
-    expect(suggestSlug("Admin")).toBe("default");
+  test("names that give nothing usable become the fallback", () => {
+    expect(suggestSlug("", FALLBACK)).toBe(FALLBACK);
+    expect(suggestSlug("🚀", FALLBACK)).toBe(FALLBACK);
+    expect(suggestSlug("ab", FALLBACK)).toBe(FALLBACK);
+    expect(suggestSlug("Admin", FALLBACK)).toBe(FALLBACK);
+  });
+});
+
+describe("randomSlug", () => {
+  test("is org- and 12 hex digits, and valid", () => {
+    const slug = randomSlug();
+
+    expect(slug).toMatch(/^org-[0-9a-f]{12}$/);
+    expect(slugError(slug)).toBeNull();
+  });
+
+  test("differs between calls", () => {
+    expect(randomSlug()).not.toBe(randomSlug());
   });
 });

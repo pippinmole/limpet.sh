@@ -65,14 +65,25 @@ function trimHyphens(s: string): string {
   return s.replace(/^-+|-+$/g, "");
 }
 
+// An address for an organization whose name gives nothing usable: "org-"
+// and 12 random hex digits, the same shape as the column's default.
+export function randomSlug(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+
+  return "org-" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 // Same derivation as the organizations migration: lowercase, each run of
 // anything outside a-z and 0-9 becomes one hyphen, trim, cut to 40, trim
-// again. A result that is too short or reserved becomes "default". It does not
-// check for duplicates: that needs the database.
-export function suggestSlug(name: string): string {
+// again. A result that is too short or reserved becomes the fallback: the
+// migration uses "default" for an install's one workspace, but a fixed word
+// would clash for every later organization, so callers pass a randomSlug()
+// they keep between calls. It does not check for duplicates: that needs the
+// database.
+export function suggestSlug(name: string, fallback: string): string {
   const slug = trimHyphens(
     trimHyphens(name.toLowerCase().replace(/[^a-z0-9]+/g, "-")).slice(0, MAX_LENGTH),
   );
 
-  return slugError(slug) === null ? slug : "default";
+  return slugError(slug) === null ? slug : fallback;
 }
