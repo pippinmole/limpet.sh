@@ -14,10 +14,11 @@ const initial: SignInState = { error: null };
 
 // oauthQuery: the signed authorization request this sign-in continues, if
 // an MCP client sent the user here.
-export function LoginForm({ oauthQuery }: { oauthQuery?: string | null }) {
+export function LoginForm({ oauthQuery, next }: { oauthQuery?: string | null; next?: string }) {
   const [state, action, pending] = useActionState(signInWithPassword, initial);
   return (
     <form action={action} className="flex flex-col gap-4">
+      {next && <input type="hidden" name="next" value={next} />}
       {oauthQuery && <input type="hidden" name="oauth_query" value={oauthQuery} />}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="username">Username or email</Label>

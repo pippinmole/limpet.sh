@@ -12,10 +12,11 @@ import { signUp, type SignUpState } from "./actions";
 
 const initial: SignUpState = { error: null };
 
-export function SignupForm() {
+export function SignupForm({ next }: { next?: string }) {
   const [state, action, pending] = useActionState(signUp, initial);
   return (
     <form action={action} className="flex flex-col gap-4">
+      {next && <input type="hidden" name="next" value={next} />}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="username">Username</Label>
         <Input

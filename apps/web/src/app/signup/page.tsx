@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { installHasUsers } from "@/lib/auth";
+import { invitationIdFromNext, invitationLink } from "@/lib/organizations/invitation-link";
 
 import { AuthShell } from "../login/auth-shell";
 import { SignupForm } from "./signup-form";
@@ -15,26 +16,44 @@ export const metadata: Metadata = {
 // as the first account exists.
 export const dynamic = "force-dynamic";
 
-const signInLink = (
-  <p>
-    Already have an account?{" "}
-    <Link href="/login" className="text-chatcn-fg font-medium hover:underline">
-      Sign in
-    </Link>
-  </p>
-);
+function signInLink(next?: string) {
+  return (
+    <p>
+      Already have an account?{" "}
+      <Link
+        href={next ? "/login?next=" + encodeURIComponent(next) : "/login"}
+        className="text-chatcn-fg font-medium hover:underline"
+      >
+        Sign in
+      </Link>
+    </p>
+  );
+}
 
-// Sign-up only bootstraps the install's first account, which becomes its
-// owner (docs/MEMBERS.md). After that, accounts are created by an owner or
-// administrator under Settings > Members; the server refuses sign-ups too
-// (lib/auth.ts), this page only explains it.
-export default async function SignupPage() {
+export default async function SignupPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
+  const id = invitationIdFromNext((await searchParams).next);
+  if (id && (await invitationLink(id))) {
+    const next = "/invite/" + id;
+    return (
+      <AuthShell
+        title="Create your account"
+        description="Use the email address that received the invitation. You'll verify it before joining."
+        footer={signInLink(next)}
+      >
+        <SignupForm next={next} />
+      </AuthShell>
+    );
+  }
   if (await installHasUsers()) {
     return (
       <AuthShell
         title="Sign-up is closed"
         description="This install already has an administrator. Ask them to create an account for you."
-        footer={signInLink}
+        footer={signInLink()}
       >
         <Button asChild className="w-full">
           <Link href="/login">Go to sign in</Link>
@@ -46,7 +65,7 @@ export default async function SignupPage() {
     <AuthShell
       title="Set up upkeep.sh"
       description="Create the first account. It becomes the owner, who adds everyone else."
-      footer={signInLink}
+      footer={signInLink()}
     >
       <SignupForm />
     </AuthShell>

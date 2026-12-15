@@ -27,7 +27,10 @@ export class LastOwnerError extends Error {
 }
 
 // Commits what change did if it says ok, and undoes it otherwise.
-export async function inTransaction(db: Db, change: () => Promise<Result>): Promise<Result> {
+export async function checkedTransaction<T extends { ok: boolean }>(
+  db: Db,
+  change: () => Promise<T>,
+): Promise<T> {
   await db.query("BEGIN");
   try {
     const result = await change();
@@ -35,6 +38,14 @@ export async function inTransaction(db: Db, change: () => Promise<Result>): Prom
     return result;
   } catch (err) {
     await db.query("ROLLBACK").catch(() => {});
+    throw err;
+  }
+}
+
+export async function inTransaction(db: Db, change: () => Promise<Result>): Promise<Result> {
+  try {
+    return await checkedTransaction(db, change);
+  } catch (err) {
     if (err instanceof LastOwnerError) return refuse(err.message);
     throw err;
   }
