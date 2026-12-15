@@ -25,7 +25,7 @@ const agentScript: TerminalScript = [
 // packages inside Docker images.
 const sourceMarks: BrandMarkName[] = ["ubuntu", "debian", "docker", "alpinelinux"];
 
-export function Hero() {
+export function Hero({ hosted }: { hosted: boolean }) {
   return (
     <div className="relative isolate overflow-hidden">
       <PixelField className="absolute inset-0 -z-10 size-full [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)] text-chatcn-fg" />
@@ -51,11 +51,15 @@ export function Hero() {
             Vulnerability monitoring for the servers you run.
           </h1>
           <p className="max-w-xl chatcn-text-18 text-pretty text-chatcn-fg-muted">
-            See what to patch first, across every host and container. Self-hosted and open source.
+            See what to patch first, across every host and container.{" "}
+            {hosted ? "Use upkeep.sh online or run it yourself." : "Self-hosted and open source."}
           </p>
           <div className="flex flex-wrap gap-2">
-            <a href="#cli" className={buttonVariants({ variant: "solid", size: "lg" })}>
-              Get started
+            <a
+              href={hosted ? "/signup" : "#cli"}
+              className={buttonVariants({ variant: "solid", size: "lg" })}
+            >
+              {hosted ? "Sign up for free" : "Get started"}
               <ArrowRightIcon aria-hidden="true" />
             </a>
             <a
@@ -66,18 +70,20 @@ export function Hero() {
               View on GitHub
             </a>
           </div>
-          <div className="flex w-full max-w-md items-start gap-2 rounded-chatcn-lg border border-chatcn-border bg-chatcn-surface py-1 ps-3 pe-1">
-            <span
-              aria-hidden="true"
-              className="py-1.5 font-mono chatcn-text-13 text-chatcn-fg-subtle"
-            >
-              $
-            </span>
-            <code className="min-w-0 flex-1 py-1.5 font-mono chatcn-text-13 wrap-anywhere text-chatcn-fg">
-              {PLATFORM_INSTALL_COMMAND}
-            </code>
-            <CopyButton value={PLATFORM_INSTALL_COMMAND} label="Copy the install command" />
-          </div>
+          {!hosted && (
+            <div className="flex w-full max-w-md items-start gap-2 rounded-chatcn-lg border border-chatcn-border bg-chatcn-surface py-1 ps-3 pe-1">
+              <span
+                aria-hidden="true"
+                className="py-1.5 font-mono chatcn-text-13 text-chatcn-fg-subtle"
+              >
+                $
+              </span>
+              <code className="min-w-0 flex-1 py-1.5 font-mono chatcn-text-13 wrap-anywhere text-chatcn-fg">
+                {PLATFORM_INSTALL_COMMAND}
+              </code>
+              <CopyButton value={PLATFORM_INSTALL_COMMAND} label="Copy the install command" />
+            </div>
+          )}
           <p className="flex flex-wrap items-center gap-x-3 gap-y-2 chatcn-text-13 text-chatcn-fg-subtle">
             Checks CVEs in
             {sourceMarks.map((mark) => (

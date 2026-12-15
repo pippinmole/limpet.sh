@@ -67,19 +67,19 @@
     safe.
 
 - **`apps/web/`** — Next.js (App Router) on Bun. Marketing page, Better Auth
-  username + password auth (self-hosted library, database sessions,
+  email or username and password auth (database sessions,
   bcrypt, own `users` table; server/migrations/0018_better_auth), and the
   dashboard. Deployed as a standalone Docker image (`output: "standalone"`
-  in `next.config.ts`) since this is self-hosted via Dokploy, not Vercel.
+  in `next.config.ts`). Hosted and self-hosted use the same image.
   Also serves one internal route to the worker: report emails are
   rendered by `POST /api/internal/render/report` (React Email), reached
   at `SW_WEB_INTERNAL_URL` with a shared secret, never through the
   public domain. It is the only runtime call from the worker to `web`
-  (see "Web ↔ worker render dependency"). Planned
-  ([MCP.md](MCP.md), [tasks/mcp-server.md](tasks/mcp-server.md)): a
+  (see "Web ↔ worker render dependency"). It also sends verification, recovery and invitation emails
+  through install-wide SMTP and serves a
   read-only MCP server at `/api/mcp` for AI clients (Claude Code), with
   OAuth sign-in through Better Auth and API tokens, reusing the
-  dashboard's queries ([decisions/mcp-server-in-web.md](decisions/mcp-server-in-web.md)).
+  dashboard's queries within each credential's organization ([MCP.md](MCP.md)).
 
 - **`server/migrations/`** — SQL migrations (golang-migrate `.up.sql`/`.down.sql`
   pairs). This is the actual contract between `server/` and `apps/web/`, since
@@ -115,7 +115,7 @@ for the reasoning.
 | `oauth_clients`, `oauth_resources`, `oauth_client_resources`, `oauth_access_tokens`, `oauth_refresh_tokens`, `oauth_consents`, `oauth_client_assertions`, `jwks` | Next.js (Better Auth's MCP OAuth server and `jwt()` plugin; migration 0026 maps the models) |
 | `api_tokens` | Next.js (Better Auth's API key plugin creates, verifies and expires tokens; Settings → Integrations → API tokens revokes them; migration 0027 maps the model) |
 | `mcp_calls` | Next.js (`/api/mcp`, one row per tool call); Go deletes rows older than 90 days (worker: `alert_prune`) |
-| `workspaces` | migrations only (one row per install) |
+| `workspaces`, `workspace_members`, `workspace_invitations` | Next.js organization and membership actions. Migrations seed the first organization. |
 | `enrollment_tokens` | Next.js (dashboard "Add host", admins only) |
 | `alert_rules`, `alert_rule_channels`, `notification_channels` | Next.js (Settings → Alert rules; Settings → Channels; admins only). Migration 0024's `workspaces` trigger seeds each workspace's default rules |
 | `report_schedules` (except `next_run_at` / `last_run_at`), `report_schedule_channels` | Next.js (Reports: schedules); Next.js inserts a schedule with `next_run_at` NULL and resets it to NULL when the timing changes or a disabled schedule is enabled, so the worker recomputes it |
@@ -129,6 +129,19 @@ on-demand revalidation endpoint in Next.js after it writes — the standard
 pattern for an external writer invalidating Next.js's cache (same shape
 as a CMS webhook), not a workaround. See [decisions/direct-postgres-reads.md](decisions/direct-postgres-reads.md) for the full
 reasoning trail on this.
+
+## Organization boundaries
+
+The organization slug is the first path segment of the dashboard. Pages and server actions pass it to the
+viewer gate, which reads the account and current membership. Queries scope all data to the organization,
+including records that inherit their scope through a host or agent. Tenant isolation is enforced in
+application code and tested in the two-organization suite. Agent credentials and MCP credentials carry
+their own organization scope.
+
+Hosted mode uses the same web, worker and API services as self-hosted. The worker encrypts channel secrets,
+limits image scan priority by pending work per organization and prunes old unverified open sign-ups when hosted.
+Snapshot writes check the organization's server limit under a database lock and record refusal details separately.
+See [HOSTING.md](HOSTING.md).
 
 ## Data model
 
@@ -224,10 +237,11 @@ findings queue:
 ## Container image SBOMs
 
 [tasks/phase-2a-image-vulns.md](tasks/phase-2a-image-vulns.md), [decisions/container-image-vulnerabilities.md](decisions/container-image-vulnerabilities.md). The
-server's own package list per image key (fleet-wide, `owner_workspace_id`
-NULL) comes from the image's registry SBOM attestation, else from
+server's shared package list per image key (`owner_workspace_id` NULL)
+comes from a trusted registry attestation or from
 pulling the image and cataloguing it with Syft on the server
-(`server-syft`).
+(`server-syft`). Only attestations from Docker Official Images can populate the shared list. Attestations
+from other repositories stay in the organizations that reported that repository.
 
 ```text
 ingest tx: host_images range opened with a repo digest, key has no server

@@ -33,7 +33,7 @@ files owned by root, including `/etc/shadow`.
 
 ### Get the command
 
-In the dashboard, open **Agents** and click **Install an agent**. Only admins see the button. Then click
+In the dashboard, switch to the organization that will own the server. Open **Agents** and click **Install an agent**. Only admins see the button. Then click
 **Generate install command**.
 
 The command contains a token that works once and expires after 1 hour. Keep the dialog open, because it won't show the
@@ -110,6 +110,10 @@ The agent sends its first report as soon as it starts. The dialog changes to **C
 </Steps>
 
 ## If the host doesn't appear
+
+Check **Hosts** and **Agents** for refused snapshots. If the organization is at its server limit, archive or delete an
+existing server and wait for the next agent push. Keep each install command's `UPKEEP_SERVER` value pointed at the API
+for that dashboard.
 
 Look for `enrollment failed` or `push failed` in the agent's logs.
 

@@ -51,3 +51,11 @@ To allow sign-in again, run
 ```sql
 UPDATE users SET disabled_at = NULL WHERE id = '00000000-0000-0000-0000-000000000001' RETURNING id;
 ```
+
+## Before opening public sign-up
+
+- Publish the terms of service and privacy policy.
+- Publish an abuse contact and make sure someone monitors it.
+- Take backups and test restoring them.
+- Configure an SMTP provider and verify the sending domain. Test verification, invitation and recovery email delivery.
+- Review hosted configuration and complete the hosted and self-hosted tenancy checks before enabling `SW_HOSTED`.

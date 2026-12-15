@@ -4,8 +4,12 @@ description: Read a host's status and tabs, and clean up duplicates and servers 
 icon: Server
 ---
 
-The **Hosts** page lists every server you monitor. Everyone can read it, but only admins can rename, merge, archive or
+The **Hosts** page lists the servers in the current organization. Everyone can read it, but only admins can rename, merge, archive or
 delete hosts.
+
+When an organization has a server limit, active servers collected directly and over SSH count toward it. At the limit,
+archive or delete an existing server to add another. Hosts and Agents show recent refused snapshots. Archived servers
+stop collecting where a limit is set.
 
 ## Check the status
 

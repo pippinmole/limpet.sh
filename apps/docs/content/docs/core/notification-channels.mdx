@@ -20,7 +20,9 @@ You need to be an administrator.
 <Tabs items={["Email", "ntfy", "Webhook"]}>
 <Tab value="Email">
 
-Email goes through your own SMTP server or mail provider.
+Email goes through your own SMTP server or mail provider. Channel credentials are separate from
+[account SMTP](/docs/core/configuration#account-email). With `SW_SECRETS_KEY` set on the dashboard and worker, channel
+credentials and private destinations are encrypted in Postgres. Hosted mode requires that key.
 
 | Field                             | Example                  | Notes                                                                  |
 | --------------------------------- | ------------------------ | ---------------------------------------------------------------------- |

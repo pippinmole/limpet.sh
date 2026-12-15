@@ -31,7 +31,7 @@ claude mcp add --transport http --scope user upkeep https://upkeep.example.com/a
 ### Sign in
 
 In Claude Code, run `/mcp`, pick `upkeep` and choose **Authenticate**. Your browser opens the dashboard. Sign in if it
-asks, then click **Allow**.
+asks, choose the organization this connection should read, then click **Allow**. If you belong to just one organization, upkeep.sh selects it for you.
 
 {/* IMAGE: the "Connect Claude Code?" consent page with the two permissions and the Allow and Deny buttons */}
 
@@ -58,7 +58,7 @@ You stay connected until you revoke access. If you don't use it for about a mont
 
 A token works where there's no browser, such as in CI.
 
-1. Open **Settings > Integrations > API tokens** and click **Create token**.
+1. Switch to the organization you want the token to read. Open **Settings > Integrations > API tokens** and click **Create token**.
 2. Give it a name and choose when it expires. The default is 90 days.
 3. Copy the token now. It's shown only once.
 
@@ -77,7 +77,7 @@ A script can't answer permission prompts, so allow the upkeep.sh tools up front:
 claude -p "What should I fix first?" --allowedTools "mcp__upkeep__*"
 ```
 
-Claude Code saves the token in `~/.claude.json`. Anyone who has it can read everything listed below.
+Claude Code saves the token in `~/.claude.json`. Anyone who has it can read the organization covered by that token.
 
 ## What it can look up
 
@@ -103,7 +103,8 @@ kernel versions, package names and versions, image and container names, and your
 
 No tool returns passwords, API tokens, environment variables or open ports.
 
-Every role sees the same data, so a member's connection can read as much as an owner's or an administrator's.
+A connection reads data from the organization selected during authorization. Your role there does not change the data
+that the read-only tools return. Connect again and choose a different organization for a separate connection.
 
 ## Revoke access
 

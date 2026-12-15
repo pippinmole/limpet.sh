@@ -1,0 +1,37 @@
+---
+title: Organizations
+description: Switch between organizations, change their addresses and manage ownership.
+icon: Building2
+---
+
+An organization contains its own hosts, agents, alerts, reports and integrations. Your account can belong to several
+organizations and can have a different role in each one. See [Members and roles](/docs/core/members).
+
+## Switch organizations
+
+Use the organization menu at the top of the sidebar. Switching from a list opens the same section in the other
+organization. Switching from a detail page opens the other organization's overview.
+
+The organization's address follows `/dashboard` in each dashboard URL. For example, `/dashboard/acme/hosts` opens the host list for Acme
+if you're a member. You can open two organizations in separate tabs and make changes in each one independently.
+
+## Create an organization
+
+On [hosted upkeep.sh](/docs/core/hosted), verify your email, then choose **New organization** from the sidebar. You can
+own up to three organizations. Membership as an administrator or member does not count toward that limit.
+
+On a self-hosted install, the first account owns the initial organization. Any owner can create more from
+**New organization** in the sidebar, with no limit.
+
+## Change the name or address
+
+An owner can edit the name or address in **Settings > General**. Changing the address breaks links that use the old
+one. Enrolled agents, API tokens and connected apps continue to use the same organization.
+
+## Leave or delete an organization
+
+Open **Account** from the user menu for the list of organizations you can leave. If you're the only enabled owner, make
+another person an owner first.
+
+Owners can delete an organization from **Settings > General** by typing its name. Deletion permanently removes the
+organization's data and its agents can no longer report. The last organization on a self-hosted install must remain.
