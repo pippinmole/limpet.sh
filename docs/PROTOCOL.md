@@ -3,6 +3,26 @@
 The agent is outbound-only: it never opens a listening port, and the
 server never connects to it. Everything below is initiated by the agent.
 
+## Upload sizes
+
+The API accepts enrollment bodies up to 64 KiB and authenticated snapshots
+up to 16 MiB, including any trailing whitespace. Larger uploads get HTTP 413.
+Each push includes `X-Upkeep-Host-Ref` (local or the assigned SSH target ref)
+so the server can record a refusal without parsing an oversized body.
+A refusal leaves the last good snapshot intact. The next successful push
+for the same agent and target clears the refusal.
+
+Above 8 MiB of JSON the agent drops nonempty sections until the snapshot fits,
+in order: Docker networks, Swarm services, Docker images, Docker containers,
+systemd services, local users, then TCP and UDP listeners together. Dropped
+collectors report `error` with `left out: snapshot too large`. The agent always
+sends the remaining body, even if packages alone exceed the agent budget.
+
+Local Docker-enabled measurements (JSON bytes, public IP lookup disabled)
+were 17,079 on Postgres 18.6 Alpine, 17,363 on pgAdmin 4 9.19 and 40,109 on
+Postgres 18.6 Bookworm (147 packages, eight images, six containers). These
+were disposable Linux targets with a small Docker inventory.
+
 ## 1. Enrollment
 
 One-time, per **agent**. The dashboard generates a token
@@ -68,6 +88,7 @@ Repeats on `SW_INTERVAL` (default 15m).
 
 ```text
 POST /v1/snapshots
+X-Upkeep-Host-Ref: local
 X-Agent-ID: <agent_id>
 Authorization: Bearer <agent_secret>
 Content-Type: application/json

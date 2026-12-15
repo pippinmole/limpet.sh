@@ -187,6 +187,9 @@ func resolveHost(ctx context.Context, tx pgx.Tx, agentID string, claim HostClaim
 		return res, err
 	}
 
+	if _, err := tx.Exec(ctx, `DELETE FROM agent_refusals WHERE agent_id=$1 AND target_ref=$2`, agentID, ref); err != nil {
+		return res, err
+	}
 	var interval any
 	if rep.IntervalSeconds > 0 {
 		interval = rep.IntervalSeconds
