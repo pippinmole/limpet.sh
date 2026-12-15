@@ -134,6 +134,10 @@ test.each(pages())("page %s", async (page) => {
       Boolean(process.env.SW_SMTP_HOST?.trim()),
     );
   }
+  if (page === "/hosts" || page === "/agents") {
+    expect(control.body).toContain(alpha.marker + "-refused");
+    expect(own.body).toContain(bravo.marker + "-refused");
+  }
   if (page === "/settings/integrations/api-tokens") expect(control.body).toContain(alpha.ids.token);
   if (page === "/settings/integrations/connected-apps")
     expect(control.body).toContain(alpha.ids.consent);
@@ -189,7 +193,7 @@ test.each(Object.entries(ACTION_CASES))("action %s", async (name, c) => {
     expect(await snapshotOf(bravo)).not.toBe(localBefore);
     if (name === "createEnrollmentToken") expect(result).toBeString();
     else if (name === "issueEnrollmentToken")
-      expect(result).toMatchObject({ token: expect.any(String) });
+      expect(result).toMatchObject({ ok: true, token: expect.any(String) });
     else expect(result).toMatchObject({ ok: true });
   } else if (c.missing !== undefined) {
     if (c.missing === null) expect(result).toBeNull();

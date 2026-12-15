@@ -30,6 +30,7 @@ type MgmtFn =
 const MESSAGES: Record<string, string> = {
   not_found: "Not found. It may have been deleted or changed; reload the page.",
   revoked: "This agent is revoked.",
+  host_limit: "Server limit reached. Archive or delete a server to make room for this one.",
   merged: "A merged host stays archived.",
   confirmation_mismatch: "The name you typed doesn't match the hostname.",
   not_flagged: "This host is no longer flagged as a duplicate of that host.",
