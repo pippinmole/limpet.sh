@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { authServer } from "@/lib/auth";
 import { jsonHeaders, oauthRedirectUrl, oauthRequest } from "@/lib/oauth-query";
 import { invitationIdFromNext } from "@/lib/organizations/invitation-link";
+import { THROTTLED } from "@/lib/throttle";
 import { landingPath } from "@/lib/viewer";
 
 export type SignInState = { error: string | null; username?: string };
@@ -71,6 +72,7 @@ function signInError(body: { code?: unknown; error?: unknown } | null | undefine
     body?.code === "INVALID_EMAIL"
   )
     return "Wrong username, email or password.";
+  if (body?.code === "ATTEMPT_LIMIT") return THROTTLED;
   if (body?.code === "ACCOUNT_DISABLED") return "This account is disabled. Ask an administrator.";
   if (body?.error === "invalid_signature")
     return "This sign-in link has expired. Start the connection again from your app.";

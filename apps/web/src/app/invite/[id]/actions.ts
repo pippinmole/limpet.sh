@@ -1,5 +1,6 @@
 "use server";
 
+import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -32,7 +33,12 @@ export async function verifyForInvitation(id: string) {
     emailConfigured() &&
     (await invitationLink(id, account.email))?.matches
   ) {
-    await requestVerification(account, next);
+    try {
+      await requestVerification(account, next);
+    } catch (err) {
+      if (isAPIError(err) && err.body?.code === "ATTEMPT_LIMIT") redirect(next + "?sent=limited");
+      throw err;
+    }
     redirect(next + "?sent=1");
   }
   redirect(next);

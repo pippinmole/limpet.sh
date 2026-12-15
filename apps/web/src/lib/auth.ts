@@ -17,6 +17,7 @@ import { invitationIdFromNext, invitationLink } from "./organizations/invitation
 
 import { oauthChoice, oauthOrganizations, selectedOrganization } from "./oauth-organization";
 import { pool } from "./db";
+import { attempt, THROTTLED } from "./throttle";
 import { emailConfigured, sendAccountEmail } from "./email";
 import type { Account } from "./viewer";
 
@@ -506,6 +507,20 @@ export const authServer = betterAuth({
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      const routes: Record<string, Parameters<typeof attempt>[1]> = {
+        "/sign-up/email": "signup",
+        "/sign-in/email": "signin",
+        "/sign-in/username": "signin",
+        "/request-password-reset": "reset",
+        "/send-verification-email": "verify",
+      };
+      const kind = routes[ctx.path];
+      if (kind && !(kind === "signup" && accountCreation.getStore() === "admin")) {
+        const address = ctx.path === "/sign-in/username" ? ctx.body?.username : ctx.body?.email;
+        if (!(await attempt(pool, kind, typeof address === "string" ? address : "", ctx.headers))) {
+          throw new APIError("TOO_MANY_REQUESTS", { code: "ATTEMPT_LIMIT", message: THROTTLED });
+        }
+      }
       if (ctx.path === "/sign-up/email") await assertCanCreateUser(ctx.body?.email);
     }),
   },

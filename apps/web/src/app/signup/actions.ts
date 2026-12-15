@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 
 import { asInvitedAccountCreation, authServer } from "@/lib/auth";
 import { invitationIdFromNext } from "@/lib/organizations/invitation-link";
+import { THROTTLED } from "@/lib/throttle";
 import { landingPath } from "@/lib/viewer";
 
 export type SignUpState = { error: string | null; username?: string; email?: string };
@@ -16,6 +17,7 @@ const USERNAME_PATTERN = /^[a-zA-Z0-9_.]{3,30}$/;
 
 // Friendly copy for the Better Auth error codes a sign-up can hit.
 const SIGN_UP_ERRORS: Partial<Record<string, string>> = {
+  ATTEMPT_LIMIT: THROTTLED,
   SIGN_UP_CLOSED: "Sign-up is closed. Ask an administrator to create your account.",
   USERNAME_IS_ALREADY_TAKEN: "That username is taken. Try another one.",
   USER_ALREADY_EXISTS: "An account with that email already exists. Sign in instead.",

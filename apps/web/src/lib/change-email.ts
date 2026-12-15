@@ -1,4 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
+import { headers } from "next/headers";
+import { attempt, THROTTLED } from "./throttle";
 import { appBaseUrl } from "./auth";
 import { withConnection, type Db } from "./db";
 import { emailConfigured, sendAccountEmail } from "./email";
@@ -55,6 +57,7 @@ export async function beginEmailChange(account: Account, email: string) {
     const existing = await db.query("SELECT 1 FROM users WHERE lower(email)=$1", [email]);
     if (existing.rows.length) return refuse(unavailable);
     if (!pending) return replace(db, account, email, false);
+    if (!(await attempt(db, "verify", email, await headers()))) return refuse(THROTTLED);
     // An opaque single-use confirmation is bound to both addresses and the
     // original account. Only the digest is kept on the server.
     await db.query("DELETE FROM verifications WHERE identifier LIKE $1", [
