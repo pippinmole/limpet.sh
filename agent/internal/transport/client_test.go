@@ -15,6 +15,9 @@ func TestPushSnapshotRotateSignal(t *testing.T) {
 			http.Error(w, "invalid credentials", http.StatusUnauthorized)
 			return
 		}
+		if r.Header.Get("X-Upkeep-Host-Ref") != "local" {
+			t.Error("missing host ref")
+		}
 		if signal {
 			w.Header().Set(RotateHeader, "1")
 		}
@@ -23,16 +26,16 @@ func TestPushSnapshotRotateSignal(t *testing.T) {
 	defer srv.Close()
 	c := New(srv.URL)
 
-	res, err := c.PushSnapshot("a", "s", collector.Snapshot{})
+	res, err := c.PushSnapshot("a", "s", &collector.Snapshot{Host: collector.Host{Ref: "local"}})
 	if err != nil || res.RotateCredentials {
 		t.Errorf("no signal: %+v, %v", res, err)
 	}
 	signal = true
-	res, err = c.PushSnapshot("a", "s", collector.Snapshot{})
+	res, err = c.PushSnapshot("a", "s", &collector.Snapshot{Host: collector.Host{Ref: "local"}})
 	if err != nil || !res.RotateCredentials {
 		t.Errorf("signal: %+v, %v", res, err)
 	}
-	if _, err := c.PushSnapshot("a", "wrong", collector.Snapshot{}); err == nil {
+	if _, err := c.PushSnapshot("a", "wrong", &collector.Snapshot{Host: collector.Host{Ref: "local"}}); err == nil {
 		t.Error("401 not reported")
 	}
 }
