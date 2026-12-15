@@ -1,7 +1,9 @@
 import type { Db } from "@/lib/db";
+import { isHosted } from "@/lib/settings";
 import { isRole, type Role } from "@/lib/roles";
 import type { Viewer } from "@/lib/viewer";
 
+import { assertMayOwnAnother, OwnerLimitError } from "./manage";
 import { MEMBER_ERRORS } from "./member-input";
 import {
   actorError,
@@ -47,6 +49,14 @@ async function changeMember(
     if (!targetRole) return refuse(MEMBER_ERRORS.notFound);
     if (me?.role !== "owner" && (targetRole === "owner" || newRole === "owner")) {
       return refuse(MEMBER_ERRORS.ownerOnly);
+    }
+    if (newRole === "owner" && targetRole !== "owner") {
+      try {
+        await assertMayOwnAnother(db, userId);
+      } catch (error) {
+        if (error instanceof OwnerLimitError) return refuse(error.message);
+        throw error;
+      }
     }
     await change();
     if (targetRole === "owner") await assertEnabledOwnerRemains(db, [actor.workspaceId]);
@@ -151,6 +161,7 @@ export async function addExistingAccount(
   login: string,
   role: Role,
 ): Promise<Result> {
+  if (isHosted()) return refuse("Invite people by email in hosted mode.");
   if (typeof login !== "string") return refuse(MEMBER_ERRORS.unknownLogin);
   if (!isRole(role)) return refuse(MEMBER_ERRORS.unknownRole);
   return inTransaction(db, async () => {
@@ -167,6 +178,7 @@ export async function addExistingAccount(
     const account = found && (await findAccount(db, login));
     if (!account || account.id !== found.id) return refuse(MEMBER_ERRORS.unknownLogin);
     if (people.get(account.id)?.role) return refuse(MEMBER_ERRORS.alreadyMember);
+    if (role === 'owner') await assertMayOwnAnother(db, account.id);
     if (account.memberships === 0 && me?.role !== "owner") {
       return refuse(MEMBER_ERRORS.noOrganization);
     }

@@ -4,6 +4,7 @@ import { SectionHeading } from "@/components/layout/page-header";
 import { emailConfigured } from "@/lib/email";
 import { getInvitations } from "@/lib/organizations/invitations";
 import { getAccountsWithoutOrganization, getMembers } from "@/lib/queries-members";
+import { isHosted } from "@/lib/settings";
 import { requireViewer } from "@/lib/viewer";
 
 import { AccountsTable } from "./accounts-table";
@@ -20,10 +21,11 @@ export const metadata: Metadata = { title: "Members" };
 // account in none is only theirs to add, so only they see Add existing.
 export default async function MembersPage({ params }: { params: Promise<{ org: string }> }) {
   const viewer = await requireViewer((await params).org);
+  const hosted = isHosted();
   const canInvite = viewer.isAdmin && emailConfigured();
   const [members, accounts, invitations] = await Promise.all([
     getMembers(viewer.workspaceId),
-    viewer.isOwner ? getAccountsWithoutOrganization() : [],
+    viewer.isOwner && !hosted ? getAccountsWithoutOrganization() : [],
     viewer.isAdmin ? getInvitations(viewer.workspaceId) : [],
   ]);
 
@@ -39,8 +41,8 @@ export default async function MembersPage({ params }: { params: Promise<{ org: s
           actions={
             viewer.isAdmin && (
               <>
-                {viewer.isOwner && <AddExistingButton />}
-                <AddMemberButton />
+                {viewer.isOwner && !hosted && <AddExistingButton />}
+                {!hosted && <AddMemberButton />}
                 {canInvite && <InviteButton />}
               </>
             )
@@ -48,7 +50,7 @@ export default async function MembersPage({ params }: { params: Promise<{ org: s
         >
           Members
         </SectionHeading>
-        <MembersTable members={members} currentUserId={viewer.userId} />
+        <MembersTable hosted={hosted} members={members} currentUserId={viewer.userId} />
       </section>
       {invitations.length > 0 && (
         <section className="flex flex-col gap-4">

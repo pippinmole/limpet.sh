@@ -6,6 +6,8 @@ import { invitationIdFromNext } from "@/lib/organizations/invitation-link";
 import { installHasUsers } from "@/lib/auth";
 import { oauthQueryFrom, type PageSearchParams } from "@/lib/oauth-query";
 
+import { isHosted } from "@/lib/settings";
+
 import { AuthShell } from "./auth-shell";
 import { LoginForm } from "./login-form";
 
@@ -47,6 +49,8 @@ export default async function LoginPage({
           >
             Create an account for this invitation
           </Link>
+        ) : isHosted() ? (
+          <Link href="/signup" className="text-chatcn-fg font-medium hover:underline">Create an account</Link>
         ) : bootstrapping ? (
           <p>
             New install?{" "}
@@ -59,7 +63,7 @@ export default async function LoginPage({
         )
       }
     >
-      <LoginForm next={next} oauthQuery={oauthQuery} />
+      <LoginForm hosted={isHosted()} next={next} oauthQuery={oauthQuery} />
       {emailConfigured() && (
         <Link className="mt-4 block text-center text-sm hover:underline" href="/forgot-password">
           Forgot password?

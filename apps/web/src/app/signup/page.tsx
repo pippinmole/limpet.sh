@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { installHasUsers } from "@/lib/auth";
 import { invitationIdFromNext, invitationLink } from "@/lib/organizations/invitation-link";
 
+import { isHosted } from "@/lib/settings";
+
 import { AuthShell } from "../login/auth-shell";
 import { SignupForm } from "./signup-form";
 
@@ -44,10 +46,15 @@ export default async function SignupPage({
         description="Use the email address that received the invitation. You'll verify it before joining."
         footer={signInLink(next)}
       >
-        <SignupForm next={next} />
+        <SignupForm next={next} hosted={isHosted()} />
       </AuthShell>
     );
   }
+  if (isHosted()) return (
+    <AuthShell title="Create your account" description="Verify your email to get started." footer={signInLink()}>
+      <SignupForm hosted />
+    </AuthShell>
+  );
   if (await installHasUsers()) {
     return (
       <AuthShell
