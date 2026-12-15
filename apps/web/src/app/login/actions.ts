@@ -8,6 +8,7 @@ import { authServer } from "@/lib/auth";
 import { jsonHeaders, oauthRedirectUrl, oauthRequest } from "@/lib/oauth-query";
 import { invitationIdFromNext } from "@/lib/organizations/invitation-link";
 import { THROTTLED } from "@/lib/throttle";
+import { isHosted } from "@/lib/settings";
 import { landingPath } from "@/lib/viewer";
 
 export type SignInState = { error: string | null; username?: string };
@@ -29,6 +30,9 @@ export async function signInWithPassword(
   const password = String(formData.get("password") ?? "");
   const oauthQuery = String(formData.get("oauth_query") ?? "");
   const byEmail = username.includes("@");
+
+  if (isHosted() && !byEmail) return { error: "Enter your email address.", username };
+
   let result;
 
   try {

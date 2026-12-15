@@ -28,6 +28,7 @@ const ACCOUNT_ACTIONS = {
   "app/reset-password/actions.ts#resetPassword": "account",
   "app/verify-email/actions.ts#verifyEmail": "account",
   "app/verify-email/actions.ts#resendVerification": "account",
+  "app/verify-email/actions.ts#requestMyVerification": "account",
   "app/new/actions.ts#createNewOrganization": "account",
   "app/change-password/actions.ts#changePassword": "account",
   "app/invite/[id]/actions.ts#joinOrganization": "account",

@@ -19,6 +19,7 @@ import { oauthChoice, oauthOrganizations, selectedOrganization } from "./oauth-o
 import { pool } from "./db";
 import { attempt, THROTTLED } from "./throttle";
 import { emailConfigured, sendAccountEmail } from "./email";
+import { isHosted } from "./settings";
 import type { Account } from "./viewer";
 
 // Self-hosted auth (docs/decisions/auth-self-hosted.md): Better Auth with
@@ -70,7 +71,7 @@ async function assertCanCreateUser(email: string) {
     return;
   }
 
-  if (await installHasUsers()) throw signUpClosed();
+  if (!isHosted() && (await installHasUsers())) throw signUpClosed();
 }
 
 // Gives an account from the public sign-up its membership in the install's
@@ -418,6 +419,8 @@ export const authServer = betterAuth({
   disabledPaths: [
     ...disabledApiKeyPaths,
     ...disabledOrganizationPaths,
+    // Hosted registration uses the app form's generic acknowledgement.
+    ...(isHosted() ? ["/sign-up/email"] : []),
     // Account forms enforce availability and use only our own redirect targets.
     "/update-user",
     "/change-password",
@@ -436,7 +439,12 @@ export const authServer = betterAuth({
     database: { generateId: "uuid" },
   },
   emailVerification: {
+    get sendOnSignUp() {
+      return isHosted();
+    },
     sendVerificationEmail: async ({ user, token, url }) => {
+      if (accountCreation.getStore() === "admin" || !emailConfigured()) return;
+
       const invitationId = invitationIdFromNext(new URL(url).searchParams.get("callbackURL"));
       const link = new URL(accountLink("/verify-email", token));
 
@@ -454,6 +462,15 @@ export const authServer = betterAuth({
     },
   },
   emailAndPassword: {
+    async onExistingUserSignUp({ user }) {
+      if (!isHosted()) return;
+
+      try {
+        await authServer.api.requestPasswordReset({ body: { email: user.email } });
+      } catch (error) {
+        if (!(error instanceof APIError)) throw error;
+      }
+    },
     sendResetPassword: async ({ user, token }) => {
       sendAccountEmail(user.email, {
         kind: "reset-password",
@@ -483,6 +500,15 @@ export const authServer = betterAuth({
   },
   user: {
     modelName: "users",
+    additionalFields: {
+      openSignupAt: {
+        type: "date",
+        fieldName: "open_signup_at",
+        required: false,
+        input: false,
+        returned: false,
+      },
+    },
     fields: {
       emailVerified: "email_verified",
       createdAt: "created_at",
@@ -543,6 +569,10 @@ export const authServer = betterAuth({
       }
 
       if (ctx.path === "/sign-up/email") await assertCanCreateUser(ctx.body?.email);
+
+      if (isHosted() && ctx.path === "/sign-in/username") {
+        throw new APIError("FORBIDDEN", { message: "Sign in with your email address." });
+      }
     }),
   },
   databaseHooks: {
@@ -550,6 +580,10 @@ export const authServer = betterAuth({
       create: {
         before: async (user) => {
           await assertCanCreateUser(user.email);
+
+          if (isHosted() && !accountCreation.getStore()) {
+            return { data: { ...user, openSignupAt: new Date() } };
+          }
         },
         // Runs once the account is committed. Without a membership nobody
         // could use the install and sign-up would be closed, so a failure
@@ -558,7 +592,7 @@ export const authServer = betterAuth({
         // (docs/MEMBERS.md#recovering-a-first-account-without-a-membership).
         after: async (user) => {
           // Invited users join only after verification and explicit acceptance.
-          if (accountCreation.getStore()) return;
+          if (accountCreation.getStore() || isHosted()) return;
 
           try {
             await joinSeededWorkspace(user.id);
