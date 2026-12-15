@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -34,6 +35,9 @@ type Handler struct {
 }
 
 const (
+	MaxEnrollBytes   = 64 << 10
+	MaxSnapshotBytes = 16 << 20
+
 	// DefaultRotationGrace covers an agent restarting after a crash between
 	// receiving a rotated secret and persisting it (it pushes on start).
 	DefaultRotationGrace = time.Hour
@@ -59,6 +63,24 @@ type enrollResponse struct {
 	AgentSecret string `json:"agent_secret"`
 }
 
+// readUpload counts the entire body, including trailing whitespace and
+// chunked transfers. The enrollment credential is inside the bounded body.
+func readUpload(w http.ResponseWriter, r *http.Request, maxBytes int64, out any) error {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBytes))
+	if err == nil {
+		err = json.Unmarshal(body, out)
+	}
+	if err != nil {
+		var limit *http.MaxBytesError
+		if errors.As(err, &limit) {
+			http.Error(w, "upload too large", http.StatusRequestEntityTooLarge)
+			return limit
+		}
+		http.Error(w, "invalid body", http.StatusBadRequest)
+	}
+	return err
+}
+
 // Enroll exchanges a one-time dashboard-generated token for a durable
 // agent_id + secret. It creates an agent, not a host: the host is created
 // (or re-attached by identity) on the agent's first push. The token is
@@ -66,8 +88,7 @@ type enrollResponse struct {
 // after use.
 func (h *Handler) Enroll(w http.ResponseWriter, r *http.Request) {
 	var req enrollRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid body", http.StatusBadRequest)
+	if readUpload(w, r, MaxEnrollBytes, &req) != nil {
 		return
 	}
 	if req.EnrollmentToken == "" {
@@ -124,8 +145,13 @@ func (h *Handler) Snapshot(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var payload SnapshotPayload
-	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		http.Error(w, "invalid body", http.StatusBadRequest)
+	if err := readUpload(w, r, MaxSnapshotBytes, &payload); err != nil {
+		var limit *http.MaxBytesError
+		if errors.As(err, &limit) {
+			if err := h.Store.RecordRefusal(ctx, agentID, r.Header.Get("X-Upkeep-Host-Ref"), "too_large", ""); err != nil {
+				log.Printf("agent %s: record oversized snapshot: %v", agentID, err)
+			}
+		}
 		return
 	}
 	if payload.SchemaVersion < MinSupportedSchemaVersion {
