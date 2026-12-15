@@ -1,3 +1,5 @@
+import { invitationIdFromNext } from "./organizations/invitation-link";
+
 // MCP sign-in (docs/MCP.md#oauth-interactive-clients): when an OAuth client
 // such as Claude Code asks to authorize and the user isn't signed in (or
 // hasn't consented yet), Better Auth's OAuth provider sends the browser to
@@ -24,9 +26,11 @@ export function oauthQueryFrom(params: PageSearchParams): string | null {
 }
 
 // Where to send a user who must choose a new password first and then come
-// back: only the OAuth pages, so `next` can't become an open redirect.
+// back: only invitations and the OAuth pages, so `next` can't become an open redirect.
 export function safeReturnPath(next: string | null | undefined): string | null {
   if (!next) return null;
+
+  if (invitationIdFromNext(next)) return next;
 
   return (next.startsWith("/oauth/consent?") || next.startsWith("/oauth/organization?")) &&
     !next.includes("\\")

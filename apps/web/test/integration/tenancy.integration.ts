@@ -30,6 +30,9 @@ const ACCOUNT_ACTIONS = {
   "app/verify-email/actions.ts#resendVerification": "account",
   "app/new/actions.ts#createNewOrganization": "account",
   "app/change-password/actions.ts#changePassword": "account",
+  "app/invite/[id]/actions.ts#joinOrganization": "account",
+  "app/invite/[id]/actions.ts#verifyForInvitation": "account",
+  "app/invite/[id]/actions.ts#signOutForInvitation": "session",
   "app/login/actions.ts#signInWithPassword": "session",
   "app/signup/actions.ts#signUp": "account",
   "app/oauth/organization/actions.ts#chooseOrganization": "OAuth",
@@ -44,6 +47,7 @@ test("only known public and account pages live outside [org]", () => {
     "/change-password",
     "/dashboard",
     "/forgot-password",
+    "/invite/[id]",
     "/login",
     "/new",
     "/no-organization",
@@ -139,6 +143,13 @@ test.each(pages())("page %s", async (page) => {
 
   expect(control.status).toBe(200);
   expectContent(page, control.body, alpha);
+
+  if (page === "/settings/members") {
+    expect(control.body).toContain(alpha.marker + "-invitation@test.example");
+    expect(control.body.includes("Invite by email")).toBe(
+      Boolean(process.env.SW_SMTP_HOST?.trim()),
+    );
+  }
 
   if (page === "/settings/integrations/api-tokens") expect(control.body).toContain(alpha.ids.token);
 
