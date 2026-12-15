@@ -50,6 +50,10 @@ async function seed(label: string) {
     agent,
     host,
   ]);
+  await testPool.query(
+    `INSERT INTO agent_refusals (agent_id,target_ref,hostname,reason) VALUES ($1,'local',$2,'too_large')`,
+    [agent, marker + "-refused"],
+  );
   const remote = await one(
     `SELECT substr(mgmt_add_remote_host($1,$2,'db-1',22,'upkeep',$3),4) AS id`,
     workspaceId,
@@ -266,6 +270,7 @@ export async function snapshotOf(org: Organization) {
   const tables: Record<string, string> = {
     workspaces: "id=$1",
     users: "id=ANY($2)",
+    agent_refusals: "agent_id IN (SELECT id FROM agents WHERE workspace_id=$1)",
     agent_credentials: "agent_id IN (SELECT id FROM agents WHERE workspace_id=$1)",
     software_versions: "version=$3",
     container_images: "image_id=$4",

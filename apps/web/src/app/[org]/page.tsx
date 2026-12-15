@@ -11,6 +11,7 @@ import { getOnboardingState } from "@/lib/queries-onboarding";
 import { getEstateHealth } from "@/lib/queries-overview";
 import { getServersToFix, getVulnTrends } from "@/lib/queries-overview-trends";
 import { getCollectorAgents } from "@/lib/queries-remote";
+import { getHostUsage, hostLimitMessage } from "@/lib/queries-limits";
 import type { SearchParams } from "@/lib/search-params";
 import { requireViewer } from "@/lib/viewer";
 
@@ -30,10 +31,11 @@ export default async function DashboardPage({
   const { workspaceId } = await requireViewer((await params).org);
   const filters = parseTrendFilters(await searchParams);
 
-  const [onboarding, agents, estate] = await Promise.all([
+  const [onboarding, agents, estate, usage] = await Promise.all([
     getOnboardingState(workspaceId),
     getCollectorAgents(workspaceId),
     getEstateHealth(workspaceId),
+    getHostUsage(workspaceId),
   ]);
   const serverUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
@@ -45,7 +47,15 @@ export default async function DashboardPage({
       title="Overview"
       description="What needs attention now, and how your servers are doing over time."
       // The first-run popup carries its own Add host button.
-      actions={firstRun ? undefined : <AddHostDialog serverUrl={serverUrl} agents={agents} />}
+      actions={
+        firstRun ? undefined : (
+          <AddHostDialog
+            serverUrl={serverUrl}
+            agents={agents}
+            limitMessage={hostLimitMessage(usage)}
+          />
+        )
+      }
     />
   );
 
@@ -60,7 +70,11 @@ export default async function DashboardPage({
       <main className="flex min-h-0 flex-1 flex-col gap-6 p-4 sm:p-6">
         {header}
         {firstRun ? (
-          <ConnectFirstServer serverUrl={serverUrl} agents={agents} />
+          <ConnectFirstServer
+            serverUrl={serverUrl}
+            agents={agents}
+            limitMessage={hostLimitMessage(usage)}
+          />
         ) : (
           <WaitingForFirstReport names={waitingOn} />
         )}
