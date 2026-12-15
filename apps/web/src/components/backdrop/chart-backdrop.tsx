@@ -261,7 +261,7 @@ export function ChartBackdrop() {
         maskComposite: "intersect",
       }}
     >
-      <div className="absolute top-16 left-1/2 grid w-[80rem] -translate-x-1/2 grid-flow-dense grid-cols-4 gap-4 opacity-40 blur-[3px] dark:opacity-30">
+      <div className="absolute top-32 left-1/2 grid w-[80rem] -translate-x-1/2 grid-flow-dense grid-cols-4 gap-4 opacity-40 blur-[3px] dark:opacity-30">
         <Panel
           title="Open vulnerabilities"
           description="By severity, last 4 weeks"
