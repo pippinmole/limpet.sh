@@ -9,7 +9,7 @@ import { LogOutButton } from "@/components/layout/log-out-button";
 import { pool } from "@/lib/db";
 import { describeScope } from "@/lib/mcp/scopes";
 import { oauthQueryFrom, type PageSearchParams } from "@/lib/oauth-query";
-import { getAccount } from "@/lib/viewer";
+import { getAccount, needsVerification } from "@/lib/viewer";
 
 import { AuthShell } from "../../login/auth-shell";
 import { ConsentForm } from "./consent-form";
@@ -54,6 +54,7 @@ export default async function ConsentPage({
 }) {
   const oauthQuery = oauthQueryFrom(await searchParams);
   const account = await getAccount();
+  if (account && needsVerification(account)) redirect("/verify-email");
   if (!account) redirect(oauthQuery ? `/login?${oauthQuery}` : "/login");
   if (
     !oauthQuery ||

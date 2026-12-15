@@ -61,6 +61,7 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
+      SW_HOSTED: "${SW_HOSTED:-false}"
       DATABASE_URL: *database-url
       SW_FEED_SYNC_ENABLED: ${SW_FEED_SYNC_ENABLED:-true}
       SW_IMAGE_FETCH_ENABLED: ${SW_IMAGE_FETCH_ENABLED:-true}
@@ -77,6 +78,7 @@ services:
     depends_on:
       - api
     environment:
+      SW_HOSTED: "${SW_HOSTED:-false}"
       DATABASE_URL: *database-url
       NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:?}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}

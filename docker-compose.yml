@@ -61,6 +61,7 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
+      SW_HOSTED: "${SW_HOSTED:-false}"
       DATABASE_URL: postgres://${POSTGRES_USER:-swuser}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-security_whatnot}?sslmode=disable
       SW_FEED_SYNC_ENABLED: ${SW_FEED_SYNC_ENABLED:-true}
       # Container images: registry SBOM attestations, else pull + Syft on
@@ -84,6 +85,7 @@ services:
     depends_on:
       - api
     environment:
+      SW_HOSTED: "${SW_HOSTED:-false}"
       DATABASE_URL: postgres://${POSTGRES_USER:-swuser}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-security_whatnot}?sslmode=disable
       NEXT_PUBLIC_API_URL: "${PUBLIC_API_URL:?e.g. https://api.yourdomain.com}"
       # Better Auth. An .env from before Better Auth still works: the old

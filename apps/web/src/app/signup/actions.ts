@@ -7,9 +7,15 @@ import { redirect } from "next/navigation";
 import { asInvitedAccountCreation, authServer } from "@/lib/auth";
 import { invitationIdFromNext } from "@/lib/organizations/invitation-link";
 import { THROTTLED } from "@/lib/throttle";
+import { isHosted } from "@/lib/settings";
 import { landingPath } from "@/lib/viewer";
 
-export type SignUpState = { error: string | null; username?: string; email?: string };
+export type SignUpState = {
+  error: string | null;
+  submitted?: boolean;
+  username?: string;
+  email?: string;
+};
 
 // Mirrors the username plugin's defaults (3-30 chars, letters, digits,
 // underscores and dots) so most mistakes are caught before the round trip.
@@ -40,8 +46,9 @@ export async function signUp(_prev: SignUpState, formData: FormData): Promise<Si
     .toLowerCase()
     .trim();
   const password = String(formData.get("password") ?? "");
-  if (!username) return { error: "Choose a username.", email };
-  if (!USERNAME_PATTERN.test(username)) {
+  const hosted = isHosted();
+  if (!hosted && !username) return { error: "Choose a username.", email };
+  if (!hosted && !USERNAME_PATTERN.test(username)) {
     return {
       error: "Usernames are 3 to 30 characters: letters, numbers, underscores and dots.",
       username,
@@ -61,12 +68,20 @@ export async function signUp(_prev: SignUpState, formData: FormData): Promise<Si
     const h = await headers();
     const create = () =>
       authServer.api.signUpEmail({
-        body: { email, password, name: username, username },
+        body: hosted
+          ? {
+              email,
+              password,
+              name: email.split("@")[0],
+              callbackURL: invitationId ? "/invite/" + invitationId : "/new",
+            }
+          : { email, password, name: username, username },
         headers: h,
       });
     const created = invitationId
       ? await asInvitedAccountCreation(invitationId, create)
       : await create();
+    if (hosted) return { error: null, submitted: true };
     userId = created.user.id;
     await authServer.api.signInUsername({ body: { username, password }, headers: h });
   } catch (err) {
