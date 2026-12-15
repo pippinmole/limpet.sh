@@ -66,7 +66,9 @@ const STEPS = [
 export function ConnectFirstServer({
   serverUrl,
   agents,
+  limitMessage,
 }: {
+  limitMessage: string | null;
   serverUrl: string;
   agents: CollectorAgent[];
 }) {
@@ -92,7 +94,7 @@ export function ConnectFirstServer({
         ))}
       </ol>
       <div className="flex flex-wrap items-center gap-2">
-        <AddHostDialog serverUrl={serverUrl} agents={agents} />
+        <AddHostDialog serverUrl={serverUrl} agents={agents} limitMessage={limitMessage} />
         <Button asChild variant="ghost">
           <OrgLink href="/agents">What&apos;s an agent?</OrgLink>
         </Button>

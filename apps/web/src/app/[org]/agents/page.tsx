@@ -4,8 +4,10 @@ import type { Metadata } from "next";
 
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
+import { RefusalNotice } from "@/components/refusal-notice";
 import { requireViewer } from "@/lib/viewer";
 import { getAgentsWithHosts } from "@/lib/queries";
+import { getHostUsage, hostLimitMessage, getRefusals } from "@/lib/queries-limits";
 import { param, type SearchParams } from "@/lib/search-params";
 
 import { AgentsTable } from "./agents-table";
@@ -29,13 +31,20 @@ export default async function AgentsPage({
   // ?q= prefills the table search (the command menu links agents here).
   const q = param(await searchParams, "q") ?? "";
 
-  const agents = await getAgentsWithHosts(workspaceId);
+  const [agents, usage, refusals] = await Promise.all([
+    getAgentsWithHosts(workspaceId),
+    getHostUsage(workspaceId),
+    getRefusals(workspaceId),
+  ]);
 
   // Same source of truth the docker-compose.dev/prod stacks use to tell
   // the browser bundle where the API lives; the agent needs the same URL.
   const serverUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
   const hostCount = new Set(agents.flatMap((a) => a.hosts.map((h) => h.hostId))).size;
   const empty = agents.length === 0;
+  const install = (
+    <RegisterAgentDialog serverUrl={serverUrl} limitMessage={hostLimitMessage(usage)} />
+  );
 
   return (
     <main className="flex min-h-0 flex-1 flex-col gap-6 p-4 sm:p-6">
@@ -50,10 +59,10 @@ export default async function AgentsPage({
             </span>
           )
         }
-        actions={
-          !empty && <RegisterAgentDialog serverUrl={serverUrl} triggerLabel="Install an agent" />
-        }
+        actions={!empty && install}
       />
+
+      <RefusalNotice refusals={refusals} />
 
       {empty ? (
         <EmptyState
@@ -61,7 +70,7 @@ export default async function AgentsPage({
           size="page"
           title="No agents yet"
           description="Install the agent on a machine you want to monitor. You get a one-time token and a command to run there; the machine then shows up as a host."
-          action={<RegisterAgentDialog serverUrl={serverUrl} triggerLabel="Install an agent" />}
+          action={install}
         >
           <AgentToHost />
         </EmptyState>
