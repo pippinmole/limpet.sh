@@ -273,19 +273,28 @@ export async function requireViewer(slug: string): Promise<Viewer> {
   const viewer = await getViewer(slug);
 
   if (!viewer) {
-    const { rows } = await pool.query(
-      `SELECT 1 FROM workspaces w JOIN workspace_members m ON m.workspace_id=w.id
-       WHERE w.slug=$1 AND m.user_id=$2 AND w.suspended_at IS NOT NULL`,
-      [slug, account.userId],
-    );
-
-    if (rows.length) redirect("/account?suspended=" + slug);
+    if (await inSuspendedOrganization(account.userId, slug)) {
+      redirect("/account?suspended=" + slug);
+    }
 
     notFound();
   }
 
   return viewer;
 }
+
+// Whether the person belongs to the suspended organization at this slug.
+// React-cached like getViewer, so a layout and page that both turn someone
+// away share one query and answer in step.
+const inSuspendedOrganization = cache(async (userId: string, slug: string) => {
+  const { rows } = await pool.query(
+    `SELECT 1 FROM workspaces w JOIN workspace_members m ON m.workspace_id=w.id
+     WHERE w.slug=$1 AND m.user_id=$2 AND w.suspended_at IS NOT NULL`,
+    [slug, userId],
+  );
+
+  return rows.length > 0;
+});
 
 // Where a signed-in person starts: the organization they used last if they
 // are still in it, else their oldest membership. With none, offer creation
