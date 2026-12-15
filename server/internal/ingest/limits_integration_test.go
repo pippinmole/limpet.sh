@@ -82,3 +82,28 @@ func TestUploadLimits(t *testing.T) {
 		t.Fatalf("recorded %q, expected only %s: %v", recorded, target, err)
 	}
 }
+
+func TestHostLimitHTTP(t *testing.T) {
+	e, secret := newRotateEnv(t)
+	if _, err := e.s.Pool.Exec(t.Context(), `UPDATE workspaces SET host_limit=0 WHERE id=$1`, e.workspaceID); err != nil {
+		t.Fatal(err)
+	}
+
+	if rec := e.push(secret); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "can have 0 servers") {
+		t.Fatalf("%d: %s", rec.Code, rec.Body)
+	}
+
+	if _, err := e.s.Pool.Exec(t.Context(), `UPDATE workspaces SET host_limit=1 WHERE id=$1`, e.workspaceID); err != nil {
+		t.Fatal(err)
+	}
+
+	if rec := e.push(secret); rec.Code != http.StatusAccepted {
+		t.Fatal(rec.Body)
+	}
+
+	e.exec(`UPDATE hosts SET archived_at=now() WHERE id IN (SELECT host_id FROM agent_hosts WHERE agent_id=$1)`)
+
+	if rec := e.push(secret); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "this server is archived") {
+		t.Fatalf("%d: %s", rec.Code, rec.Body)
+	}
+}
