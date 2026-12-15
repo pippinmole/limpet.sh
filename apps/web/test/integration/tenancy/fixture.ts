@@ -2,6 +2,19 @@ import { createHash, randomUUID } from "node:crypto";
 import reportExample from "@/lib/report-snapshot.example.json";
 import { addMember, cleanup, createUser, createWorkspace, signIn, testPool } from "../harness";
 
+async function ownerCookie(user: Awaited<ReturnType<typeof createUser>>) {
+  if (process.env.SW_HOSTED !== "true") return signIn(user);
+  const { authServer } = await import("@/lib/auth");
+  const { headers } = await authServer.api.signInEmail({
+    body: { email: user.email, password: user.password },
+    returnHeaders: true,
+  });
+  return headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(";")[0])
+    .join("; ");
+}
+
 const one = async (sql: string, ...args: unknown[]): Promise<string> =>
   (await testPool.query<{ id: string }>(sql, args)).rows[0].id;
 
@@ -17,6 +30,11 @@ async function seed(label: string) {
     username: marker + "_member",
     email: marker + "-member@test.example",
   });
+  if (process.env.SW_HOSTED === "true") {
+    await testPool.query("UPDATE users SET email_verified=true WHERE id=ANY($1::uuid[])", [
+      [owner.id, member.id],
+    ]);
+  }
   await addMember(workspaceId, owner.id, "owner");
   await addMember(workspaceId, member.id, "member");
   await testPool.query("UPDATE users SET last_workspace_id=$1 WHERE id=$2", [
@@ -175,7 +193,7 @@ async function seed(label: string) {
     slug,
     workspaceId,
     owner,
-    cookie: await signIn(owner),
+    cookie: await ownerCookie(owner),
     marker,
     ids: {
       invitation,

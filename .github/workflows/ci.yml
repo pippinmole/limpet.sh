@@ -169,6 +169,17 @@ jobs:
         env:
           BETTER_AUTH_URL: http://localhost:3000
         run: bun run --cwd apps/web test:integration
+      - name: 🧪 Tenant isolation in hosted mode
+        env:
+          BETTER_AUTH_URL: http://localhost:3000
+          SW_HOSTED: "true"
+          SW_SMTP_HOST: 127.0.0.1
+          SW_SMTP_FROM: ci@test.example
+          SW_SMTP_SECURITY: none
+          SW_SECRETS_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          SW_TRUSTED_PROXIES: 127.0.0.1
+        working-directory: apps/web
+        run: bun test ./test/integration/tenancy.integration.ts
   docker:
     name: 🐳 Docker build (${{ matrix.image }})
     runs-on: ubuntu-24.04
