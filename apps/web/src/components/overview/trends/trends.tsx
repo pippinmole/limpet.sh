@@ -1,4 +1,9 @@
-import { formatDay, pointTotal, type TrendFilters, type TrendSource } from "@/lib/overview-trends";
+import {
+  formatPoint,
+  pointTotal,
+  type TrendFilters,
+  type TrendSource,
+} from "@/lib/overview-trends";
 import type { ServerToFix, VulnTrends } from "@/lib/queries-overview-trends";
 
 import { OpenVulnsChart } from "./open-vulns-chart";
@@ -14,14 +19,16 @@ const NOTHING_YET: Record<TrendSource, string> = {
 
 const n = (value: number) => value.toLocaleString("en-US");
 
-// "290 open now, down 41 since 14 Sep."
+// "290 open now, down 41 since 14 Sep 2026."
 function openSummary({ points }: VulnTrends): string {
-  const now = pointTotal(points[points.length - 1]);
+  const latest = points[points.length - 1];
+  const now = pointTotal(latest);
   const change = now - pointTotal(points[0]);
-  const since = `since ${formatDay(points[0].at)}`;
+  const day = formatPoint(points[0].at, latest.at - points[0].at);
+  const since = `since ${day}`;
 
   return change === 0
-    ? `${n(now)} open now, the same as on ${formatDay(points[0].at)}.`
+    ? `${n(now)} open now, the same as on ${day}.`
     : `${n(now)} open now, ${change < 0 ? "down" : "up"} ${n(Math.abs(change))} ${since}.`;
 }
 

@@ -63,8 +63,7 @@ export function rangeStart(range: TrendRange, now: number): number {
 }
 
 // When to count, oldest first: evenly spaced back from now, plus the start
-// itself. History that begins inside the range starts the graph there, so
-// days nobody was measuring aren't drawn as zero. Always two points at least.
+// itself. Always two points at least.
 export function trendPoints(start: number, now: number): number[] {
   const from = Math.min(start, now - 1);
   const span = now - from;
