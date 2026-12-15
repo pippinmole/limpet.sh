@@ -173,3 +173,19 @@ jobs:
           build-args: ${{ matrix.image == 'agent' && format('VERSION=ci-{0}', github.sha) || '' }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  hk:
+    # The pre-commit hook only checks staged files, so this catches anything
+    # committed without the hooks and keeps `hk check --all` passing.
+    name: 🧹 Repository checks (hk)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: 🚚 Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 🏗️ Install the pinned tools
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+      - name: 🧹 hk check --all
+        run: hk check --all
