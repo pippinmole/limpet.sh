@@ -134,6 +134,13 @@ func main() {
 		return
 	}
 
+	hosted := os.Getenv("SW_HOSTED") == "true"
+
+	guard := netguard.FromEnv()
+	if problems := hostedProblems(hosted, guard.AllowPrivate, os.Getenv("SW_SECRETS_KEY")); len(problems) > 0 {
+		log.Fatal(strings.Join(problems, "\n"))
+	}
+
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
 		log.Fatal("DATABASE_URL is required")
@@ -210,7 +217,6 @@ func main() {
 		return
 	}
 
-	guard := netguard.FromEnv()
 	if guard.AllowPrivate {
 		log.Printf("WARNING: %s=true: notifications may reach private/loopback addresses over plain http. Dev only; never set this in production.",
 			netguard.EnvAllowPrivate)
@@ -237,6 +243,7 @@ func main() {
 	}
 
 	jcfg := jobs.Config{
+		Hosted:           hosted,
 		PeriodicSyncs:    envBool("SW_FEED_SYNC_ENABLED", true),
 		OSVEcosystems:    strings.Split(envOr("SW_OSV_ECOSYSTEMS", strings.Join(feeds.OSVEcosystems, ",")), ","),
 		OSVInterval:      envDuration("SW_OSV_SYNC_INTERVAL", time.Hour),

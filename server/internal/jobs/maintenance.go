@@ -60,9 +60,48 @@ func maintenanceJobs(cfg Config) []*river.PeriodicJob {
 		every = DefaultCleanupInterval
 	}
 
-	return []*river.PeriodicJob{
+	periodic := []*river.PeriodicJob{
 		river.NewPeriodicJob(river.PeriodicInterval(every),
 			func() (river.JobArgs, *river.InsertOpts) { return CredentialCleanupArgs{}, nil },
 			&river.PeriodicJobOpts{ID: "credential_cleanup", RunOnStart: true}),
 	}
+	if cfg.Hosted {
+		periodic = append(periodic, river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour),
+			func() (river.JobArgs, *river.InsertOpts) { return UnverifiedSignupsArgs{}, nil },
+			&river.PeriodicJobOpts{ID: "unverified_signups", RunOnStart: true}))
+	}
+
+	return periodic
+}
+
+// UnverifiedSignupsArgs removes abandoned accounts from open sign-up.
+type UnverifiedSignupsArgs struct{}
+
+func (UnverifiedSignupsArgs) Kind() string { return "unverified_signups" }
+func (UnverifiedSignupsArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: QueueMaintenance, MaxAttempts: 3, UniqueOpts: uniqueWhileActive}
+}
+
+type UnverifiedSignupsWorker struct {
+	river.WorkerDefaults[UnverifiedSignupsArgs]
+	Store  *store.Store
+	Hosted bool
+}
+
+func (w *UnverifiedSignupsWorker) Timeout(*river.Job[UnverifiedSignupsArgs]) time.Duration {
+	return 5 * time.Minute
+}
+
+func (w *UnverifiedSignupsWorker) Work(ctx context.Context, _ *river.Job[UnverifiedSignupsArgs]) error {
+	// A job that was already queued before switching modes must do nothing.
+	if !w.Hosted {
+		return nil
+	}
+
+	deleted, err := w.Store.DeleteUnverifiedSignups(ctx, 7*24*time.Hour)
+	if deleted > 0 {
+		log.Printf("unverified sign-up cleanup: %d expired accounts deleted", deleted)
+	}
+
+	return err
 }

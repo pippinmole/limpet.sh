@@ -26,6 +26,7 @@ function columns(
   currentUserId: string,
   { isAdmin, isOwner }: { isAdmin: boolean; isOwner: boolean },
   onChanged: (id: string) => void,
+  hosted: boolean,
 ) {
   return col.columns([
     // One identity column; the joined value keeps name and email searchable
@@ -94,7 +95,7 @@ function columns(
               row.original.id === currentUserId ? (
                 <OwnRowActions />
               ) : row.original.role !== "owner" || isOwner ? (
-                <MemberRowActions member={row.original} onChanged={onChanged} />
+                <MemberRowActions hosted={hosted} member={row.original} onChanged={onChanged} />
               ) : null,
           }),
         ]
@@ -104,9 +105,11 @@ function columns(
 
 export function MembersTable({
   members,
+  hosted = false,
   currentUserId,
 }: {
   members: MemberRow[];
+  hosted?: boolean;
   currentUserId: string;
 }) {
   const viewer = useViewer();
@@ -125,7 +128,7 @@ export function MembersTable({
 
   return (
     <DataTable
-      columns={columns(currentUserId, viewer, setChangedId)}
+      columns={columns(currentUserId, viewer, setChangedId, hosted)}
       data={members}
       getRowId={(m) => m.id}
       searchPlaceholder="Search members"

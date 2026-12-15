@@ -11,7 +11,7 @@ import { invitationLink } from "@/lib/organizations/invitation-link";
 import { acceptInvitation } from "@/lib/organizations/invitations";
 import { orgPath } from "@/lib/organizations/path";
 import { isUuid } from "@/lib/queries-inventory";
-import { requireAccount } from "@/lib/viewer";
+import { getAccount, requireAccount } from "@/lib/viewer";
 
 function invitationPath(id: string) {
   if (typeof id !== "string" || !isUuid(id)) redirect("/login");
@@ -24,12 +24,18 @@ export async function joinOrganization(id: string) {
   const result = await withConnection((db) => acceptInvitation(db, account, id));
 
   // Render the new state if the invitation or account changed in another tab.
-  redirect(result.ok ? orgPath(result.slug) : invitationPath(id));
+  redirect(
+    result.ok
+      ? orgPath(result.slug)
+      : invitationPath(id) + (result.reason === "owner_limit" ? "?ownerLimit=1" : ""),
+  );
 }
 
 export async function verifyForInvitation(id: string) {
   const next = invitationPath(id);
-  const account = await requireAccount();
+  const account = await getAccount();
+
+  if (!account) redirect("/login?next=" + encodeURIComponent(next));
 
   if (
     !account.emailVerified &&

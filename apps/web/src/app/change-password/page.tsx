@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { LogOutButton } from "@/components/layout/log-out-button";
 import { safeReturnPath } from "@/lib/oauth-query";
-import { getAccount, landingPath } from "@/lib/viewer";
+import { getAccount, landingPath, needsVerification } from "@/lib/viewer";
 
 import { AuthShell } from "../login/auth-shell";
 import { ChangePasswordForm } from "./change-password-form";
@@ -21,6 +21,8 @@ export default async function ChangePasswordPage({
   searchParams: Promise<{ next?: string | string[] }>;
 }) {
   const account = await getAccount();
+
+  if (account && needsVerification(account)) redirect("/verify-email");
 
   if (!account) redirect("/login");
 

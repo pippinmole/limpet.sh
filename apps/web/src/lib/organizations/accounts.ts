@@ -3,6 +3,7 @@ import { isAPIError } from "better-auth/api";
 import { asAdminAccountCreation, authServer } from "@/lib/auth";
 import type { Db } from "@/lib/db";
 import type { Account, Viewer } from "@/lib/viewer";
+import { isHosted } from "@/lib/settings";
 
 import { type CleanMember, MEMBER_ERRORS, validatePassword } from "./member-input";
 import {
@@ -22,6 +23,8 @@ import {
 // controls it reaches all of them. Only someone who runs every one of them
 // may.
 
+const selfServiceOnly = "People manage their own accounts in hosted mode.";
+
 // Whether actor may manage target's account: the actor is an owner or admin
 // of every organization the target is in, and an owner of every one the
 // target owns. An account in no organization needs an owner of some
@@ -31,6 +34,8 @@ export async function mayManageAccount(
   actorId: string,
   targetId: string,
 ): Promise<boolean> {
+  if (isHosted()) return false;
+
   const { rows } = await db.query<{ may: boolean }>(
     `SELECT CASE
               WHEN EXISTS (SELECT 1 FROM workspace_members WHERE user_id = t.id)
@@ -59,6 +64,8 @@ async function changeAccount(
   userId: string,
   change: () => Promise<void>,
 ): Promise<Result> {
+  if (isHosted()) return refuse(selfServiceOnly);
+
   const invalid = targetError(actor, userId);
 
   if (invalid) return refuse(invalid);
@@ -120,6 +127,8 @@ export async function resetPassword(
   userId: string,
   password: string,
 ): Promise<Result> {
+  if (isHosted()) return refuse(selfServiceOnly);
+
   const invalid = validatePassword(password);
 
   if (invalid) return refuse(invalid);
@@ -195,6 +204,8 @@ export async function createAccount(
   actor: Viewer,
   member: CleanMember,
 ): Promise<CreateAccountResult> {
+  if (isHosted()) return refuse(selfServiceOnly);
+
   if (member.role === "owner" && !actor.isOwner) return refuse(MEMBER_ERRORS.ownerOnly);
 
   let userId: string;
@@ -259,6 +270,8 @@ async function addCreatedAccount(
     const error = actorError(me);
 
     if (error) return refuse(error);
+
+    if (isHosted()) return refuse(selfServiceOnly);
 
     if (member.role === "owner" && me?.role !== "owner") return refuse(MEMBER_ERRORS.ownerOnly);
 

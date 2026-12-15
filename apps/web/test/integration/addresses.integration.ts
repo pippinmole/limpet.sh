@@ -132,9 +132,20 @@ async function arrivesAt(path: string, as: string | null = cookie): Promise<stri
 // date, and Next's request id.
 async function pageOf(path: string, slug: string, as: string) {
   const res = await app.get(path, as);
-  const body = (await res.text())
+  const chunks: string[] = [];
+  const html = (await res.text()).replace(
+    /<script>self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)<\/script>/g,
+    (_script, serialized: string) => {
+      chunks.push(JSON.parse(serialized));
+
+      return "";
+    },
+  );
+  // Flight records can arrive in different orders and script chunks.
+  // Keep every record in the comparison, along with the surrounding HTML.
+  const body = (html + chunks.join("").split("\n").sort().join("\n"))
     .replaceAll(slug, "SLUG")
-    .replaceAll(/\\"b\\":\\"[\w-]+\\"/g, "REQUEST");
+    .replaceAll(/"b":"[\w-]+"/g, "REQUEST");
   const headers = [...res.headers].filter(([name]) => name !== "date");
 
   return { status: res.status, headers, body };

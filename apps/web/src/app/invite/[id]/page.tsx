@@ -18,7 +18,7 @@ export default async function InvitePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ sent?: string }>;
+  searchParams: Promise<{ sent?: string; ownerLimit?: string }>;
 }) {
   const { id } = await params;
   const account = await getAccount();
@@ -120,6 +120,9 @@ export default async function InvitePage({
       }
       footer={home}
     >
+      {(await searchParams).ownerLimit === "1" && (
+        <p role="alert">You can own up to three organizations.</p>
+      )}
       <form action={joinOrganization.bind(null, id)}>
         <Button className="w-full" type="submit">
           Accept invitation

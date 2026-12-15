@@ -3,7 +3,8 @@ import { THROTTLED } from "@/lib/throttle";
 import { isAPIError } from "better-auth/api";
 import { confirmVerification, requestVerification } from "@/lib/auth";
 import { confirmEmailChange } from "@/lib/change-email";
-import { requireAccount } from "@/lib/viewer";
+import { redirect } from "next/navigation";
+import { getAccount, requireAccount } from "@/lib/viewer";
 
 export async function verifyEmail(token: string) {
   if (!token || typeof token !== "string") return "invalid";
@@ -20,9 +21,17 @@ export async function verifyEmail(token: string) {
   }
 }
 
+export async function requestMyVerification() {
+  await resendVerification();
+}
+
 export async function resendVerification() {
+  const account = await getAccount();
+
+  if (!account) redirect("/login");
+
   try {
-    await requestVerification(await requireAccount());
+    await requestVerification(account);
 
     return "Verification email requested";
   } catch (err) {

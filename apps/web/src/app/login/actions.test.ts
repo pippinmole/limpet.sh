@@ -36,6 +36,7 @@ mock.module("@/lib/auth", () => ({
 }));
 mock.module("@/lib/viewer", () => ({
   getAccount: async () => ({ mustChangePassword: false }),
+  needsVerification: () => false,
   landingPath: async (userId: string) => `/organization-of-${userId}`,
 }));
 

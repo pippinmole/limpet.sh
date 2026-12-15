@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { oauthChoice, selectedOrganization } from "@/lib/oauth-organization";
 import { auth, authServer } from "@/lib/auth";
 import { jsonHeaders, oauthRedirectUrl, oauthRequest } from "@/lib/oauth-query";
-import { getAccount } from "@/lib/viewer";
+import { getAccount, needsVerification } from "@/lib/viewer";
 
 export type ConsentState = { error: string | null };
 
@@ -22,6 +22,8 @@ export async function decideConsent(
   const oauthQuery = String(formData.get("oauth_query") ?? "");
   const accept = formData.get("decision") === "allow";
   const account = await getAccount();
+
+  if (account && needsVerification(account)) redirect("/verify-email");
 
   if (!account) redirect(`/login?${oauthQuery}`);
 
