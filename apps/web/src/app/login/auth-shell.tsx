@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { ChartBackdrop } from "@/components/backdrop/chart-backdrop";
 import { UpkeepMark } from "@/components/brand";
 import {
   Card,
@@ -12,7 +13,8 @@ import {
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
-// Brand mark and card shared by the landing, sign-in and sign-up pages.
+// Brand mark and card shared by the sign-in, sign-up and other pages without a
+// sidebar, in front of a faded wall of example charts.
 export function BrandMark() {
   return (
     <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
@@ -36,7 +38,8 @@ export function AuthShell({
   className?: string; // the card's, e.g. a wider max-w-* for a longer page
 }) {
   return (
-    <main className="bg-chatcn-bg flex min-h-screen flex-col items-center justify-center gap-6 px-4 py-12">
+    <main className="bg-chatcn-bg isolate flex min-h-screen flex-col items-center justify-center gap-6 px-4 py-12">
+      <ChartBackdrop />
       <BrandMark />
       <Card className={cn("w-full max-w-sm", className)}>
         <CardHeader>
