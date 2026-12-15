@@ -64,10 +64,10 @@ export function Pricing({ hosted }: { hosted: boolean }) {
             <li
               key={tier.name}
               className={cn(
-                "flex flex-col rounded-chatcn-xl border bg-chatcn-card p-6",
+                "flex flex-col rounded-chatcn-xl border bg-chatcn-card gloss p-6",
                 tier.featured
                   ? "border-chatcn-border-strong shadow-chatcn-lg"
-                  : "border-chatcn-border shadow-chatcn-xs",
+                  : "border-chatcn-border shadow-chatcn-md",
               )}
             >
               <h3 className="chatcn-text-18 font-medium text-chatcn-fg">{tier.name}</h3>

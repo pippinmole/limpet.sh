@@ -56,7 +56,7 @@ export function Cli({ hosted }: { hosted: boolean }) {
           {steps.map((step, i) => (
             <li
               key={step.title}
-              className="flex flex-col gap-4 rounded-chatcn-xl border border-chatcn-border bg-chatcn-card p-6 shadow-chatcn-xs"
+              className="flex flex-col gap-4 rounded-chatcn-xl border border-chatcn-border bg-chatcn-card gloss p-6 shadow-chatcn-md"
             >
               <div className="flex items-start gap-3">
                 <span

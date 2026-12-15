@@ -5,7 +5,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@upkeep/ui/components/
 import { GithubIcon, MenuIcon } from "@upkeep/ui/lib/chatcn-icons";
 import Link from "next/link";
 
-import { FrameNodes } from "./frame";
+import { FrameNodes, FrameRails } from "./frame";
 import { Logo } from "./logo";
 
 const links = [
@@ -85,6 +85,7 @@ export function Navbar({ canSignUp }: { canSignUp: boolean }) {
           </Menu>
         </div>
       </nav>
+      <FrameRails />
       <FrameNodes edge="bottom" />
     </header>
   );

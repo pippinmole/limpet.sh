@@ -1,3 +1,5 @@
+import { ThemeSwitch } from "@/components/theme-switch";
+
 import { Logo } from "./logo";
 
 export function Footer() {
@@ -33,7 +35,12 @@ export function Footer() {
             </li>
           </ul>
         </nav>
-        <p className="chatcn-text-13 text-chatcn-fg-subtle">MIT licensed © 2026 Jonathan Ruffles</p>
+        <div className="flex items-center gap-2">
+          <p className="chatcn-text-13 text-chatcn-fg-subtle">
+            MIT licensed © 2026 Jonathan Ruffles
+          </p>
+          <ThemeSwitch />
+        </div>
       </div>
     </footer>
   );

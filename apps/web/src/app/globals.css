@@ -32,6 +32,11 @@
   --chart-other: var(--chatcn-gray-600);
   --chart-opened: #1a73d5;
   --chart-fixed: #009775;
+
+  /* Homepage cards (the gloss utility). White can't get brighter, so light mode shades the far corner. */
+  --gloss-edge: oklch(1 0 0);
+  --gloss-sheen: oklch(1 0 0);
+  --gloss-shade: oklch(0 0 0 / 0.025);
 }
 
 .dark {
@@ -55,6 +60,10 @@
   --chart-other: var(--chatcn-gray-600);
   --chart-opened: #3f82e0;
   --chart-fixed: #1fa588;
+
+  --gloss-edge: oklch(1 0 0 / 0.14);
+  --gloss-sheen: oklch(1 0 0 / 0.045);
+  --gloss-shade: oklch(0 0 0 / 0.08);
 }
 
 @theme inline {
@@ -91,6 +100,17 @@
   --color-info-fg: var(--chatcn-blue);
   --color-accent-pro: var(--chatcn-purple);
   --color-accent-pro-fg: var(--chatcn-purple);
+}
+
+/* A lit top edge over a soft diagonal sheen. Sits on top of the element's background color. */
+@utility gloss {
+  background-image:
+    linear-gradient(90deg, transparent, var(--gloss-edge) 30%, transparent 85%),
+    linear-gradient(150deg, var(--gloss-sheen), transparent 45%, var(--gloss-shade));
+  background-repeat: no-repeat;
+  background-size:
+    100% 1px,
+    100% 100%;
 }
 
 @layer base {

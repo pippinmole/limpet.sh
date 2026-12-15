@@ -13,6 +13,8 @@ mock.module("@upkeep/ui/components/chatcn/menu", () => ({
   Menu: () => null,
   MenuContent: () => null,
   MenuItem: () => null,
+  MenuRadioGroup: () => null,
+  MenuRadioItem: () => null,
   MenuTrigger: () => null,
 }));
 

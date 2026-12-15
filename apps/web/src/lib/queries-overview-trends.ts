@@ -29,11 +29,11 @@ export async function getVulnTrends(
 ): Promise<VulnTrends | null> {
   const kind = FINDING_KIND[source];
   // The database's clock, which the worker's timestamps are closer to than
-  // this server's. The history starts just after the first detection, so the
-  // graph opens on that report instead of on a zero before it.
-  const bounds = await pool.query<{ now: string; first: string | null }>(
+  // this server's. The graph covers the whole range, at zero before the first
+  // detection; `first` only says whether there is any history.
+  const bounds = await pool.query<{ now: string; first: Date | null }>(
     `SELECT floor(extract(epoch FROM now()) * 1000) AS now,
-            floor(extract(epoch FROM min(p.opened_at)) * 1000) + 1 AS first
+            min(p.opened_at) AS first
      FROM hosts h
      JOIN finding_periods p ON p.host_id = h.id
      WHERE h.workspace_id = $1 AND h.archived_at IS NULL AND p.kind = $2`,
@@ -43,7 +43,7 @@ export async function getVulnTrends(
   if (bounds.rows[0].first === null) return null;
 
   const now = Number(bounds.rows[0].now);
-  const start = Math.max(rangeStart(range, now), Number(bounds.rows[0].first));
+  const start = rangeStart(range, now);
   const points = trendPoints(start, now);
 
   const [deltas, flows] = await Promise.all([
