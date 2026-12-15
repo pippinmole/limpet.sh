@@ -344,7 +344,7 @@ type langRows struct {
 }
 
 // languageRows adds the rows of one language affected entry
-// (r.Affected[i], software ecosystem eco): distro ”, release eco, the
+// (r.Affected[i], software ecosystem eco): distro "", release eco, the
 // stored package name. Ranges of type SEMVER (npm, Go) and ECOSYSTEM
 // (PyPI) are read; GIT ranges (commits) can't be compared with a package
 // version and are skipped. An entry with no usable range falls back to

@@ -1,7 +1,9 @@
 # Phase 1 remainder — package inventory history (P1a)
+
 Design: [DOMAIN_MODEL.md §2.2](../DOMAIN_MODEL.md#22-storage-model-for-inventory-history).
 The agent already sends the full dpkg inventory every push; what's missing
 is a history model that doesn't copy ~1,500 rows per snapshot.
+
 - [x] Agent: send `source` / `source_version` per package from dpkg's
       `Source:` field (`Source: foo` and `Source: foo (1.2-3)` forms;
       absent → same as binary). Additive, stays `schema_version: 1`.

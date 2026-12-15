@@ -45,10 +45,10 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-swuser}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-security_whatnot}?sslmode=disable
       SW_LISTEN_ADDR: ":8080"
-    expose:
-      - "8080"
     # In Dokploy, point a domain at this service (port 8080) instead of
     # publishing a host port here.
+    expose:
+      - "8080"
 
   # Background jobs on River (Postgres-backed queue): OSV advisory sync
   # (hourly incremental, weekly full), CISA KEV + FIRST EPSS (daily), and
@@ -103,9 +103,9 @@ services:
       # the shared secret. Must match the worker's values above.
       SW_WEB_INTERNAL_URL: ${SW_WEB_INTERNAL_URL:-http://web:3000}
       SW_INTERNAL_RENDER_SECRET: "${SW_INTERNAL_RENDER_SECRET:?generate with 'openssl rand -base64 32'}"
+    # In Dokploy, point your primary domain at this service (port 3000).
     expose:
       - "3000"
-    # In Dokploy, point your primary domain at this service (port 3000).
 
 volumes:
   pgdata:

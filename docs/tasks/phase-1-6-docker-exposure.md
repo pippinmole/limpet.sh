@@ -1,10 +1,12 @@
 # Phase 1.6 — Docker inventory + host-side port exposure
+
 Decided 2026-09-27 ([Port exposure](../decisions/port-exposure.md) and [Docker
 collection](../decisions/docker-collection.md)). Generic Docker Engine support, including Swarm (managers
 and workers), rootless Docker and Podman's Docker-compatible API; no
 per-platform special-casing (Dokploy, Coolify…). Planned wire shape:
 PROTOCOL.md "Docker sections". Order: the collector, then
 storage/UI, then firewall + exposure on top.
+
 - [x] Agent: Docker Engine API access through Docker's official Go client
       (`github.com/moby/moby/client`; decided 2026-09-28,
       [Docker collection](../decisions/docker-collection.md)) over the socket mounted into the
@@ -39,11 +41,11 @@ storage/UI, then firewall + exposure on top.
       distinct states on the Containers / Images tabs and anywhere else
       Docker data appears (fleet images page, exposure):
       - **Remote host**: "Docker data needs an agent on this host. This
-        host is collected over SSH by <agent>, which can only read
-        files." Link to installing the agent on it.
+      host is collected over SSH by <agent>, which can only read
+      files." Link to installing the agent on it.
       - **Local agent, socket not mounted**: "Docker collection isn't
-        enabled on this agent", with the socket mount line and what it
-        grants.
+      enabled on this agent", with the socket mount line and what it
+      grants.
       - **Enabled, nothing running**: a normal empty state.
       Also: the "Reach it from an existing agent" option in the Add host
       dialog lists what remote collection doesn't cover (Docker,

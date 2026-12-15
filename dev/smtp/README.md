@@ -16,7 +16,7 @@ docker compose -f dev/smtp/compose.yaml down      # stop (captured mail is disca
 Or run `docker compose up -d` / `docker compose down` from inside `dev/smtp/`.
 
 - SMTP: port **2525** on your machine
-- Captured mail: **http://localhost:8025** (web UI; the API is at
+- Captured mail: **<http://localhost:8025**> (web UI; the API is at
   `http://localhost:8025/api/v1/messages`)
 
 ## Worker prerequisite
@@ -53,7 +53,7 @@ and enter:
 | Password | `upkeep-test-password` |
 | Allow insecure authentication | **On** |
 
-Then click **Send test**. The message appears at http://localhost:8025.
+Then click **Send test**. The message appears at <http://localhost:8025>.
 
 Why Security None: the notifier always verifies TLS certificates and has no
 "skip verification" option, so a self-signed certificate would be rejected. Without TLS,
@@ -67,7 +67,7 @@ published on your machine, so this works whichever stack you start first.
 
 To see a scheduled report as an email: in **Settings → Notification
 settings → Reports**, add a schedule that sends to this channel and click
-**Send now**. The message appears at http://localhost:8025; Mailpit's
+**Send now**. The message appears at <http://localhost:8025>; Mailpit's
 HTML and Text tabs show the two parts.
 
 The worker has the HTML rendered by the Next.js dev server

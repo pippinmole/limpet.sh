@@ -28,3 +28,14 @@ line-length = 120  # Line length
 code-blocks = false  # Exclude code blocks from line length check
 # tables = false  # Exclude tables from line length check
 # headings = true  # Include headings in line length check
+
+[per-file-ignores]
+# Written by Next.js (create-next-app, and the agent rules it keeps in sync).
+"apps/*/AGENTS.md" = ["MD013", "MD041"]
+"apps/web/CLAUDE.md" = ["MD041"]
+"apps/web/README.md" = ["MD041"]
+# The title heading sits inside a centered <div>.
+"README.md" = ["MD041"]
+# List items whose inline code holds `a | b` alternatives, not tables.
+"docs/DOMAIN_MODEL.md" = ["MD075"]
+"docs/tasks/phase-2a-image-vulns.md" = ["MD075"]

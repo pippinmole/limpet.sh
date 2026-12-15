@@ -2,6 +2,9 @@
 # the target (release.yml builds linux/amd64 and linux/arm64), so the Go
 # build never runs under QEMU emulation.
 FROM --platform=$BUILDPLATFORM golang:1.27.1-alpine AS build
+# Alpine drops old package versions from its mirrors, so a pinned
+# ca-certificates would break the build; the base image tag is pinned instead.
+# hadolint ignore=DL3018
 RUN apk add --no-cache ca-certificates
 WORKDIR /src
 COPY go.mod go.sum ./

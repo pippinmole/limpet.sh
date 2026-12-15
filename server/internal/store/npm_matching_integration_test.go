@@ -12,7 +12,7 @@ import (
 )
 
 // npm packages from an image list, matched against GHSA-style advisory
-// rows (distro ”, release 'npm', osv/language.go) with node-semver
+// rows (distro "", release 'npm', osv/language.go) with node-semver
 // ordering and OSV range semantics, end to end through the store. The
 // fixture's packages are "@<tag>/name", so their advisory keys are unique.
 func TestNpmMatching(t *testing.T) {

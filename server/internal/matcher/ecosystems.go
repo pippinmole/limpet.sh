@@ -55,7 +55,7 @@ type osvRanges struct{ Comparator }
 // AdvisoryScope returns the (distro, release) under which the advisory
 // rows of a package of (ecosystem, distro, release) are stored
 // (advisory_affected, advisory_changes): the package's own for a distro
-// ecosystem, (”, ecosystem) for a language ecosystem, whose packages are
+// ecosystem, ("", ecosystem) for a language ecosystem, whose packages are
 // interned with no distro or release (osv/language.go).
 func AdvisoryScope(eco, distro, release string) (string, string) {
 	if e, ok := ecosystems[eco]; ok && e.language() {

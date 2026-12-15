@@ -1,8 +1,10 @@
 # Phase 1 remainder — vulnerability pipeline (P1b, the core value prop)
+
 Design: [DOMAIN_MODEL.md §2.3–2.6](../DOMAIN_MODEL.md#23-advisory-source).
 Matching is server-side against the stored inventory (not per snapshot),
 so new advisories apply retroactively to current *and* historical
 inventories.
+
 - [x] `server/internal/debversion`: real `dpkg --compare-versions`
       semantics in Go (epochs, `~` sorts before end-of-string, digit/
       non-digit runs) — backport suffixes like `~deb11u1`, `+deb12u1`,

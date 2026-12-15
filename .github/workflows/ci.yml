@@ -62,10 +62,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U ci -d upkeep_ci"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
+          --health-cmd "pg_isready -U ci -d upkeep_ci" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       # Store/jobs/ingest integration tests skip without this; the test
       # step below fails if any of them skipped.

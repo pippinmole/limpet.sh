@@ -30,7 +30,7 @@ export function ShowAllGroup({
         >
           <SearchIcon className="text-chatcn-fg-muted" />
           <span>
-            All {label} matching <span className="font-medium">“{query}”</span>
+            All {label} matching <span className="font-medium">&ldquo;{query}&rdquo;</span>
           </span>
         </CommandItem>
       ))}

@@ -260,7 +260,8 @@ export default async function HostPackagesPage({
       {rawAt && !at && (
         <Alert variant="destructive">
           <AlertDescription>
-            Ignoring invalid date “{rawAt}”. Use YYYY-MM-DD. Showing the current inventory.
+            Ignoring invalid date &ldquo;{rawAt}&rdquo;. Use YYYY-MM-DD. Showing the current
+            inventory.
           </AlertDescription>
         </Alert>
       )}

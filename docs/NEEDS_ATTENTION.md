@@ -30,7 +30,7 @@ providers, and 6 new kinds were added (marked **new**).
 
 ## Design: a registry of providers
 
-```
+```text
 lib/attention/
   types.ts        AttentionItem, AttentionProvider<T> {key, load(ctx), map(data)}
   owner.ts        owned(alias) / activeHost(alias): the only place naming the tenant column
