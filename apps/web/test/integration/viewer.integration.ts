@@ -12,7 +12,8 @@ import {
 } from "./harness";
 
 // Loaded after the harness, which sets DATABASE_URL and mocks next/headers.
-const { landingPath, rememberOrganization, viewerForMembership } = await import("@/lib/viewer");
+const { landingPath, lastUsedViewer, rememberOrganization, viewerForMembership } =
+  await import("@/lib/viewer");
 
 // A user who owns one organization and is a plain member of another.
 let user: TestUser;
@@ -89,6 +90,39 @@ test("landing: the last-used organization, else the oldest membership, else none
     first.id,
   ]);
   expect(await lands()).toBe(`/dashboard/${second.slug}`);
+});
+
+test("the account page's organization: landingPath's choice, read without remembering", async () => {
+  const person = await createUser();
+  const shown = async () => (await lastUsedViewer(person.id))?.slug ?? null;
+  const last = async () =>
+    (await testPool.query(`SELECT last_workspace_id FROM users WHERE id = $1`, [person.id])).rows[0]
+      .last_workspace_id;
+
+  expect(await shown()).toBeNull();
+
+  await addMember(second.id, person.id, "member");
+  await addMember(first.id, person.id, "admin");
+  expect(await shown()).toBe(second.slug);
+  await rememberOrganization({ userId: person.id, workspaceId: first.id });
+  expect(await lastUsedViewer(person.id)).toMatchObject({
+    userId: person.id,
+    workspaceId: first.id,
+    slug: first.slug,
+    role: "admin",
+  });
+  expect(await last()).toBe(first.id);
+
+  // removed from the one used last
+  await testPool.query(`DELETE FROM workspace_members WHERE user_id = $1 AND workspace_id = $2`, [
+    person.id,
+    first.id,
+  ]);
+  expect(await shown()).toBe(second.slug);
+  expect(await last()).toBe(first.id);
+
+  await testPool.query(`UPDATE users SET disabled_at = now() WHERE id = $1`, [person.id]);
+  expect(await shown()).toBeNull();
 });
 
 test("deleting the last-used organization keeps the account", async () => {

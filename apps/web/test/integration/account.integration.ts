@@ -300,3 +300,51 @@ async function connectApps(user: TestUser, org: string): Promise<void> {
     [`hash-${org}-${user.id}`, user.id, org],
   );
 }
+
+test("the page sits in the last-used organization's dashboard, or alone in none", async () => {
+  const user = await createUser(),
+    first = await createWorkspace(),
+    second = await createWorkspace();
+  const cookie = await signIn(user);
+  const lastUsed = async () =>
+    (await testPool.query("SELECT last_workspace_id FROM users WHERE id=$1", [user.id])).rows[0]
+      .last_workspace_id;
+  const app = await startApp({ SW_SMTP_HOST: "" });
+
+  try {
+    const page = async () => {
+      const response = await app.get("/account", cookie);
+
+      expect(response.status).toBe(200);
+
+      return response.text();
+    };
+
+    let html = await page();
+
+    expect(html).not.toContain('data-sidebar="sidebar"');
+    expect(html).toContain("Your account");
+
+    await addMember(first.id, user.id, "member");
+    await addMember(second.id, user.id, "owner");
+    await testPool.query("UPDATE users SET last_workspace_id=$2 WHERE id=$1", [user.id, second.id]);
+    html = await page();
+    expect(html).toContain('data-sidebar="sidebar"');
+    expect(html).toContain(`href="/dashboard/${second.slug}/hosts"`);
+    expect(html).not.toContain(`href="/dashboard/${first.slug}/hosts"`);
+    expect(html).not.toContain('data-active="true"');
+    await testPool.query("UPDATE users SET last_workspace_id=NULL WHERE id=$1", [user.id]);
+    html = await page();
+    expect(html).toContain(`href="/dashboard/${first.slug}/hosts"`);
+    await Bun.sleep(200); // anything run after the response
+    expect(await lastUsed()).toBeNull();
+
+    await testPool.query("UPDATE users SET must_change_password=true WHERE id=$1", [user.id]);
+    const response = await app.get("/account", cookie);
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toContain("/change-password");
+  } finally {
+    await app.stop();
+  }
+}, 35000);

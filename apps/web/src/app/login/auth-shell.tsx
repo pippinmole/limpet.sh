@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 // Brand mark and card shared by the landing, sign-in and sign-up pages.
 export function BrandMark() {
@@ -26,16 +27,18 @@ export function AuthShell({
   description,
   footer,
   children,
+  className,
 }: {
   title: string;
   description: string;
   footer: ReactNode;
   children: ReactNode;
+  className?: string; // the card's, e.g. a wider max-w-* for a longer page
 }) {
   return (
     <main className="bg-chatcn-bg flex min-h-screen flex-col items-center justify-center gap-6 px-4 py-12">
       <BrandMark />
-      <Card className="w-full max-w-sm">
+      <Card className={cn("w-full max-w-sm", className)}>
         <CardHeader>
           <CardTitle className="text-xl">
             <h1>{title}</h1>

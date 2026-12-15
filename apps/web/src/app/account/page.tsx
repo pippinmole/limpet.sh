@@ -1,62 +1,50 @@
-import Link from "next/link";
+import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { LogOutButton } from "@/components/layout/log-out-button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { emailConfigured } from "@/lib/email";
+import { PageHeader } from "@/components/layout/page-header";
 import { getOrganizationsFor } from "@/lib/queries-organizations";
-import { requireAccount } from "@/lib/viewer";
-import { BrandMark } from "../login/auth-shell";
-import { DeleteAccountDialog } from "./delete-account-dialog";
-import { EmailForm } from "./email-form";
-import { OrganizationsList } from "./organizations-list";
-import { ProfileForm } from "./profile-form";
+import { lastUsedViewer, requireAccount } from "@/lib/viewer";
+import { AuthShell } from "../login/auth-shell";
+import { AccountSections } from "./account-sections";
 
 export const metadata = { title: "Account" };
 
+// The signed-in person's own account, whatever organizations they are in.
+// With one they can use, inside its dashboard (the one used last, without
+// recording this visit as a use). With none, on its own like the other pages
+// outside an organization.
 export default async function AccountPage() {
   const account = await requireAccount();
-  const organizations = await getOrganizationsFor(account.userId);
+  const [organizations, viewer] = await Promise.all([
+    getOrganizationsFor(account.userId),
+    lastUsedViewer(account.userId),
+  ]);
+  const sections = <AccountSections account={account} organizations={organizations} />;
+
+  if (!viewer) {
+    return (
+      <AuthShell
+        title="Your account"
+        description={`Signed in as ${account.username ?? account.email}.`}
+        footer={<LogOutButton />}
+        className="max-w-2xl"
+      >
+        {sections}
+      </AuthShell>
+    );
+  }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-5 px-4 py-8">
-      <header className="flex items-center justify-between text-sm">
-        <BrandMark />
-        <LogOutButton />
-      </header>
-      <h1 className="text-2xl font-semibold">Your account</h1>
-      <Card>
-        <CardHeader>
-          <CardTitle>Profile</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <ProfileForm name={account.name} />
-          <Link className="text-sm font-medium hover:underline" href="/change-password">
-            Change password
-          </Link>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Email address</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <EmailForm
-            email={account.email}
-            verified={account.emailVerified}
-            configured={emailConfigured()}
-          />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Organizations</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <OrganizationsList organizations={organizations} />
-        </CardContent>
-      </Card>
-      <div className="self-start">
-        <DeleteAccountDialog />
+    <DashboardShell viewer={viewer}>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <PageHeader
+          title="Account"
+          description="Your profile, email address and organizations."
+          className="border-b px-4 py-6 sm:px-6"
+        />
+        <main className="flex min-w-0 flex-1 flex-col px-4 py-4 sm:px-6 sm:py-6">
+          <div className="max-w-3xl">{sections}</div>
+        </main>
       </div>
-    </main>
+    </DashboardShell>
   );
 }
