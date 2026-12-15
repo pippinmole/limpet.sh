@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { emailConfigured } from "@/lib/email";
 import { installHasUsers } from "@/lib/auth";
 import { oauthQueryFrom, type PageSearchParams } from "@/lib/oauth-query";
 
@@ -51,6 +52,11 @@ export default async function LoginPage({
       }
     >
       <LoginForm oauthQuery={oauthQuery} />
+      {emailConfigured() && (
+        <Link className="mt-4 block text-center text-sm hover:underline" href="/forgot-password">
+          Forgot password?
+        </Link>
+      )}
     </AuthShell>
   );
 }

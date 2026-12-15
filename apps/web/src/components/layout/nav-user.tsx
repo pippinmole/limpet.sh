@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronsUpDownIcon, KeyRoundIcon, LogOutIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { UserRound } from "lucide-react";
 import Link from "next/link";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -78,6 +79,10 @@ export function NavUser({ user }: { user: User }) {
               </MenuLabel>
             </MenuGroup>
             <MenuSeparator />
+            <MenuItem render={<Link href="/account" />}>
+              <UserRound />
+              Account
+            </MenuItem>
             <MenuItem render={<Link href="/change-password" />}>
               <KeyRoundIcon />
               Change password

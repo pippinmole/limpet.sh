@@ -14,6 +14,10 @@ class Redirect extends Error {
 }
 
 let answer: () => Promise<unknown>;
+const signInEmail = mock(
+  (_args: { body: { email: string; password: string; oauth_query: string }; request: Request }) =>
+    answer(),
+);
 const signInUsername = mock(() => answer());
 const oauth2Consent = mock(() => answer());
 
@@ -28,7 +32,7 @@ mock.module("@/lib/db", () => ({
 }));
 mock.module("@/lib/auth", () => ({
   auth: async () => ({ session: { activeOrganizationId: "alpha" } }),
-  authServer: { api: { signInUsername, oauth2Consent } },
+  authServer: { api: { signInUsername, signInEmail, oauth2Consent } },
 }));
 mock.module("@/lib/viewer", () => ({
   getAccount: async () => ({ mustChangePassword: false }),
@@ -66,6 +70,7 @@ async function redirectOf(p: Promise<unknown>): Promise<string> {
 }
 
 beforeEach(() => {
+  signInEmail.mockClear();
   signInUsername.mockClear();
   oauth2Consent.mockClear();
 });
@@ -74,15 +79,37 @@ describe("signInWithPassword", () => {
   const signIn = (fields: Record<string, string>) =>
     signInWithPassword({ error: null }, form({ username: " ada ", password: "pw", ...fields }));
 
+  test("email login normalizes the address and continues an MCP request", async () => {
+    answer = response(200, { redirect: true, url: "/oauth/consent?x=1" });
+    expect(
+      await redirectOf(signIn({ username: " Jo@EXAMPLE.COM ", oauth_query: OAUTH_QUERY })),
+    ).toBe("/oauth/consent?x=1");
+    const { body, request } = signInEmail.mock.calls[0][0];
+
+    expect(body).toEqual({ email: "jo@example.com", password: "pw", oauth_query: OAUTH_QUERY });
+    expect(new URL(request.url).pathname).toBe("/api/auth/sign-in/email");
+    expect(request.headers.get("accept")).toBe("application/json");
+    expect(signInUsername).not.toHaveBeenCalled();
+  });
+  test("wrong email credentials", async () => {
+    answer = thrown("UNAUTHORIZED", { code: "INVALID_EMAIL_OR_PASSWORD" });
+    expect((await signIn({ username: "ada@test.example" })).error).toBe(
+      "Wrong username, email or password.",
+    );
+  });
+
   test("wrong credentials, thrown", async () => {
     answer = thrown("UNAUTHORIZED", { code: "INVALID_USERNAME_OR_PASSWORD" });
-    expect(await signIn({})).toEqual({ error: "Wrong username or password.", username: "ada" });
+    expect(await signIn({})).toEqual({
+      error: "Wrong username, email or password.",
+      username: "ada",
+    });
   });
 
   test("wrong credentials during an MCP sign-in, as a Response", async () => {
     answer = response(401, { code: "INVALID_USERNAME_OR_PASSWORD" });
     expect(await signIn({ oauth_query: OAUTH_QUERY })).toEqual({
-      error: "Wrong username or password.",
+      error: "Wrong username, email or password.",
       username: "ada",
     });
   });

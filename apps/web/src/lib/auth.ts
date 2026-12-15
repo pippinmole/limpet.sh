@@ -13,6 +13,8 @@ import { headers } from "next/headers";
 
 import { oauthChoice, oauthOrganizations, selectedOrganization } from "./oauth-organization";
 import { pool } from "./db";
+import { emailConfigured, sendAccountEmail } from "./email";
+import type { Account } from "./viewer";
 
 // Self-hosted auth (docs/decisions/auth-self-hosted.md): Better Auth with
 // database sessions and username + password sign-in. Its tables live in
@@ -307,6 +309,42 @@ const disabledOrganizationPaths = Object.values(organizationPlugin.endpoints)
   .map((endpoint) => (endpoint as { path?: string }).path)
   .filter((path) => path !== undefined);
 
+function accountLink(path: string, token: string): string {
+  const url = new URL(path, appBaseUrl());
+
+  url.searchParams.set("token", token);
+
+  return url.href;
+}
+
+export function passwordChanged(email: string) {
+  sendAccountEmail(email, {
+    kind: "password-changed",
+    resetUrl: new URL("/forgot-password", appBaseUrl()).href,
+  });
+}
+
+// Better Auth 1.7.7 returns user:null both on first verification and replay.
+// Only the first verification invokes afterEmailVerification.
+const verification = new AsyncLocalStorage<{ changed: boolean }>();
+
+export async function confirmVerification(token: string) {
+  return verification.run({ changed: false }, async () => {
+    await authServer.api.verifyEmail({ query: { token }, headers: await headers() });
+
+    return verification.getStore()!.changed;
+  });
+}
+
+export async function requestVerification(account: Account): Promise<void> {
+  if (!emailConfigured() || account.emailVerified) return;
+
+  await authServer.api.sendVerificationEmail({
+    body: { email: account.email },
+    headers: await headers(),
+  });
+}
+
 export const authServer = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
@@ -314,6 +352,16 @@ export const authServer = betterAuth({
   disabledPaths: [
     ...disabledApiKeyPaths,
     ...disabledOrganizationPaths,
+    // Account forms enforce availability and use only our own redirect targets.
+    "/update-user",
+    "/change-password",
+    "/change-email",
+    "/delete-user",
+    "/delete-user/callback",
+    "/request-password-reset",
+    "/reset-password",
+    "/send-verification-email",
+    "/verify-email",
     "/oauth2/consent",
     "/oauth2/continue",
   ],
@@ -321,7 +369,34 @@ export const authServer = betterAuth({
   advanced: {
     database: { generateId: "uuid" },
   },
+  emailVerification: {
+    sendVerificationEmail: async ({ user, token }) => {
+      sendAccountEmail(user.email, {
+        kind: "verify-email",
+        url: accountLink("/verify-email", token),
+      });
+    },
+    afterEmailVerification: async () => {
+      const current = verification.getStore();
+
+      if (current) current.changed = true;
+    },
+  },
   emailAndPassword: {
+    sendResetPassword: async ({ user, token }) => {
+      sendAccountEmail(user.email, {
+        kind: "reset-password",
+        url: accountLink("/reset-password", token),
+      });
+    },
+    resetPasswordTokenExpiresIn: 3600,
+    revokeSessionsOnPasswordReset: true,
+    onPasswordReset: async ({ user }) => {
+      await pool.query("UPDATE users SET must_change_password=false,updated_at=now() WHERE id=$1", [
+        user.id,
+      ]);
+      passwordChanged(user.email);
+    },
     enabled: true,
     minPasswordLength: 8,
     // Off so an admin creating an account isn't signed in as it; the

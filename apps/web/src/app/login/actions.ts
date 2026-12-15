@@ -26,19 +26,21 @@ export async function signInWithPassword(
   const username = String(formData.get("username") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   const oauthQuery = String(formData.get("oauth_query") ?? "");
-  let result: Awaited<ReturnType<typeof authServer.api.signInUsername>> | Response;
+  const byEmail = username.includes("@");
+  let result;
 
   try {
     const h = oauthQuery ? jsonHeaders(await headers()) : await headers();
+    const endpoint = byEmail ? "/sign-in/email" : "/sign-in/username";
+    const options = { headers: h, ...(oauthQuery ? { request: oauthRequest(endpoint, h) } : {}) };
+    const body = { password, ...(oauthQuery ? { oauth_query: oauthQuery } : {}) };
 
-    result = await authServer.api.signInUsername({
-      // oauth_query isn't in the endpoint's own schema; the provider's hook
-      // reads it from the body.
-      body: { username, password, ...(oauthQuery ? { oauth_query: oauthQuery } : {}) },
-      headers: h,
-      // Continuing the authorization request needs a Request to read.
-      ...(oauthQuery ? { request: oauthRequest("/sign-in/username", h) } : {}),
-    });
+    result = byEmail
+      ? await authServer.api.signInEmail({
+          ...options,
+          body: { ...body, email: username.toLowerCase() },
+        })
+      : await authServer.api.signInUsername({ ...options, body: { ...body, username } });
   } catch (err) {
     if (isAPIError(err)) return { error: signInError(err.body), username };
 
@@ -67,7 +69,12 @@ export async function signInWithPassword(
 }
 
 function signInError(body: { code?: unknown; error?: unknown } | null | undefined): string {
-  if (body?.code === "INVALID_USERNAME_OR_PASSWORD") return "Wrong username or password.";
+  if (
+    body?.code === "INVALID_USERNAME_OR_PASSWORD" ||
+    body?.code === "INVALID_EMAIL_OR_PASSWORD" ||
+    body?.code === "INVALID_EMAIL"
+  )
+    return "Wrong username, email or password.";
 
   if (body?.code === "ACCOUNT_DISABLED") return "This account is disabled. Ask an administrator.";
 

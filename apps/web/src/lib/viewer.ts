@@ -298,6 +298,19 @@ export async function landingPath(userId: string): Promise<string> {
   return (await mayCreateOrganization({ userId })) ? NEW_ORGANIZATION_PATH : NO_ORGANIZATION_PATH;
 }
 
+// The person as a Viewer of the organization landingPath would pick, among
+// those they can use, for pages outside an organization that still show its
+// dashboard (/account). Null when there is none. It only reads: looking at
+// such a page doesn't change which organization was used last.
+export function lastUsedViewer(userId: string): Promise<Viewer | null> {
+  return findViewer(
+    userId,
+    `ORDER BY (m.workspace_id IS NOT DISTINCT FROM u.last_workspace_id) DESC,
+              m.created_at, m.id
+      LIMIT 1`,
+  );
+}
+
 export const NEW_ORGANIZATION_PATH = "/new";
 export const NO_ORGANIZATION_PATH = "/no-organization";
 

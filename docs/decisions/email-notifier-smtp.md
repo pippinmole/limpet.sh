@@ -6,7 +6,7 @@ channel carrying its own SMTP server.
 
 **Decided: per channel.** The user enters host, port, security,
 username/password and from/to in the channel form, like webhook and ntfy
-settings; there is no platform SMTP config. Reasoning: self-hosters
+settings. Alerts have no platform SMTP fallback. Reasoning: self-hosters
 already have a mail provider or relay, and mail sent from their own
 domain and account lands better than mail from a shared sender; the
 platform doesn't take on deliverability, sender-domain verification or
@@ -21,3 +21,9 @@ never sent over a connection without TLS unless the channel explicitly
 turns on "Allow insecure authentication" (default off). Connections go
 through `netguard`'s SMTP policy (ports 25/465/587/2525, public addresses
 only) — see [ARCHITECTURE.md § Email (SMTP) channel](../ARCHITECTURE.md#email-smtp-channel).
+
+## Account emails
+
+The web app sends account emails through a separate, install-wide SMTP server
+configured with `SW_SMTP_*`. Leaving `SW_SMTP_HOST` empty disables account
+emails. These settings never supply credentials for notification channels.
