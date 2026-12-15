@@ -51,11 +51,20 @@ const TITLES: Record<Step["kind"], [string, string]> = {
 // starts at the choice.
 function AddHostDialogControl({
   serverUrl,
+  limitMessage,
   agents,
 }: {
   serverUrl: string;
+  limitMessage?: string | null;
   agents: CollectorAgent[];
 }) {
+  if (limitMessage)
+    return (
+      <p role="status" className="text-chatcn-fg-muted max-w-sm text-sm">
+        {limitMessage}
+      </p>
+    );
+
   return (
     <Dialog>
       <DialogTrigger asChild>

@@ -2,7 +2,8 @@
 
 import { randomBytes } from "crypto";
 import { resolveAgentImage } from "@/lib/agent-image";
-import { requireAdmin } from "@/lib/viewer";
+import { getHostUsage, hostLimitMessage } from "@/lib/queries-limits";
+import { ForbiddenError, orRefusal, requireAdmin } from "@/lib/viewer";
 import { pool } from "@/lib/db";
 
 // enrollment_tokens is a Next.js-owned table (user-settings-shaped, not
@@ -13,7 +14,11 @@ export async function createEnrollmentToken(
   org: string,
   agentName?: string | null,
 ): Promise<string> {
-  return (await issueEnrollmentToken(org, agentName)).token;
+  const result = await issueEnrollmentToken(org, agentName);
+
+  if (!result.ok) throw new ForbiddenError(result.error);
+
+  return result.token;
 }
 
 // createEnrollmentToken plus the database's issue time, which
@@ -23,19 +28,37 @@ export async function createEnrollmentToken(
 export async function issueEnrollmentToken(
   org: string,
   agentName?: string | null,
-): Promise<{ token: string; issuedAt: string; agentImage: string }> {
-  const { userId, workspaceId } = await requireAdmin(org);
+): Promise<
+  { ok: true; token: string; issuedAt: string; agentImage: string } | { ok: false; error: string }
+> {
+  const viewer = await orRefusal(requireAdmin(org));
+
+  if ("ok" in viewer) return viewer;
+
+  const { userId, workspaceId } = viewer;
 
   const name = typeof agentName === "string" ? agentName.trim().slice(0, 100) : "";
   const token = randomBytes(24).toString("base64url");
   const { rows } = await pool.query<{ created_at: Date }>(
     `INSERT INTO enrollment_tokens (token, workspace_id, created_by, expires_at, agent_name)
-     VALUES ($1, $2, $3, now() + interval '1 hour', $4)
+     SELECT $1, $2, $3, now() + interval '1 hour', $4
+     WHERE workspace_has_host_slot($2)
      RETURNING created_at`,
     [token, workspaceId, userId, name || null],
   );
 
-  return { token, issuedAt: rows[0].created_at.toISOString(), agentImage: resolveAgentImage() };
+  if (!rows.length) {
+    const error = hostLimitMessage(await getHostUsage(workspaceId));
+
+    return { ok: false, error: error ?? "Server limit changed. Please try again." };
+  }
+
+  return {
+    ok: true,
+    token,
+    issuedAt: rows[0].created_at.toISOString(),
+    agentImage: resolveAgentImage(),
+  };
 }
 
 export type EnrollmentStatus =

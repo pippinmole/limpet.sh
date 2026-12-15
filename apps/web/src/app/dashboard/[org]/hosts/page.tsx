@@ -3,11 +3,13 @@ import type { Metadata } from "next";
 
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
+import { RefusalNotice } from "@/components/refusal-notice";
 import { OrgLink } from "@/components/org-link";
 import { Button } from "@/components/ui/button";
 import { requireViewer } from "@/lib/viewer";
 import { getHosts } from "@/lib/queries";
 import { getCollectorAgents } from "@/lib/queries-remote";
+import { getHostUsage, hostLimitMessage, getRefusals } from "@/lib/queries-limits";
 
 import { AddHostDialog } from "./add-host-dialog";
 import { HostsTable } from "./hosts-table";
@@ -24,14 +26,23 @@ export const metadata: Metadata = {
 export default async function HostsPage({ params }: { params: Promise<{ org: string }> }) {
   const { workspaceId } = await requireViewer((await params).org);
 
-  const [hosts, remoteAgents] = await Promise.all([
+  const [hosts, usage, refusals, remoteAgents] = await Promise.all([
     getHosts(workspaceId),
+    getHostUsage(workspaceId),
+    getRefusals(workspaceId),
     getCollectorAgents(workspaceId),
   ]);
   const serverUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
   const active = hosts.filter((h) => !h.archivedAt).length;
   const archived = hosts.length - active;
   const empty = hosts.length === 0;
+  const add = (
+    <AddHostDialog
+      serverUrl={serverUrl}
+      agents={remoteAgents}
+      limitMessage={hostLimitMessage(usage)}
+    />
+  );
 
   return (
     <main className="flex min-h-0 flex-1 flex-col gap-6 p-4 sm:p-6">
@@ -47,8 +58,10 @@ export default async function HostsPage({ params }: { params: Promise<{ org: str
           )
         }
         // The empty state carries the action when there are no hosts.
-        actions={!empty && <AddHostDialog serverUrl={serverUrl} agents={remoteAgents} />}
+        actions={!empty && add}
       />
+
+      <RefusalNotice refusals={refusals} />
 
       {empty ? (
         <EmptyState
@@ -56,7 +69,7 @@ export default async function HostsPage({ params }: { params: Promise<{ org: str
           size="page"
           title="No hosts yet"
           description="A host is a machine you monitor, reported by an agent. Install the agent on the machine, or let an agent you already run reach it over SSH."
-          action={<AddHostDialog serverUrl={serverUrl} agents={remoteAgents} />}
+          action={add}
           secondaryAction={
             <Button asChild variant="ghost">
               <OrgLink href="/agents">About agents</OrgLink>

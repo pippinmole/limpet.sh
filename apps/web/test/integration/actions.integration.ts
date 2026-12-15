@@ -281,7 +281,11 @@ describe("one organization's address with another's id, by an administrator of b
 
   test("an enrollment token's progress", async () => {
     await signInWith({ a: "admin", b: "admin" });
-    const { token, issuedAt } = await enrollment.issueEnrollmentToken(b.slug);
+    const issued = await enrollment.issueEnrollmentToken(b.slug);
+
+    if (!issued.ok) throw new Error(issued.error);
+
+    const { token, issuedAt } = issued;
 
     expect(await enrollment.getEnrollmentStatus(a.slug, token, issuedAt)).toEqual({
       state: "expired",
