@@ -70,7 +70,7 @@ type sourceKey struct{ distro, release, source string }
 
 // advisoryKey is the advisory_affected key the version's target joins:
 // language packages (no distro, no release) are stored under
-// (”, ecosystem) (matcher.AdvisoryScope).
+// ("", ecosystem) (matcher.AdvisoryScope).
 func (r *svRow) advisoryKey() sourceKey {
 	d, rel := matcher.AdvisoryScope(r.ecosystem, r.distro, r.release)
 	return sourceKey{d, rel, r.target.Source}

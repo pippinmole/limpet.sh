@@ -93,8 +93,8 @@ Re-run the same command to upgrade: it keeps your `.env` and moves to the releas
 `UPKEEP_DIR` (install elsewhere, for a non-root user who can run Docker) and `UPKEEP_VERSION`. Every setting is a flag
 too (`--url`, `--api-url`, `--dir`, `--version`; `--help` lists them).
 
-Then put a TLS-terminating reverse proxy in front of ports 3000 and 8080. Ports published by Docker bypass ufw, so if the
-proxy runs on the same box (not in a container), keep them off the network: add `UPKEEP_WEB_PORT=127.0.0.1:3000` and
+Then put a TLS-terminating reverse proxy in front of ports 3000 and 8080. Ports published by Docker bypass ufw, so if
+the proxy runs on the same box (not in a container), keep them off the network: add `UPKEEP_WEB_PORT=127.0.0.1:3000` and
 `UPKEEP_API_PORT=127.0.0.1:8080` to `/opt/upkeep/.env` and run the command again.
 
 <details>
@@ -235,7 +235,7 @@ ports, port exposure, restart-needed processes or public IP.
 
 ## How it works
 
-```
+```text
  your hosts                                  your platform box
 ┌───────────────────────┐   HTTPS, outbound   ┌───────────────────────────────┐
 │ upkeep-agent          │ ──────────────────▶ │ api     enroll + ingest       │
@@ -287,10 +287,9 @@ where passwords and tokens live. What it finds there may be enough to take
 over the host. Either way it holds the SSH key your remote hosts trust, and
 can use it to read them.
 
-The systemd unit narrows this but doesn't prevent it: it can't write to
-other processes' memory or `ptrace()` them, but it can still read them, and
-reads `/root` through `/proc/1/root` despite `ProtectHome`. What limits the agent day to day is its own code: it only reads, only makes a
-fixed list of Docker calls, listens on no port, and never runs anything the
+The systemd unit narrows this but doesn't prevent it: it can't write to other processes' memory or `ptrace()` them, but
+it can still read them, and reads `/root` through `/proc/1/root` despite `ProtectHome`. What limits the agent day to day
+is its own code: it only reads, only makes a fixed list of Docker calls, listens on no port, and never runs anything the
 server sends.
 
 The other protections are the same as for the container:
@@ -403,7 +402,7 @@ Docker, copy `apps/web/.env.example` to `apps/web/.env.local`.
 To build the production stack from source instead of pulling images, use the
 root [`docker-compose.yml`](docker-compose.yml) with `.env.example`.
 
-```
+```text
 agent/     Go host agent (collectors, enrollment, check-mounts)
 install/   Install scripts for the platform and the host agent
 server/    Go api, worker and migrate; server/migrations/ is the schema contract

@@ -1,10 +1,12 @@
 # Phase 1.7 — scheduled estate reports
+
 Decided 2026-09-28 ([Scheduled reports](../decisions/scheduled-reports.md) and [Report email
 HTML](../decisions/report-email-html.md)). Done 2026-09-28 (PRs #11–#19). A weekly or monthly report of the whole estate,
 organised as a patch list, sent to existing notification channels. It's
 separate from alert rules: reports describe state (everything open now),
 digests describe events. Order: schema, then snapshot builder, then
 delivery, then the email template, then the dashboard.
+
 - [x] Migration: `report_schedules` (user, name, enabled, cadence
       `weekly` | `monthly`, weekday or day of month, hour, IANA timezone,
       `next_run_at`, created/updated), `report_schedule_channels`
@@ -23,16 +25,16 @@ delivery, then the email template, then the dashboard.
       per report. It includes:
       - **Estate**: host, container and image counts.
       - **Host-package actions**: open `vulnerable_package` findings
-        grouped by (package, fixed version), with the hosts affected,
-        the CVEs closed and the oldest open date. When several CVEs
-        need different versions, the fix is the highest version.
+      grouped by (package, fixed version), with the hosts affected,
+      the CVEs closed and the oldest open date. When several CVEs
+      need different versions, the fix is the highest version.
       - **Image actions**: `vulnerable_image` findings grouped by image,
-        with containers/hosts using it and fixable counts. The action is
-        to re-pull or rebuild.
+      with containers/hosts using it and fixable counts. The action is
+      to re-pull or rebuild.
       - **Reboots required**.
       - **No fix available yet**: counts plus the worst severity.
       - **Coverage gaps**: stale agents with last seen time, hosts
-        without Docker collection, images not scored.
+      without Docker collection, images not scored.
       - **Per-host counts** and the ranking version.
 
       Tiers use the existing `severity` ranking: KEV → patch now;
@@ -63,10 +65,10 @@ delivery, then the email template, then the dashboard.
       `TestReportJobs`.)
 - [x] `report` notification kind per channel:
       - **Webhook**: the full snapshot JSON, documented in WEBHOOKS.md
-        with an example.
+      with an example.
       - **ntfy**: a summary title ("3 urgent actions, 2 hosts not
-        reporting"), headline numbers in the body and `click` to the
-        report page. Priority 3; 4 when there are KEV actions.
+      reporting"), headline numbers in the body and `click` to the
+      report page. Priority 3; 4 when there are KEV actions.
       - **Email**: HTML + text from the render endpoint (next item).
 
       (Done 2026-09-28: webhook and ntfy in PR #15, email in PR #18.

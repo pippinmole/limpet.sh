@@ -1,8 +1,10 @@
 # Phase 1.5 — agent/host split + Linux collector breadth
+
 Design: [DOMAIN_MODEL.md §4](../DOMAIN_MODEL.md#4-domain-model-agents-hosts-os-families).
 Today agent == host: enrollment creates a `hosts` row and the returned
 `agent_id` *is* `hosts.id`. Independent of P1a–c (new tables key on
 `host_id`, which survives the split).
+
 - [x] Migration `0008_agent_host_split`: `agents`, re-key
       `agent_credentials` to `agent_id`, `agent_hosts` (mode
       `local`/`ssh`/`winrm`, one local per agent), `host_identities`,

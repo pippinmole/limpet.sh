@@ -16,6 +16,7 @@ than from screenshots.
 ## 2. Findings (de-duplicated)
 
 ### Bugs several audits found independently
+
 - **Every page was titled "Overview".** `layout.tsx` rendered `<Header />`
   without a title, and `header.tsx` defaulted to an `<h1>Overview</h1>`.
   With each page's own `<h1>`, every page had two h1s, and one was wrong.
@@ -28,6 +29,7 @@ than from screenshots.
   reboot".
 
 ### Information architecture
+
 - The sidebar was one flat "General" group of 8 items. It mixed inventory
   (Hosts, Images, Packages, Swarm), triage (Vulnerabilities) and plumbing
   (Agents, Alerts).
@@ -48,6 +50,7 @@ than from screenshots.
   was hidden below `sm`.
 
 ### Onboarding
+
 - There was no first-run path. Nothing said what to do in which order
   (agent → first snapshot → Docker → channel → rule → report).
 - The enrollment dialog ended at "run this command". It had no
@@ -63,6 +66,7 @@ than from screenshots.
   linked to the other.
 
 ### Visual language
+
 - Severity colour had one source (`vuln/badges.tsx`). Nothing else did.
   Status colours were raw Tailwind literals in about 20 files: 3 amber
   recipes and 2+ emerald ones for the same meanings.
@@ -78,6 +82,7 @@ than from screenshots.
   badge rows.
 
 ### Tables and a11y
+
 - Numeric columns in `DataTable` couldn't be right-aligned.
 - Sort state wasn't announced (`aria-sort`).
 - Truncated cells had no `title`.
@@ -86,12 +91,14 @@ than from screenshots.
 ## 3. Decisions
 
 ### Renames (UI only)
+
 | Before | After | Why |
 |---|---|---|
 | Settings → "Notification settings" | Settings → **Channels** | The page holds channels only; "notification settings" under "Settings" said nothing. |
 | Report schedules under Settings | Top-level **Reports** | Reports are a product output, not configuration. |
 
 **Kept on purpose:**
+
 - **Hosts / Agents.** DOMAIN_MODEL.md defines them precisely: a host is a
   machine, an agent is a collector, and they are many-to-many through SSH
   remote targets. The CLI, README and protocol all say "agent". The
@@ -101,6 +108,7 @@ than from screenshots.
 - **Swarm, Images, Alerts** are the words users search for.
 
 ### Routes
+
 | From | To |
 |---|---|
 | `/dashboard/settings/notifications` | `/dashboard/settings/channels` (permanent redirect) |
@@ -109,7 +117,8 @@ than from screenshots.
 | `/dashboard/reports/:id` | unchanged; emails and ntfy link to it |
 
 ### Navigation tree
-```
+
+```text
 Overview            LayoutDashboard
 SECURITY
   Vulnerabilities   ShieldAlert     badge: open KEV + critical vulns (red)
@@ -124,6 +133,7 @@ OPERATIONS
   Agents            RadioTower      badge: stale / never-seen agents (amber)
 footer: Settings (→ Channels), user menu
 ```
+
 - Badges mean "needs action", never totals, and are hidden at 0. In
   icon-collapsed mode a badge becomes a coloured dot.
 - One `nav-config.ts` feeds the sidebar, the command menu and the page
@@ -132,6 +142,7 @@ footer: Settings (→ Channels), user menu
   with about 10 items nesting only adds clicks.
 
 ### Shell
+
 - The global header loses its h1. It now holds the sidebar trigger, search
   (an icon button on mobile, and "Ctrl K" or "⌘K" depending on platform)
   and the theme switch.
@@ -141,6 +152,7 @@ footer: Settings (→ Channels), user menu
   pages. That gives one h1 per page.
 
 ### Visual system
+
 - Semantic tokens in `globals.css`, in light and dark:
   - `--sev-{critical,high,medium,low,unknown}` (+`-fg`)
   - `--kev`
@@ -170,7 +182,8 @@ footer: Settings (→ Channels), user menu
 - Severity bars on the Overview use the severity colours.
 
 ### Overview (redesigned)
-```
+
+```text
 Overview · What needs attention now, and over time          [Add host]
 [Getting started checklist: until the required steps are done, hideable]
 ┌ Needs attention (ranked; "All clear" when empty) ──────────────────┐
@@ -178,6 +191,7 @@ Overview · What needs attention now, and over time          [Add host]
 ┌ Open vulnerabilities (stacked by severity, over time) ─────────────┐
 ┌ New vs fixed per week ──────────┐ ┌ Servers to fix first (top 5) ──┐
 ```
+
 - Until a host has reported, the graphs are blank and blurred under a
   popup: "Let's connect your first server", then "Waiting for the first
   report". The popup covers the content only; the sidebar stays usable.
@@ -186,6 +200,7 @@ Overview · What needs attention now, and over time          [Add host]
   agree.
 
 ### Onboarding
+
 - The **Getting started checklist** is backed by `getOnboardingState`
   (one SQL round trip of `EXISTS`). Steps:
   1. install agent
@@ -210,6 +225,7 @@ Overview · What needs attention now, and over time          [Add host]
   `useActionState`, and each links to the other.
 
 ### Tables
+
 - `DataTable`:
   - `columnDef.meta.className` for right-aligned numeric columns
   - `aria-sort` on sortable headers
@@ -217,6 +233,7 @@ Overview · What needs attention now, and over time          [Add host]
 - The column-visibility button shows as an icon on small screens.
 
 ## 4. Work order (to avoid collisions)
+
 1. **Foundation.** Tokens, `Badge`, Card, `StatusBadge`, `EmptyState`,
    `PageHeader`, severity re-skin. In parallel: brand marks, `lib/os.ts`,
    `registryOf`, `DataTable` a11y.
@@ -232,12 +249,14 @@ Overview · What needs attention now, and over time          [Add host]
 3. **Verify:** lint, format, tsc, test, build.
 
 ### Copy outside the dashboard
+
 - The report email footers told readers to go to "Settings → Notification
   settings". They now say "under Reports in the dashboard". This covers
   the web HTML and text renderers and the Go plain-text fallback. The Go
   change is copy only, plus its golden `.eml` and one test assertion.
 
 ## 5. Not done / follow-ups
+
 - Nothing was checked in a browser. The Chrome bridge didn't respond, and
   Docker Desktop (Postgres and the API) stopped partway through, so the
   new layouts are verified by lint, tsc, tests and `next build` only.

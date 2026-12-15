@@ -80,7 +80,6 @@ runtime, no rebuild needed.
    `main` point at a version that isn't published yet, so installs fail
    (with a "try again" message) until the run finishes and the release
    exists.
-
 4. **Watch the run**: `gh run watch` (or the Actions tab). The `guard`
    job fails if the tag isn't `vX.Y.Z[-pre]`, isn't reachable from
    `origin/main`, or doesn't match the pins. If the `release`
@@ -256,7 +255,6 @@ gets the bad release.
    red if that release can't be installed at all. Merge with the admin
    bypass in that case, and don't delete its images (step 4) before the fix
    is published.
-
 2. **Publish a fixed `X.Y.(Z+1)`** (revert on `main`, bump the pins,
    release as usual). Never re-use or move an `X.Y.Z` tag. Don't revert a
    migration file: keep it, and undo it with a new migration.
@@ -312,19 +310,22 @@ before the first release, in this order.
       restrict deletions. On a private repo, rulesets and branch
       protection need GitHub Pro (or making the repo public).
 
-      Required status checks (the job names in
-      `.github/workflows/ci.yml`, `host-mount.yml` and `install.yml`, emoji
-      included; update this list when the check names change):
-      - `🧪 Agent (Go)`
-      - `🧪 Server (Go)`
-      - `🧪 Web (Next.js)`
-      - `🐳 Docker build (agent)`
-      - `🐳 Docker build (server)`
-      - `🐳 Docker build (web)`
-      - `🧪 Agent host mount (no host sockets)`
-      - `🧹 Install scripts (shellcheck)`
-      - `🧪 Platform install`
-      - `🧪 Agent install (systemd)`
+  ```text
+  Required status checks (the job names in
+  `.github/workflows/ci.yml`, `host-mount.yml` and `install.yml`, emoji
+  included; update this list when the check names change):
+  - `🧪 Agent (Go)`
+  - `🧪 Server (Go)`
+  - `🧪 Web (Next.js)`
+  - `🐳 Docker build (agent)`
+  - `🐳 Docker build (server)`
+  - `🐳 Docker build (web)`
+  - `🧪 Agent host mount (no host sockets)`
+  - `🧹 Install scripts (shellcheck)`
+  - `🧪 Platform install`
+  - `🧪 Agent install (systemd)`
+  ```
+
 - [ ] **Protect release tags** with a tag ruleset
       ([rules](https://github.com/pippinmole/upkeep.sh/settings/rules),
       "New tag ruleset"): target `v*`; restrict creations, updates and

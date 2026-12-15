@@ -93,7 +93,7 @@ export default async function ReportsPage() {
                 icon={FileTextIcon}
                 size="inline"
                 title="No reports yet"
-                description="The first one is generated at the next scheduled time, or use “Send now” to get one straight away."
+                description="The first one is generated at the next scheduled time, or use &ldquo;Send now&rdquo; to get one straight away."
               />
             ) : (
               <RecentReports reports={recent} />

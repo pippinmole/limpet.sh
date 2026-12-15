@@ -9,7 +9,7 @@ One-time, per **agent**. The dashboard generates a token
 (`enrollment_tokens` table, 1-hour expiry, optional `agent_name`) via the
 "Register agent" / "Add host" button (`apps/web/src/app/dashboard/actions.ts`).
 
-```
+```text
 POST /v1/enroll
 Content-Type: application/json
 
@@ -23,7 +23,7 @@ block instead.
 
 → `200 OK`
 
-```
+```text
 { "agent_id": "<uuid>", "agent_secret": "<random>" }
 ```
 
@@ -66,7 +66,7 @@ rotation ignore the header.
 
 Repeats on `SW_INTERVAL` (default 15m).
 
-```
+```text
 POST /v1/snapshots
 X-Agent-ID: <agent_id>
 Authorization: Bearer <agent_secret>
@@ -325,7 +325,7 @@ kind whose collector isn't `ok` keeps its open ranges untouched. Payloads
 without `collectors` (older agents) are authoritative for TCP listeners
 only.
 
-```
+```text
 "os": { ..., "arch": "amd64" },
 "uptime_seconds": 350735,
 "listening_sockets": [
@@ -406,7 +406,7 @@ only.
   sizes clamped, members whose collector isn't `ok` removed; a malformed
   block is logged and stored as `{}` without failing the push.
   - `needs_restart`: processes whose `/proc/<pid>/maps` still maps a
-    deleted shared object (`*.so*`, suffixed ` (deleted)`), with the
+    deleted shared object (`*.so*`, suffixed `(deleted)`), with the
     systemd unit to restart. Reading another user's maps needs
     `CAP_SYS_PTRACE`, which the agent doesn't have: those are counted in
     `unreadable_processes`, so the list is complete only when that is 0.
@@ -446,7 +446,7 @@ Local targets only: on remote (SSH) targets every Docker collector is
 | `docker_networks` | `docker.networks` | engine reachable |
 | `swarm_services` | `docker.swarm_services` | Swarm manager (`skipped` on workers and outside Swarm) |
 
-```
+```text
 "docker": {
   "engine": { "version": "29.8.0", "api_version": "1.56",
               "storage_driver": "overlayfs", "image_store": "containerd",
@@ -677,7 +677,7 @@ only an enrolled agent's own IP ([decisions/port-exposure.md](decisions/port-exp
 Agent-initiated; the server never pushes a secret or makes the agent run
 anything, it only asks through the push response header.
 
-```
+```text
 POST /v1/agent/rotate
 X-Agent-ID: <agent_id>
 Authorization: Bearer <agent_secret>
@@ -685,7 +685,7 @@ Authorization: Bearer <agent_secret>
 
 → `200 OK`, same shape as enrollment:
 
-```
+```text
 { "agent_id": "<uuid>", "agent_secret": "<new random>" }
 ```
 
@@ -737,7 +737,7 @@ list and reports how reaching each one went. Only `ssh` is implemented;
 
 ### Target list
 
-```
+```text
 GET /v1/agent/config
 X-Agent-ID: <agent_id>
 Authorization: Bearer <agent_secret>
@@ -764,7 +764,7 @@ collects its own machine only.
 
 ### Status report
 
-```
+```text
 POST /v1/agent/status
 X-Agent-ID / Authorization as above
 

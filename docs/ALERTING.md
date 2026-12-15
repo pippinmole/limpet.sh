@@ -103,7 +103,7 @@ port alert stays firing while `tcp_listeners` is failing, and
 Level-triggered reconciliation in the **worker**, job `alert_rules_evaluate`
 (queue `alerts`):
 
-```
+```text
 ingest (snapshot tx)        ──InsertTx──> alert_rules_evaluate {host_id}
 reconcile_host (findings tx, when findings changed) ──> alert_rules_evaluate {host_id}
 dashboard (rule created / edited / enabled / disabled / deleted) ──> alert_rules_evaluate {}
@@ -136,7 +136,7 @@ Instances are keyed by **(rule, host, subject)**; subject is `''` for
 host-level properties. Each firing episode is its own row, so the table is
 also the history.
 
-```
+```text
 (none) --match--> firing --no longer matches--> resolved(cleared)          [notifies if notify_on_resolve]
                    |      --rule condition edited, no longer matches--> resolved(rule_changed)  [silent]
                    |      --rule disabled--> resolved(rule_disabled)                           [silent]

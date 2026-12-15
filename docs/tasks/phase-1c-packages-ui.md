@@ -1,7 +1,9 @@
 # Phase 1 remainder — packages & vulnerabilities UI (P1c)
+
 Design: [DOMAIN_MODEL.md §3](../DOMAIN_MODEL.md#3-packages-in-the-dashboard).
 Direct Postgres reads from Server Components, filters in URL search
 params, no new Go endpoints.
+
 - [x] Host detail shell `/dashboard/hosts/[hostId]` (header: OS, last
       seen, reboot pill, collector-health alerts; link tabs).
 - [x] Host header vuln/KEV pills (open count, top severity, KEV count)

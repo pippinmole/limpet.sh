@@ -12,6 +12,9 @@ ARG TARGETOS TARGETARCH
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/ ./cmd/api ./cmd/worker ./cmd/migrate
 
 FROM alpine:3.24
+# Alpine drops old package versions from its mirrors, so a pinned
+# ca-certificates would break the build; the base image tag is pinned instead.
+# hadolint ignore=DL3018
 RUN apk add --no-cache ca-certificates
 COPY --from=build /out/api /api
 COPY --from=build /out/worker /worker

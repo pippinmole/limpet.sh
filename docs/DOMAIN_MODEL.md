@@ -175,7 +175,7 @@ Four options were considered:
 
 Ingest algorithm, in Go, in the ingest transaction or a job right after it:
 
-```
+```text
 if snapshot.package_set_hash == host.current_package_set_hash: done
 load open rows:  host_software WHERE host_id = $1 AND removed_at IS NULL
 intern reported versions (INSERT ... ON CONFLICT DO NOTHING, then SELECT ids)
@@ -554,7 +554,7 @@ Store both anyway.
 
 **A package version is affected by a vuln_key when all of these hold:**
 
-```
+```text
 software.distro   = aa.distro
 software.release  = aa.release                 -- fixed versions are per codename
 software.source_name = aa.source_package       -- advisories are keyed by SOURCE package
@@ -706,7 +706,6 @@ ecosystem is one comparator plus its feed. Language ecosystems:
   every record's id lands in `advisory_ids`.
 - `matcher.Assessed`: a language ecosystem is listed with distro `''`, so
   its packages are assessed whatever the (empty) release.
-
 - `matcher.Resolve` matches any ecosystem with a comparator by
   (source, source version) as interned (apk: the origin from the purl's
   `upstream` qualifier, else the binary name, `source_inferred`); the
@@ -971,7 +970,7 @@ filter) and a small pagination component. Tables use the shadcn data table
 
 ### 3.1 Navigation (sidebar `navGroups` in `apps/web/src/components/layout/app-sidebar.tsx`)
 
-```
+```text
 General
   Overview          /dashboard
   Hosts             /dashboard/hosts            (machine list; built with P1.5 management)
@@ -1215,6 +1214,7 @@ to `cves`.
 is doing over time. See "Overview" under "As implemented" below.
 
 **As implemented (P1c).**
+
 - `/dashboard/vulnerabilities`: the user's findings grouped by
   `vuln_key`: affected hosts (open), previously affected (resolved),
   top severity, KEV, EPSS/CVSS, source packages, fix availability
@@ -1882,7 +1882,7 @@ data: all six pre-existing agents kept pushing with their old
 "No exec" means pure file, registry, API or `/proc` reads. That is the
 preference for `local` mode, in line with the current agent's principle.
 
-**Linux: Debian/Ubuntu first, other distros later (Phase 2 RHEL/Alpine)**
+#### Linux: Debian/Ubuntu first, other distros later (Phase 2 RHEL/Alpine)
 
 | Fact | Local source (no exec) |
 |---|---|
@@ -1914,7 +1914,7 @@ systemd unit to restart and counts processes it couldn't read (no
 `CAP_SYS_PTRACE`); the last unattended run is its periodic stamp, not
 the log. Wire details in PROTOCOL.md "Linux breadth sections".
 
-**Windows (requires a native Windows agent: a Windows service, not Docker)**
+#### Windows (requires a native Windows agent: a Windows service, not Docker)
 
 | Fact | Source |
 |---|---|

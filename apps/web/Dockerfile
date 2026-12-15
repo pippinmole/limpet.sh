@@ -27,6 +27,7 @@ COPY --from=prune /app/out/full/ .
 # some libraries validate env at import time, so stub values keep the
 # build hermetic and independent of production credentials.
 ENV DATABASE_URL="postgres://build:build@localhost:5432/build"
+# hadolint ignore=DL3064
 ENV BETTER_AUTH_SECRET="build-time-placeholder-not-used-at-runtime"
 RUN bun run turbo run build --filter=web
 
@@ -44,7 +45,8 @@ COPY --from=installer /app/apps/web/public ./apps/web/public
 COPY --from=installer --chown=nextjs:nodejs /app/apps/web/.next/standalone ./
 COPY --from=installer --chown=nextjs:nodejs /app/apps/web/.next/static ./apps/web/.next/static
 
-USER nextjs
+# Numeric, so runtimes that check for a non-root user can verify it.
+USER 1001:1001
 EXPOSE 3000
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"

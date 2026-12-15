@@ -1,4 +1,5 @@
 # Phase 2a — container image packages + vulnerabilities
+
 Decided 2026-09-28 ([Container image vulnerabilities](../decisions/container-image-vulnerabilities.md)).
 Scout-like, on our own pipeline: **inventory first, then matching**, as
 for hosts. Every image shows all its packages (OS and language), and
@@ -7,6 +8,7 @@ where it can reach the image (registry SBOM, else pull + Syft) and from
 the agent only where it can't; matching and scoring are always
 server-side. No external API keys. Order: server-side public images
 first (no agent upgrade needed), then more ecosystems, then the agent.
+
 - [x] Migration (done 2026-09-28, migration 0014, DOMAIN_MODEL.md
       §4.5 "Container image packages"; `server/internal/purl`,
       `store/imagesbom.go`): `image_software` (image key as `container_images`:

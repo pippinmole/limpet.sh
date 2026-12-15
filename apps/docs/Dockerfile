@@ -30,7 +30,8 @@ RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 COPY --from=installer --chown=nextjs:nodejs /app/apps/docs/.next/standalone ./
 COPY --from=installer --chown=nextjs:nodejs /app/apps/docs/.next/static ./apps/docs/.next/static
 
-USER nextjs
+# Numeric, so runtimes that check for a non-root user can verify it.
+USER 1001:1001
 EXPOSE 3000
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"

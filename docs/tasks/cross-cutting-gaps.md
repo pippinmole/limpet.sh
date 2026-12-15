@@ -1,4 +1,5 @@
 # Cross-cutting gaps worth closing before real users
+
 - [ ] `container_images` metadata (created, layers, labels) is
       first-writer-wins across users: the first agent to report an image
       key writes it and nobody can change it afterwards. Package lists

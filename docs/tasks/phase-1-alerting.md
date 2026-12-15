@@ -1,6 +1,8 @@
 # Phase 1 remainder — alerting
+
 Port exposure moved to host-side analysis in [Phase 1.6](phase-1-6-docker-exposure.md); the
 external scanner is deferred to Phase 2+ ([Port exposure](../decisions/port-exposure.md)).
+
 - [x] Alert rule evaluation worker + dispatch (migration 0009; the event
       rules were replaced by condition rules in 0024, below;
       `internal/alerting`, `jobs/alerting.go`): rules on finding opened /

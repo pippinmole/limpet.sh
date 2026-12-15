@@ -1,4 +1,5 @@
 # Phase 2+ (explicitly deferred, don't start early)
+
 - [ ] External port-exposure scanner (deferred 2026-09-27, [Port
       exposure](../decisions/port-exposure.md)): probe only an enrolled agent's own
       `snapshots.source_ip`, rate-limited, never an arbitrary target;
