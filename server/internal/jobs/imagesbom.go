@@ -102,10 +102,12 @@ func imageSBOMArgs(k store.ImageKey) ImageSBOMArgs {
 
 // ImageScanArgs pulls and scans one image key (server-side Syft).
 type ImageScanArgs struct {
-	ImageID string `json:"image_id" river:"unique"`
-	OS      string `json:"os" river:"unique"`
-	Arch    string `json:"arch" river:"unique"`
-	Variant string `json:"variant" river:"unique"`
+	// Attribution affects priority only. Uniqueness stays per image key.
+	WorkspaceID string `json:"workspace_id"`
+	ImageID     string `json:"image_id" river:"unique"`
+	OS          string `json:"os" river:"unique"`
+	Arch        string `json:"arch" river:"unique"`
+	Variant     string `json:"variant" river:"unique"`
 }
 
 func (ImageScanArgs) Kind() string { return "image_scan" }
@@ -117,8 +119,82 @@ func (a ImageScanArgs) key() store.ImageKey {
 	return store.ImageKey{ImageID: a.ImageID, OS: a.OS, Arch: a.Arch, Variant: a.Variant}
 }
 
-func imageScanArgs(k store.ImageKey) ImageScanArgs {
-	return ImageScanArgs{ImageID: k.ImageID, OS: k.OS, Arch: k.Arch, Variant: k.Variant}
+func scanPriority(pending int) int { return min(4, 1+pending/10) }
+
+// The handoff and the periodic sweep compete to enqueue the same images.
+// Serialize just the attribution and insert so concurrent batches see one
+// another's work. Never hold this lock during a fetch or scan.
+func enqueueScans(ctx context.Context, st *store.Store, client *river.Client[pgx.Tx], keys []store.ImageKey) error {
+	if len(keys) == 0 {
+		return nil
+	}
+
+	return pgx.BeginFunc(ctx, st.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('upkeep:image_scan'))`); err != nil {
+			return err
+		}
+
+		reporters, err := store.ImageScanReporters(ctx, tx, keys)
+		if err != nil {
+			return err
+		}
+
+		rows, err := tx.Query(ctx, `SELECT args->>'workspace_id', count(*)
+    FROM river_job WHERE kind='image_scan' AND finalized_at IS NULL AND args ? 'workspace_id'
+    GROUP BY 1`)
+		if err != nil {
+			return err
+		}
+
+		pending := make(map[string]int)
+
+		defer rows.Close()
+
+		for rows.Next() {
+			var (
+				id    string
+				count int
+			)
+			if err := rows.Scan(&id, &count); err != nil {
+				return err
+			}
+
+			pending[id] = count
+		}
+
+		if err := rows.Err(); err != nil {
+			return err
+		}
+
+		for _, k := range keys {
+			// Reports may have disappeared since the sweep.
+			if len(reporters[k]) == 0 {
+				continue
+			}
+
+			id := reporters[k][0]
+			for _, candidate := range reporters[k][1:] {
+				if pending[candidate] < pending[id] {
+					id = candidate
+				}
+			}
+
+			args := ImageScanArgs{ImageID: k.ImageID, OS: k.OS, Arch: k.Arch, Variant: k.Variant, WorkspaceID: id}
+			opts := args.InsertOpts()
+			opts.Priority = scanPriority(pending[id])
+
+			result, err := client.InsertTx(ctx, tx, args, &opts)
+			if err != nil {
+				return err
+			}
+
+			if !result.UniqueSkippedAsDuplicate {
+				pending[id]++
+			}
+		}
+
+		return nil
+	})
 }
 
 // ImageSBOMSweepArgs enqueues image_sbom for the keys store.ImageSBOMSweep
@@ -184,7 +260,7 @@ func (w *ImageSBOMWorker) Work(ctx context.Context, job *river.Job[ImageSBOMArgs
 	}
 
 	if out.Scan {
-		if _, err := river.ClientFromContext[pgx.Tx](ctx).Insert(ctx, imageScanArgs(out.Key), nil); err != nil {
+		if err := enqueueScans(ctx, w.Store, river.ClientFromContext[pgx.Tx](ctx), []store.ImageKey{out.Key}); err != nil {
 			return err
 		}
 	}
@@ -292,16 +368,20 @@ func (w *ImageSBOMSweepWorker) Work(ctx context.Context, _ *river.Job[ImageSBOMS
 		return nil
 	}
 
-	params := make([]river.InsertManyParams, 0, len(keys)+len(scanKeys))
-	for _, k := range keys {
-		params = append(params, river.InsertManyParams{Args: imageSBOMArgs(k)})
+	client := river.ClientFromContext[pgx.Tx](ctx)
+
+	if len(keys) > 0 {
+		params := make([]river.InsertManyParams, len(keys))
+		for i, k := range keys {
+			params[i] = river.InsertManyParams{Args: imageSBOMArgs(k)}
+		}
+
+		if _, err := client.InsertMany(ctx, params); err != nil {
+			return err
+		}
 	}
 
-	for _, k := range scanKeys {
-		params = append(params, river.InsertManyParams{Args: imageScanArgs(k)})
-	}
-
-	if _, err := river.ClientFromContext[pgx.Tx](ctx).InsertMany(ctx, params); err != nil {
+	if err := enqueueScans(ctx, w.Store, client, scanKeys); err != nil {
 		return err
 	}
 

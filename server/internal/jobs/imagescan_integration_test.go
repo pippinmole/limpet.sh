@@ -5,10 +5,16 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 
 	"github.com/pippinmole/upkeep.sh/server/internal/feeds"
 	"github.com/pippinmole/upkeep.sh/server/internal/imagesbom"
@@ -276,5 +282,114 @@ func TestImageScanFailures(t *testing.T) {
 
 	if out, err := trusted.Scan(ctx, attKey); err != nil || out.Status != imagesbom.StatusSkipped {
 		t.Errorf("scan of an attestation list: %+v %v", out, err)
+	}
+}
+
+func TestScanPriority(t *testing.T) {
+	for pending, want := range map[int]int{0: 1, 9: 1, 10: 2, 19: 2, 20: 3, 29: 3, 30: 4} {
+		if got := scanPriority(pending); got != want {
+			t.Errorf("scanPriority(%d)=%d, want %d", pending, got, want)
+		}
+	}
+}
+
+type scanRecorder struct {
+	river.WorkerDefaults[ImageScanArgs]
+	ran chan string
+}
+
+func (w *scanRecorder) Work(_ context.Context, job *river.Job[ImageScanArgs]) error {
+	w.ran <- job.Args.WorkspaceID
+	return nil
+}
+
+func TestScansTakeTurns(t *testing.T) {
+	alpha, bravo := newImageFixture(t), newImageFixture(t)
+	ctx := t.Context()
+	queue := "scans_" + strings.TrimPrefix(alpha.tag, "swtest-")
+
+	t.Cleanup(func() {
+		_, _ = alpha.s.Pool.Exec(context.Background(), `DELETE FROM river_job WHERE kind='image_scan' AND args->>'image_id'=ANY($1)`, append(alpha.images, bravo.images...))
+	})
+
+	recorder := &scanRecorder{ran: make(chan string, 110)}
+	workers := river.NewWorkers()
+	river.AddWorker(workers, recorder)
+
+	client, err := river.NewClient(riverpgxv5.New(alpha.s.Pool), &river.Config{Workers: workers, Queues: map[string]river.QueueConfig{queue: {MaxWorkers: 1}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, batch := range []struct {
+		org   *imageFixture
+		count int
+	}{{alpha, 100}, {bravo, 3}} {
+		keys := make([]store.ImageKey, batch.count)
+		for i := range keys {
+			id := fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(batch.org.tag+strconv.Itoa(i))))
+			batch.org.pushHost(id, "docker.io/library/test@"+id)
+
+			if batch.org == bravo && i == 0 {
+				// This shared key should be attributed to the shorter queue.
+				alpha.pushHost(id, "docker.io/library/test@"+id)
+			}
+
+			keys[i] = store.ImageKey{ImageID: id, OS: "linux", Arch: "amd64"}
+		}
+
+		if err := enqueueScans(ctx, alpha.s, client, keys); err != nil {
+			t.Fatal(err)
+		}
+
+		if batch.org == alpha {
+			// An additional reporter must not defeat the image uniqueness key.
+			bravo.pushHost(keys[0].ImageID, "docker.io/library/test@"+keys[0].ImageID)
+
+			if err := enqueueScans(ctx, alpha.s, client, keys[:1]); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	// Isolate the test worker from unrelated queue entries in this database.
+	tag, err := alpha.s.Pool.Exec(ctx, `UPDATE river_job SET queue=$1 WHERE kind='image_scan' AND args->>'image_id'=ANY($2)`, queue, append(alpha.images, bravo.images...))
+	if err != nil || tag.RowsAffected() != 103 {
+		t.Fatalf("jobs: %d, err %v", tag.RowsAffected(), err)
+	}
+
+	if err := client.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() {
+		stop, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+
+		if err := client.Stop(stop); err != nil {
+			t.Error(err)
+		}
+	})
+
+	a, b := 0, 0
+	timeout := time.After(20 * time.Second)
+
+	for b < 3 {
+		select {
+		case id := <-recorder.ran:
+			switch id {
+			case alpha.workspaceID:
+				a++
+			case bravo.workspaceID:
+				b++
+			default:
+				t.Fatalf("unknown workspace %q", id)
+			}
+
+			if a >= 14 {
+				t.Fatalf("alpha ran %d before all bravo scans (ran %d)", a, b)
+			}
+		case <-timeout:
+			t.Fatalf("timeout after alpha=%d bravo=%d", a, b)
+		}
 	}
 }

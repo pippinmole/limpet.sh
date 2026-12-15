@@ -168,3 +168,40 @@ func collectImageKeys(rows pgx.Rows) ([]ImageKey, error) {
 		return k, err
 	})
 }
+
+// ImageScanReporters returns candidate organizations for each key in a
+// sweep. Only count live reports. A single query covers the whole batch.
+func ImageScanReporters(ctx context.Context, tx pgx.Tx, keys []ImageKey) (map[ImageKey][]string, error) {
+	ids, systems, arches, variants := make([]string, len(keys)), make([]string, len(keys)), make([]string, len(keys)), make([]string, len(keys))
+	for i, k := range keys {
+		ids[i], systems[i], arches[i], variants[i] = k.ImageID, k.OS, k.Arch, k.Variant
+	}
+
+	rows, err := tx.Query(ctx, `
+  SELECT DISTINCT hi.image_id,hi.os,hi.arch,hi.variant,h.workspace_id::text
+  FROM unnest($1::text[],$2::text[],$3::text[],$4::text[]) AS k(image_id,os,arch,variant)
+  JOIN host_images hi USING(image_id,os,arch,variant)
+  JOIN hosts h ON h.id=hi.host_id
+  WHERE hi.removed_at IS NULL
+  ORDER BY 5`, ids, systems, arches, variants)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	result := make(map[ImageKey][]string)
+
+	for rows.Next() {
+		var (
+			k  ImageKey
+			id string
+		)
+		if err := rows.Scan(&k.ImageID, &k.OS, &k.Arch, &k.Variant, &id); err != nil {
+			return nil, err
+		}
+
+		result[k] = append(result[k], id)
+	}
+
+	return result, rows.Err()
+}
