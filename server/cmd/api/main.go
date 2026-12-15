@@ -80,7 +80,13 @@ func main() {
 		log.Fatalf("river client: %v", err)
 	}
 
+	interval := envDuration("SW_MIN_PUSH_INTERVAL", 10*time.Second)
+	if interval < 0 {
+		log.Fatal("SW_MIN_PUSH_INTERVAL cannot be negative")
+	}
+
 	h := &ingest.Handler{
+		MinPushInterval:  interval,
 		Store:            db,
 		Jobs:             inserter,
 		RotationGrace:    envDuration("SW_CREDENTIAL_ROTATION_GRACE", ingest.DefaultRotationGrace),

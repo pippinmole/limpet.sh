@@ -10,6 +10,7 @@ import {
   sendInvitation,
 } from "@/lib/auth";
 import { type Db, pool } from "@/lib/db";
+import { attempt, THROTTLED } from "@/lib/throttle";
 import { emailConfigured } from "@/lib/email";
 import { isUuid } from "@/lib/queries-inventory";
 import { isRole, type Role } from "@/lib/roles";
@@ -105,6 +106,8 @@ export async function inviteMember(
     if (await alreadyMember(db, actor.workspaceId, email))
       return refuse(MEMBER_ERRORS.alreadyMember);
 
+    if (!(await attempt(db, "invite", email, await headers()))) return refuse(THROTTLED);
+
     // Also retire expired links so a later re-send cannot revive a replaced
     // invitation. The transaction rolls back if replacement isn't allowed.
     const { rows } = await db.query<{ role: Role }>(
@@ -190,6 +193,8 @@ async function changeInvitation(
     if (!emailConfigured()) return refuse(NO_EMAIL);
 
     if (await atCapacity(db, actor.workspaceId, id)) return refuse(FULL);
+
+    if (!(await attempt(db, "invite", row.email, await headers()))) return refuse(THROTTLED);
 
     if (await alreadyMember(db, actor.workspaceId, row.email))
       return refuse(MEMBER_ERRORS.alreadyMember);

@@ -9,8 +9,15 @@ const { authServer } = await import("@/lib/auth");
 
 // The public sign-up on a fresh install: no accounts, and the workspace the
 // migrations seeded.
-const EMAILS = ["first@bootstrap.example", "second@bootstrap.example"];
-const [FIRST, SECOND] = EMAILS;
+// Each fresh-install simulation needs its own addresses. Deleting the
+// accounts deliberately leaves the persistent attempt counters intact.
+function freshEmails() {
+  const domain = "@" + crypto.randomUUID() + ".example";
+
+  return ["first" + domain, "second" + domain];
+}
+
+let [FIRST, SECOND] = freshEmails();
 
 const signUp = (email: string) => {
   const username = email.split("@")[0];
@@ -46,8 +53,10 @@ function gate() {
   return g;
 }
 
-const deleteAccounts = () =>
-  testPool.query(`DELETE FROM users WHERE email = ANY($1::text[])`, [EMAILS]);
+async function deleteAccounts() {
+  await testPool.query(`DELETE FROM users WHERE email = ANY($1::text[])`, [[FIRST, SECOND]]);
+  [FIRST, SECOND] = freshEmails();
+}
 
 let seeded: string;
 

@@ -64,6 +64,7 @@ import (
 	"github.com/pippinmole/upkeep.sh/server/internal/netguard"
 	"github.com/pippinmole/upkeep.sh/server/internal/notify/email"
 	"github.com/pippinmole/upkeep.sh/server/internal/notify/notifiers"
+	"github.com/pippinmole/upkeep.sh/server/internal/sealed"
 	"github.com/pippinmole/upkeep.sh/server/internal/store"
 	"github.com/pippinmole/upkeep.sh/server/migrations"
 )
@@ -224,6 +225,17 @@ func main() {
 			"report emails will be plain text")
 	}
 
+	registry := notifiers.Registry(guard, reportRenderer)
+
+	keys, err := sealed.New(os.Getenv("SW_SECRETS_KEY"), os.Getenv("SW_SECRETS_KEY_PREVIOUS"))
+	if err != nil {
+		log.Fatalf("SW_SECRETS_KEY: %v", err)
+	}
+
+	if err := db.ConfigureChannelSecrets(ctx, keys, registry.Specs()); err != nil {
+		log.Fatal(err)
+	}
+
 	jcfg := jobs.Config{
 		PeriodicSyncs:    envBool("SW_FEED_SYNC_ENABLED", true),
 		OSVEcosystems:    strings.Split(envOr("SW_OSV_ECOSYSTEMS", strings.Join(feeds.OSVEcosystems, ",")), ","),
@@ -233,7 +245,7 @@ func main() {
 		FindingsWorkers:  envInt("SW_FINDINGS_JOB_WORKERS", 4),
 		MatcherInterval:  envDuration("SW_MATCHER_INTERVAL", 5*time.Minute),
 		Alerting: jobs.AlertingConfig{
-			Notifiers:    notifiers.Registry(guard, reportRenderer),
+			Notifiers:    registry,
 			DashboardURL: os.Getenv("SW_DASHBOARD_URL"),
 		},
 		AlertInterval:   envDuration("SW_ALERT_INTERVAL", time.Minute),

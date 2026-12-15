@@ -15,6 +15,7 @@ export type ChannelField = {
   help?: string;
   placeholder?: string;
   required?: boolean;
+  sealed?: boolean;
   secret?: boolean; // stored in notification_channels.secrets; write-only
   generated?: boolean; // created by the server, shown once
   maxLength?: number;

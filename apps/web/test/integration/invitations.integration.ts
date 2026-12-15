@@ -15,6 +15,7 @@ import {
   type TestUser,
 } from "./harness";
 
+const domain = "@" + randomUUID() + ".example";
 let configured = true;
 const sent: {
   to: string;
@@ -58,15 +59,15 @@ const list = () => invitations.getInvitations(org.id);
 
 test("admin invites members and admins, owners manage owner invitations", async () => {
   actAs(memberCookie);
-  expect((await invite("any@test.example")).ok).toBeFalse();
+  expect((await invite("any" + domain)).ok).toBeFalse();
   actAs(adminCookie);
-  expect((await invite("any@test.example", "owner")).ok).toBeFalse();
+  expect((await invite("any" + domain, "owner")).ok).toBeFalse();
   expect((await invite(owner.email.toUpperCase())).ok).toBeFalse();
   expect((await invite("invalid")).ok).toBeFalse();
   expect(sent).toHaveLength(0);
 
   for (const role of ["admin", "member"] as const) {
-    const email = role + "@test.example";
+    const email = role + domain;
 
     expect(await invite(email.toUpperCase(), role)).toEqual({ ok: true });
     const row = (await list()).find((r) => r.email === email)!;
@@ -84,18 +85,18 @@ test("admin invites members and admins, owners manage owner invitations", async 
   }
 
   actAs(ownerCookie);
-  expect(await invite("any@test.example", "owner")).toEqual({ ok: true });
+  expect(await invite("any" + domain, "owner")).toEqual({ ok: true });
   const id = (await list()).find((r) => r.role === "owner")!.id;
 
   actAs(adminCookie);
   expect((await actions.resendInvitation(org.slug, id)).ok).toBeFalse();
   expect((await actions.cancelInvitation(org.slug, id)).ok).toBeFalse();
-  expect((await invite("any@test.example")).ok).toBeFalse();
+  expect((await invite("any" + domain)).ok).toBeFalse();
 });
 
 test("replacing an invitation changes the link; re-sending renews the same link for seven days", async () => {
   actAs(ownerCookie);
-  const email = "twice@test.example";
+  const email = randomUUID() + "@test.example";
 
   expect((await invite(email)).ok).toBeTrue();
   const first = sent.at(-1)!.message.url;
@@ -115,6 +116,10 @@ test("replacing an invitation changes the link; re-sending renews the same link 
   );
   expect(await actions.resendInvitation(org.slug, id)).toEqual({ ok: true });
   expect(sent.at(-1)!.message.url).toBe(second);
+  expect(await actions.resendInvitation(org.slug, id)).toMatchObject({
+    ok: false,
+    error: expect.stringContaining("Too many attempts"),
+  });
   const expiration = new Date((await list()).find((r) => r.id === id)!.expiresAt).getTime();
 
   expect(Math.abs(expiration - Date.now() - 604800000)).toBeLessThan(10000);
@@ -134,7 +139,7 @@ test("the plugin and replacement are rolled back together if the session differs
   const { withConnection } = await import("@/lib/db");
   const { viewerForMembership } = await import("@/lib/viewer");
   const actor = await viewerForMembership(owner.id, { workspaceId: org.id });
-  const email = "rollback@test.example";
+  const email = "rollback" + domain;
 
   actAs(ownerCookie);
   expect((await invite(email)).ok).toBeTrue();
@@ -179,8 +184,8 @@ test("removing a member cancels pending invitations", async () => {
 test("even simultaneous invitations cannot overfill the last slot", async () => {
   actAs(ownerCookie);
   await testPool.query(
-    "INSERT INTO workspace_invitations (workspace_id,email,role,inviter_id,expires_at) SELECT $1,n||'@test.example','member',$2,now()+interval '1 day' FROM generate_series(1,$3::int) n",
-    [org.id, owner.id, 19 - (await list()).length],
+    "INSERT INTO workspace_invitations (workspace_id,email,role,inviter_id,expires_at) SELECT $1,n||$4::text,'member',$2,now()+interval '1 day' FROM generate_series(1,$3::int) n",
+    [org.id, owner.id, 19 - (await list()).length, domain],
   );
   const results = await Promise.all(
     Array.from({ length: 6 }, () => invite(randomUUID() + "@test.example")),
@@ -189,7 +194,7 @@ test("even simultaneous invitations cannot overfill the last slot", async () => 
   expect(results.filter((r) => r.ok)).toHaveLength(1);
   expect(await list()).toHaveLength(20);
   expect((await invite("over@test.example")).ok).toBeFalse();
-  expect((await invite("1@test.example")).ok).toBeTrue();
+  expect((await invite("1" + domain)).ok).toBeTrue();
   expect(await list()).toHaveLength(20);
   const expired = await seedInvitation("expired@test.example");
 

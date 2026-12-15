@@ -42,6 +42,7 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-swuser}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-security_whatnot}?sslmode=disable
       SW_LISTEN_ADDR: ":8080"
+      SW_MIN_PUSH_INTERVAL: "${SW_MIN_PUSH_INTERVAL:-10s}"
     # In Dokploy, point a domain at this service (port 8080) instead of
     # publishing a host port here.
     expose:
@@ -63,6 +64,8 @@ services:
         condition: service_completed_successfully
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-swuser}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-security_whatnot}?sslmode=disable
+      SW_SECRETS_KEY: "${SW_SECRETS_KEY:-}"
+      SW_SECRETS_KEY_PREVIOUS: "${SW_SECRETS_KEY_PREVIOUS:-}"
       SW_FEED_SYNC_ENABLED: ${SW_FEED_SYNC_ENABLED:-true}
       # Container images: registry SBOM attestations, else pull + Syft on
       # the server (docs/ARCHITECTURE.md "Server-side Syft"). A scan holds
@@ -100,6 +103,9 @@ services:
       SW_SMTP_USERNAME: "${SW_SMTP_USERNAME:-}"
       SW_SMTP_PASSWORD: "${SW_SMTP_PASSWORD:-}"
       SW_SMTP_FROM: "${SW_SMTP_FROM:-}"
+      SW_SECRETS_KEY: "${SW_SECRETS_KEY:-}"
+      SW_SECRETS_KEY_PREVIOUS: "${SW_SECRETS_KEY_PREVIOUS:-}"
+      SW_TRUSTED_PROXIES: "${SW_TRUSTED_PROXIES:-}"
       # The report render route (/api/internal/render/report) only answers
       # requests addressed to this host, never the public domain, and with
       # the shared secret. Must match the worker's values above.

@@ -1,4 +1,5 @@
 "use server";
+import { THROTTLED } from "@/lib/throttle";
 import { isAPIError } from "better-auth/api";
 import { confirmVerification, requestVerification } from "@/lib/auth";
 import { confirmEmailChange } from "@/lib/change-email";
@@ -20,5 +21,13 @@ export async function verifyEmail(token: string) {
 }
 
 export async function resendVerification() {
-  await requestVerification(await requireAccount());
+  try {
+    await requestVerification(await requireAccount());
+
+    return "Verification email requested";
+  } catch (err) {
+    if (isAPIError(err) && err.body?.code === "ATTEMPT_LIMIT") return THROTTLED;
+
+    throw err;
+  }
 }

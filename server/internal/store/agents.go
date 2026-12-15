@@ -81,6 +81,12 @@ var ErrUnknownHostRef = errors.New("unknown host ref")
 // ErrAgentNotFound: the agent row is gone (deleted between auth and push).
 var ErrAgentNotFound = errors.New("agent not found")
 
+var ErrSuspended = errors.New("this organization is suspended")
+
+type TooSoonError struct{ RetryAfter time.Duration }
+
+func (e TooSoonError) Error() string { return "snapshot received too soon" }
+
 // EnrollInput is what enrollment knows about the new agent.
 type EnrollInput struct {
 	Token      string
@@ -113,6 +119,15 @@ func (s *Store) EnrollAgent(ctx context.Context, in EnrollInput) (agentID string
 		RETURNING workspace_id, agent_name, created_by
 	`, in.Token).Scan(&workspaceID, &tokenName, &issuedBy); err != nil {
 		return "", err
+	}
+
+	var suspended bool
+	if err := tx.QueryRow(ctx, "SELECT suspended_at IS NOT NULL FROM workspaces WHERE id=$1 FOR SHARE", workspaceID).Scan(&suspended); err != nil {
+		return "", err
+	}
+
+	if suspended {
+		return "", ErrSuspended
 	}
 
 	name := in.Hostname
@@ -181,21 +196,26 @@ type HostResolution struct {
 // and/or the assignment as needed (rules in the file comment), and records
 // the agent as seen. Lock in workspace, agent, host order, matching the
 // dashboard management functions. Unlimited installs can push in parallel.
-func resolveHost(ctx context.Context, tx pgx.Tx, agentID string, claim HostClaim, rep AgentReport) (res HostResolution, err error) {
+func resolveHost(ctx context.Context, tx pgx.Tx, agentID string, claim HostClaim, rep AgentReport, minInterval time.Duration) (res HostResolution, err error) {
 	var (
 		workspaceID, agentName string
 		limit                  *int
+		suspended              bool
 	)
 
 	err = tx.QueryRow(ctx, `
-		SELECT id FROM workspaces
+		SELECT id, suspended_at IS NOT NULL FROM workspaces
 		WHERE id = (SELECT workspace_id FROM agents WHERE id = $1) AND host_limit IS NULL
-		FOR SHARE`, agentID).Scan(&workspaceID)
+		FOR SHARE`, agentID).Scan(&workspaceID, &suspended)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = tx.QueryRow(ctx, `
-			SELECT id, host_limit FROM workspaces
+			SELECT id, host_limit,suspended_at IS NOT NULL FROM workspaces
 			WHERE id = (SELECT workspace_id FROM agents WHERE id = $1)
-			FOR NO KEY UPDATE`, agentID).Scan(&workspaceID, &limit)
+			FOR NO KEY UPDATE`, agentID).Scan(&workspaceID, &limit, &suspended)
+	}
+
+	if err == nil && suspended {
+		return res, ErrSuspended
 	}
 
 	if err == nil {
@@ -211,6 +231,22 @@ func resolveHost(ctx context.Context, tx pgx.Tx, agentID string, claim HostClaim
 	ref := claim.Ref
 	if ref == "" {
 		ref = LocalRef
+	}
+
+	if minInterval > 0 {
+		// The agent lock serializes competing pushes. Use the database clock,
+		// never the collection timestamp supplied by an agent.
+		var elapsed int64
+
+		err := tx.QueryRow(ctx, `SELECT (extract(epoch FROM clock_timestamp()-last_collected_at)*1000000)::bigint
+ FROM agent_hosts WHERE agent_id=$1 AND target_ref=$2 AND last_collected_at IS NOT NULL`, agentID, ref).Scan(&elapsed)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return res, err
+		}
+
+		if remaining := minInterval - time.Duration(elapsed)*time.Microsecond; err == nil && remaining > 0 {
+			return res, TooSoonError{RetryAfter: remaining}
+		}
 	}
 
 	if ref == LocalRef {
@@ -257,7 +293,7 @@ func resolveHost(ctx context.Context, tx pgx.Tx, agentID string, claim HostClaim
 	}
 
 	if _, err := tx.Exec(ctx, `
-		UPDATE agent_hosts SET last_collected_at = now(), last_error = NULL, last_error_code = NULL
+		UPDATE agent_hosts SET last_collected_at = clock_timestamp(), last_error = NULL, last_error_code = NULL
 		WHERE agent_id = $1 AND host_id = $2
 	`, agentID, res.HostID); err != nil {
 		return res, err

@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"os"
 	"path/filepath"
@@ -95,15 +96,20 @@ func main() {
 
 	ctx := context.Background()
 
-	var nextLocal time.Time
+	var (
+		nextLocal time.Time
+		retry     retryState
+	)
 
 	for {
 		now := time.Now()
-
 		rotate := false
+
 		if !now.Before(nextLocal) {
-			rotate = pushLocal(ctx, client, collect, local, creds)
-			nextLocal = now.Add(interval)
+			var pushErr error
+
+			rotate, pushErr = pushLocal(ctx, client, collect, local, creds)
+			nextLocal = time.Now().Add(retry.next(pushErr, interval))
 		}
 
 		if remote != nil {
@@ -123,7 +129,14 @@ func main() {
 		}
 
 		wake := nextLocal
+
 		if remote != nil && !remote.unsupported {
+			for _, t := range remote.targets {
+				if t.nextAt.Before(wake) {
+					wake = t.nextAt
+				}
+			}
+
 			if poll := time.Now().Add(configPollInterval); poll.Before(wake) {
 				wake = poll
 			}
@@ -133,22 +146,38 @@ func main() {
 	}
 }
 
+// Keep a retry budget per target. A repeated 429 must not start a tight
+// loop, and sleeping here would hold up every other target.
+type retryState struct{ retrying bool }
+
+func (r *retryState) next(err error, interval time.Duration) time.Duration {
+	var retry *transport.RetryAfterError
+	if !r.retrying && errors.As(err, &retry) {
+		r.retrying = true
+		return retry.After
+	}
+
+	r.retrying = false
+
+	return interval
+}
+
 // pushLocal collects and pushes the agent's own machine. It returns
 // whether the server asked the agent to rotate its credential.
-func pushLocal(ctx context.Context, client *transport.Client, collect *snapshot.Collector, t target.Target, creds storedCredentials) bool {
+func pushLocal(ctx context.Context, client *transport.Client, collect *snapshot.Collector, t target.Target, creds storedCredentials) (bool, error) {
 	snap := collect.Collect(ctx, t)
 	logCollectorErrors(t, snap)
 
 	res, err := client.PushSnapshot(creds.AgentID, creds.AgentSecret, &snap)
 	if err != nil {
 		log.Printf("[%s] push failed: %v", t.Ref(), err)
-		return false
+		return false, err
 	}
 
 	log.Printf("[%s] pushed snapshot: os=%s/%s, %d packages, %d listening sockets, %d services, %d users",
 		t.Ref(), snap.Host.OSFamily, snap.OS.ID, len(snap.Packages), len(snap.ListeningSockets), len(snap.Services), len(snap.Users))
 
-	return res.RotateCredentials
+	return res.RotateCredentials, nil
 }
 
 // Data directory: credentials.json and the ssh key. It must be a

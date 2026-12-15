@@ -35,6 +35,7 @@ type AgentCredential struct {
 	// window is open, else "".
 	PreviousSecretHash string
 	Revoked            bool
+	Suspended          bool
 	// RotateRequested: the dashboard asked for a rotation that hasn't
 	// happened yet.
 	RotateRequested bool
@@ -51,10 +52,10 @@ func (s *Store) AgentCredential(ctx context.Context, agentID string) (c AgentCre
 		SELECT a.workspace_id, c.secret_hash,
 		       CASE WHEN c.previous_expires_at > now() THEN c.previous_secret_hash END,
 		       a.revoked_at IS NOT NULL, c.rotate_requested_at IS NOT NULL,
-		       COALESCE(c.rotated_at, c.created_at)
-		FROM agent_credentials c JOIN agents a ON a.id = c.agent_id
+		       COALESCE(c.rotated_at, c.created_at), w.suspended_at IS NOT NULL
+		FROM agent_credentials c JOIN agents a ON a.id = c.agent_id JOIN workspaces w ON w.id=a.workspace_id
 		WHERE c.agent_id = $1
-	`, agentID).Scan(&c.WorkspaceID, &c.SecretHash, &prev, &c.Revoked, &c.RotateRequested, &c.IssuedAt)
+	`, agentID).Scan(&c.WorkspaceID, &c.SecretHash, &prev, &c.Revoked, &c.RotateRequested, &c.IssuedAt, &c.Suspended)
 	if prev != nil {
 		c.PreviousSecretHash = *prev
 	}

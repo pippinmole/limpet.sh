@@ -16,11 +16,7 @@ export function EmailForm({
   configured: boolean;
 }) {
   const [state, action, pending] = useActionState(changeEmail, null);
-  const [sent, resend, sending] = useActionState(async () => {
-    await resendVerification();
-
-    return true;
-  }, false);
+  const [status, resend, sending] = useActionState(resendVerification, "");
 
   return (
     <div className="flex flex-col gap-4">
@@ -29,8 +25,8 @@ export function EmailForm({
       </p>
       {!verified && configured && (
         <form action={resend}>
-          <Button variant="outline" disabled={sending || sent}>
-            {sent ? "Verification email requested" : "Resend verification email"}
+          <Button variant="outline" disabled={sending || !!status}>
+            {status || "Resend verification email"}
           </Button>
         </form>
       )}

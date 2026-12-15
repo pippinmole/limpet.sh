@@ -13,6 +13,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/pippinmole/upkeep.sh/agent/internal/collector"
@@ -90,6 +91,11 @@ type PushResult struct {
 	RotateCredentials bool
 }
 
+// RetryAfterError asks the agent to reschedule this target once.
+type RetryAfterError struct{ After time.Duration }
+
+func (e *RetryAfterError) Error() string { return fmt.Sprintf("retry snapshot after %s", e.After) }
+
 // PushSnapshot sends a fact snapshot for an already-enrolled agent.
 func (c *Client) PushSnapshot(agentID, agentSecret string, snap *collector.Snapshot) (PushResult, error) {
 	body, dropped, err := snapshot.Fit(snap, snapshot.MaxBytes)
@@ -106,6 +112,15 @@ func (c *Client) PushSnapshot(agentID, agentSecret string, snap *collector.Snaps
 		return PushResult{}, err
 	}
 	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusTooManyRequests {
+		seconds, err := strconv.Atoi(resp.Header.Get("Retry-After"))
+		if err != nil || seconds < 1 || seconds > 60 {
+			seconds = 60
+		}
+
+		return PushResult{}, &RetryAfterError{After: time.Duration(seconds) * time.Second}
+	}
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusAccepted {
 		b, _ := io.ReadAll(resp.Body)
