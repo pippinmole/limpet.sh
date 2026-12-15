@@ -2,6 +2,7 @@ import { cn } from "@/lib/utils";
 
 // The boxed grid: two rails on the content edges, dividers between sections, square nodes where they meet.
 // Rails sit at min(100rem, 100% - 4rem), wider than the max-w-6xl content, to leave a gutter. Hidden below xl, where the content runs edge to edge.
+// Stacking: rails (20), then dividers and nodes (30), all under the sticky navbar (40), which draws its own rails.
 
 function Node({ className }: { className?: string }) {
   return (
@@ -19,7 +20,7 @@ export function FrameNodes({ edge = "top" }: { edge?: "top" | "bottom" }) {
     <div
       aria-hidden="true"
       className={cn(
-        "pointer-events-none absolute inset-x-0 mx-auto hidden max-w-[min(100rem,calc(100%-4rem))] xl:block",
+        "pointer-events-none absolute inset-x-0 z-30 mx-auto hidden max-w-[min(100rem,calc(100%-4rem))] xl:block",
         edge === "top" ? "top-0" : "bottom-0",
       )}
     >
@@ -33,14 +34,14 @@ export function FrameRails() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-y-0 left-1/2 z-50 hidden w-full max-w-[min(100rem,calc(100%-4rem))] -translate-x-1/2 border-x border-chatcn-border xl:block"
+      className="pointer-events-none absolute inset-y-0 left-1/2 z-20 hidden w-full max-w-[min(100rem,calc(100%-4rem))] -translate-x-1/2 border-x border-chatcn-border xl:block"
     />
   );
 }
 
 export function FrameDivider() {
   return (
-    <div aria-hidden="true" className="relative z-50 border-t border-chatcn-border">
+    <div aria-hidden="true" className="relative z-30 border-t border-chatcn-border">
       <FrameNodes />
     </div>
   );
