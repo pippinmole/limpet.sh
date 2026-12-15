@@ -16,6 +16,7 @@ const initial: SignInState = { error: null };
 // an MCP client sent the user here.
 export function LoginForm({ oauthQuery }: { oauthQuery?: string | null }) {
   const [state, action, pending] = useActionState(signInWithPassword, initial);
+
   return (
     <form action={action} className="flex flex-col gap-4">
       {oauthQuery && <input type="hidden" name="oauth_query" value={oauthQuery} />}

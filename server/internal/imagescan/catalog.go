@@ -54,6 +54,7 @@ func Catalog(ctx context.Context, rootfs string, parallelism int) (*Result, erro
 	if parallelism > 0 {
 		cfg = cfg.WithParallelism(parallelism)
 	}
+
 	s, err := syft.CreateSBOM(ctx, src, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("syft: %w", err)
@@ -66,20 +67,25 @@ func Catalog(ctx context.Context, rootfs string, parallelism int) (*Result, erro
 			PrettyName: d.PrettyName,
 		}
 	}
+
 	for _, p := range s.Artifacts.Packages.Sorted() {
 		if p.PURL == "" {
 			res.NoPURL++
 			continue
 		}
+
 		var paths []string
 		for _, l := range p.Locations.ToSlice() {
 			paths = append(paths, l.RealPath)
 		}
+
 		slices.Sort(paths)
 		res.Packages = append(res.Packages, sbom.Entry{PURL: p.PURL, Paths: slices.Compact(paths)})
 	}
+
 	slices.SortStableFunc(res.Packages, func(a, b sbom.Entry) int {
 		return cmp.Or(cmp.Compare(a.PURL, b.PURL), slices.Compare(a.Paths, b.Paths))
 	})
+
 	return res, nil
 }

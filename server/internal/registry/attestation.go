@@ -47,6 +47,7 @@ func (c *Client) FetchSBOM(ctx context.Context, ref Ref, p Platform, imageID str
 	if err != nil {
 		return nil, err
 	}
+
 	if top.IsIndex() {
 		if att, ok := attestationFor(top, manifestDigest); ok {
 			s, err := c.fromAttestationManifest(ctx, ref, att, manifestDigest)
@@ -55,6 +56,7 @@ func (c *Client) FetchSBOM(ctx context.Context, ref Ref, p Platform, imageID str
 			}
 		}
 	}
+
 	return c.fromReferrers(ctx, ref, manifestDigest)
 }
 
@@ -67,6 +69,7 @@ func sbomPredicate(t string) string {
 	case t == "https://cyclonedx.org/bom" || strings.HasPrefix(t, "https://cyclonedx.org/bom/"):
 		return FormatCycloneDX
 	}
+
 	return ""
 }
 
@@ -80,6 +83,7 @@ func sbomMediaType(t string) string {
 	case "application/vnd.cyclonedx+json":
 		return FormatCycloneDX
 	}
+
 	return ""
 }
 
@@ -90,6 +94,7 @@ func formatRank(f string) int {
 	if f == FormatSPDX {
 		return 0
 	}
+
 	return 1
 }
 
@@ -98,34 +103,43 @@ func (c *Client) fromAttestationManifest(ctx context.Context, ref Ref, att Descr
 	if err != nil {
 		return nil, err
 	}
+
 	am, err := parseManifest(ref.Host, b)
 	if err != nil {
 		return nil, err
 	}
+
 	var layers []Descriptor
+
 	for _, l := range am.Layers {
 		if sbomPredicate(l.Annotations[annotationPredicate]) != "" {
 			layers = append(layers, l)
 		}
 	}
+
 	slices.SortStableFunc(layers, func(a, b Descriptor) int {
 		return formatRank(sbomPredicate(a.Annotations[annotationPredicate])) -
 			formatRank(sbomPredicate(b.Annotations[annotationPredicate]))
 	})
+
 	for _, l := range layers {
 		blob, err := c.getBlob(ctx, ref, l.Digest, l.Size)
 		if err != nil {
 			return nil, err
 		}
+
 		format, doc, err := unwrapStatement(blob, manifestDigest)
 		if err != nil {
 			return nil, &Error{Kind: KindTransient, Host: ref.Host, Err: err}
 		}
+
 		if format == "" {
 			continue // not an SBOM after all, or about another subject
 		}
+
 		return &SBOM{Format: format, Document: doc, Via: ViaAttestationManifest, Ref: ref, ManifestDigest: manifestDigest}, nil
 	}
+
 	return nil, newErr(KindNoAttestation, ref.Host, "attestation manifest %s has no SBOM", att.Digest)
 }
 
@@ -134,6 +148,7 @@ func (c *Client) fromAttestationManifest(ctx context.Context, ref Ref, att Descr
 // has none.
 func (c *Client) fromReferrers(ctx context.Context, ref Ref, manifestDigest string) (*SBOM, error) {
 	b, err := c.get(ctx, ref, "/referrers/"+manifestDigest, MediaTypeOCIIndex, c.cfg.MaxManifestBytes, c.cfg.RequestTimeout)
+
 	var e *Error
 	if errors.As(err, &e) && slices.Contains([]int{
 		http.StatusNotFound, http.StatusBadRequest,
@@ -141,47 +156,59 @@ func (c *Client) fromReferrers(ctx context.Context, ref Ref, manifestDigest stri
 	}, e.Status) {
 		return nil, newErr(KindNoAttestation, ref.Host, "no SBOM attestation for %s (no referrers API)", ref)
 	}
+
 	if err != nil {
 		return nil, err
 	}
+
 	idx, err := parseManifest(ref.Host, b)
 	if err != nil {
 		return nil, err
 	}
+
 	var refs []Descriptor
+
 	for _, d := range idx.Manifests {
 		if sbomMediaType(d.ArtifactType) != "" {
 			refs = append(refs, d)
 		}
 	}
+
 	slices.SortStableFunc(refs, func(a, b Descriptor) int {
 		return formatRank(sbomMediaType(a.ArtifactType)) - formatRank(sbomMediaType(b.ArtifactType))
 	})
+
 	for _, d := range refs {
 		b, err := c.getManifest(ctx, ref, d.Digest)
 		if err != nil {
 			return nil, err
 		}
+
 		m, err := parseManifest(ref.Host, b)
 		if err != nil {
 			return nil, err
 		}
+
 		for _, l := range m.Layers {
 			format := sbomMediaType(l.MediaType)
 			if format == "" && l.MediaType != mediaTypeInToto {
 				continue
 			}
+
 			blob, err := c.getBlob(ctx, ref, l.Digest, l.Size)
 			if err != nil {
 				return nil, err
 			}
+
 			if f, doc, err := unwrapStatement(blob, manifestDigest); err == nil && f != "" {
 				format, blob = f, doc // an in-toto statement around the SBOM
 			} else if l.MediaType == mediaTypeInToto {
 				continue
 			}
+
 			return &SBOM{Format: format, Document: blob, Via: ViaReferrers, Ref: ref, ManifestDigest: manifestDigest}, nil
 		}
 	}
+
 	return nil, newErr(KindNoAttestation, ref.Host, "no SBOM attestation for %s", ref)
 }

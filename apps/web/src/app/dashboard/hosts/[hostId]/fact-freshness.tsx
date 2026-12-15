@@ -26,6 +26,7 @@ export function FactFreshnessNote({
       />
     );
   }
+
   return (
     <p className="text-chatcn-fg-muted text-sm">
       {label[0].toUpperCase() + label.slice(1)} confirmed{" "}
@@ -67,12 +68,14 @@ export function FactEmptyState({
   let heading = title;
   let body = description;
   let variant: "default" | "warning" | "info" = "default";
+
   if (failed.length > 0) {
     variant = "warning";
     heading = "Couldn't collect this in the latest snapshot";
     body = `${labels(failed)} failed, so this may be out of date. The last successful collection found none.`;
   } else if (skipped.length === collectors.length) {
     const reasons = skipped.map(({ s }) => s?.reason).filter(Boolean);
+
     heading = "Not collected on this host";
     body = `${labels(skipped)} ${skipped.length === 1 ? "was" : "were"} skipped in the latest snapshot${reasons.length ? ` (${reasons.join("; ")})` : ""}.`;
   }

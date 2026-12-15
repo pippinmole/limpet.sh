@@ -38,6 +38,7 @@ export type HostRow = {
   os_id: string | null;
   archived: boolean;
 };
+
 export function mapHost(r: HostRow): SearchResult {
   return {
     id: r.id,
@@ -55,6 +56,7 @@ export type AgentRow = {
   revoked: boolean;
   hosts: string | number;
 };
+
 // There is no per-agent page: the Agents table, filtered to this name.
 export function mapAgent(r: AgentRow): SearchResult {
   return {
@@ -72,6 +74,7 @@ export type PackageRow = {
   hosts: string | number;
   versions: string | number;
 };
+
 export function mapPackage(r: PackageRow): SearchResult {
   return {
     id: r.name,
@@ -88,8 +91,10 @@ export function mapPackage(r: PackageRow): SearchResult {
 }
 
 export type ImageRow = { repo: string; hosts: string | number; tags: string[] | null };
+
 export function mapImage(r: ImageRow): SearchResult {
   const tags = r.tags ?? [];
+
   return {
     id: r.repo,
     title: r.repo,
@@ -109,6 +114,7 @@ export type ContainerRow = {
   image: string | null;
   state: string | null;
 };
+
 // No per-container page: the host's Containers tab.
 export function mapContainer(r: ContainerRow): SearchResult {
   return {
@@ -123,6 +129,7 @@ export function mapContainer(r: ContainerRow): SearchResult {
 // "open on 2 hosts · critical", "resolved", or "not found on your hosts".
 function vulnStatus(openHosts: number, onHosts: boolean, severity: string | null): string[] {
   if (!onHosts) return ["not found on your hosts"];
+
   return [openHosts > 0 ? `open on ${plural(openHosts, "host")}` : "resolved", severity ?? ""];
 }
 
@@ -132,6 +139,7 @@ export type VulnRow = {
   is_kev: boolean;
   open_hosts: string | number;
 };
+
 export function mapVuln(r: VulnRow): SearchResult {
   return {
     id: r.vuln_key,
@@ -152,9 +160,11 @@ export type FeedVulnRow = {
   open_hosts: string | number;
   findings: string | number;
 };
+
 // An exact id looked up in the feed, with the workspace's status for it.
 export function mapFeedVuln(r: FeedVulnRow): SearchResult {
   const onHosts = Number(r.findings) > 0;
+
   return {
     id: r.vuln_key,
     title: r.vuln_key,
@@ -179,5 +189,6 @@ export function mergeVulns(
   limit: number,
 ): SearchResult[] {
   const seen = new Set(feed.map((r) => r.id));
+
   return [...feed, ...workspace.filter((r) => !seen.has(r.id))].slice(0, limit);
 }

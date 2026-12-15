@@ -35,6 +35,7 @@ export const getImagePlatforms = cache(async function getImagePlatforms(
   hostId: string | null,
 ): Promise<ImagePlatforms | null> {
   if (!isImageId(imageId)) return null;
+
   const { rows } = await pool.query<{
     os: string | null;
     arch: string | null;
@@ -49,13 +50,17 @@ export const getImagePlatforms = cache(async function getImagePlatforms(
      ORDER BY on_host DESC, hi.os NULLS LAST, hi.arch, hi.variant`,
     [workspaceId, imageId, hostId && isUuid(hostId) ? hostId : ""],
   );
+
   if (rows.length === 0) return null;
+
   const platforms: ImageKey[] = [];
   let uninspected = false;
+
   for (const r of rows) {
     if (r.os === null || r.arch === null || r.variant === null) uninspected = true;
     else platforms.push({ imageId, os: r.os, arch: r.arch, variant: r.variant });
   }
+
   return { platforms, uninspected };
 });
 
@@ -190,10 +195,12 @@ export const getImageOverview = cache(async function getImageOverview(
       k,
     ),
   ]);
+
   if (hosts.rows.length === 0) return null;
 
   const uniq = (xs: string[]) => [...new Set(xs)].sort();
   const l = list.rows[0];
+
   return {
     key,
     tags: uniq(hosts.rows.flatMap((r) => r.repo_tags.filter((t) => t !== "<none>:<none>"))),

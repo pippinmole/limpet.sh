@@ -36,6 +36,7 @@ export function asAdminAccountCreation<T>(fn: () => Promise<T>): Promise<T> {
 
 export async function installHasUsers(): Promise<boolean> {
   const { rows } = await pool.query<{ any: boolean }>(`SELECT EXISTS (SELECT 1 FROM users) AS any`);
+
   return rows[0].any;
 }
 
@@ -331,6 +332,7 @@ export const authServer = betterAuth({
             `SELECT disabled_at IS NOT NULL AS disabled FROM users WHERE id = $1`,
             [session.userId],
           );
+
           if (rows[0]?.disabled) {
             throw new APIError("FORBIDDEN", {
               code: "ACCOUNT_DISABLED",

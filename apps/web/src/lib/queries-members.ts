@@ -35,6 +35,7 @@ export async function getMembers(): Promise<MemberRow[]> {
        FROM users u
       ORDER BY u.created_at, u.id`,
   );
+
   return rows.map((r) => ({
     id: r.id,
     username: r.username,

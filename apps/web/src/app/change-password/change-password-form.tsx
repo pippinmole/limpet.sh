@@ -26,6 +26,7 @@ export function ChangePasswordForm({
   next?: string | null;
 }) {
   const [state, action, pending] = useActionState(changePassword, initial);
+
   return (
     <form action={action} className="flex flex-col gap-4">
       {next && <input type="hidden" name="next" value={next} />}

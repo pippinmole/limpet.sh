@@ -114,6 +114,7 @@ export const getHost = cache(async function getHost(
     [workspaceId, hostId],
   );
   const r = rows[0];
+
   if (!r) return null;
 
   const inv = await pool.query<{
@@ -318,6 +319,7 @@ export async function getHostPackages(
      LIMIT $6 OFFSET $7`,
     [workspaceId, hostId, f.at, f.ecosystem, f.q, f.pageSize, (f.page - 1) * f.pageSize, f.status],
   );
+
   return {
     rows: rows.map((r) => ({
       softwareId: r.software_id,
@@ -353,6 +355,7 @@ export async function getHostPackages(
 // Ecosystems this host has ever had inventory for (filter options).
 export async function getHostEcosystems(workspaceId: string, hostId: string): Promise<string[]> {
   if (!isUuid(hostId)) return [];
+
   const { rows } = await pool.query<{ ecosystem: string }>(
     `SELECT st.ecosystem
      FROM hosts h
@@ -361,6 +364,7 @@ export async function getHostEcosystems(workspaceId: string, hostId: string): Pr
      ORDER BY st.ecosystem`,
     [workspaceId, hostId],
   );
+
   return rows.map((r) => r.ecosystem);
 }
 
@@ -422,7 +426,9 @@ export async function getHostHistory(
   const all = b.rows.map((r) => r.at);
   // at strings are fixed-width UTC, so string order == time order.
   const page = all.slice(0, opts.limit);
+
   if (page.length === 0) return { boundaries: [], nextBefore: null };
+
   const newest = page[0];
   const oldest = page[page.length - 1];
 
@@ -468,7 +474,9 @@ export async function getHostHistory(
   );
 
   const byAt = new Map<string, RangeEvent[]>();
+
   for (const at of page) byAt.set(at, []);
+
   for (const e of ev.rows) {
     byAt.get(e.at)?.push({
       kind: e.kind,
@@ -542,6 +550,7 @@ export async function getFleetPackages(
      LIMIT $4 OFFSET $5`,
     [workspaceId, f.ecosystem, f.q, f.pageSize, (f.page - 1) * f.pageSize],
   );
+
   return {
     rows: rows.map((r) => ({
       ecosystem: r.ecosystem,
@@ -563,6 +572,7 @@ export async function getFleetEcosystems(workspaceId: string): Promise<string[]>
      ORDER BY st.ecosystem`,
     [workspaceId],
   );
+
   return rows.map((r) => r.ecosystem);
 }
 
@@ -669,9 +679,11 @@ export async function getFleetPackage(
   // Versions table derived from the rows above: never read
   // software_versions directly (it is shared across users).
   const versions = new Map<string, PackageVersionRow>();
+
   for (const r of current.rows) {
     const key = [r.ecosystem, r.distro, r.release, r.version, r.arch].join("\0");
     const v = versions.get(key);
+
     if (v) v.hosts++;
     else
       versions.set(key, {

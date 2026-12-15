@@ -119,6 +119,7 @@ func Permanent(err error) error {
 	if err == nil {
 		return nil
 	}
+
 	return permanentError{err}
 }
 
@@ -135,14 +136,17 @@ func ValidateRequired(spec Spec, cfg Config) error {
 		if f.Required && cfg[f.Key] == "" {
 			return fmt.Errorf("%s is required", f.Label)
 		}
+
 		if f.MaxLength > 0 && len(cfg[f.Key]) > f.MaxLength {
 			return fmt.Errorf("%s is longer than %d characters", f.Label, f.MaxLength)
 		}
+
 		if f.Type == FieldSelect && cfg[f.Key] != "" &&
 			!slices.ContainsFunc(f.Options, func(o Option) bool { return o.Value == cfg[f.Key] }) {
 			return fmt.Errorf("%s: invalid choice %q", f.Label, cfg[f.Key])
 		}
 	}
+
 	return nil
 }
 
@@ -156,6 +160,7 @@ func NewRegistry(ns ...Notifier) *Registry {
 	for _, n := range ns {
 		r.Register(n)
 	}
+
 	return r
 }
 
@@ -165,9 +170,11 @@ func (r *Registry) Register(n Notifier) {
 	if t == "" {
 		panic("notify: notifier with empty type")
 	}
+
 	if _, dup := r.byType[t]; dup {
 		panic("notify: duplicate notifier type " + t)
 	}
+
 	r.byType[t] = n
 }
 
@@ -183,7 +190,9 @@ func (r *Registry) Specs() []Spec {
 	for _, n := range r.byType {
 		out = append(out, n.Spec())
 	}
+
 	sort.Slice(out, func(i, j int) bool { return out[i].Type < out[j].Type })
+
 	return out
 }
 

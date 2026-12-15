@@ -18,9 +18,11 @@ func perCVE(cve, channel, introduced string, fixed *string, sev string) Row {
 	if fixed != nil {
 		r.Status = "fixed"
 	}
+
 	if sev != "" {
 		r.Severity = sp(sev)
 	}
+
 	return r
 }
 
@@ -30,6 +32,7 @@ func notice(id string, cves []string, fixed *string) Row {
 	if len(cves) == 1 {
 		key = cves[0]
 	}
+
 	return Row{
 		AdvisoryID: id, VulnKey: key, CVEIDs: cves, Channel: ChannelStandard, Introduced: "0",
 		Fixed: fixed, Status: "fixed",
@@ -38,10 +41,12 @@ func notice(id string, cves []string, fixed *string) Row {
 
 func eval(t *testing.T, v string, rows ...Row) []Match {
 	t.Helper()
+
 	ms, st := Evaluate(v, deb, rows)
 	if st.BadVersions != 0 {
 		t.Fatalf("unexpected bad versions: %d", st.BadVersions)
 	}
+
 	return ms
 }
 
@@ -50,11 +55,13 @@ func keys(ms []Match) []string {
 	for _, m := range ms {
 		out = append(out, m.VulnKey)
 	}
+
 	return out
 }
 
 func TestPredicate(t *testing.T) {
 	const cve = "CVE-2024-0001"
+
 	tests := []struct {
 		name    string
 		version string
@@ -102,6 +109,7 @@ func TestLastAffected(t *testing.T) {
 		if got := len(ms) == 1; got != want {
 			t.Errorf("last_affected: affected(%s) = %v, want %v", v, got, want)
 		}
+
 		if len(ms) == 1 && (ms[0].FixedVersion != nil || ms[0].FixChannel != "") {
 			t.Errorf("last_affected must not invent a fix: %+v", ms[0])
 		}
@@ -110,6 +118,7 @@ func TestLastAffected(t *testing.T) {
 
 func TestMatchCarriesFix(t *testing.T) {
 	ms := eval(t, "1.0-1", perCVE("CVE-2024-3", ChannelStandard, "0", sp("1.0-2"), "medium"))
+
 	want := []Match{{
 		VulnKey: "CVE-2024-3", AdvisoryIDs: []string{"UBUNTU-CVE-2024-3"},
 		FixedVersion: sp("1.0-2"), FixChannel: ChannelStandard, FixAdvisoryID: "UBUNTU-CVE-2024-3", Severity: sp("medium"),
@@ -117,6 +126,7 @@ func TestMatchCarriesFix(t *testing.T) {
 	if !reflect.DeepEqual(ms, want) {
 		t.Errorf("got %+v, want %+v", ms, want)
 	}
+
 	if MaxStandardFix(deb, ms) == nil || *MaxStandardFix(deb, ms) != "1.0-2" {
 		t.Errorf("MaxStandardFix = %v", MaxStandardFix(deb, ms))
 	}
@@ -124,6 +134,7 @@ func TestMatchCarriesFix(t *testing.T) {
 
 func TestProChannel(t *testing.T) {
 	const cve = "CVE-2023-9"
+
 	std := func(fixed *string) Row { return perCVE(cve, ChannelStandard, "0", fixed, "low") }
 	pro := func(fixed *string) Row { return perCVE(cve, ChannelUbuntuPro, "0", fixed, "low") }
 
@@ -170,18 +181,22 @@ func TestProChannel(t *testing.T) {
 			if (len(ms) == 1) != tt.affected {
 				t.Fatalf("affected = %v, want %v (%+v)", len(ms) == 1, tt.affected, ms)
 			}
+
 			if !tt.affected {
 				return
 			}
+
 			m := ms[0]
 			if got := derefS(m.FixedVersion); got != tt.fix || m.FixChannel != tt.fixChannel || m.RequiresPro() != tt.requiresPro {
 				t.Errorf("fix = %q/%q pro=%v, want %q/%q pro=%v", got, m.FixChannel, m.RequiresPro(), tt.fix, tt.fixChannel, tt.requiresPro)
 			}
+
 			if tt.fix == "" && m.FixAdvisoryID != "" {
 				t.Errorf("fix advisory without a fix: %+v", m)
 			}
 		})
 	}
+
 	if MaxStandardFix(deb, eval(t, "2.0-1", pro(sp("2.0-1ubuntu0.1~esm2")))) != nil {
 		t.Error("MaxStandardFix must ignore Pro-only fixes")
 	}
@@ -195,10 +210,12 @@ func TestPerCVERecordIsAuthoritative(t *testing.T) {
 		notice("USN-6937-1", []string{cve}, sp("3.0.2-0ubuntu1.17")),
 		perCVE(cve, ChannelStandard, "0", sp("3.0.2-0ubuntu1.18"), "low"),
 	}
+
 	ms := eval(t, "3.0.2-0ubuntu1.17", rows...)
 	if len(ms) != 1 || *ms[0].FixedVersion != "3.0.2-0ubuntu1.18" || ms[0].FixAdvisoryID != "UBUNTU-CVE-2024-5535" {
 		t.Fatalf("got %+v", ms)
 	}
+
 	if !reflect.DeepEqual(ms[0].AdvisoryIDs, []string{"UBUNTU-CVE-2024-5535", "USN-6937-1"}) {
 		t.Errorf("advisory ids = %v", ms[0].AdvisoryIDs)
 	}
@@ -213,10 +230,12 @@ func TestNoticeExpandsToCVEs(t *testing.T) {
 	// A multi-CVE USN with no per-CVE records for this source: one match
 	// per cited CVE, not one keyed by the USN id.
 	usn := notice("USN-6154-1", []string{"CVE-2023-2426", "CVE-2023-2609", "CVE-2023-2610"}, sp("2:8.2.3995-1ubuntu2.8"))
+
 	ms := eval(t, "2:8.2.3995-1ubuntu2.7", usn)
 	if got := keys(ms); !reflect.DeepEqual(got, []string{"CVE-2023-2426", "CVE-2023-2609", "CVE-2023-2610"}) {
 		t.Fatalf("keys = %v", got)
 	}
+
 	for _, m := range ms {
 		if *m.FixedVersion != "2:8.2.3995-1ubuntu2.8" || m.FixAdvisoryID != "USN-6154-1" {
 			t.Errorf("match %+v", m)
@@ -243,13 +262,16 @@ func TestMultipleAdvisoriesOneCVE(t *testing.T) {
 		notice("USN-5570-1", []string{cve}, sp("1:1.2.11.dfsg-2ubuntu9.1")),
 		notice("USN-5570-2", []string{cve}, sp("1:1.2.11.dfsg-2ubuntu9.2")),
 	}
+
 	ms := eval(t, "1:1.2.11.dfsg-2ubuntu9", rows...)
 	if len(ms) != 1 || *ms[0].FixedVersion != "1:1.2.11.dfsg-2ubuntu9.1" || ms[0].FixAdvisoryID != "USN-5570-1" {
 		t.Fatalf("lowest fix: %+v", ms)
 	}
+
 	if !reflect.DeepEqual(ms[0].AdvisoryIDs, []string{"USN-5570-1", "USN-5570-2"}) {
 		t.Errorf("advisory ids = %v", ms[0].AdvisoryIDs)
 	}
+
 	if ms := eval(t, "1:1.2.11.dfsg-2ubuntu9.1", rows...); len(ms) != 0 {
 		t.Errorf("fixed by the first notice, got %+v", ms)
 	}
@@ -264,6 +286,7 @@ func TestSeverityFallsBackToAnyAffectedRow(t *testing.T) {
 	a := notice("USN-1-1", []string{"CVE-2024-7"}, sp("1.1"))
 	b := notice("USN-1-2", []string{"CVE-2024-7"}, sp("1.2"))
 	b.Severity = sp("high")
+
 	ms := eval(t, "1.0", a, b)
 	if len(ms) != 1 || ms[0].Severity == nil || *ms[0].Severity != "high" {
 		t.Errorf("severity: %+v", ms)
@@ -275,6 +298,7 @@ func TestSkipsBadAndNonAffectedRows(t *testing.T) {
 		perCVE("CVE-2024-8", ChannelStandard, "0", sp("not a version!"), ""),
 		{AdvisoryID: "DEBIAN-CVE-2024-9", VulnKey: "CVE-2024-9", Channel: ChannelStandard, Status: "not_affected"},
 	}
+
 	ms, st := Evaluate("1.0", deb, rows)
 	if len(ms) != 0 || st.BadVersions != 1 {
 		t.Errorf("got %+v, %+v", ms, st)
@@ -283,10 +307,12 @@ func TestSkipsBadAndNonAffectedRows(t *testing.T) {
 
 func TestSameMatches(t *testing.T) {
 	a := eval(t, "1.0", perCVE("CVE-2024-1", ChannelStandard, "0", sp("2.0"), "low"))
+
 	b := eval(t, "1.0", perCVE("CVE-2024-1", ChannelStandard, "0", sp("2.0"), "low"))
 	if !SameMatches(a, b) {
 		t.Error("identical sets differ")
 	}
+
 	c := eval(t, "1.0", perCVE("CVE-2024-1", ChannelStandard, "0", sp("2.1"), "low"))
 	if SameMatches(a, c) || SameMatches(a, nil) || !SameMatches(nil, nil) {
 		t.Error("SameMatches wrong")
@@ -297,5 +323,6 @@ func derefS(p *string) string {
 	if p == nil {
 		return ""
 	}
+
 	return *p
 }

@@ -140,14 +140,17 @@ func imageSBOMParams(ctx context.Context, tx pgx.Tx, hostID string, res store.Sn
 	if !opened {
 		return nil, nil
 	}
+
 	keys, err := store.ImageKeysForSBOMTx(ctx, tx, hostID, res.SnapshotID)
 	if err != nil {
 		return nil, err
 	}
+
 	params := make([]river.InsertManyParams, len(keys))
 	for i, k := range keys {
 		params[i] = river.InsertManyParams{Args: imageSBOMArgs(k)}
 	}
+
 	return params, nil
 }
 
@@ -168,14 +171,18 @@ func (w *ImageSBOMWorker) Work(ctx context.Context, job *river.Job[ImageSBOMArgs
 		},
 	}
 	start := time.Now()
+
 	out, err := f.Run(ctx, job.Args.key())
 	if err != nil {
 		return err
 	}
+
 	logImageSBOM(out, "image_sbom", time.Since(start))
+
 	if out.Status == store.SBOMStatusOK || out.Status == imagesbom.StatusSkipped {
 		return nil
 	}
+
 	if out.Scan {
 		if _, err := river.ClientFromContext[pgx.Tx](ctx).Insert(ctx, imageScanArgs(out.Key), nil); err != nil {
 			return err
@@ -187,9 +194,11 @@ func (w *ImageSBOMWorker) Work(ctx context.Context, job *river.Job[ImageSBOMArgs
 	if err != nil {
 		return err
 	}
+
 	if !slices.Equal(now, out.Digests) {
 		return river.JobSnooze(time.Second)
 	}
+
 	return nil
 }
 
@@ -204,6 +213,7 @@ func (w *ImageScanWorker) Timeout(*river.Job[ImageScanArgs]) time.Duration {
 	if w.Cfg.Scanner == nil {
 		return time.Minute
 	}
+
 	return w.Cfg.Scanner.Timeout() + 5*time.Minute
 }
 
@@ -215,11 +225,14 @@ func (w *ImageScanWorker) Work(ctx context.Context, job *river.Job[ImageScanArgs
 		},
 	}
 	start := time.Now()
+
 	out, err := f.Scan(ctx, job.Args.key())
 	if err != nil {
 		return err
 	}
+
 	logImageSBOM(out, "image_scan", time.Since(start))
+
 	return nil
 }
 
@@ -236,10 +249,12 @@ func logImageSBOM(o imagesbom.Outcome, job string, took time.Duration) {
 		if o.NextAttemptAt != nil {
 			next = ", retry at " + o.NextAttemptAt.UTC().Format(time.RFC3339)
 		}
+
 		scan := ""
 		if o.Scan {
 			scan = ", image_scan queued"
 		}
+
 		log.Printf("%s %s %s/%s%s: %s: %s%s%s (%v)", job, k.ImageID, k.OS, k.Arch, variantSuffix(k.Variant),
 			o.Status, o.Reason, next, scan, o.Err)
 	}
@@ -249,6 +264,7 @@ func variantSuffix(v string) string {
 	if v == "" {
 		return ""
 	}
+
 	return "/" + v
 }
 
@@ -264,26 +280,33 @@ func (w *ImageSBOMSweepWorker) Work(ctx context.Context, _ *river.Job[ImageSBOMS
 	if err != nil {
 		return err
 	}
+
 	var scanKeys []store.ImageKey
 	if w.Scan {
 		if scanKeys, err = w.Store.ImageScanSweep(ctx, imageSweepBatch); err != nil {
 			return err
 		}
 	}
+
 	if len(keys)+len(scanKeys) == 0 {
 		return nil
 	}
+
 	params := make([]river.InsertManyParams, 0, len(keys)+len(scanKeys))
 	for _, k := range keys {
 		params = append(params, river.InsertManyParams{Args: imageSBOMArgs(k)})
 	}
+
 	for _, k := range scanKeys {
 		params = append(params, river.InsertManyParams{Args: imageScanArgs(k)})
 	}
+
 	if _, err := river.ClientFromContext[pgx.Tx](ctx).InsertMany(ctx, params); err != nil {
 		return err
 	}
+
 	log.Printf("image_sbom_sweep: %d image keys queued for image_sbom, %d for image_scan", len(keys), len(scanKeys))
+
 	return nil
 }
 
@@ -294,12 +317,14 @@ func ImagesFetcherConfig(cfg ImagesConfig) imagesbom.Config {
 	if !cfg.FetchEnabled {
 		return icfg
 	}
+
 	icfg.Registry = registry.New(cfg.Registry)
 	if cfg.Scan {
 		scfg := cfg.Scanner
 		scfg.Registry = icfg.Registry
 		icfg.Scanner = imagescan.New(scfg)
 	}
+
 	return icfg
 }
 
@@ -315,17 +340,21 @@ func addImageWorkers(workers *river.Workers, st *store.Store, cfg ImagesConfig) 
 	if n <= 0 {
 		n = DefaultImageWorkers
 	}
+
 	ns := cfg.ScanWorkers
 	if ns <= 0 {
 		ns = DefaultImageScanWorkers
 	}
+
 	if !cfg.FetchEnabled || cfg.DisableSchedule {
 		return n, ns, nil
 	}
+
 	every := cfg.SweepInterval
 	if every <= 0 {
 		every = DefaultImageSweepInterval
 	}
+
 	return n, ns, []*river.PeriodicJob{
 		river.NewPeriodicJob(river.PeriodicInterval(every),
 			func() (river.JobArgs, *river.InsertOpts) { return ImageSBOMSweepArgs{}, nil },

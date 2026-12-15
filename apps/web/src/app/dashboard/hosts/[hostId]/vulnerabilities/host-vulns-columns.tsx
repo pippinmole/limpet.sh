@@ -23,7 +23,9 @@ const dash = <span className="text-chatcn-fg-muted">—</span>;
 function SheetLink({ vulnKey }: { vulnKey: string }) {
   const pathname = usePathname();
   const search = new URLSearchParams(useSearchParams().toString());
+
   search.set("v", vulnKey);
+
   return (
     <Link
       href={`${pathname}?${search.toString()}`}
@@ -43,6 +45,7 @@ export function hostVulnColumns(status: "open" | "resolved") {
       enableHiding: false,
       cell: ({ row }) => {
         const r = row.original;
+
         return (
           <div className="max-w-md">
             <SheetLink vulnKey={r.vulnKey} />
@@ -62,6 +65,7 @@ export function hostVulnColumns(status: "open" | "resolved") {
       header: ({ column }) => <DataTableColumnHeader column={column} title="Severity" />,
       cell: ({ row }) => {
         const r = row.original;
+
         return (
           <div className="flex flex-col items-start gap-1">
             <SeverityBadge severity={r.severity} />
@@ -81,6 +85,7 @@ export function hostVulnColumns(status: "open" | "resolved") {
       enableSorting: false,
       cell: ({ row }) => {
         const r = row.original;
+
         return (
           <div className="flex flex-col items-start gap-1">
             {r.image ? (
@@ -101,6 +106,7 @@ export function hostVulnColumns(status: "open" | "resolved") {
         enableSorting: false,
         cell: ({ row }) => {
           const r = row.original;
+
           return r.image ? (
             <ImageFixCell fixes={[{ ...r, origin: r.imageOrigin }]} />
           ) : (
@@ -121,6 +127,7 @@ export function hostVulnColumns(status: "open" | "resolved") {
       cell: ({ row, getValue }) => {
         const at = getValue();
         const r = row.original;
+
         return (
           <>
             {at ? <span title={formatDateTime(at)}>{formatDate(at)}</span> : dash}
@@ -141,6 +148,7 @@ export function hostVulnColumns(status: "open" | "resolved") {
 function PackageLine({ r }: { r: FindingRow }) {
   const binaries =
     r.packages.length > 0 && !(r.packages.length === 1 && r.packages[0] === r.sourcePackage);
+
   return (
     <div className="flex flex-col">
       <span className={r.image ? "text-sm" : "font-medium"}>

@@ -23,9 +23,11 @@ func kernelRelease(name string) string {
 			if rel != "" && rel[0] >= '0' && rel[0] <= '9' {
 				return rel
 			}
+
 			return ""
 		}
 	}
+
 	return ""
 }
 
@@ -39,10 +41,12 @@ func kernelFlavour(release string) string {
 	if len(parts) < 2 {
 		return ""
 	}
+
 	rest := parts[1:]
 	if strings.Trim(rest[0], "0123456789") == "" && len(rest) > 1 {
 		rest = rest[1:] // the ABI number (Debian/Ubuntu)
 	}
+
 	return strings.Join(rest, "-")
 }
 
@@ -54,47 +58,63 @@ func kernelRebootRequired(running string, pkgs []Package) (bool, []string, error
 	if running == "" {
 		return false, nil, errors.New("the running kernel is unknown")
 	}
+
 	if pkgs == nil {
 		return false, nil, errors.New("the dpkg inventory isn't available")
 	}
+
 	type kpkg struct {
 		name    string
 		version debversion.Version
 	}
-	var runningVer *debversion.Version
-	var sameFlavour []kpkg
+
+	var (
+		runningVer  *debversion.Version
+		sameFlavour []kpkg
+	)
+
 	flavor := kernelFlavour(running)
+
 	for _, p := range pkgs {
 		if p.Ecosystem != "" && p.Ecosystem != "deb" {
 			continue
 		}
+
 		rel := kernelRelease(p.Name)
 		if rel == "" {
 			continue
 		}
+
 		v, err := debversion.Parse(p.Version)
 		if err != nil {
 			continue
 		}
+
 		if rel == running {
 			if runningVer == nil || debversion.Compare(v, *runningVer) > 0 {
 				runningVer = &v
 			}
+
 			continue
 		}
+
 		if kernelFlavour(rel) == flavor {
 			sameFlavour = append(sameFlavour, kpkg{p.Name, v})
 		}
 	}
+
 	if runningVer == nil {
 		return false, nil, fmt.Errorf("the running kernel %s isn't a dpkg-installed kernel", running)
 	}
+
 	var newer []string
 	for _, k := range sameFlavour {
 		if debversion.Compare(k.version, *runningVer) > 0 && !slices.Contains(newer, k.name) {
 			newer = append(newer, k.name)
 		}
 	}
+
 	slices.Sort(newer)
+
 	return len(newer) > 0, newer, nil
 }

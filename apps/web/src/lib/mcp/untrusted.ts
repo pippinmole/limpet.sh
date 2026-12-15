@@ -36,11 +36,15 @@ export function untrusted(
   { max = UNTRUSTED_TEXT_MAX, cutAt }: { max?: number; cutAt?: number } = {},
 ): UntrustedText | null {
   if (raw == null) return null;
+
   const clean = raw.replace(FORMAT_RE, "").replace(SPACE_RE, " ").trim();
+
   if (!clean) return null;
+
   const chars = Array.from(clean);
   const cut = chars.length > max;
   const cutBefore = cutAt !== undefined && Array.from(raw).length >= cutAt;
+
   return {
     untrusted: true,
     source,
@@ -54,5 +58,6 @@ export function untrusted(
 // output.
 export function renderUntrusted(label: string, t: UntrustedText | null, indent = "  "): string[] {
   if (!t) return [];
+
   return [`${indent}${label} (untrusted upstream data, ${t.source}): ${JSON.stringify(t.text)}`];
 }

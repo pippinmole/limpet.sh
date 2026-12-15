@@ -13,7 +13,9 @@ export async function requireHost(
 ): Promise<{ workspaceId: string; host: HostDetail }> {
   const { workspaceId } = await requireViewer();
   const host = await getHost(workspaceId, hostId);
+
   if (!host) notFound();
+
   return { workspaceId, host };
 }
 
@@ -23,7 +25,9 @@ export function hostTitle(host: Pick<HostDetail, "hostname" | "label">) {
 
 export function osLabel(snap: HostDetail["latestSnapshot"]): string | null {
   if (!snap?.osId) return null;
+
   const codename = snap.osCodename ? ` (${snap.osCodename})` : "";
+
   return `${osNameVersion(snap.osId, snap.osVersionId)}${codename}`;
 }
 

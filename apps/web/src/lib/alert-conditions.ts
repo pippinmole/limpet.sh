@@ -67,14 +67,18 @@ type ValueResult = { ok: true; value?: ConditionValue } | { ok: false; message: 
 
 function normalizeValue(spec: ValueSpec, raw: unknown): ValueResult {
   const isNull = raw === undefined || raw === null;
+
   switch (spec.kind) {
     case "none":
       return isNull ? { ok: true } : { ok: false, message: "this operator takes no value" };
+
     case "int_list": {
       if (!Array.isArray(raw) || !raw.every((n) => typeof n === "number")) {
         return { ok: false, message: "enter a list of numbers" };
       }
+
       const out: number[] = [];
+
       for (const n of raw as number[]) {
         if (!Number.isInteger(n) || n < (spec.min ?? 0) || n > (spec.max ?? 0)) {
           return {
@@ -82,41 +86,58 @@ function normalizeValue(spec: ValueSpec, raw: unknown): ValueResult {
             message: `${n} is not a whole number from ${spec.min} to ${spec.max}`,
           };
         }
+
         if (!out.includes(n)) out.push(n);
       }
+
       if (out.length === 0) return { ok: false, message: "enter at least one" };
+
       if (spec.maxItems && out.length > spec.maxItems) {
         return { ok: false, message: `at most ${spec.maxItems}` };
       }
+
       return { ok: true, value: out.sort((a, b) => a - b) };
     }
+
     case "string_list": {
       if (!Array.isArray(raw) || !raw.every((s) => typeof s === "string")) {
         return { ok: false, message: "enter a list of names" };
       }
+
       const re = spec.pattern ? new RegExp(spec.pattern) : null;
       const out: string[] = [];
+
       for (let s of raw as string[]) {
         s = s.trim();
+
         if (spec.lower) s = s.toLowerCase();
+
         if (s === "" || out.includes(s)) continue;
+
         if (spec.maxLength && [...s].length > spec.maxLength) {
           return { ok: false, message: `"${s}" is longer than ${spec.maxLength} characters` };
         }
+
         if (re && !re.test(s)) return { ok: false, message: `"${s}" is not a valid name` };
+
         out.push(s);
       }
+
       if (out.length === 0) return { ok: false, message: "enter at least one" };
+
       if (spec.maxItems && out.length > spec.maxItems) {
         return { ok: false, message: `at most ${spec.maxItems}` };
       }
+
       // Byte order, like Go's sort.Strings.
       return { ok: true, value: out.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)) };
     }
+
     case "enum":
       if (typeof raw !== "string" || !spec.choices?.some((c) => c.value === raw)) {
         return { ok: false, message: "choose one of the listed values" };
       }
+
       return { ok: true, value: raw };
     case "int":
       if (
@@ -127,8 +148,10 @@ function normalizeValue(spec: ValueSpec, raw: unknown): ValueResult {
       ) {
         return { ok: false, message: `enter a whole number from ${spec.min} to ${spec.max}` };
       }
+
       return { ok: true, value: raw };
   }
+
   return { ok: false, message: "unsupported value" };
 }
 
@@ -139,37 +162,55 @@ export function validateCondition(input: unknown): ConditionResult {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     return fail("property", "invalid condition");
   }
+
   const c = input as Record<string, unknown>;
+
   for (const k of Object.keys(c)) {
     if (!["property", "operator", "value", "options"].includes(k)) {
       return fail("property", `unknown field ${k}`);
     }
   }
+
   const p = propertyByKey(String(c.property));
+
   if (!p) return fail("property", "Choose a property");
+
   const op = p.operators.find((o) => o.key === c.operator);
+
   if (!op) return fail("operator", "Choose an operator");
+
   const v = normalizeValue(op.value, c.value);
+
   if (!v.ok) return fail("value", v.message.charAt(0).toUpperCase() + v.message.slice(1));
+
   const out: Condition = { property: p.key, operator: op.key };
+
   if (v.value !== undefined) out.value = v.value;
 
   const given = (c.options ?? {}) as Record<string, unknown>;
+
   if (typeof given !== "object" || Array.isArray(given)) return fail("options", "invalid options");
+
   for (const k of Object.keys(given)) {
     if (!p.options?.some((o) => o.key === k)) return fail(`options.${k}`, `No option ${k}`);
   }
+
   if (p.options?.length) {
     out.options = {};
+
     for (const o of p.options) {
       let val = given[o.key];
+
       if (val === undefined || val === null || val === "") val = o.default;
+
       if (typeof val !== "string" || !o.choices.some((ch) => ch.value === val)) {
         return fail(`options.${o.key}`, `Invalid ${o.label.toLowerCase()}`);
       }
+
       out.options[o.key] = val;
     }
   }
+
   return { ok: true, condition: out };
 }
 
@@ -179,12 +220,15 @@ function choiceLabel(choices: Choice[] | undefined, value: string): string {
 
 function listText(values: (string | number)[]): string {
   if (values.length <= 3) return values.join(", ");
+
   return `${values.slice(0, 3).join(", ")} +${values.length - 3} more`;
 }
 
 export function minutesText(m: number): string {
   if (m % 1440 === 0) return m === 1440 ? "1 day" : `${m / 1440} days`;
+
   if (m % 60 === 0) return m === 60 ? "1 hour" : `${m / 60} hours`;
+
   return m === 1 ? "1 minute" : `${m} minutes`;
 }
 
@@ -192,18 +236,23 @@ export function minutesText(m: number): string {
 // address except loopback)".
 export function describeCondition(c: Condition): string {
   const p = propertyByKey(c.property);
+
   if (!p) return `${c.property} ${c.operator}`;
+
   const op = p.operators.find((o) => o.key === c.operator);
   let s = `${p.label} ${op?.label ?? c.operator}`;
   const v = c.value;
+
   if (Array.isArray(v)) s += ` ${listText(v)}`;
   else if (op?.value.kind === "enum" && typeof v === "string")
     s += ` ${choiceLabel(op.value.choices, v).toLowerCase()}`;
   else if (op?.value.unit === "minutes" && typeof v === "number") s += ` ${minutesText(v)}`;
   else if (v !== undefined) s += ` ${v}`;
+
   const opts = (p.options ?? [])
     .filter((o) => c.options?.[o.key] && c.options[o.key] !== o.default)
     .map((o) => choiceLabel(o.choices, c.options![o.key]));
+
   if (p.key === "listening_port") {
     // Always say which addresses count: it's what the rule is about.
     const bind = p.options?.find((o) => o.key === "bind");
@@ -212,7 +261,9 @@ export function describeCondition(c: Condition): string {
       choiceLabel(proto?.choices, c.options?.protocol ?? "tcp"),
       choiceLabel(bind?.choices, c.options?.bind ?? "non_loopback").toLowerCase(),
     ];
+
     return `${s} (${parts.join(", ")})`;
   }
+
   return opts.length ? `${s} (${opts.join(", ").toLowerCase()})` : s;
 }

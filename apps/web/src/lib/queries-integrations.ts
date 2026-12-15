@@ -24,6 +24,7 @@ export type ConnectedAppRow = {
 // The host of an https client_id (a CIMD metadata URL), else null.
 export function clientIdHost(clientId: string): string | null {
   if (!clientId.startsWith("https://")) return null;
+
   try {
     return new URL(clientId).host;
   } catch {
@@ -55,6 +56,7 @@ export async function getConnectedApps(viewer: Viewer): Promise<ConnectedAppRow[
       ORDER BY oc.created_at DESC, oc.id`,
     [viewer.workspaceId, viewer.isAdmin ? null : viewer.userId],
   );
+
   return rows.map((r) => ({
     id: r.id,
     clientName: r.client_name || r.client_id,
@@ -116,6 +118,7 @@ export async function getApiTokens(viewer: Viewer): Promise<ApiTokenRow[]> {
       ORDER BY t.created_at DESC, t.id`,
     [viewer.isAdmin ? null : viewer.userId, EXPIRING_SOON_DAYS],
   );
+
   return rows.map((r) => ({
     id: r.id,
     name: r.name || "Unnamed token",

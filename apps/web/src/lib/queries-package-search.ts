@@ -88,6 +88,7 @@ export async function findPackageOnHosts(
     [workspaceId, q.name, q.version, q.limit],
   );
   const first = rows[0];
+
   return {
     rows: rows.map((r) => ({
       hostId: r.host_id,
@@ -219,6 +220,7 @@ export async function findPackageInImages(
     [workspaceId, q.name, q.version, q.limit],
   );
   const first = rows[0];
+
   return {
     rows: rows.map((r) => ({
       key: { imageId: r.image_id, os: r.os, arch: r.arch, variant: r.variant },

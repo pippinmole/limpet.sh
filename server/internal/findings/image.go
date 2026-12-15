@@ -73,17 +73,21 @@ func ScoreGroups(ds []Desired) Score {
 	for _, d := range ds {
 		sc.ByBucket[d.Severity.Bucket]++
 		sc.Worst = max(sc.Worst, d.Severity.Bucket)
+
 		sc.TopKey = max(sc.TopKey, d.Severity.Key)
 		if d.CVE.KEV {
 			sc.KEV++
 		}
+
 		if d.FixChannel == matcher.ChannelStandard {
 			sc.Fixable++
 		}
+
 		if c := d.CVE.CVSS; c != nil && (sc.MaxCVSS == nil || *c > *sc.MaxCVSS) {
 			v := *c
 			sc.MaxCVSS = &v
 		}
 	}
+
 	return sc
 }

@@ -75,10 +75,13 @@ func (w *Notifier) Validate(cfg notify.Config) error {
 	if err := notify.ValidateRequired(w.Spec(), cfg); err != nil {
 		return err
 	}
+
 	if cfg["secret"] == "" {
 		return errors.New("signing secret is missing")
 	}
+
 	_, err := w.Guard.CheckURL(cfg["url"])
+
 	return err
 }
 
@@ -89,6 +92,7 @@ func Sign(secret string, ts int64, body []byte) string {
 	m.Write([]byte(strconv.FormatInt(ts, 10)))
 	m.Write([]byte{'.'})
 	m.Write(body)
+
 	return "v1=" + hex.EncodeToString(m.Sum(nil))
 }
 
@@ -100,15 +104,18 @@ func Verify(secret, signatureHeader, timestampHeader string, body []byte, now ti
 	if err != nil {
 		return errors.New("bad timestamp")
 	}
+
 	if d := now.Sub(time.Unix(ts, 0)); d > tolerance || d < -tolerance {
 		return errors.New("timestamp outside tolerance")
 	}
+
 	want := Sign(secret, ts, body)
 	for _, s := range strings.Split(signatureHeader, ",") {
 		if hmac.Equal([]byte(strings.TrimSpace(s)), []byte(want)) {
 			return nil
 		}
 	}
+
 	return errors.New("signature mismatch")
 }
 
@@ -117,20 +124,24 @@ func (w *Notifier) Send(ctx context.Context, cfg notify.Config, n notify.Notific
 	if err := w.Validate(cfg); err != nil {
 		return res, notify.Permanent(err)
 	}
+
 	body, err := json.Marshal(n)
 	if err != nil {
 		return res, notify.Permanent(err)
 	}
+
 	now := time.Now
 	if w.Now != nil {
 		now = w.Now
 	}
+
 	ts := now().Unix()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg["url"], bytes.NewReader(body))
 	if err != nil {
 		return res, notify.Permanent(err)
 	}
+
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", UserAgent)
 	req.Header.Set(HeaderTimestamp, strconv.FormatInt(ts, 10))
@@ -142,20 +153,25 @@ func (w *Notifier) Send(ctx context.Context, cfg notify.Config, n notify.Notific
 	if client == nil {
 		client = w.Guard.Client(Timeout)
 	}
+
 	resp, err := client.Do(req)
 	if err != nil {
 		if errors.Is(err, netguard.ErrBlocked) {
 			return res, notify.Permanent(err)
 		}
+
 		return res, err
 	}
 	defer resp.Body.Close()
+
 	res.StatusCode = resp.StatusCode
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponse+1))
+
 	truncated := len(b) > maxResponse
 	if truncated {
 		b = b[:maxResponse]
 	}
+
 	res.Response = strings.ToValidUTF8(string(b), string(utf8.RuneError))
 	if truncated {
 		res.Response += "…"

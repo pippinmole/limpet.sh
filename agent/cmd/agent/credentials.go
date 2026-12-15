@@ -22,10 +22,12 @@ func loadCredentials(path string) (storedCredentials, bool) {
 	if err != nil {
 		return storedCredentials{}, false
 	}
+
 	var c storedCredentials
 	if err := json.Unmarshal(b, &c); err != nil || c.AgentID == "" || c.AgentSecret == "" {
 		return storedCredentials{}, false
 	}
+
 	return c, true
 }
 
@@ -38,33 +40,42 @@ func saveCredentials(path string, c storedCredentials) (err error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
+
 	b, err := json.Marshal(c)
 	if err != nil {
 		return err
 	}
+
 	f, err := os.CreateTemp(dir, ".credentials-*.tmp")
 	if err != nil {
 		return err
 	}
+
 	tmp := f.Name()
+
 	defer func() {
 		if err != nil {
 			_ = f.Close()
 			_ = os.Remove(tmp)
 		}
 	}()
+
 	if err := f.Chmod(0o600); err != nil {
 		return err
 	}
+
 	if _, err = f.Write(b); err != nil {
 		return err
 	}
+
 	if err := f.Sync(); err != nil {
 		return err
 	}
+
 	if err := f.Close(); err != nil {
 		return err
 	}
+
 	if err := os.Rename(tmp, path); err != nil {
 		return err
 	}
@@ -74,6 +85,7 @@ func saveCredentials(path string, c storedCredentials) (err error) {
 		_ = d.Sync()
 		_ = d.Close()
 	}
+
 	return nil
 }
 
@@ -87,9 +99,11 @@ func rotateCredentials(client *transport.Client, credPath string, cur storedCred
 	if err != nil {
 		return cur, err
 	}
+
 	next := storedCredentials{AgentID: cur.AgentID, AgentSecret: resp.AgentSecret}
 	if err := saveCredentials(credPath, next); err != nil {
 		return cur, fmt.Errorf("persist rotated credentials (keeping the old secret, will retry): %w", err)
 	}
+
 	return next, nil
 }

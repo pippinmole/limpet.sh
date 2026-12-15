@@ -19,9 +19,11 @@ func childSysProcAttr() *syscall.SysProcAttr {
 // limit, setting over. The returned func stops the watchdog.
 func watchMemory(p *os.Process, limit int64, over *atomic.Bool) (stop func()) {
 	done := make(chan struct{})
+
 	go func() {
 		t := time.NewTicker(250 * time.Millisecond)
 		defer t.Stop()
+
 		for {
 			select {
 			case <-done:
@@ -29,12 +31,15 @@ func watchMemory(p *os.Process, limit int64, over *atomic.Bool) (stop func()) {
 			case <-t.C:
 				if rss, ok := residentBytes(p.Pid); ok && rss > limit {
 					over.Store(true)
+
 					_ = p.Kill()
+
 					return
 				}
 			}
 		}
 	}()
+
 	return func() { close(done) }
 }
 
@@ -44,17 +49,22 @@ func residentBytes(pid int) (int64, bool) {
 	if err != nil {
 		return 0, false
 	}
+
 	for _, line := range bytes.Split(b, []byte("\n")) {
 		rest, ok := bytes.CutPrefix(line, []byte("VmRSS:"))
 		if !ok {
 			continue
 		}
+
 		f := bytes.Fields(rest) // "123456 kB"
 		if len(f) < 1 {
 			return 0, false
 		}
+
 		kb, err := strconv.ParseInt(string(f[0]), 10, 64)
+
 		return kb * 1024, err == nil
 	}
+
 	return 0, false
 }

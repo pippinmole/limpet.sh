@@ -19,10 +19,12 @@ func newFakeProc(t *testing.T) *fakeProc {
 
 func (p *fakeProc) file(rel, content string) {
 	p.t.Helper()
+
 	full := filepath.Join(p.root, rel)
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 		p.t.Fatal(err)
 	}
+
 	if err := os.WriteFile(full, []byte(content), 0o600); err != nil {
 		p.t.Fatal(err)
 	}
@@ -30,10 +32,12 @@ func (p *fakeProc) file(rel, content string) {
 
 func (p *fakeProc) symlink(rel, target string) {
 	p.t.Helper()
+
 	full := filepath.Join(p.root, rel)
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 		p.t.Fatal(err)
 	}
+
 	if err := os.Symlink(target, full); err != nil {
 		p.t.Fatal(err)
 	}

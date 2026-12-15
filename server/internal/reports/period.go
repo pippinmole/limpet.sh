@@ -19,14 +19,19 @@ func PeriodFor(cadence, timezone string, prevGeneratedAt *time.Time, now time.Ti
 		if start.After(end) {
 			start = end // clock skew between writers; keep period_start <= period_end
 		}
+
 		return Period{Start: start, End: end}, nil
 	}
+
 	loc, err := time.LoadLocation(timezone)
 	if err != nil {
 		return Period{}, fmt.Errorf("schedule timezone %q: %w", timezone, err)
 	}
+
 	local := now.In(loc)
+
 	var start time.Time
+
 	switch cadence {
 	case CadenceWeekly:
 		start = local.AddDate(0, 0, -7)
@@ -39,5 +44,6 @@ func PeriodFor(cadence, timezone string, prevGeneratedAt *time.Time, now time.Ti
 	default:
 		return Period{}, fmt.Errorf("unknown cadence %q", cadence)
 	}
+
 	return Period{Start: start.UTC(), End: end}, nil
 }

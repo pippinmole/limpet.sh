@@ -31,12 +31,15 @@ func Title(e notify.Event) string {
 	if e.Alert != nil && e.Alert.Title != "" {
 		s = e.Alert.Title
 	}
+
 	if e.Host != nil {
 		s += " on " + HostName(*e.Host)
 	}
+
 	if Resolved(e) {
 		s = "Resolved: " + s
 	}
+
 	return s
 }
 
@@ -51,6 +54,7 @@ func Body(e notify.Event) string {
 	} else if e.Alert != nil {
 		lines = detailLines(e.Alert.Details)
 	}
+
 	if a := e.Alert; a != nil {
 		switch {
 		case Resolved(e) && a.ResolvedAt != nil:
@@ -59,9 +63,11 @@ func Body(e notify.Event) string {
 			lines = append(lines, "Firing since "+stamp(a.FiredAt)+".")
 		}
 	}
+
 	if len(lines) == 0 {
 		return Title(e)
 	}
+
 	return strings.Join(lines, "\n")
 }
 
@@ -69,32 +75,41 @@ func stamp(t time.Time) string { return t.UTC().Format("2006-01-02 15:04 UTC") }
 
 func findingLines(e notify.Event) []string {
 	var lines []string
+
 	f := e.Finding
+
 	pkg := f.SourcePackage
 	if pkg == "" && len(f.Packages) > 0 {
 		pkg = f.Packages[0]
 	}
+
 	if pkg != "" {
 		line := "Package: " + pkg
 		if f.InstalledVersion != "" {
 			line += " " + f.InstalledVersion
 		}
+
 		if bins := otherPackages(pkg, f.Packages); bins != "" {
 			line += " (" + bins + ")"
 		}
+
 		lines = append(lines, line)
 	}
+
 	if f.ImageID != "" {
 		img := f.ImageID
 		if len(f.ImageRefs) > 0 {
 			img = strings.Join(f.ImageRefs, ", ")
 		}
+
 		line := "Image: " + img
 		if len(f.Containers) > 0 {
 			line += " (containers: " + strings.Join(f.Containers, ", ") + ")"
 		}
+
 		lines = append(lines, line)
 	}
+
 	switch {
 	case Resolved(e) && f.ImageID != "":
 		lines = append(lines, "No longer present in an image a container on the host uses.")
@@ -105,17 +120,21 @@ func findingLines(e notify.Event) []string {
 		if f.FixChannel != nil && *f.FixChannel != "" {
 			fix += " (" + *f.FixChannel + ")"
 		}
+
 		lines = append(lines, fix)
 	default:
 		lines = append(lines, "Fix: none available yet")
 	}
+
 	risk := []string{"Severity: " + orUnknown(f.Severity)}
 	if f.KEV {
 		risk = append(risk, "known exploited (CISA KEV)")
 	}
+
 	if f.EPSS != nil {
 		risk = append(risk, fmt.Sprintf("EPSS %.1f%%", *f.EPSS*100))
 	}
+
 	return append(lines, strings.Join(risk, ", "))
 }
 
@@ -137,15 +156,19 @@ func detailLines(raw json.RawMessage) []string {
 	if len(raw) == 0 || json.Unmarshal(raw, &d) != nil {
 		return nil
 	}
+
 	var lines []string
+
 	for _, l := range detailLabels {
 		var s string
+
 		switch v := d[l.key].(type) {
 		case []any:
 			parts := make([]string, 0, len(v))
 			for _, x := range v {
 				parts = append(parts, fmt.Sprint(x))
 			}
+
 			s = strings.Join(parts, ", ")
 		case string:
 			s = v
@@ -156,10 +179,12 @@ func detailLines(raw json.RawMessage) []string {
 		default:
 			s = fmt.Sprint(v)
 		}
+
 		if s != "" {
 			lines = append(lines, l.label+": "+s)
 		}
 	}
+
 	return lines
 }
 
@@ -169,15 +194,19 @@ func List(events []notify.Event, limit int) string {
 	if len(events) == 0 {
 		return "No events."
 	}
+
 	var b strings.Builder
+
 	for i, e := range events {
 		if i == limit {
 			fmt.Fprintf(&b, "…and %d more", len(events)-limit)
 			break
 		}
+
 		b.WriteString("• " + Title(e))
 		b.WriteByte('\n')
 	}
+
 	return strings.TrimRight(b.String(), "\n")
 }
 
@@ -186,36 +215,45 @@ func List(events []notify.Event, limit int) string {
 // + "/dashboard"); "" when events carry no links.
 func CommonURL(events []notify.Event) string {
 	var first string
+
 	same := true
+
 	for _, e := range events {
 		if e.URL == "" {
 			continue
 		}
+
 		if first == "" {
 			first = e.URL
 		} else if e.URL != first {
 			same = false
 		}
 	}
+
 	if first == "" || same {
 		return first
 	}
+
 	if i := strings.Index(first, "/dashboard/"); i >= 0 {
 		return first[:i] + "/dashboard"
 	}
+
 	return ""
 }
 
 func otherPackages(src string, pkgs []string) string {
 	var out []string
+
 	for _, p := range pkgs {
 		if p != src {
 			out = append(out, p)
 		}
 	}
+
 	if len(out) > 3 {
 		out = append(out[:3], fmt.Sprintf("+%d more", len(out)-3))
 	}
+
 	return strings.Join(out, ", ")
 }
 
@@ -224,6 +262,7 @@ func HostName(h notify.Host) string {
 	if h.Label != nil && *h.Label != "" {
 		return *h.Label
 	}
+
 	return h.Hostname
 }
 
@@ -231,6 +270,7 @@ func orUnknown(s string) string {
 	if s == "" {
 		return "unknown"
 	}
+
 	return s
 }
 
@@ -239,9 +279,11 @@ func Truncate(s string, limit int) string {
 	if len(s) <= limit {
 		return s
 	}
+
 	cut := limit - len("…")
 	for cut > 0 && !utf8.RuneStart(s[cut]) {
 		cut--
 	}
+
 	return s[:cut] + "…"
 }

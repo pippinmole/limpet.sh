@@ -44,7 +44,9 @@ export function ResetPasswordDialog({
 
   function change(next: boolean) {
     if (pending) return;
+
     onOpenChange(next);
+
     if (!next) {
       // Ready for the next time it opens.
       setPassword(generateTemporaryPassword());
@@ -58,17 +60,23 @@ export function ResetPasswordDialog({
     e.preventDefault();
     setError(null);
     const invalid = validatePassword(password);
+
     if (invalid) {
       setFieldError(invalid);
+
       return;
     }
+
     startTransition(async () => {
       const res = await resetMemberPassword(member.id, password);
+
       if (res.ok) {
         setDone(password);
         onDone?.();
+
         return;
       }
+
       if (res.fieldErrors?.password) setFieldError(res.fieldErrors.password);
       else setError(res.error);
     });

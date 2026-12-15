@@ -19,6 +19,7 @@ export function parseHostVulnFilters(sp: SearchParams): {
 } {
   const status = oneOf(sp, "status", ["open", "resolved"] as const) ?? "open";
   const state = tableStateFromParams(sp, hostVulnsTable(status));
+
   return {
     state,
     filters: {
@@ -41,6 +42,8 @@ export function hasHostVulnFilters(f: HostVulnFilters): boolean {
 // URLSearchParams -> the page's SearchParams shape (first value wins).
 export function searchParamsOf(u: URLSearchParams): SearchParams {
   const sp: SearchParams = {};
+
   for (const [k, v] of u) if (!(k in sp)) sp[k] = v;
+
   return sp;
 }

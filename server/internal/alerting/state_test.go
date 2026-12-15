@@ -56,6 +56,7 @@ func TestDiff(t *testing.T) {
 	if !reflect.DeepEqual(p.Keep, []string{"keep"}) {
 		t.Errorf("keep: %v", p.Keep)
 	}
+
 	wantResolve := []Resolution{
 		{"clear", ReasonCleared},
 		{"changed", ReasonRuleChanged},
@@ -66,9 +67,11 @@ func TestDiff(t *testing.T) {
 	if !reflect.DeepEqual(p.Resolve, wantResolve) {
 		t.Errorf("resolve: %v", p.Resolve)
 	}
+
 	if len(p.Refresh) != 2 || p.Refresh[0].ID != "refresh" || p.Refresh[1].ID != "recond" {
 		t.Errorf("refresh: %+v", p.Refresh)
 	}
+
 	if len(p.Fire) != 1 || p.Fire[0].Key() != [2]string{"h2", "tcp/80"} {
 		t.Errorf("fire: %+v", p.Fire)
 	}
@@ -92,6 +95,7 @@ func TestNotifies(t *testing.T) {
 			t.Errorf("%s notifies", r)
 		}
 	}
+
 	if !Notifies(ReasonCleared) {
 		t.Error("cleared doesn't notify")
 	}
@@ -101,6 +105,7 @@ func TestSameCondition(t *testing.T) {
 	if !SameCondition([]byte(`{"a":[1,2],"b":{"c":"d"}}`), []byte(`{"b": {"c": "d"}, "a": [1, 2]}`)) {
 		t.Error("reordered keys")
 	}
+
 	for _, other := range []string{`{"a":[2,1],"b":{"c":"d"}}`, `{"a":[1,2]}`, `{"a":[1,2],"b":{"c":"e"}}`, `[]`, `x`} {
 		if SameCondition([]byte(`{"a":[1,2],"b":{"c":"d"}}`), []byte(other)) {
 			t.Errorf("equal to %s", other)

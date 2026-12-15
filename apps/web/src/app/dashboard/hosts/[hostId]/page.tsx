@@ -19,6 +19,7 @@ type Params = Promise<{ hostId: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { host } = await requireHost((await params).hostId);
+
   return { title: hostTitle(host) };
 }
 
@@ -237,5 +238,6 @@ export default async function HostOverviewPage({ params }: { params: Params }) {
 // A finding's identity within one host: the dedup key's parts.
 function findingKey(f: { vulnKey: string; sourcePackage: string | null; image: ImageKey | null }) {
   const i = f.image;
+
   return [f.vulnKey, f.sourcePackage, i?.imageId, i?.os, i?.arch, i?.variant].join("|");
 }

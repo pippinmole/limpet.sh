@@ -43,7 +43,9 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 function ListSource({ list }: { list: ImageListState | null }) {
   if (!list || list.status !== "ok")
     return <span className="text-chatcn-fg-muted">No package list</span>;
+
   const tool = [list.toolName, list.toolVersion].filter(Boolean).join(" ");
+
   return (
     <span>
       From {SOURCE_LABEL[list.source ?? ""] ?? list.source}
@@ -61,8 +63,10 @@ function ListSource({ list }: { list: ImageListState | null }) {
 function ScoreSummary({ overview }: { overview: ImageOverview }) {
   const s = overview.score;
   const st = imageScoreState(s, { inspected: true, hasRepoDigest: overview.digests.length > 0 });
+
   if (!s || st.kind !== "vulnerable") {
     if (st.kind === "release_not_assessed") return <ReleaseNotAssessedBadge st={st} />;
+
     if (st.kind === "no_known") {
       return (
         <div className="flex flex-wrap items-center gap-2">
@@ -77,8 +81,10 @@ function ScoreSummary({ overview }: { overview: ImageOverview }) {
         </div>
       );
     }
+
     return <span className="text-chatcn-fg-muted">No score</span>;
   }
+
   return (
     <div className="flex flex-col gap-1" title={scoreTitle(s)}>
       <div className="flex flex-wrap items-center gap-1.5">
@@ -178,6 +184,7 @@ export function ImageHeader({
             {platforms.map((p) => {
               const active =
                 p.os === o.key.os && p.arch === o.key.arch && p.variant === o.key.variant;
+
               return (
                 <Link
                   key={platformLabel(p)}

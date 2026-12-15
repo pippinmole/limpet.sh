@@ -36,20 +36,25 @@ var goRelease = regexp.MustCompile(`^v(\d+)\.(\d+)(?:\.(\d+))?(rc|beta)(\d+)$`)
 // ("v" + x/mod/semver syntax), or an error if it is not one.
 func Canonical(s string) (string, error) {
 	v := strings.TrimSpace(s)
+
 	v = strings.TrimPrefix(v, "go")
 	if !strings.HasPrefix(v, "v") {
 		v = "v" + v
 	}
+
 	if m := goRelease.FindStringSubmatch(v); m != nil {
 		patch := m[3]
 		if patch == "" {
 			patch = "0"
 		}
+
 		v = fmt.Sprintf("v%s.%s.%s-%s.%s", m[1], m[2], patch, m[4], m[5])
 	}
+
 	if !semver.IsValid(v) {
 		return "", fmt.Errorf("goversion: invalid version %q", s)
 	}
+
 	return v, nil
 }
 
@@ -66,9 +71,11 @@ func Compare(a, b string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+
 	cb, err := Canonical(b)
 	if err != nil {
 		return 0, err
 	}
+
 	return semver.Compare(ca, cb), nil
 }

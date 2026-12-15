@@ -31,18 +31,23 @@ func CollectArch(pkgs []Package, procFS fs.FS) (string, error) {
 			return p.Arch, nil
 		}
 	}
+
 	if procFS == nil {
 		return "", errors.New("no dpkg package and no procfs to read the kernel arch from")
 	}
+
 	const p = "sys/kernel/arch"
+
 	b, err := fs.ReadFile(procFS, p)
 	if err != nil {
 		return "", fmt.Errorf("no dpkg package, and read %s: %w", p, err)
 	}
+
 	m := strings.TrimSpace(string(b))
 	if m == "" || len(m) > 32 || strings.ContainsAny(m, " \t\n\x00/") {
 		return "", fmt.Errorf("%s: implausible arch %q", p, m)
 	}
+
 	return debianArch(m), nil
 }
 
@@ -66,5 +71,6 @@ func debianArch(machine string) string {
 	if a, ok := unameToDebian[machine]; ok {
 		return a
 	}
+
 	return machine
 }

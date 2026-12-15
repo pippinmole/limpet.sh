@@ -26,11 +26,13 @@ export function KindSummary({ counts, basePath }: { counts: FleetVulnCounts; bas
       where: `in ${plural(counts.image.images, "image", "images")} on ${plural(counts.image.hosts, "host", "hosts")}`,
     },
   ];
+
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {items.map((it) => {
         const c = counts[it.kind];
         const Icon = it.kind === "image" ? Container : PackageIcon;
+
         return (
           <div
             key={it.kind}

@@ -26,6 +26,7 @@ func envOr(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
 	}
+
 	return fallback
 }
 
@@ -35,10 +36,12 @@ func envDuration(key string, fallback time.Duration) time.Duration {
 	if v == "" {
 		return fallback
 	}
+
 	d, err := time.ParseDuration(v)
 	if err != nil {
 		log.Fatalf("%s: %v", key, err)
 	}
+
 	return d
 }
 
@@ -47,10 +50,12 @@ func main() {
 	if dsn == "" {
 		log.Fatal("DATABASE_URL is required")
 	}
+
 	addr := envOr("SW_LISTEN_ADDR", ":8080")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+
 	db, err := store.Open(ctx, dsn)
 	if err != nil {
 		log.Fatalf("connect to postgres: %v", err) //nolint:gocritic // exiting releases the deferred resources
@@ -63,6 +68,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+
 	if schema.Ahead() {
 		log.Printf("WARNING: database schema is at version %d, newer than this build's %d; running anyway", schema.Version, schema.Latest)
 	}
@@ -73,6 +79,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("river client: %v", err)
 	}
+
 	h := &ingest.Handler{
 		Store:            db,
 		Jobs:             inserter,
@@ -98,6 +105,7 @@ func main() {
 
 	go func() {
 		log.Printf("api %s listening on %s", version, addr)
+
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("serve: %v", err)
 		}
@@ -109,5 +117,6 @@ func main() {
 
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer shutdownCancel()
+
 	_ = srv.Shutdown(shutdownCtx)
 }

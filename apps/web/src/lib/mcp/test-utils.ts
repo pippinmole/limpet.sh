@@ -44,6 +44,7 @@ export function testDeps() {
     limiter: createRateLimiter({ limit: 1000, windowMs: 60_000, now: () => 0 }),
     now: () => 0,
   };
+
   return { deps, logged };
 }
 
@@ -65,7 +66,9 @@ const DUPLICATES: ResolvedHost[] = [
 export const fakeResolveHost = (workspaceId: string, ref: string) =>
   resolveHost(workspaceId, ref, async (ws) => {
     if (ws !== WORKSPACE) return [];
+
     if (ref === HOST.hostname || ref === HOST.id) return [HOST];
+
     return ref === "dup" ? DUPLICATES : [];
   });
 
@@ -75,9 +78,12 @@ export async function expectHostErrors(
   call: (host: string) => Promise<{ isError?: boolean; content: unknown }>,
 ) {
   const unknown = await call("nope");
+
   if (!unknown.isError || !resultText(unknown).includes('No host with the id or hostname "nope"'))
     throw new Error(`unknown host: ${resultText(unknown)}`);
+
   const dup = await call("dup");
+
   if (
     !dup.isError ||
     !resultText(dup).includes(`dup (eu): ${DUPLICATES[0].id}; dup: ${DUPLICATES[1].id}`)
@@ -106,8 +112,11 @@ const MULTI: ResolvedImage[] = [
 export const fakeResolveImage = (workspaceId: string, ref: string, platform: string | null) =>
   resolveImage(workspaceId, ref, platform, async (ws, r, p) => {
     if (ws !== WORKSPACE) return [];
+
     if (r === "nginx:1.27" || r === IMAGE.key.imageId) return [IMAGE];
+
     if (r !== "multi") return [];
+
     return MULTI.filter((m) => !p || (m.key.arch === p.arch && m.key.variant === p.variant));
   });
 
@@ -117,9 +126,12 @@ export async function expectImageErrors(
   call: (image: string) => Promise<{ isError?: boolean; content: unknown }>,
 ) {
   const unknown = await call("nope:1");
+
   if (!unknown.isError || !resultText(unknown).includes('reference "nope:1"'))
     throw new Error(`unknown image: ${resultText(unknown)}`);
+
   const multi = await call("multi");
+
   if (
     !multi.isError ||
     !resultText(multi).includes(

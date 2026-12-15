@@ -54,6 +54,7 @@ export function ConfirmDialog({
   onConfirm: () => Promise<void>;
 }) {
   const [pending, startTransition] = useTransition();
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -166,14 +167,17 @@ const CHANNEL_TYPE_ICONS = new Map<string, ComponentType<ChannelTypeIconProps>>(
 // Icon for a channel type (see ChannelIcon); unknown types get a bell.
 export function channelTypeIcon(type: string): ComponentType<ChannelTypeIconProps> {
   let Icon = CHANNEL_TYPE_ICONS.get(type);
+
   if (!Icon) {
     // The icon is always next to the channel's name or type label.
     const TypeIcon = ({ className }: ChannelTypeIconProps) => (
       <ChannelIcon type={type} className={className} />
     );
+
     TypeIcon.displayName = `ChannelTypeIcon(${type})`;
     CHANNEL_TYPE_ICONS.set(type, TypeIcon);
     Icon = TypeIcon;
   }
+
   return Icon;
 }

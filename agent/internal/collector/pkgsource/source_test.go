@@ -41,6 +41,7 @@ func names(srcs []Source) []string {
 	for _, s := range srcs {
 		out = append(out, s.Name())
 	}
+
 	return out
 }
 
@@ -50,6 +51,7 @@ func TestRegistryApplicable(t *testing.T) {
 		fakeSource{name: "win_programs", applies: familyIs(detect.FamilyWindows)},
 		fakeSource{name: "any_linux", applies: familyIs(detect.FamilyLinux)},
 	)
+
 	tests := []struct {
 		name string
 		os   detect.OS
@@ -73,6 +75,7 @@ func TestDefaultRegistry(t *testing.T) {
 	if got := names(Default().Applicable(ubuntu)); !reflect.DeepEqual(got, []string{"deb_packages"}) {
 		t.Errorf("ubuntu: got %v, want [deb_packages]", got)
 	}
+
 	for _, o := range []detect.OS{alpine, windows, {Family: detect.FamilyMacOS}, {}} {
 		if got := Default().Applicable(o); len(got) != 0 {
 			t.Errorf("%+v: got %v, want no sources", o, names(got))
@@ -86,6 +89,7 @@ func TestNewRegistryRejectsDuplicateNames(t *testing.T) {
 			t.Error("expected panic on duplicate source name")
 		}
 	}()
+
 	NewRegistry(Dpkg{}, Dpkg{})
 }
 
@@ -156,6 +160,7 @@ func TestRegistryCollectStatus(t *testing.T) {
 			if !reflect.DeepEqual(pkgs, tt.wantPkgs) {
 				t.Errorf("pkgs = %#v, want %#v", pkgs, tt.wantPkgs)
 			}
+
 			if !reflect.DeepEqual(status, tt.wantStatus) {
 				t.Errorf("status = %+v, want %+v", status, tt.wantStatus)
 			}

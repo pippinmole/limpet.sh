@@ -34,6 +34,7 @@ func (s *Store) EffectiveImageSBOM(ctx context.Context, workspaceID string, key 
 		r     = ImageSBOMRef{Key: key}
 		owner *string
 	)
+
 	err := s.Pool.QueryRow(ctx, `
 		SELECT e.sbom_id, e.owner_workspace_id::text, e.source
 		FROM image_sbom_effective($1) e
@@ -42,10 +43,13 @@ func (s *Store) EffectiveImageSBOM(ctx context.Context, workspaceID string, key 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
+
 	if err != nil {
 		return nil, err
 	}
+
 	r.OwnerWorkspaceID = deref(owner)
+
 	return &r, nil
 }
 
@@ -62,9 +66,12 @@ func (s *Store) ImageSoftware(ctx context.Context, sbomID int64) ([]ImageSoftwar
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (ImageSoftwareRow, error) {
 		var r ImageSoftwareRow
+
 		err := row.Scan(&r.SoftwareID, &r.Ecosystem, &r.Distro, &r.Release, &r.Name, &r.Version, &r.Arch, &r.Paths)
+
 		return r, err
 	})
 }
@@ -84,13 +91,16 @@ func (s *Store) ImageSBOMsContaining(ctx context.Context, softwareIDs []int64) (
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (ImageSBOMRef, error) {
 		var (
 			r     ImageSBOMRef
 			owner *string
 		)
+
 		err := row.Scan(&r.SBOMID, &r.Key.ImageID, &r.Key.OS, &r.Key.Arch, &r.Key.Variant, &owner, &r.Source)
 		r.OwnerWorkspaceID = deref(owner)
+
 		return r, err
 	})
 }
@@ -103,14 +113,20 @@ func (s *Store) DistroReleaseIndex(ctx context.Context) (purl.ReleaseIndex, erro
 		return nil, err
 	}
 	defer rows.Close()
+
 	ix := purl.ReleaseIndex{}
+
 	for rows.Next() {
-		var k purl.ReleaseKey
-		var codename string
+		var (
+			k        purl.ReleaseKey
+			codename string
+		)
 		if err := rows.Scan(&k.Distro, &k.Version, &codename); err != nil {
 			return nil, err
 		}
+
 		ix[k] = codename
 	}
+
 	return ix, rows.Err()
 }

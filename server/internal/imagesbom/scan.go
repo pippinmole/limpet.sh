@@ -31,51 +31,66 @@ const (
 // another scan) is skipped; a failure never replaces an ok list.
 func (f *Fetcher) Scan(ctx context.Context, key store.ImageKey) (Outcome, error) {
 	out := Outcome{Key: key}
+
 	st, err := f.Store.ServerImageSBOMState(ctx, key)
 	if err != nil {
 		return out, err
 	}
+
 	if st != nil && st.Status == store.SBOMStatusOK {
 		out.Status = StatusSkipped
 		return out, nil
 	}
+
 	if !f.Cfg.Enabled {
 		return f.fail(ctx, out, st, failure{status: store.SBOMStatusUnavailable, reason: store.SBOMReasonFetchDisabled})
 	}
+
 	if f.Cfg.Scanner == nil {
 		return f.fail(ctx, out, st, failure{status: store.SBOMStatusUnavailable, reason: store.SBOMReasonNoAttestation})
 	}
+
 	if out.Digests, err = f.Store.ImageRepoDigests(ctx, key); err != nil {
 		return out, err
 	}
+
 	if len(out.Digests) == 0 {
 		return f.fail(ctx, out, st, failure{status: store.SBOMStatusUnavailable, reason: store.SBOMReasonPrivate})
 	}
 
 	var fails []failure
+
 	for _, d := range out.Digests {
 		ref, err := registry.ParseRepoDigest(d)
 		if err != nil {
 			fails = append(fails, classify(&registry.Error{Kind: registry.KindDenied, Err: err}))
 			continue
 		}
+
 		res, err := f.Cfg.Scanner.Scan(ctx, ref, registry.Platform{OS: key.OS, Architecture: key.Arch, Variant: key.Variant}, key.ImageID)
 		if err != nil {
 			if ctx.Err() != nil {
 				return out, ctx.Err() // shutting down or the job timed out: River retries
 			}
+
 			fails = append(fails, classifyScan(err))
+
 			continue
 		}
+
 		out.Ref, out.Via = d, ViaPull
 		doc := sbom.FromEntries(res.ToolName, res.ToolVersion, time.Now().UTC(), res.OS, res.Packages)
+
 		doc.Skipped += res.NoPURL
 		if err := f.store(ctx, &out, doc, store.SBOMSourceServerSyft); err != nil {
 			return out, err
 		}
+
 		out.Status = store.SBOMStatusOK
+
 		return out, nil
 	}
+
 	return f.fail(ctx, out, st, worst(fails))
 }
 
@@ -92,8 +107,10 @@ func classifyScan(err error) failure {
 		if registry.KindOf(err) == registry.KindTooLarge {
 			return failure{status: store.SBOMStatusUnavailable, rank: 2, err: err, reason: reasonScanTooLarge}
 		}
+
 		return classify(err)
 	}
+
 	switch e.Kind {
 	case imagescan.KindTooLarge:
 		return failure{status: store.SBOMStatusUnavailable, rank: 2, err: err, reason: reasonScanTooLarge}

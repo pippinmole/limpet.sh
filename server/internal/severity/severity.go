@@ -107,6 +107,7 @@ const (
 func ParsePriority(s string) Priority {
 	s = strings.ToLower(strings.TrimSpace(s))
 	s = strings.TrimRight(s, "*")
+
 	s = strings.NewReplacer("_", " ", "-", " ").Replace(s)
 	switch s {
 	case "unimportant", "negligible":
@@ -218,13 +219,16 @@ type Result struct {
 // package documentation for the rules.
 func Assess(in Input) Result {
 	b := in.DistroPriority.bucket()
+
 	band := epssBand(in.EPSS)
 	if in.DistroPriority != PriorityNegligible {
 		b = max(b, bandBucket[band])
 	}
+
 	if in.KEV {
 		b = BucketCritical
 	}
+
 	return Result{Bucket: b, Key: key(in, b, band)}
 }
 
@@ -238,6 +242,7 @@ func Compare(a, b Input) int {
 	case ka < kb:
 		return 1
 	}
+
 	return 0
 }
 
@@ -251,6 +256,7 @@ func epssBand(epss *float64) int {
 	case e >= EPSSMedium:
 		return 1
 	}
+
 	return 0
 }
 
@@ -270,11 +276,14 @@ func key(in Input, b Bucket, band int) Key {
 	k = k<<3 | int64(in.DistroPriority.bucket()) // same order as buckets
 	k = k<<1 | boolBit(in.FixAvailable)
 	k = k<<epssBits | int64(math.Round(clamp(value(in.EPSS), 0, 1)*1e6))
+
 	var cvss int64
 	if in.CVSS != nil && !math.IsNaN(*in.CVSS) {
 		cvss = int64(math.Round(clamp(*in.CVSS, 0, 10)*10)) + 1
 	}
+
 	k = k<<cvssBits | cvss
+
 	return Key(k)
 }
 
@@ -282,6 +291,7 @@ func value(p *float64) float64 {
 	if p == nil || math.IsNaN(*p) {
 		return 0
 	}
+
 	return *p
 }
 
@@ -291,5 +301,6 @@ func boolBit(b bool) int64 {
 	if b {
 		return 1
 	}
+
 	return 0
 }

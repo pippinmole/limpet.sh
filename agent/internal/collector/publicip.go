@@ -35,6 +35,7 @@ func CollectPublicIPs(ctx context.Context) (ipv4, ipv6 string) {
 		idx int
 		ip  string
 	}
+
 	results := make(chan result, 2)
 
 	go func() { results <- result{0, lookupPublicIP(ctx, ipv4LookupURL, isIPv4)} }()
@@ -49,6 +50,7 @@ func CollectPublicIPs(ctx context.Context) (ipv4, ipv6 string) {
 			ipv6 = r.ip
 		}
 	}
+
 	return ipv4, ipv6
 }
 
@@ -67,6 +69,7 @@ func lookupPublicIP(ctx context.Context, url string, family func(net.IP) bool) s
 	}
 
 	client := &http.Client{Timeout: publicIPTimeout}
+
 	resp, err := client.Do(req)
 	if err != nil {
 		log.Printf("debug: public ip lookup %s: %v", url, err)
@@ -90,6 +93,7 @@ func lookupPublicIP(ctx context.Context, url string, family func(net.IP) bool) s
 		log.Printf("debug: public ip lookup %s: invalid or unexpected-family response", url)
 		return ""
 	}
+
 	return addr.String()
 }
 

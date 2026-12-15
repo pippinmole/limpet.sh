@@ -174,9 +174,11 @@ function PixelMark() {
       // The field fades out to the left, behind the text.
       const fade = Math.max(0, (col * CELL) / width - 0.45);
       const opacity = lit ? 0.45 + noise * 0.55 : fade * (0.15 + noise * 0.35);
+
       if (opacity < 0.02) continue;
 
       const size = lit ? 6 : 2;
+
       pixels.push(
         <rect
           key={`${col}-${row}`}
@@ -207,8 +209,10 @@ function PixelMark() {
 function insideMark(x: number, y: number) {
   const inRoundedRect = (left: number, top: number, w: number, h: number, r: number) => {
     if (x < left || x > left + w || y < top || y > top + h) return false;
+
     const dx = Math.max(left + r - x, 0, x - (left + w - r));
     const dy = Math.max(top + r - y, 0, y - (top + h - r));
+
     return Math.hypot(dx, dy) <= r;
   };
 
@@ -222,5 +226,6 @@ function insideMark(x: number, y: number) {
 /** A fixed pseudo-random number from 0 to 1 per cell, so every build draws the same image. */
 function random(x: number, y: number) {
   const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+
   return n - Math.floor(n);
 }

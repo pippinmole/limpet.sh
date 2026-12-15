@@ -126,6 +126,7 @@ func serverURL(cfg notify.Config) string {
 	if s := strings.TrimSpace(cfg["server"]); s != "" {
 		return s
 	}
+
 	return DefaultServer
 }
 
@@ -133,19 +134,24 @@ func (n *Notifier) Validate(cfg notify.Config) error {
 	if err := notify.ValidateRequired(n.Spec(), cfg); err != nil {
 		return err
 	}
+
 	if !topicRE.MatchString(cfg["topic"]) {
 		return errors.New("topic may only contain letters, digits, - and _ (at most 64)")
 	}
+
 	if t := cfg["token"]; t != "" && strings.ContainsFunc(t, func(r rune) bool { return r <= ' ' || r == 0x7f }) {
 		return errors.New("access token must not contain spaces or control characters")
 	}
+
 	u, err := n.Guard.CheckURL(serverURL(cfg))
 	if err != nil {
 		return fmt.Errorf("server URL: %w", err)
 	}
+
 	if u.RawQuery != "" || u.Fragment != "" {
 		return errors.New("server URL must not have a query or fragment")
 	}
+
 	return nil
 }
 
@@ -164,12 +170,14 @@ type Message struct {
 // derived from the events).
 func Render(topic, priority string, n notify.Notification) Message {
 	m := Message{Topic: topic}
+
 	switch {
 	case n.Kind == notify.KindTest:
 		m.Title = n.Summary
 		if m.Title == "" {
 			m.Title = "Test notification from upkeep.sh"
 		}
+
 		m.Message = "Your ntfy channel works. Alerts matching your rules will arrive here."
 		m.Priority = PriorityDefault
 		m.Tags = []string{"bell"}
@@ -186,16 +194,20 @@ func Render(topic, priority string, n notify.Notification) Message {
 		m.Title = n.Summary
 		m.Message = render.List(n.Events, maxListed)
 		top := 0
+
 		for i, e := range n.Events {
 			if p := eventPriority(e); p > m.Priority {
 				m.Priority, top = p, i
 			}
 		}
+
 		if len(n.Events) > 0 {
 			m.Tags = eventTags(n.Events[top])
 		}
+
 		m.Click = render.CommonURL(n.Events)
 	}
+
 	if n.Kind == notify.KindDigest {
 		if !strings.HasPrefix(m.Title, "Digest: ") {
 			m.Title = "Digest: " + m.Title
@@ -204,14 +216,18 @@ func Render(topic, priority string, n notify.Notification) Message {
 		// alerts; don't let it page them at urgent priority.
 		m.Priority = min(m.Priority, PriorityHigh)
 	}
+
 	if n.Rule != nil && n.Rule.Name != "" {
 		m.Message += "\n\nRule: " + n.Rule.Name
 	}
+
 	if p, err := strconv.Atoi(priority); err == nil && p >= PriorityMin && p <= PriorityUrgent {
 		m.Priority = p
 	}
+
 	m.Title = render.Truncate(m.Title, 250)
 	m.Message = render.Truncate(m.Message, maxMessage)
+
 	return m
 }
 
@@ -226,14 +242,17 @@ func renderReport(topic string, n notify.Notification) Message {
 		m.Message = "The report is no longer available."
 		return m
 	}
+
 	s := *n.Report.Snapshot
 	m.Title = reports.Title(s)
 	m.Message = render.ReportHeadline(s)
+
 	m.Click = n.Report.URL
 	if s.Headline.PatchNow > 0 {
 		m.Priority = PriorityHigh
 		m.Tags = append(m.Tags, "kev")
 	}
+
 	return m
 }
 
@@ -252,16 +271,19 @@ func eventPriority(e notify.Event) int {
 		if render.IsKEVOrCritical(e.Finding) {
 			return PriorityUrgent
 		}
+
 		switch strings.ToLower(e.Finding.Severity) {
 		case "high":
 			return PriorityHigh
 		case "medium":
 			return PriorityDefault
 		}
+
 		return PriorityLow
 	case e.Alert != nil && e.Alert.Property == "host_not_seen":
 		return PriorityHigh
 	}
+
 	return PriorityDefault
 }
 
@@ -269,6 +291,7 @@ func eventPriority(e notify.Event) int {
 // as that emoji before the title.
 func eventTags(e notify.Event) []string {
 	var tags []string
+
 	switch {
 	case e.Type == notify.EventAlertResolved:
 		tags = append(tags, "white_check_mark")
@@ -283,17 +306,21 @@ func eventTags(e notify.Event) []string {
 	default:
 		tags = append(tags, "bell")
 	}
+
 	if e.Finding != nil {
 		if e.Finding.KEV {
 			tags = append(tags, "kev")
 		}
+
 		if e.Finding.Severity != "" {
 			tags = append(tags, strings.ToLower(e.Finding.Severity))
 		}
 	}
+
 	if e.Host != nil && e.Host.Hostname != "" {
 		tags = append(tags, e.Host.Hostname)
 	}
+
 	return tags
 }
 
@@ -302,6 +329,7 @@ func (n *Notifier) Send(ctx context.Context, cfg notify.Config, note notify.Noti
 	if err := n.Validate(cfg); err != nil {
 		return res, notify.Permanent(err)
 	}
+
 	body, err := json.Marshal(Render(cfg["topic"], cfg["priority"], note))
 	if err != nil {
 		return res, notify.Permanent(err)
@@ -309,12 +337,15 @@ func (n *Notifier) Send(ctx context.Context, cfg notify.Config, note notify.Noti
 	// JSON publishing goes to the server root; a path (reverse proxy
 	// prefix) is kept.
 	endpoint := strings.TrimRight(serverURL(cfg), "/") + "/"
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
 		return res, notify.Permanent(err)
 	}
+
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", UserAgent)
+
 	if t := cfg["token"]; t != "" {
 		req.Header.Set("Authorization", "Bearer "+t)
 	}
@@ -323,14 +354,17 @@ func (n *Notifier) Send(ctx context.Context, cfg notify.Config, note notify.Noti
 	if client == nil {
 		client = n.Guard.Client(Timeout)
 	}
+
 	resp, err := client.Do(req)
 	if err != nil {
 		if errors.Is(err, netguard.ErrBlocked) {
 			return res, notify.Permanent(err)
 		}
+
 		return res, err
 	}
 	defer resp.Body.Close()
+
 	res.StatusCode = resp.StatusCode
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponse+1))
 	raw := strings.ToValidUTF8(string(b), string(utf8.RuneError))
@@ -340,6 +374,7 @@ func (n *Notifier) Send(ctx context.Context, cfg notify.Config, note notify.Noti
 	if code >= 200 && code < 300 {
 		return res, nil
 	}
+
 	err = fmt.Errorf("ntfy: HTTP %d: %s", code, errorText(raw))
 	switch {
 	case code == http.StatusRequestTimeout, code == http.StatusTooEarly, code == http.StatusTooManyRequests, code >= 500:
@@ -363,11 +398,14 @@ func errorText(body string) string {
 		if e.Code != 0 {
 			return fmt.Sprintf("%s (code %d)", e.Error, e.Code)
 		}
+
 		return e.Error
 	}
+
 	body = strings.TrimSpace(body)
 	if body == "" {
 		return "empty response"
 	}
+
 	return render.Truncate(body, maxErrBody)
 }

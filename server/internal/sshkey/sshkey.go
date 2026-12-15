@@ -36,10 +36,12 @@ func Normalize(line string) (string, error) {
 	if line == "" || len(line) > MaxLen {
 		return "", ErrInvalid
 	}
+
 	fields := strings.Fields(line)
 	if len(fields) < 2 || !knownTypes[fields[0]] {
 		return "", ErrInvalid
 	}
+
 	blob, err := base64.StdEncoding.DecodeString(fields[1])
 	if err != nil || len(blob) < 4 {
 		return "", ErrInvalid
@@ -49,5 +51,6 @@ func Normalize(line string) (string, error) {
 	if uint64(n) > uint64(len(blob)-4) || string(blob[4:4+n]) != fields[0] {
 		return "", ErrInvalid
 	}
+
 	return fields[0] + " " + fields[1], nil
 }

@@ -57,6 +57,7 @@ func (s ImageScore) ReleaseStatus() matcher.ReleaseStatus {
 	if s.Distro == nil || *s.Distro == "" {
 		return ""
 	}
+
 	return matcher.ReleaseStatusOf(s.ReleaseSupported)
 }
 
@@ -80,11 +81,13 @@ const imageScoreRelease = `LEFT JOIN distro_releases dr ON dr.distro = s.distro 
 
 func scanImageScore(r pgx.CollectableRow) (ImageScore, error) {
 	var x ImageScore
+
 	err := r.Scan(&x.Key.ImageID, &x.Key.OS, &x.Key.Arch, &x.Key.Variant, &x.ListStatus, &x.ListReason,
 		&x.ListSource, &x.SBOMID, &x.Distro, &x.Release, &x.DistroName, &x.Scored, &x.ScoredAt,
 		&x.Packages, &x.NotAssessed, &x.Pending, &x.Vulns, &x.WorstSeverity, &x.WorstSeverityRank,
 		&x.TopSeverityKey, &x.Critical, &x.High, &x.Medium, &x.Unknown, &x.Low, &x.Negligible,
 		&x.KEV, &x.KEVCount, &x.Fixable, &x.MaxCVSS, &x.ReleaseSupported, &x.ReleaseEOL)
+
 	return x, err
 }
 
@@ -105,6 +108,7 @@ func (s *Store) FleetImageScores(ctx context.Context, workspaceID string) ([]Ima
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, scanImageScore)
 }
 
@@ -126,6 +130,7 @@ func (s *Store) HostImageScores(ctx context.Context, hostID string) ([]ImageScor
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, scanImageScore)
 }
 
@@ -141,9 +146,11 @@ func (s *Store) ImageScoreOf(ctx context.Context, workspaceID string, key ImageK
 	if err != nil {
 		return nil, err
 	}
+
 	out, err := pgx.CollectRows(rows, scanImageScore)
 	if err != nil || len(out) == 0 {
 		return nil, err
 	}
+
 	return &out[0], nil
 }

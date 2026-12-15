@@ -33,6 +33,7 @@ func TestParseRepoDigest(t *testing.T) {
 			t.Errorf("ParseRepoDigest(%q) = %+v, %v; want %+v", in, got, err, want)
 		}
 	}
+
 	for _, bad := range []string{
 		"postgres",            // no digest
 		"postgres@sha256:abc", // short digest
@@ -54,6 +55,7 @@ func TestParseChallenge(t *testing.T) {
 		p["scope"] != "repository:library/postgres:pull,push" {
 		t.Errorf("got %q %v", s, p)
 	}
+
 	if s, p := parseChallenge(`Basic realm="Registry"`); s != "basic" || p["realm"] != "Registry" {
 		t.Errorf("got %q %v", s, p)
 	}
@@ -76,23 +78,30 @@ func TestFetchSBOMAttestation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if s.Format != FormatSPDX || s.Via != ViaAttestationManifest || s.ManifestDigest != im.amd64.Digest {
 		t.Errorf("sbom = %s via %s for %s", s.Format, s.Via, s.ManifestDigest)
 	}
+
 	var got, want any
+
 	_ = json.Unmarshal(s.Document, &got)
+
 	_ = json.Unmarshal(doc, &want)
 	if !reflect.DeepEqual(got, want) {
 		t.Error("document differs from the predicate")
 	}
+
 	if len(f.tokenScopes) != 1 || f.tokenScopes[0] != "repository:library/postgres:pull" {
 		t.Errorf("token scopes = %v", f.tokenScopes)
 	}
+
 	for _, a := range f.cdnAuth {
 		if a != "" {
 			t.Errorf("registry token sent to the CDN: %q", a)
 		}
 	}
+
 	if len(f.cdnAuth) != 1 {
 		t.Errorf("%d blob fetches, want 1 (SPDX only)", len(f.cdnAuth))
 	}
@@ -121,11 +130,13 @@ func TestFetchSBOMAttestation(t *testing.T) {
 func TestFetchSBOMCycloneDXOnly(t *testing.T) {
 	f := newFakeRegistry(t, "org/app")
 	im := f.pushImage(map[string][]byte{"https://cyclonedx.org/bom/v1.6": cdxPredicate})
+
 	s, err := f.client(Config{}).FetchSBOM(context.Background(), f.ref(im.index),
 		Platform{OS: "linux", Architecture: "amd64"}, im.index.Digest)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if s.Format != FormatCycloneDX || !bytes.Equal(s.Document, cdxPredicate) {
 		t.Errorf("sbom = %s %s", s.Format, s.Document)
 	}
@@ -159,6 +170,7 @@ func TestFetchSBOMReferrers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if s.Format != FormatSPDX || s.Via != ViaReferrers || !bytes.Equal(s.Document, doc) {
 		t.Errorf("sbom = %s via %s", s.Format, s.Via)
 	}
@@ -167,6 +179,7 @@ func TestFetchSBOMReferrers(t *testing.T) {
 func TestFetchSBOMNoAttestation(t *testing.T) {
 	f := newFakeRegistry(t, "org/app")
 	im := f.pushImage(nil)
+
 	_, err := f.client(Config{}).FetchSBOM(context.Background(), f.ref(im.index),
 		Platform{OS: "linux", Architecture: "amd64"}, im.index.Digest)
 	if KindOf(err) != KindNoAttestation {
@@ -180,14 +193,17 @@ func TestFetchSBOMDigestMismatch(t *testing.T) {
 	ctx, p := context.Background(), Platform{OS: "linux", Architecture: "amd64"}
 
 	f.tamper[im.index.Digest] = true
+
 	_, err := f.client(Config{}).FetchSBOM(ctx, f.ref(im.index), p, im.index.Digest)
 	if KindOf(err) != KindTransient || !strings.Contains(err.Error(), "digest mismatch") {
 		t.Errorf("tampered index: %v", err)
 	}
+
 	f.tamper = map[string]bool{}
 	for d := range f.blobs {
 		f.tamper[d] = true // every blob, served by the CDN
 	}
+
 	_, err = f.client(Config{}).FetchSBOM(ctx, f.ref(im.index), p, im.index.Digest)
 	if KindOf(err) != KindTransient || !strings.Contains(err.Error(), "digest mismatch") {
 		t.Errorf("tampered blob: %v", err)
@@ -198,10 +214,12 @@ func TestFetchSBOMSizeCap(t *testing.T) {
 	f := newFakeRegistry(t, "org/app")
 	im := f.pushImage(map[string][]byte{"https://spdx.dev/Document": spdxPredicate(t)})
 	ctx, p := context.Background(), Platform{OS: "linux", Architecture: "amd64"}
+
 	_, err := f.client(Config{MaxBlobBytes: 1024}).FetchSBOM(ctx, f.ref(im.index), p, im.index.Digest)
 	if KindOf(err) != KindTooLarge {
 		t.Errorf("blob cap: %v, want too large", err)
 	}
+
 	_, err = f.client(Config{MaxManifestBytes: 64}).FetchSBOM(ctx, f.ref(im.index), p, im.index.Digest)
 	if KindOf(err) != KindTooLarge {
 		t.Errorf("manifest cap: %v, want too large", err)
@@ -219,17 +237,22 @@ func TestFetchSBOMRateLimited(t *testing.T) {
 
 	f.status["manifests/"+im.index.Digest] = http.StatusTooManyRequests
 	f.header.Set("Retry-After", "120")
+
 	_, err := c.FetchSBOM(ctx, f.ref(im.index), p, im.index.Digest)
 	if KindOf(err) != KindRateLimited || !RetryAt(err).Equal(now.Add(2*time.Minute)) {
 		t.Fatalf("got %v (retry at %v), want rate limited until +2m", err, RetryAt(err))
 	}
+
 	before := f.requests.Load()
 	delete(f.status, "manifests/"+im.index.Digest)
+
 	_, err = c.FetchSBOM(ctx, f.ref(im.index), p, im.index.Digest)
 	if KindOf(err) != KindRateLimited || f.requests.Load() != before {
 		t.Fatalf("during backoff: %v, %d requests", err, f.requests.Load()-before)
 	}
+
 	now = now.Add(3 * time.Minute)
+
 	if _, err := c.FetchSBOM(ctx, f.ref(im.index), p, im.index.Digest); err != nil {
 		t.Fatalf("after backoff: %v", err)
 	}
@@ -242,6 +265,7 @@ func TestFetchSBOMDenied(t *testing.T) {
 
 	// The default guard refuses the loopback registry before connecting.
 	strict := f.client(Config{Guard: &netguard.Guard{}})
+
 	_, err := strict.FetchSBOM(ctx, f.ref(im.index), p, im.index.Digest)
 	if KindOf(err) != KindDenied || f.requests.Load() != 0 {
 		t.Errorf("netguard: %v, %d requests", err, f.requests.Load())
@@ -253,10 +277,12 @@ func TestFetchSBOMDenied(t *testing.T) {
 		http.StatusUnauthorized: `Basic realm="private"`,
 	} {
 		f.status = map[string]int{"manifests/" + im.index.Digest: code}
+
 		f.header = http.Header{}
 		if header != "" {
 			f.header.Set("WWW-Authenticate", header)
 		}
+
 		_, err := f.client(Config{}).FetchSBOM(ctx, f.ref(im.index), p, im.index.Digest)
 		if KindOf(err) != KindDenied {
 			t.Errorf("%d: %v, want denied", code, err)
@@ -266,6 +292,7 @@ func TestFetchSBOMDenied(t *testing.T) {
 	// A token for the repository, but the manifest still 401s: private.
 	f.status = map[string]int{}
 	delete(f.manifests, im.index.Digest)
+
 	_, err = f.client(Config{}).FetchSBOM(ctx, f.ref(im.index), p, im.index.Digest)
 	if KindOf(err) != KindDenied {
 		t.Errorf("unknown manifest: %v, want denied", err)
@@ -276,10 +303,12 @@ func TestFetchSBOMDenied(t *testing.T) {
 func TestDockerHubCredentialsScoped(t *testing.T) {
 	f := newFakeRegistry(t, "org/app")
 	im := f.pushImage(map[string][]byte{"https://spdx.dev/Document": spdxPredicate(t)})
+
 	c := f.client(Config{DockerHubUsername: "u", DockerHubToken: "dckr_pat_x"}) //nolint:gosec // test fixture, not a credential
 	if _, err := c.FetchSBOM(context.Background(), f.ref(im.index), Platform{OS: "linux", Architecture: "amd64"}, im.index.Digest); err != nil {
 		t.Fatal(err)
 	}
+
 	for _, a := range f.tokenAuth {
 		if a != "" {
 			t.Errorf("credentials sent to a non-Docker Hub token endpoint: %q", a)

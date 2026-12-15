@@ -11,6 +11,7 @@ function isTooDark(hex: string): boolean {
   const r = (n >> 16) & 0xff;
   const g = (n >> 8) & 0xff;
   const b = n & 0xff;
+
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 40;
 }
 
@@ -34,6 +35,7 @@ export function BrandMark({
   const m = BRAND_MARKS[mark];
   const label = title ?? m.title;
   const fill = colored && !isTooDark(m.hex) ? `#${m.hex}` : "currentColor";
+
   return (
     <svg
       viewBox="0 0 24 24"
@@ -71,6 +73,7 @@ export function MarkOrIcon({
       <BrandMark mark={mark} size={size} colored={colored} className={className} title={title} />
     );
   }
+
   return (
     <Icon
       size={size}

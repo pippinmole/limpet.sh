@@ -13,6 +13,7 @@ import { adminOnly } from "@/components/viewer-context";
 // the old agent left on a host after a reinstall was merged into it.
 function DetachHostButtonControl({ agent, host }: { agent: AgentWithHosts; host: AgentHostRow }) {
   const [open, setOpen] = useState(false);
+
   return (
     <>
       <Button

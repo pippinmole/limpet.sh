@@ -17,7 +17,9 @@ const MODE_LABEL: Record<AgentHostRow["mode"], string> = {
 
 function osLabel(h: Pick<AgentHostRow, "osId" | "osVersion" | "osCodename">): string {
   if (!h.osId) return "—";
+
   const codename = h.osCodename ? ` (${h.osCodename})` : "";
+
   return `${osNameVersion(h.osId, h.osVersion)}${codename}`;
 }
 
@@ -113,6 +115,7 @@ export function AgentHosts({ agent }: { agent: AgentWithHosts }) {
 
 function Findings({ host }: { host: AgentHostRow }) {
   if (host.openFindings === 0) return <span className="text-chatcn-fg-muted">0</span>;
+
   const pills = (
     <span className="inline-flex flex-wrap items-center justify-end gap-1">
       {host.topSeverity && <SeverityBadge severity={host.topSeverity} />}
@@ -120,6 +123,7 @@ function Findings({ host }: { host: AgentHostRow }) {
       <span className="ml-0.5 font-medium">{host.openFindings}</span>
     </span>
   );
+
   return host.openVulns > 0 ? (
     <Link href={`/dashboard/hosts/${host.hostId}/vulnerabilities`} title="Open vulnerabilities">
       {pills}

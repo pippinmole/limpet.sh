@@ -32,16 +32,19 @@ type Params = Promise<{ id: string }>;
 
 const loadReport = cache(async (id: string): Promise<ReportDetail | null> => {
   const { workspaceId } = await requireViewer();
+
   return getReport(workspaceId, id);
 });
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const report = await loadReport((await params).id);
+
   return { title: report ? `${report.scheduleName} · Report` : "Report" };
 }
 
 function Deliveries({ report }: { report: ReportDetail }) {
   const notifications = [...new Set(report.deliveries.map((d) => d.notificationId))];
+
   return (
     <section
       aria-labelledby="deliveries-heading"
@@ -94,7 +97,9 @@ function Deliveries({ report }: { report: ReportDetail }) {
 
 export default async function ReportPage({ params }: { params: Params }) {
   const report = await loadReport((await params).id);
+
   if (!report) notFound();
+
   const s = report.snapshot;
   const supported = s?.schema_version === REPORT_SCHEMA_VERSION;
   const tz = supported ? s.schedule.timezone : report.scheduleTimezone;

@@ -33,6 +33,7 @@ const MAPPERS: Record<SearchGroup, (row: any) => SearchResult> = {
 export async function runSearch(workspaceId: string, raw: string): Promise<SearchResponse> {
   const t = searchTerms(raw);
   const groups = emptyGroups();
+
   if (!t) return { query: raw.trim(), groups };
 
   const feed = feedVulnQuery(workspaceId, t);
@@ -41,14 +42,18 @@ export async function runSearch(workspaceId: string, raw: string): Promise<Searc
     ...groupsFor(t).map(async (g) => {
       const q = groupQuery(g, workspaceId, t);
       const { rows } = await pool.query(q.text, q.values);
+
       return [g, rows.map(MAPPERS[g])] as const;
     }),
   ]);
+
   for (const [g, rows] of results) groups[g] = rows;
+
   groups.vulnerabilities = mergeVulns(
     groups.vulnerabilities,
     feedRows.map(mapFeedVuln),
     GROUP_LIMIT,
   );
+
   return { query: t.q, groups };
 }

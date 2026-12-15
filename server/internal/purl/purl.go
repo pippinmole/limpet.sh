@@ -40,10 +40,12 @@ type PURL struct {
 // would be silent (bad percent-encoding, missing name).
 func Parse(s string) (PURL, error) {
 	var p PURL
+
 	rest, ok := cutPrefixFold(s, "pkg:")
 	if !ok {
 		return p, fmt.Errorf("purl %q: scheme is not pkg", s)
 	}
+
 	rest = strings.TrimLeft(rest, "/")
 
 	if i := strings.LastIndexByte(rest, '#'); i >= 0 {
@@ -51,13 +53,16 @@ func Parse(s string) (PURL, error) {
 		if err != nil {
 			return p, fmt.Errorf("purl %q: subpath: %w", s, err)
 		}
+
 		p.Subpath, rest = sub, rest[:i]
 	}
+
 	if i := strings.LastIndexByte(rest, '?'); i >= 0 {
 		q, err := parseQualifiers(rest[i+1:])
 		if err != nil {
 			return p, fmt.Errorf("purl %q: %w", s, err)
 		}
+
 		p.Qualifiers, rest = q, rest[:i]
 	}
 	// The version separator is the last '@' after the last '/': an npm
@@ -68,6 +73,7 @@ func Parse(s string) (PURL, error) {
 		if err != nil {
 			return p, fmt.Errorf("purl %q: version: %w", s, err)
 		}
+
 		p.Version, rest = v, rest[:i]
 	}
 
@@ -75,21 +81,27 @@ func Parse(s string) (PURL, error) {
 	if !ok || typ == "" {
 		return p, fmt.Errorf("purl %q: missing type or name", s)
 	}
+
 	p.Type = strings.ToLower(typ)
 	path = strings.Trim(path, "/")
+
 	var err error
 	if i := strings.LastIndexByte(path, '/'); i >= 0 {
 		if p.Namespace, err = decodeSegments(path[:i]); err != nil {
 			return p, fmt.Errorf("purl %q: namespace: %w", s, err)
 		}
+
 		path = path[i+1:]
 	}
+
 	if p.Name, err = url.PathUnescape(path); err != nil {
 		return p, fmt.Errorf("purl %q: name: %w", s, err)
 	}
+
 	if p.Name == "" {
 		return p, fmt.Errorf("purl %q: missing name", s)
 	}
+
 	return p, nil
 }
 
@@ -100,6 +112,7 @@ func cutPrefixFold(s, prefix string) (string, bool) {
 	if len(s) < len(prefix) || !strings.EqualFold(s[:len(prefix)], prefix) {
 		return s, false
 	}
+
 	return s[len(prefix):], true
 }
 
@@ -107,16 +120,20 @@ func cutPrefixFold(s, prefix string) (string, bool) {
 // empty ones, and rejoins them with '/'.
 func decodeSegments(s string) (string, error) {
 	var out []string
+
 	for seg := range strings.SplitSeq(s, "/") {
 		if seg == "" {
 			continue
 		}
+
 		d, err := url.PathUnescape(seg)
 		if err != nil {
 			return "", err
 		}
+
 		out = append(out, d)
 	}
+
 	return strings.Join(out, "/"), nil
 }
 
@@ -127,21 +144,26 @@ var errEmptyQualifierKey = errors.New("empty qualifier key")
 // lowercased; empty values are dropped, as the spec says.
 func parseQualifiers(s string) (map[string]string, error) {
 	q := map[string]string{}
+
 	for pair := range strings.SplitSeq(s, "&") {
 		if pair == "" {
 			continue
 		}
+
 		k, v, _ := strings.Cut(pair, "=")
 		if k == "" {
 			return nil, errEmptyQualifierKey
 		}
+
 		d, err := url.PathUnescape(v)
 		if err != nil {
 			return nil, fmt.Errorf("qualifier %s: %w", k, err)
 		}
+
 		if d != "" {
 			q[strings.ToLower(k)] = d
 		}
 	}
+
 	return q, nil
 }

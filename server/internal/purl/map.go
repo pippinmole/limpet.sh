@@ -46,22 +46,26 @@ func Map(p PURL, osr OSRelease, ix ReleaseIndex) (Package, error) {
 	if !known {
 		rule = typeRule{Ecosystem: p.Type, Name: slashName}
 	}
+
 	pkg := Package{Ecosystem: rule.Ecosystem, KnownType: known}
 
 	name := p.Name
 	if rule.Name != nil {
 		name = rule.Name(p.Namespace, p.Name)
 	}
+
 	version := p.Version
 	if version == "" {
 		return pkg, fmt.Errorf("purl %s/%s: no version", p.Type, name)
 	}
+
 	if rule.Epoch {
 		var err error
 		if version, err = withEpoch(version, p.Qualifier("epoch")); err != nil {
 			return pkg, fmt.Errorf("purl %s/%s: %w", p.Type, name, err)
 		}
 	}
+
 	it := inventory.Item{Name: name, Version: version, Arch: p.Qualifier("arch")}
 	if rule.Upstream != nil && p.Qualifier("upstream") != "" {
 		if src, srcv, ok := rule.Upstream(p.Qualifier("upstream")); ok {
@@ -71,9 +75,11 @@ func Map(p PURL, osr OSRelease, ix ReleaseIndex) (Package, error) {
 			}
 		}
 	}
+
 	if it.Source == "" {
 		it.Source, it.SourceVersion, it.SourceInferred = name, version, true
 	}
+
 	pkg.Item = it
 
 	if rule.DistroScoped {
@@ -83,6 +89,7 @@ func Map(p PURL, osr OSRelease, ix ReleaseIndex) (Package, error) {
 				os, pkg.DistroFromPURL = q, true
 			}
 		}
+
 		pkg.Distro, pkg.Release = strings.ToLower(os.ID), ReleaseFor(os, ix)
 	}
 
@@ -91,6 +98,7 @@ func Map(p PURL, osr OSRelease, ix ReleaseIndex) (Package, error) {
 			return pkg, errors.New("purl: NUL byte in a field")
 		}
 	}
+
 	return pkg, nil
 }
 
@@ -100,6 +108,7 @@ func MapString(s string, osr OSRelease, ix ReleaseIndex) (Package, error) {
 	if err != nil {
 		return Package{}, err
 	}
+
 	return Map(p, osr, ix)
 }
 
@@ -107,10 +116,12 @@ func withEpoch(version, epoch string) (string, error) {
 	if epoch == "" || epoch == "0" || strings.Contains(version, ":") {
 		return version, nil
 	}
+
 	for _, c := range epoch {
 		if c < '0' || c > '9' {
 			return "", fmt.Errorf("bad epoch %q", epoch)
 		}
 	}
+
 	return epoch + ":" + version, nil
 }

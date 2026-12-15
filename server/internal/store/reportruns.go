@@ -52,8 +52,10 @@ const reportScheduleCols = `s.id::text, s.workspace_id::text, s.name, s.enabled,
 
 func scanReportSchedule(row pgx.CollectableRow) (ReportSchedule, error) {
 	var r ReportSchedule
+
 	err := row.Scan(&r.ID, &r.WorkspaceID, &r.Name, &r.Enabled, &r.Cadence, &r.Weekday, &r.DayOfMonth,
 		&r.Hour, &r.Timezone, &r.NextRunAt, &r.LastRunAt)
+
 	return r, err
 }
 
@@ -63,10 +65,12 @@ func (s *Store) LoadReportSchedule(ctx context.Context, id string) (ReportSchedu
 	if err != nil {
 		return ReportSchedule{}, err
 	}
+
 	r, err := pgx.CollectExactlyOneRow(rows, scanReportSchedule)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r, ErrNotFound
 	}
+
 	return r, err
 }
 
@@ -98,14 +102,18 @@ type DueReports struct {
 // two passes overlap.
 func (s *Store) DueReportSchedules(ctx context.Context, now time.Time) (DueReports, error) {
 	var res DueReports
+
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return res, err
 	}
+
 	defer func() { _ = tx.Rollback(ctx) }()
+
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, int64(reportsLock)); err != nil {
 		return res, err
 	}
+
 	rows, err := tx.Query(ctx, `
 		SELECT `+reportScheduleCols+` FROM report_schedules s
 		WHERE s.enabled AND (s.next_run_at IS NULL OR s.next_run_at <= $1) -- report_schedules_due_idx
@@ -114,26 +122,32 @@ func (s *Store) DueReportSchedules(ctx context.Context, now time.Time) (DueRepor
 	if err != nil {
 		return res, err
 	}
+
 	scheds, err := pgx.CollectRows(rows, scanReportSchedule)
 	if err != nil {
 		return res, err
 	}
+
 	for _, sc := range scheds {
 		if sc.NextRunAt != nil {
 			res.Due = append(res.Due, sc)
 			continue
 		}
+
 		next, err := sc.NextRun(now)
 		if err != nil {
 			res.Invalid = append(res.Invalid, InvalidSchedule{sc, err})
 			continue
 		}
+
 		if _, err := tx.Exec(ctx, `UPDATE report_schedules SET next_run_at = $2 WHERE id = $1 AND next_run_at IS NULL`,
 			sc.ID, next); err != nil {
 			return res, err
 		}
+
 		res.Computed++
 	}
+
 	return res, tx.Commit(ctx)
 }
 
@@ -183,25 +197,30 @@ var ErrReportConflict = errors.New("another report of this schedule was stored m
 // dashboard lists it) with no deliveries.
 func (s *Store) StoreReport(ctx context.Context, r NewReport, enqueue EnqueueDeliveries) (StoredReport, error) {
 	var res StoredReport
+
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return res, err
 	}
+
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	var (
 		nextRunAt *time.Time
 		enabled   bool
 	)
+
 	err = tx.QueryRow(ctx, `SELECT next_run_at, enabled FROM report_schedules WHERE id = $1 FOR UPDATE`,
 		r.Schedule.ID).Scan(&nextRunAt, &enabled)
 	if errors.Is(err, pgx.ErrNoRows) {
 		res.Skipped = "schedule was deleted"
 		return res, nil
 	}
+
 	if err != nil {
 		return res, err
 	}
+
 	switch r.Trigger {
 	case reports.TriggerScheduled:
 		switch {
@@ -218,6 +237,7 @@ func (s *Store) StoreReport(ctx context.Context, r NewReport, enqueue EnqueueDel
 			`, r.Schedule.ID, r.ManualSince).Scan(&done); err != nil {
 				return res, err
 			}
+
 			if done {
 				res.Skipped = "already sent"
 			}
@@ -225,15 +245,18 @@ func (s *Store) StoreReport(ctx context.Context, r NewReport, enqueue EnqueueDel
 	default:
 		return res, fmt.Errorf("unknown report trigger %q", r.Trigger)
 	}
+
 	if res.Skipped != "" {
 		return res, nil
 	}
+
 	var latest *string
 	if err := tx.QueryRow(ctx, `
 		SELECT id::text FROM reports WHERE schedule_id = $1 ORDER BY generated_at DESC, id DESC LIMIT 1
 	`, r.Schedule.ID).Scan(&latest); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return res, err
 	}
+
 	if (latest == nil) != (r.PreviousID == nil) || (latest != nil && *latest != *r.PreviousID) {
 		return res, ErrReportConflict
 	}
@@ -242,6 +265,7 @@ func (s *Store) StoreReport(ctx context.Context, r NewReport, enqueue EnqueueDel
 	if err != nil {
 		return res, err
 	}
+
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO reports (schedule_id, workspace_id, generated_at, period_start, period_end, ranking_version,
 		                     snapshot, previous_report_id, trigger)
@@ -250,12 +274,14 @@ func (s *Store) StoreReport(ctx context.Context, r NewReport, enqueue EnqueueDel
 		r.Snapshot.RankingVersion, snap, r.PreviousID, r.Trigger).Scan(&res.ReportID); err != nil {
 		return res, fmt.Errorf("insert report: %w", err)
 	}
+
 	if r.Trigger == reports.TriggerScheduled {
 		_, err = tx.Exec(ctx, `UPDATE report_schedules SET last_run_at = $2, next_run_at = $3 WHERE id = $1`,
 			r.Schedule.ID, r.Now, r.NextRunAt)
 	} else {
 		_, err = tx.Exec(ctx, `UPDATE report_schedules SET last_run_at = $2 WHERE id = $1`, r.Schedule.ID, r.Now)
 	}
+
 	if err != nil {
 		return res, err
 	}
@@ -270,17 +296,21 @@ func (s *Store) StoreReport(ctx context.Context, r NewReport, enqueue EnqueueDel
 	if err := tx.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&n.ID); err != nil {
 		return res, err
 	}
+
 	payload, err := json.Marshal(n)
 	if err != nil {
 		return res, err
 	}
+
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO notifications (id, workspace_id, kind, event_count, summary, payload, report_id, created_at)
 		VALUES ($1, $2, $3, 0, $4, $5, $6, $7)
 	`, n.ID, r.Schedule.WorkspaceID, notify.KindReport, n.Summary, payload, res.ReportID, r.Now); err != nil {
 		return res, fmt.Errorf("insert report notification: %w", err)
 	}
+
 	res.NotificationID = n.ID
+
 	rows, err := tx.Query(ctx, `
 		INSERT INTO notification_deliveries (workspace_id, notification_id, channel_id, channel_name, channel_type, created_at, updated_at)
 		SELECT c.workspace_id, $2, c.id, c.name, c.type, $3, $3
@@ -293,16 +323,19 @@ func (s *Store) StoreReport(ctx context.Context, r NewReport, enqueue EnqueueDel
 	if err != nil {
 		return res, err
 	}
+
 	deliveries, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
 		return res, fmt.Errorf("insert report deliveries: %w", err)
 	}
+
 	res.Deliveries = len(deliveries)
 	if len(deliveries) > 0 && enqueue != nil {
 		if err := enqueue(ctx, tx, deliveries); err != nil {
 			return res, err
 		}
 	}
+
 	return res, tx.Commit(ctx)
 }
 
@@ -313,5 +346,6 @@ func ReportURL(base, reportID string) string {
 	if base == "" {
 		return ""
 	}
+
 	return base + "/dashboard/reports/" + url.PathEscape(reportID)
 }

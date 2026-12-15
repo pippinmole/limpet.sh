@@ -53,6 +53,7 @@ const runningKernel: KernelPackage = {
 // The real grouping over fake findings, recording the filters queried.
 function fakes(findings: RemediationFinding[] = [], kernels: KernelPackage[] = []) {
   const calls: [string, RemediationFilters][] = [];
+
   return {
     calls,
     deps: {
@@ -61,6 +62,7 @@ function fakes(findings: RemediationFinding[] = [], kernels: KernelPackage[] = [
         expect(ws).toBe(WORKSPACE);
         calls.push([hostId, f]);
         const running = kernels.find((k) => k.isRunning)?.kernelRelease ?? null;
+
         return { ...groupRemediation(findings, kernels), runningKernel: running };
       },
     },
@@ -81,6 +83,7 @@ type Out = {
 async function call(args: unknown, f = fakes()) {
   const { deps, logged } = testDeps();
   const res = await hostRemediationTool(f.deps).call(args, testCtx, deps);
+
   return { res, out: res.structuredContent as Out | undefined, logged, calls: f.calls };
 }
 
@@ -114,10 +117,12 @@ const sample = [
 describe("get_host_remediation arguments", () => {
   test("host is required; defaults: no severity filter, all findings, limit 15", async () => {
     const missing = await call({});
+
     expect(missing.res.isError).toBe(true);
     expect(resultText(missing.res)).toStartWith("Invalid arguments: host:");
 
     const { calls, logged, out } = await call({ host: "web-01" });
+
     expect(calls).toEqual([[HOST.id, { severities: null, kev: false }]]);
     expect(logged[0].arguments).toEqual({ host: "web-01", kev_only: false, limit: 15 });
     expect(out?.dashboard_url).toBe(
@@ -133,6 +138,7 @@ describe("get_host_remediation arguments", () => {
     [{ host: "web-01", limit: 101 }, "limit"],
   ])("rejects %p", async (args, field) => {
     const { res, calls } = await call(args);
+
     expect(res.isError).toBe(true);
     expect(resultText(res)).toStartWith(`Invalid arguments: ${field}:`);
     expect(calls).toHaveLength(0);
@@ -144,9 +150,11 @@ describe("get_host_remediation arguments", () => {
 
   test("filters reach the query and the dashboard_url parses to the same ones", async () => {
     const { calls, out } = await call({ host: HOST.id, min_severity: "high", kev_only: true });
+
     expect(calls[0][1]).toEqual({ severities: ["critical", "high"], kev: true });
     const u = new URL(out!.dashboard_url);
     const { filters } = parseHostVulnFilters(searchParamsOf(u.searchParams));
+
     expect(filters).toMatchObject({
       status: "open",
       kinds: ["package"],
@@ -159,6 +167,7 @@ describe("get_host_remediation arguments", () => {
 describe("get_host_remediation results", () => {
   test("one entry per package: highest fix, CVEs cleared, kernel, Pro, unfixed apart", async () => {
     const { out, res } = await call({ host: "web-01" }, fakes(sample, [runningKernel]));
+
     expect(out!.upgrades.map((p) => p.package)).toEqual(["openssl", "linux", "libxml2"]);
     expect(out!.no_fix.map((p) => p.package)).toEqual(["vim"]);
     expect(out!.totals).toEqual({ upgrades: 3, no_fix: 1, findings: 6 });
@@ -196,6 +205,7 @@ describe("get_host_remediation results", () => {
     expect(out!.no_fix[0]).toMatchObject({ fixed_version: null, cves_cleared: 0, cves_unfixed: 1 });
 
     const text = resultText(res);
+
     expect(text).toContain("openssl 1.0-1, 3.0.13-0ubuntu3.1 -> 3.0.13-0ubuntu3.10");
     // Only the CVEs the upgrade clears are listed as cleared.
     expect(text).toContain("clears 2 CVE(s) [critical, 1 KEV]: CVE-2024-1 (KEV), CVE-2024-3.");
@@ -215,6 +225,7 @@ describe("get_host_remediation results", () => {
       ),
     ];
     const cut = await call({ host: "web-01", limit: 2 }, fakes(many));
+
     expect(cut.out!.upgrades.map((p) => p.package)).toEqual(["pkg0", "pkg1"]);
     expect(cut.out!.no_fix).toHaveLength(2);
     expect(cut.out).toMatchObject({ truncated: true, totals: { upgrades: 4, no_fix: 2 } });
@@ -222,6 +233,7 @@ describe("get_host_remediation results", () => {
     expect(resultText(cut.res)).toContain("2 more package(s) to upgrade; raise limit.");
 
     const all = await call({ host: "web-01", limit: 4 }, fakes(many));
+
     expect(all.out!.truncated).toBe(false);
   });
 
@@ -230,6 +242,7 @@ describe("get_host_remediation results", () => {
       finding(`CVE-2024-${100 + i}`, "linux", { kernelRelease: "6.8.0-45-generic" }),
     );
     const { out, res } = await call({ host: "web-01" }, fakes(kernelCves));
+
     expect(out!.upgrades[0]).toMatchObject({ cve_count: 25, more_cves: 5 });
     expect(out!.upgrades[0].cves as unknown[]).toHaveLength(20);
     expect(resultText(res)).toContain("CVE-2024-119 and 5 more");
@@ -237,6 +250,7 @@ describe("get_host_remediation results", () => {
 
   test("nothing open", async () => {
     const { out, res } = await call({ host: "web-01", kev_only: true });
+
     expect(out).toMatchObject({ upgrades: [], no_fix: [], truncated: false });
     expect(resultText(res)).toContain("No open host package vulnerabilities on web-01");
   });

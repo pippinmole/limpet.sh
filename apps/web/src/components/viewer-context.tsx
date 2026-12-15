@@ -29,7 +29,9 @@ export function adminOnly<P extends object>(Component: React.ComponentType<P>) {
   function AdminOnlyControl(props: P) {
     return useViewer().isAdmin ? <Component {...props} /> : null;
   }
+
   AdminOnlyControl.displayName = `adminOnly(${Component.displayName ?? Component.name})`;
+
   return AdminOnlyControl;
 }
 

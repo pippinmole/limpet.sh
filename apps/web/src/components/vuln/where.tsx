@@ -16,6 +16,7 @@ import { NoFixBadge } from "./badges";
 
 export function KindBadge({ kind }: { kind: VulnKind }) {
   const Icon = kind === "image" ? Container : PackageIcon;
+
   return (
     <Badge variant="outline" className="text-chatcn-fg-muted gap-1 font-normal whitespace-nowrap">
       <Icon aria-hidden />
@@ -50,6 +51,7 @@ export function ImageWhereCell({
   hostId?: string;
 }) {
   const more = image.refs.length - 1;
+
   return (
     <div className="flex max-w-64 flex-col items-start gap-0.5">
       <KindBadge kind="image" />
@@ -104,6 +106,7 @@ export function ImageOriginLine({ origin }: { origin: ImageOrigin }) {
   const distro = DISTRO_ECOSYSTEMS[origin.ecosystem];
   const lang = LANGUAGE_NAMES[origin.ecosystem] ?? origin.ecosystem;
   const paths = distro ? [] : origin.paths;
+
   return (
     <span className="text-chatcn-fg-muted flex max-w-64 items-start gap-1 text-xs">
       <EcosystemIcon ecosystem={origin.ecosystem} size={12} className="mt-0.5 shrink-0" />
@@ -139,6 +142,7 @@ export function ImageFixCell({
 }) {
   const fixed = fixes.filter((f) => f.fixedVersion);
   const unfixed = fixes.filter((f) => !f.fixedVersion);
+
   return (
     <div className="flex flex-col items-start gap-1">
       {fixed.length > 0 && (

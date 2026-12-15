@@ -11,7 +11,9 @@ import { formatDateTime } from "@/lib/time";
 // Status badge: processes still running deleted (upgraded) libraries.
 export function RestartBadge({ sys, hostId }: { sys: HostSystem | null; hostId: string }) {
   const restart = sys?.needsRestart?.processes.length ?? 0;
+
   if (restart === 0) return null;
+
   return (
     <Link href={`/dashboard/hosts/${hostId}`}>
       <Badge variant="warning" title="Processes still running deleted (upgraded) shared libraries">
@@ -25,7 +27,9 @@ export function RestartBadge({ sys, hostId }: { sys: HostSystem | null; hostId: 
 // Meta-line facts: architecture and uptime.
 export function systemMeta(sys: HostSystem | null) {
   if (!sys) return [];
+
   const items = [];
+
   if (sys.arch) {
     items.push(
       <span key="arch" className="font-mono" title="Architecture">
@@ -33,6 +37,7 @@ export function systemMeta(sys: HostSystem | null) {
       </span>,
     );
   }
+
   if (sys.uptimeSeconds !== null) {
     items.push(
       <span
@@ -43,5 +48,6 @@ export function systemMeta(sys: HostSystem | null) {
       </span>,
     );
   }
+
   return items;
 }

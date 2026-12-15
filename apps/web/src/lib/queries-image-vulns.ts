@@ -154,6 +154,7 @@ export async function getImageVulns(
       (f.page - 1) * f.pageSize,
     ],
   );
+
   return {
     rows: rows.map((r) => ({
       vulnKey: r.vuln_key,

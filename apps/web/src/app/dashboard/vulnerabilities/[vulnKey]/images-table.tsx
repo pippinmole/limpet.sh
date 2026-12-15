@@ -27,6 +27,7 @@ const columns = col.columns([
     cell: ({ row }) => {
       const r = row.original;
       const more = r.image.refs.length - 1;
+
       return (
         <div className="flex max-w-64 flex-col items-start">
           <Link

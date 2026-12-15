@@ -45,6 +45,7 @@ type Params = Promise<{ hostId: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { host } = await requireHost((await params).hostId);
+
   return { title: `Packages · ${hostTitle(host)}` };
 }
 
@@ -208,14 +209,17 @@ export default async function HostPackagesPage({
     getHostEcosystems(workspaceId, host.id),
     pkgParam ? getPackageVulns(workspaceId, host.id, pkgParam) : null,
   ]);
+
   // ?pkg= for a version this host never had (or another user's) is a 404.
   if (pkgParam && !sheet) notFound();
+
   const basePath = `/dashboard/hosts/${host.id}/packages`;
   const cols = columns({
     pointInTime: at !== null,
     runningKernel: host.runningKernel,
     sheetHref: (id) => `${basePath}${withParams(sp, { pkg: id })}`,
   });
+
   if (host.inventory.length === 0) {
     return (
       <EmptyState
@@ -359,11 +363,13 @@ function StatusCell({
       {children}
     </Link>
   );
+
   if (!pointInTime && r.vuln.open > 0) {
     const details = [
       r.vuln.unfixed > 0 && `${r.vuln.unfixed} no fix yet`,
       r.vuln.proOnly > 0 && `${r.vuln.proOnly} fix requires Pro`,
     ].filter(Boolean);
+
     return (
       <div className="flex flex-col">
         {link(<span className="font-medium whitespace-nowrap">Vulnerable ({r.vuln.open})</span>)}
@@ -375,6 +381,7 @@ function StatusCell({
       </div>
     );
   }
+
   if (r.known.total > 0) {
     // Point-in-time: today's matches for that version. Current view with
     // matches but no open finding: a kernel that isn't the running one
@@ -385,6 +392,7 @@ function StatusCell({
       : otherKernel
         ? `Not the running kernel (${r.known.total})`
         : `${r.known.total} matched, no open finding`;
+
     return link(
       <span className="text-chatcn-fg-muted text-xs whitespace-nowrap">{label}</span>,
       otherKernel && !pointInTime
@@ -392,6 +400,7 @@ function StatusCell({
         : undefined,
     );
   }
+
   return <span className="text-chatcn-fg-muted text-xs">—</span>;
 }
 
@@ -408,6 +417,7 @@ function PackageSheet({
   const withFinding = vulns.filter((v) => v.hasFinding).length;
   const otherKernel = isOtherKernel(pkg.kernelRelease, runningKernel);
   let kernelNote: string | null = null;
+
   if (pkg.kernelRelease) {
     kernelNote =
       runningKernel === null

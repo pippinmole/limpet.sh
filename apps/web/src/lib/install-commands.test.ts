@@ -42,6 +42,7 @@ describe("install commands", () => {
   test("the README has the section AGENT_ACCESS_URL links to", () => {
     expect(AGENT_ACCESS_URL).toEndWith("#on-the-host");
     const readme = readFileSync(join(import.meta.dir, "../../../../README.md"), "utf8");
+
     expect(readme).toMatch(/^### On the host\r?$/m);
   });
   test("both scripts exist in the repo", () => {

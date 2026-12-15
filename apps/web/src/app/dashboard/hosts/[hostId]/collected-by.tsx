@@ -20,6 +20,7 @@ export function CollectedBy({ agents }: { agents: HostCollector[] }) {
       <span>Collected by</span>
       {agents.map((a, i) => {
         const remote = a.mode !== "local";
+
         return (
           <Fragment key={a.id}>
             <span className="inline-flex items-center gap-1.5">

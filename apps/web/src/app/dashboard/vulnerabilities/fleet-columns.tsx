@@ -26,6 +26,7 @@ const dash = <span className="text-chatcn-fg-muted">—</span>;
 
 export function fleetColumns(status: "open" | "resolved") {
   const resolved = status === "resolved";
+
   return col.columns([
     col.accessor("vulnKey", {
       id: "vuln",
@@ -33,6 +34,7 @@ export function fleetColumns(status: "open" | "resolved") {
       enableHiding: false,
       cell: ({ row }) => {
         const r = row.original;
+
         return (
           <div className="max-w-md">
             <Link
@@ -57,6 +59,7 @@ export function fleetColumns(status: "open" | "resolved") {
       header: ({ column }) => <DataTableColumnHeader column={column} title="Severity" />,
       cell: ({ row }) => {
         const r = row.original;
+
         return (
           <div className="flex flex-col items-start gap-1">
             <SeverityBadge severity={r.severity} />
@@ -76,7 +79,9 @@ export function fleetColumns(status: "open" | "resolved") {
       enableSorting: false,
       cell: ({ row }) => {
         const r = row.original;
+
         if (r.image) return <ImageWhereCell image={r.image} vulnKey={r.vulnKey} />;
+
         return (
           <div className="flex flex-col items-start gap-0.5">
             <KindBadge kind="package" />
@@ -102,11 +107,13 @@ export function fleetColumns(status: "open" | "resolved") {
       meta: { className: "text-right tabular-nums" },
       cell: ({ row }) => {
         const r = row.original;
+
         if (resolved) {
           return (
             <span title="Hosts this was found on before it was resolved">{r.previousHosts}</span>
           );
         }
+
         return (
           <>
             {r.affectedHosts}
@@ -133,6 +140,7 @@ export function fleetColumns(status: "open" | "resolved") {
       meta: { className: "text-chatcn-fg-muted whitespace-nowrap" },
       cell: ({ getValue }) => {
         const at = getValue();
+
         return at ? <span title={formatDateTime(at)}>{formatDate(at)}</span> : dash;
       },
     }),
@@ -145,7 +153,9 @@ const fixColumn = col.accessor((r) => (r.anyFix ? "available" : r.proOnly ? "pro
   enableSorting: false,
   cell: ({ row }) => {
     const r = row.original;
+
     if (r.image) return <ImageFixCell fixes={r.imageFixes} />;
+
     return (
       <div className="flex flex-col items-start gap-1">
         {r.anyFix && <span className="text-sm">Upgrade available</span>}

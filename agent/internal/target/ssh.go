@@ -69,6 +69,7 @@ func (c SSHConfig) timeout() time.Duration {
 	if c.Timeout > 0 {
 		return c.Timeout
 	}
+
 	return 15 * time.Second
 }
 
@@ -98,6 +99,7 @@ func (s *SSH) Close() error {
 	if cerr := s.client.Close(); err == nil {
 		err = cerr
 	}
+
 	return err
 }
 
@@ -108,6 +110,7 @@ func hostKeyAlgorithms(keyType string) []string {
 	if keyType == ssh.KeyAlgoRSA {
 		return []string{ssh.KeyAlgoRSASHA512, ssh.KeyAlgoRSASHA256, ssh.KeyAlgoRSA}
 	}
+
 	return []string{keyType}
 }
 
@@ -124,6 +127,7 @@ var errProbeDone = errors.New("host key captured")
 // presents, aborting the handshake before authentication.
 func ProbeHostKey(ctx context.Context, cfg SSHConfig) (ssh.PublicKey, error) {
 	var presented ssh.PublicKey
+
 	conf := &ssh.ClientConfig{
 		User:              cfg.Username,
 		HostKeyAlgorithms: probeAlgorithms,
@@ -133,16 +137,20 @@ func ProbeHostKey(ctx context.Context, cfg SSHConfig) (ssh.PublicKey, error) {
 		},
 		Timeout: cfg.timeout(),
 	}
+
 	conn, err := dial(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
 	defer conn.Close()
+
 	_ = conn.SetDeadline(time.Now().Add(cfg.timeout()))
 	_, _, _, err = ssh.NewClientConn(conn, cfg.addr(), conf)
+
 	if presented != nil {
 		return presented, nil
 	}
+
 	return nil, &ConnError{Code: CodeUnreachable, Err: fmt.Errorf("ssh handshake: %w", err)}
 }
 
@@ -152,7 +160,9 @@ func DialSSH(ctx context.Context, cfg SSHConfig) (*SSH, error) {
 	if cfg.HostKey == nil {
 		return nil, &ConnError{Code: CodeHostKeyUnconfirmed, Err: errors.New("no confirmed host key")}
 	}
+
 	var presented ssh.PublicKey
+
 	mismatch := false
 	conf := &ssh.ClientConfig{
 		User:              cfg.Username,
@@ -164,18 +174,23 @@ func DialSSH(ctx context.Context, cfg SSHConfig) (*SSH, error) {
 				mismatch = true
 				return errors.New("host key does not match the confirmed key")
 			}
+
 			return nil
 		},
 		Timeout: cfg.timeout(),
 	}
+
 	conn, err := dial(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
+
 	_ = conn.SetDeadline(time.Now().Add(cfg.timeout()))
+
 	c, chans, reqs, err := ssh.NewClientConn(conn, cfg.addr(), conf)
 	if err != nil {
 		conn.Close()
+
 		switch {
 		case mismatch:
 			return nil, &ConnError{Code: CodeHostKeyMismatch, Err: err, HostKey: presented}
@@ -189,22 +204,27 @@ func DialSSH(ctx context.Context, cfg SSHConfig) (*SSH, error) {
 			return nil, &ConnError{Code: CodeUnreachable, Err: err, HostKey: presented}
 		}
 	}
+
 	_ = conn.SetDeadline(time.Time{})
 	client := ssh.NewClient(c, chans, reqs)
+
 	sc, err := sftp.NewClient(client)
 	if err != nil {
 		client.Close()
 		return nil, &ConnError{Code: CodeSFTPFailed, Err: err, HostKey: presented}
 	}
+
 	return &SSH{ref: cfg.Ref, client: client, sftp: sc, fsys: &sftpFS{c: sc}}, nil
 }
 
 func dial(ctx context.Context, cfg SSHConfig) (net.Conn, error) {
 	d := net.Dialer{Timeout: cfg.timeout()}
+
 	conn, err := d.DialContext(ctx, "tcp", cfg.addr())
 	if err != nil {
 		return nil, &ConnError{Code: CodeUnreachable, Err: err}
 	}
+
 	return conn, nil
 }
 
@@ -220,9 +240,11 @@ func remotePath(op, name string) (string, error) {
 	if !fs.ValidPath(name) || strings.Contains(name, `\`) {
 		return "", &fs.PathError{Op: op, Path: name, Err: fs.ErrInvalid}
 	}
+
 	if name == "." {
 		return "/", nil
 	}
+
 	return "/" + name, nil
 }
 
@@ -237,17 +259,21 @@ func (f *sftpFS) Open(name string) (fs.File, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	info, err := f.c.Stat(p)
 	if err != nil {
 		return nil, pathErr("open", name, err)
 	}
+
 	if info.IsDir() {
 		return &sftpDir{fsys: f, name: name, path: p, info: info}, nil
 	}
+
 	file, err := f.c.Open(p)
 	if err != nil {
 		return nil, pathErr("open", name, err)
 	}
+
 	return &sftpFile{f: file, info: info}, nil
 }
 
@@ -256,14 +282,17 @@ func (f *sftpFS) ReadDir(name string) ([]fs.DirEntry, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	infos, err := f.c.ReadDir(p) // lstat semantics: symlinks stay symlinks
 	if err != nil {
 		return nil, pathErr("readdir", name, err)
 	}
+
 	out := make([]fs.DirEntry, 0, len(infos))
 	for _, i := range infos {
 		out = append(out, fs.FileInfoToDirEntry(i))
 	}
+
 	return out, nil // pkg/sftp returns them sorted by name
 }
 
@@ -272,10 +301,12 @@ func (f *sftpFS) Stat(name string) (fs.FileInfo, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	info, err := f.c.Stat(p)
 	if err != nil {
 		return nil, pathErr("stat", name, err)
 	}
+
 	return info, nil
 }
 
@@ -284,10 +315,12 @@ func (f *sftpFS) Lstat(name string) (fs.FileInfo, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	info, err := f.c.Lstat(p)
 	if err != nil {
 		return nil, pathErr("lstat", name, err)
 	}
+
 	return info, nil
 }
 
@@ -296,10 +329,12 @@ func (f *sftpFS) ReadLink(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+
 	t, err := f.c.ReadLink(p)
 	if err != nil {
 		return "", pathErr("readlink", name, err)
 	}
+
 	return t, nil
 }
 
@@ -336,21 +371,28 @@ func (d *sftpDir) ReadDir(n int) ([]fs.DirEntry, error) {
 		if err != nil {
 			return nil, err
 		}
+
 		d.entries, d.read = e, true
 	}
+
 	if n <= 0 {
 		out := d.entries
 		d.entries = nil
+
 		return out, nil
 	}
+
 	if len(d.entries) == 0 {
 		return nil, io.EOF
 	}
+
 	if n > len(d.entries) {
 		n = len(d.entries)
 	}
+
 	out := d.entries[:n]
 	d.entries = d.entries[n:]
+
 	return out, nil
 }
 

@@ -30,17 +30,20 @@ export type Viewer = {
 // integration tests create more in their own database, so pick the oldest
 // rather than assuming a single row. Resolved once per server process.
 let workspaceIdPromise: Promise<string> | null = null;
+
 export function getWorkspaceId(): Promise<string> {
   workspaceIdPromise ??= pool
     .query<{ id: string }>(`SELECT id FROM workspaces ORDER BY created_at, id LIMIT 1`)
     .then(({ rows }) => {
       if (!rows[0]) throw new Error("no workspace: run the database migrations (0023_members)");
+
       return rows[0].id;
     })
     .catch((err) => {
       workspaceIdPromise = null;
       throw err;
     });
+
   return workspaceIdPromise;
 }
 
@@ -63,7 +66,9 @@ export async function viewerForUser(userId: string): Promise<Viewer | null> {
     [userId],
   );
   const u = rows[0];
+
   if (!u || u.disabled || !isRole(u.role)) return null;
+
   return {
     userId,
     workspaceId: await getWorkspaceId(),
@@ -80,7 +85,9 @@ export async function viewerForUser(userId: string): Promise<Viewer | null> {
 export const getViewer = cache(async (): Promise<Viewer | null> => {
   const session = await auth();
   const id = session?.user?.id;
+
   if (!id) return null;
+
   return viewerForUser(id);
 });
 
@@ -118,7 +125,9 @@ export type McpAccessTokenClaims = { sub?: string; azp?: unknown; scope?: unknow
 export async function getMcpViewer(claims: McpAccessTokenClaims): Promise<McpViewer | null> {
   const userId = claims.sub;
   const clientId = typeof claims.azp === "string" ? claims.azp : null;
+
   if (!userId || !isUuid(userId) || !clientId) return null;
+
   const [viewer, client] = await Promise.all([
     viewerForUser(userId),
     pool.query<{ id: string; name: string | null }>(
@@ -131,8 +140,11 @@ export async function getMcpViewer(claims: McpAccessTokenClaims): Promise<McpVie
     ),
   ]);
   const c = client.rows[0];
+
   if (!viewer || !c) return null;
+
   const scopes = typeof claims.scope === "string" ? claims.scope.split(" ").filter(Boolean) : [];
+
   return {
     ...viewer,
     credential: { kind: "oauth", clientId, oauthClientId: c.id, clientName: c.name, scopes },
@@ -144,6 +156,7 @@ export async function getMcpViewer(claims: McpAccessTokenClaims): Promise<McpVie
 // to requireMcpAuth and getMcpViewer.
 export function bearerApiToken(request: Request): string | null {
   const m = /^Bearer\s+(\S+)\s*$/i.exec(request.headers.get("authorization") ?? "");
+
   return m?.[1].startsWith(API_TOKEN_PREFIX) ? m[1] : null;
 }
 
@@ -156,9 +169,13 @@ export function bearerApiToken(request: Request): string | null {
 export async function getMcpApiTokenViewer(token: string): Promise<McpViewer | null> {
   const res = await authServer.api.verifyApiKey({ body: { key: token } });
   const key = res.valid ? res.key : null;
+
   if (!key || !isUuid(key.referenceId)) return null;
+
   const viewer = await viewerForUser(key.referenceId);
+
   if (!viewer) return null;
+
   return {
     ...viewer,
     credential: {
@@ -175,8 +192,11 @@ export async function getMcpApiTokenViewer(token: string): Promise<McpViewer | n
 // password first, after an admin set a temporary one).
 export async function requireViewer(): Promise<Viewer> {
   const viewer = await getViewer();
+
   if (!viewer) redirect("/login");
+
   if (viewer.mustChangePassword) redirect("/change-password");
+
   return viewer;
 }
 
@@ -194,14 +214,19 @@ export class ForbiddenError extends Error {
 // who isn't still on a temporary password.
 export async function requireActionViewer(): Promise<Viewer> {
   const viewer = await getViewer();
+
   if (!viewer) throw new ForbiddenError("You are not signed in.");
+
   if (viewer.mustChangePassword) throw new ForbiddenError("Choose a new password first.");
+
   return viewer;
 }
 
 // Every server action or route handler that writes: an admin, or throws.
 export async function requireAdmin(): Promise<Viewer> {
   const viewer = await requireActionViewer();
+
   if (!viewer.isAdmin) throw new ForbiddenError();
+
   return viewer;
 }

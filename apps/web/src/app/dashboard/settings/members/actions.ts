@@ -32,6 +32,7 @@ async function admin(): Promise<Viewer | MemberActionResult> {
     return await requireAdmin();
   } catch (err) {
     if (err instanceof ForbiddenError) return fail(err.message);
+
     throw err;
   }
 }
@@ -48,8 +49,11 @@ async function changeMember(
   change: (client: PoolClient, targetId: string) => Promise<string | null>,
 ): Promise<MemberActionResult> {
   if (typeof targetId !== "string" || !UUID_RE.test(targetId)) return fail(MEMBER_ERRORS.notFound);
+
   if (targetId === actor.userId) return fail(MEMBER_ERRORS.self);
+
   const client = await pool.connect();
+
   try {
     await client.query("BEGIN");
     const { rows } = await client.query<{ id: string; role: string; disabled: boolean }>(
@@ -59,26 +63,37 @@ async function changeMember(
       [[actor.userId, targetId]],
     );
     const me = rows.find((r) => r.id === actor.userId);
+
     if (!me || me.role !== "admin" || me.disabled) {
       await client.query("ROLLBACK");
+
       return fail(new ForbiddenError().message);
     }
+
     if (!rows.some((r) => r.id === targetId)) {
       await client.query("ROLLBACK");
+
       return fail(MEMBER_ERRORS.notFound);
     }
+
     const error = await change(client, targetId);
+
     if (error) {
       await client.query("ROLLBACK");
+
       return fail(error);
     }
+
     const { rows: left } = await client.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM users WHERE role = 'admin' AND disabled_at IS NULL`,
     );
+
     if (left[0].n < 1) {
       await client.query("ROLLBACK");
+
       return fail(MEMBER_ERRORS.lastAdmin);
     }
+
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
@@ -86,7 +101,9 @@ async function changeMember(
   } finally {
     client.release();
   }
+
   refresh();
+
   return { ok: true };
 }
 
@@ -102,11 +119,15 @@ export type NewMemberInput = {
 // own password at first sign-in (must_change_password).
 export async function createMember(input: NewMemberInput): Promise<MemberActionResult> {
   const actor = await admin();
+
   if ("ok" in actor) return actor;
+
   const { member, fieldErrors } = validateNewMember(input);
+
   if (!member) return { ok: false, error: "Check the highlighted fields.", fieldErrors };
 
   let userId: string;
+
   try {
     // Better Auth's own sign-up (username plugin checks, password hashing,
     // credential account), allowed past the closed sign-up by
@@ -121,6 +142,7 @@ export async function createMember(input: NewMemberInput): Promise<MemberActionR
         },
       }),
     );
+
     userId = res.user.id;
   } catch (err) {
     if (isAPIError(err)) {
@@ -128,27 +150,35 @@ export async function createMember(input: NewMemberInput): Promise<MemberActionR
       const field =
         code.startsWith("USERNAME") || code === "INVALID_USERNAME" ? "username" : "email";
       const message = MEMBER_ERRORS.signUp[code] ?? "Could not create the account.";
+
       return { ok: false, error: message, fieldErrors: { [field]: message } };
     }
+
     throw err;
   }
+
   await pool.query(
     `UPDATE users SET role = $2, must_change_password = true, updated_at = now() WHERE id = $1`,
     [userId, member.role],
   );
   refresh();
+
   return { ok: true };
 }
 
 export async function setMemberRole(id: string, role: Role): Promise<MemberActionResult> {
   const actor = await admin();
+
   if ("ok" in actor) return actor;
+
   if (!isRole(role)) return fail("Unknown role.");
+
   return changeMember(actor, id, async (client, target) => {
     await client.query(`UPDATE users SET role = $2, updated_at = now() WHERE id = $1`, [
       target,
       role,
     ]);
+
     return null;
   });
 }
@@ -160,16 +190,22 @@ export async function resetMemberPassword(
   password: string,
 ): Promise<MemberActionResult> {
   const actor = await admin();
+
   if ("ok" in actor) return actor;
+
   const invalid = validatePassword(password);
+
   if (invalid) return { ok: false, error: invalid, fieldErrors: { password: invalid } };
+
   const hash = await (await authServer.$context).password.hash(password);
+
   return changeMember(actor, id, async (client, target) => {
     const { rowCount } = await client.query(
       `UPDATE accounts SET password = $2, updated_at = now()
         WHERE user_id = $1 AND provider_id = 'credential'`,
       [target, hash],
     );
+
     if (rowCount === 0) {
       await client.query(
         `INSERT INTO accounts (user_id, account_id, provider_id, password)
@@ -177,11 +213,13 @@ export async function resetMemberPassword(
         [target, hash],
       );
     }
+
     await client.query(
       `UPDATE users SET must_change_password = true, updated_at = now() WHERE id = $1`,
       [target],
     );
     await client.query(`DELETE FROM sessions WHERE user_id = $1`, [target]);
+
     return null;
   });
 }
@@ -193,8 +231,11 @@ export async function setMemberDisabled(
   disabled: boolean,
 ): Promise<MemberActionResult> {
   const actor = await admin();
+
   if ("ok" in actor) return actor;
+
   if (typeof disabled !== "boolean") return fail("Invalid request.");
+
   return changeMember(actor, id, async (client, target) => {
     await client.query(
       `UPDATE users SET disabled_at = CASE WHEN $2 THEN COALESCE(disabled_at, now()) END,
@@ -202,7 +243,9 @@ export async function setMemberDisabled(
         WHERE id = $1`,
       [target, disabled],
     );
+
     if (disabled) await client.query(`DELETE FROM sessions WHERE user_id = $1`, [target]);
+
     return null;
   });
 }
@@ -212,9 +255,12 @@ export async function setMemberDisabled(
 // just lose their created_by / enrolled_by.
 export async function removeMember(id: string): Promise<MemberActionResult> {
   const actor = await admin();
+
   if ("ok" in actor) return actor;
+
   return changeMember(actor, id, async (client, target) => {
     await client.query(`DELETE FROM users WHERE id = $1`, [target]);
+
     return null;
   });
 }

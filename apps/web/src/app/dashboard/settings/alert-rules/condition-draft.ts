@@ -17,6 +17,7 @@ export type ConditionDraft = {
 
 export function valueToText(v: ConditionValue | undefined): string {
   if (v === undefined) return "";
+
   return Array.isArray(v) ? v.join(", ") : String(v);
 }
 
@@ -33,6 +34,7 @@ export function draftFromCondition(c: Condition): ConditionDraft {
 export function draftForProperty(key: string): ConditionDraft {
   const p = propertyByKey(key);
   const op = p?.operators[0];
+
   return {
     property: key,
     operator: op?.key ?? "",
@@ -43,6 +45,7 @@ export function draftForProperty(key: string): ConditionDraft {
 
 function parseValue(spec: ValueSpec | undefined, text: string): unknown {
   const t = text.trim();
+
   switch (spec?.kind) {
     case "int_list":
       return t === ""
@@ -66,6 +69,7 @@ function parseValue(spec: ValueSpec | undefined, text: string): unknown {
 export function conditionFromDraft(d: ConditionDraft): unknown {
   const op = propertyByKey(d.property)?.operators.find((o) => o.key === d.operator);
   const value = parseValue(op?.value, d.valueText);
+
   return {
     property: d.property,
     operator: d.operator,

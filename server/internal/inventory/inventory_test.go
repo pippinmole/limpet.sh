@@ -24,9 +24,11 @@ func TestHashIsOrderIndependentAndDeduplicated(t *testing.T) {
 	if a.Hash != b.Hash {
 		t.Fatalf("hash depends on order/duplicates: %s vs %s", a.Hash, b.Hash)
 	}
+
 	if len(b.Items) != 3 {
 		t.Fatalf("duplicates not removed: %d items", len(b.Items))
 	}
+
 	if !slices.IsSortedFunc(b.Items, compareItems) {
 		t.Fatal("items not sorted")
 	}
@@ -41,36 +43,43 @@ func TestHashChangesWithEveryField(t *testing.T) {
 		"version": func() Set {
 			it := items()
 			it[0].Version = "3.0.2-0ubuntu1.16"
+
 			return NewSet("deb", "ubuntu", "jammy", it)
 		},
 		"arch": func() Set {
 			it := items()
 			it[1].Arch = "arm64"
+
 			return NewSet("deb", "ubuntu", "jammy", it)
 		},
 		"source": func() Set {
 			it := items()
 			it[0].Source = "libssl3"
+
 			return NewSet("deb", "ubuntu", "jammy", it)
 		},
 		"source_version": func() Set {
 			it := items()
 			it[0].SourceVersion = "3.0.2-0ubuntu1.14"
+
 			return NewSet("deb", "ubuntu", "jammy", it)
 		},
 		"inferred": func() Set {
 			it := items()
 			it[1].SourceInferred = true
+
 			return NewSet("deb", "ubuntu", "jammy", it)
 		},
 		"removed": func() Set { return NewSet("deb", "ubuntu", "jammy", items()[:2]) },
 	}
 	seen := map[string]string{base: "base"}
+
 	for name, m := range mutations {
 		h := m().Hash
 		if prev, dup := seen[h]; dup {
 			t.Errorf("mutation %q hashes the same as %q", name, prev)
 		}
+
 		seen[h] = name
 	}
 }
@@ -78,6 +87,7 @@ func TestHashChangesWithEveryField(t *testing.T) {
 func TestHashFieldBoundaries(t *testing.T) {
 	// Field separators must prevent ("ab","c") colliding with ("a","bc").
 	a := NewSet("deb", "", "", []Item{{Name: "ab", Version: "c"}})
+
 	b := NewSet("deb", "", "", []Item{{Name: "a", Version: "bc"}})
 	if a.Hash == b.Hash {
 		t.Fatal("field boundary collision")
@@ -89,6 +99,7 @@ func TestEmptySet(t *testing.T) {
 	if s.Items == nil || len(s.Items) != 0 {
 		t.Fatalf("want empty non-nil items, got %#v", s.Items)
 	}
+
 	if s.Hash == "" || s.Hash == NewSet("deb", "ubuntu", "jammy", items()).Hash {
 		t.Fatal("empty set needs its own hash")
 	}

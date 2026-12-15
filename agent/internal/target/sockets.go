@@ -54,7 +54,9 @@ func (l *Local) ReachableSockets(optIn string) []string {
 	if l.hostRoot == "" || l.BareMetal() {
 		return nil
 	}
+
 	root := l.hostRoot
+
 	skip := ""
 	if rel, ok := strings.CutPrefix(filepath.Clean(optIn), filepath.Clean(root)+"/"); ok {
 		skip = rel
@@ -70,6 +72,7 @@ func (l *Local) ReachableSockets(optIn string) []string {
 		if !ok || resolved == skip {
 			return
 		}
+
 		fi, err := os.Lstat(filepath.Join(root, resolved))
 		if err == nil && fi.Mode().Type() == fs.ModeSocket {
 			found[resolved] = true
@@ -81,6 +84,7 @@ func (l *Local) ReachableSockets(optIn string) []string {
 			add(pat)
 			continue
 		}
+
 		matches, _ := filepath.Glob(filepath.Join(root, filepath.FromSlash(pat)))
 		for _, m := range matches {
 			if rel, err := filepath.Rel(root, m); err == nil {
@@ -97,18 +101,23 @@ func (l *Local) ReachableSockets(optIn string) []string {
 		if err != nil {
 			return nil
 		}
+
 		n++
 		if n > socketWalkEntries {
 			return filepath.SkipAll
 		}
+
 		rel, _ := filepath.Rel(root, p)
+
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() && strings.Count(rel, "/") >= socketWalkDepth {
 			return filepath.SkipDir
 		}
+
 		if d.Type() == fs.ModeSocket && rel != skip {
 			found[rel] = true
 		}
+
 		return nil
 	})
 
@@ -116,7 +125,9 @@ func (l *Local) ReachableSockets(optIn string) []string {
 	for p := range found {
 		out = append(out, p)
 	}
+
 	slices.Sort(out)
+
 	return out
 }
 
@@ -127,10 +138,13 @@ func (l *Local) ReachableSockets(optIn string) []string {
 // component is missing or the links loop.
 func resolveUnder(root, rel string) (string, bool) {
 	parts := strings.Split(path.Clean(rel), "/")
+
 	var cur []string
+
 	for hops := 0; len(parts) > 0; {
 		name := parts[0]
 		parts = parts[1:]
+
 		switch name {
 		case "", ".":
 			continue
@@ -138,31 +152,40 @@ func resolveUnder(root, rel string) (string, bool) {
 			if len(cur) > 0 {
 				cur = cur[:len(cur)-1]
 			}
+
 			continue
 		}
+
 		next := append(slices.Clone(cur), name)
 		p := filepath.Join(root, filepath.FromSlash(strings.Join(next, "/")))
+
 		fi, err := os.Lstat(p)
 		if err != nil {
 			return "", false
 		}
+
 		if fi.Mode().Type() != fs.ModeSymlink {
 			cur = next
 			continue
 		}
+
 		hops++
 		if hops > 40 {
 			return "", false
 		}
+
 		target, err := os.Readlink(p)
 		if err != nil {
 			return "", false
 		}
+
 		if strings.HasPrefix(target, "/") {
 			cur = nil
 		}
+
 		parts = append(strings.Split(strings.TrimPrefix(target, "/"), "/"), parts...)
 	}
+
 	return strings.Join(cur, "/"), true
 }
 
@@ -172,14 +195,17 @@ func (l *Local) SocketWarning(socks []string) string {
 	if len(socks) == 0 {
 		return ""
 	}
+
 	msg := "host unix sockets reachable under " + l.hostRoot + ": " + strings.Join(socks, ", ") +
 		". Anything that can connect() to them controls the host (a read-only mount doesn't stop connect()), whether or not Docker collection is enabled. "
+
 	recursive := slices.ContainsFunc(socks, func(s string) bool { return strings.HasPrefix(s, "run/") })
 	if recursive {
 		return msg + "The host mount is recursive: mount the host's / non-recursively, as in agent/docker-compose.example.yml " +
 			"(compose `bind: {recursive: disabled}`, or docker run --mount ...,bind-recursive=disabled; " +
 			"a docker CLI older than 25 spells it bind-nonrecursive=true)."
 	}
+
 	return msg + "They sit on the host's root filesystem itself, which the non-recursive host mount still carries; " +
 		"see agent/docker-compose.example.yml."
 }

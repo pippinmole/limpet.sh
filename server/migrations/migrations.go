@@ -39,18 +39,22 @@ func Latest() (uint, error) {
 		return 0, err
 	}
 	defer src.Close()
+
 	v, err := src.First()
 	if err != nil {
 		return 0, err
 	}
+
 	for {
 		next, err := src.Next(v)
 		if errors.Is(err, os.ErrNotExist) {
 			return v, nil
 		}
+
 		if err != nil {
 			return 0, err
 		}
+
 		v = next
 	}
 }
@@ -68,11 +72,13 @@ func New(dsn string) (*Migrator, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	m, err := migrate.NewWithSourceInstance("iofs", src, migrateURL(dsn))
 	if err != nil {
 		_ = src.Close()
 		return nil, err
 	}
+
 	return &Migrator{m: m}, nil
 }
 
@@ -84,6 +90,7 @@ func migrateURL(dsn string) string {
 			return "pgx5://" + strings.TrimPrefix(dsn, p)
 		}
 	}
+
 	return dsn
 }
 
@@ -93,6 +100,7 @@ func (m *Migrator) Up() error {
 	if err := m.m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
 		return err
 	}
+
 	return nil
 }
 
@@ -103,6 +111,7 @@ func (m *Migrator) Version() (version uint, dirty bool, err error) {
 	if errors.Is(err, migrate.ErrNilVersion) {
 		return 0, false, nil
 	}
+
 	return version, dirty, err
 }
 
@@ -137,8 +146,10 @@ func CheckSchema(ctx context.Context, db Querier) (Schema, error) {
 	if err != nil {
 		return Schema{}, fmt.Errorf("read embedded migrations: %w", err)
 	}
+
 	s := Schema{Latest: latest}
 	err = db.QueryRow(ctx, `SELECT version, dirty FROM `+table+` LIMIT 1`).Scan(&s.Version, &s.Dirty)
+
 	var pgErr *pgconn.PgError
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -148,7 +159,9 @@ func CheckSchema(ctx context.Context, db Querier) (Schema, error) {
 	case err != nil:
 		return s, fmt.Errorf("read schema version: %w", err)
 	}
+
 	const fix = "run the migrate service (/migrate in the upkeep-server image, with the same DATABASE_URL) and restart"
+
 	switch {
 	case s.Dirty:
 		return s, fmt.Errorf("database schema is dirty: migration %d failed part-way; repair it by hand and clear the flag "+
@@ -158,5 +171,6 @@ func CheckSchema(ctx context.Context, db Querier) (Schema, error) {
 	case s.Version < s.Latest:
 		return s, fmt.Errorf("database schema is at version %d but this build needs %d: %s", s.Version, s.Latest, fix)
 	}
+
 	return s, nil
 }

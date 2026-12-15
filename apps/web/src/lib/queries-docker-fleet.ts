@@ -161,6 +161,7 @@ export async function getFleetImages(
      LIMIT $3 OFFSET $4`,
     [workspaceId, f.q, f.pageSize, (f.page - 1) * f.pageSize],
   );
+
   return {
     rows: rows.map((r) => ({
       repo: r.repo,
@@ -188,6 +189,7 @@ export async function getRepoScores(
   repos: string[],
 ): Promise<Map<string, RepoScore>> {
   if (repos.length === 0) return new Map();
+
   const { rows } = await pool.query<
     ImageScoreDbRow & {
       repo: string;
@@ -217,6 +219,7 @@ export async function getRepoScores(
               s.list_status = 'ok' DESC, k.image_id`,
     [workspaceId, repos],
   );
+
   return new Map(
     rows.map((r) => [
       r.repo,
@@ -312,6 +315,7 @@ export async function getRepoImages(workspaceId: string, repo: string): Promise<
      LIMIT 2000`,
     [workspaceId, repoKey],
   );
+
   return rows.map((r) => ({
     hostId: r.host_id,
     hostname: r.hostname,
@@ -372,12 +376,16 @@ export const getDockerCoverage = cache(async function getDockerCoverage(
   let hosts = 0;
   let reporting = 0;
   const missing: DockerCoverage["missing"] = [];
+
   for (const r of rows) {
     const n = Number(r.hosts);
+
     hosts += n;
+
     if (r.status === "ok") reporting += n;
     else missing.push({ status: r.status, reason: r.reason, hosts: n });
   }
+
   return { hosts, reporting, missing };
 });
 
@@ -403,6 +411,7 @@ export const hasSwarm = cache(async function hasSwarm(workspaceId: string): Prom
                       AND hd.swarm_state IS NOT NULL) AS any`,
     [workspaceId],
   );
+
   return rows[0]?.any ?? false;
 });
 
@@ -485,6 +494,7 @@ export async function getSwarmClusters(workspaceId: string): Promise<SwarmCluste
      ORDER BY sc.first_seen_at NULLS LAST, ids.cluster_id`,
     [workspaceId],
   );
+
   return rows.map((r) => ({
     clusterId: r.cluster_id,
     firstSeenAt: r.first_seen_at?.toISOString() ?? null,
@@ -521,6 +531,7 @@ export async function getUnattributedSwarmHosts(
      ORDER BY lower(coalesce(h.label, h.hostname))`,
     [workspaceId],
   );
+
   return rows.map((r) => ({
     hostId: r.host_id,
     hostname: r.hostname,
@@ -580,7 +591,9 @@ export async function getSwarmCluster(
   clusterId: string,
 ): Promise<SwarmClusterDetail | null> {
   if (!isClusterId(clusterId)) return null;
+
   const summary = (await getSwarmClusters(workspaceId)).find((c) => c.clusterId === clusterId);
+
   if (!summary) return null;
 
   const [services, tasks, nodes] = await Promise.all([
@@ -650,8 +663,10 @@ export async function getSwarmCluster(
   ]);
 
   const byService = new Map<string, SwarmTask[]>();
+
   for (const t of tasks.rows) {
     const list = byService.get(t.service_id) ?? [];
+
     list.push({
       hostId: t.host_id,
       hostname: t.hostname,

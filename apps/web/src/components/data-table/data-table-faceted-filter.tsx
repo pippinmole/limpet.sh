@@ -38,8 +38,10 @@ export function DataTableFacetedFilter<TData extends object>({
 
   const toggle = (value: string, on: boolean) => {
     const next = new Set(selected);
+
     if (on) next.add(value);
     else next.delete(value);
+
     column.setFilterValue(next.size ? [...next] : undefined);
   };
 

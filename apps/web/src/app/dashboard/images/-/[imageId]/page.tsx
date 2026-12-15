@@ -32,14 +32,18 @@ type Params = Promise<{ imageId: string }>;
 async function resolve(imageId: string, sp: SearchParams) {
   const { workspaceId } = await requireViewer();
   const plats = await getImagePlatforms(workspaceId, imageId, param(sp, "host"));
+
   if (!plats) notFound();
+
   const want = parsePlatform(param(sp, "platform"));
   const key: ImageKey | undefined = want
     ? plats.platforms.find(
         (p) => p.os === want.os && p.arch === want.arch && p.variant === want.variant,
       )
     : plats.platforms[0];
+
   if (want && !key) notFound();
+
   return { workspaceId, plats, key: key ?? null };
 }
 
@@ -54,6 +58,7 @@ export async function generateMetadata({
   const imageId = imageIdParam(raw);
   const { workspaceId, key } = await resolve(imageId, sp);
   const o = key ? await getImageOverview(workspaceId, key) : null;
+
   return { title: `${o ? imageTitle(o) : shortImageId(imageId)} · Images` };
 }
 
@@ -95,7 +100,9 @@ export default async function ImagePage({
   }
 
   const overview = await getImageOverview(workspaceId, key);
+
   if (!overview) notFound();
+
   const tab: ImageTab = oneOf(sp, "tab", ["packages", "vulnerabilities"] as const) ?? "packages";
   const view = listView(overview);
   const s = overview.score;

@@ -26,6 +26,7 @@ type Group = {
 
 function groupContainers(rows: HostContainerRow[]): Group[] {
   const groups = new Map<string, Group>();
+
   for (const r of rows) {
     const g: Omit<Group, "rows"> = r.swarmStack
       ? { key: `stack:${r.swarmStack}`, kind: "stack", name: r.swarmStack }
@@ -33,9 +34,12 @@ function groupContainers(rows: HostContainerRow[]): Group[] {
         ? { key: `compose:${r.composeProject}`, kind: "compose", name: r.composeProject }
         : { key: "none", kind: null, name: null };
     let e = groups.get(g.key);
+
     if (!e) groups.set(g.key, (e = { ...g, rows: [] }));
+
     e.rows.push(r);
   }
+
   return [...groups.values()].sort((a, b) =>
     a.kind === null ? 1 : b.kind === null ? -1 : (a.name ?? "").localeCompare(b.name ?? ""),
   );
@@ -43,6 +47,7 @@ function groupContainers(rows: HostContainerRow[]): Group[] {
 
 function StateCell({ c }: { c: HostContainerRow }) {
   if (!c.state) return <span className="text-chatcn-fg-muted">Unknown</span>;
+
   return (
     <div className="flex flex-col items-start gap-0.5">
       <StatusBadge
@@ -74,6 +79,7 @@ function ImageCell({ c }: { c: HostContainerRow }) {
     .join("\n");
   // The configured reference can be a bare id (`docker run sha256:…`).
   const ref = c.image?.startsWith("sha256:") ? c.image.slice(7, 19) : c.image;
+
   return (
     <span className="block max-w-64 truncate font-mono text-xs" title={title || undefined}>
       {ref ?? <span className="text-chatcn-fg-muted">—</span>}
@@ -85,11 +91,15 @@ function ImageCell({ c }: { c: HostContainerRow }) {
 // whether a port is reachable from outside depends on firewalls, which is
 // the (later) exposure classification's job.
 type Bind = "all" | "loopback" | "address";
+
 function bindKind(ip: string | undefined): Bind {
   if (!ip || ip === "0.0.0.0" || ip === "::") return "all";
+
   if (ip.startsWith("127.") || ip === "::1") return "loopback";
+
   return "address";
 }
+
 const BIND_VARIANT = {
   all: "warning",
   loopback: "neutral",
@@ -103,18 +113,23 @@ const BIND_TITLE: Record<Bind, string> = {
 
 function PortsCell({ ports }: { ports: ContainerPort[] }) {
   if (ports.length === 0) return <span className="text-chatcn-fg-muted">—</span>;
+
   // 0.0.0.0 and :: of the same mapping on one line.
   const merged = new Map<string, { ips: (string | undefined)[]; p: ContainerPort }>();
+
   for (const p of ports) {
     const k = `${p.host_port ?? ""}>${p.container_port}/${p.proto}:${bindKind(p.host_ip)}`;
     const m = merged.get(k);
+
     if (m) m.ips.push(p.host_ip);
     else merged.set(k, { ips: [p.host_ip], p });
   }
+
   return (
     <div className="flex flex-col items-start gap-1">
       {[...merged.values()].map(({ ips, p }) => {
         const target = `${p.container_port}/${p.proto}`;
+
         if (p.host_port === undefined || p.host_port === null) {
           return (
             <span
@@ -126,10 +141,12 @@ function PortsCell({ ports }: { ports: ContainerPort[] }) {
             </span>
           );
         }
+
         const kind = bindKind(p.host_ip);
         const host = ips
           .map((ip) => `${ip?.includes(":") ? `[${ip}]` : (ip ?? "*")}:${p.host_port}`)
           .join(", ");
+
         return (
           <Badge
             key={`${host}>${target}`}
@@ -150,6 +167,7 @@ const SPECIAL_MODES = new Set(["host", "none"]);
 function NetworksCell({ c }: { c: HostContainerRow }) {
   const mode = c.networkMode;
   const special = mode && (SPECIAL_MODES.has(mode) || mode.startsWith("container:"));
+
   return (
     <div className="flex flex-col items-start gap-0.5 text-xs">
       {special ? (
@@ -182,14 +200,17 @@ const SOCKET_RE = /(^|\/)(docker|podman)\.sock$/;
 // engine API) or the host's root filesystem.
 function flags(c: HostContainerRow) {
   const out: { label: string; title: string }[] = [];
+
   if (c.privileged) {
     out.push({
       label: "Privileged",
       title: "Runs with --privileged: all capabilities and access to the host's devices",
     });
   }
+
   for (const m of c.mounts ?? []) {
     if (m.type !== "bind" || !m.source) continue;
+
     if (
       m.source === "/var/run/docker.sock" ||
       m.source === "/run/docker.sock" ||
@@ -206,12 +227,14 @@ function flags(c: HostContainerRow) {
       });
     }
   }
+
   return out;
 }
 
 function FlagsCell({ c }: { c: HostContainerRow }) {
   const fs = flags(c);
   const binds = (c.mounts ?? []).filter((m) => m.type === "bind");
+
   if (fs.length === 0) {
     return binds.length > 0 ? (
       <span
@@ -224,6 +247,7 @@ function FlagsCell({ c }: { c: HostContainerRow }) {
       <span className="text-chatcn-fg-muted">—</span>
     );
   }
+
   return (
     <div className="flex flex-wrap gap-1">
       {fs.map((f) => (
@@ -245,6 +269,7 @@ function ContainerRow({ c }: { c: HostContainerRow }) {
     c.restartPolicy !== null ||
     c.mounts !== null;
   const sub = c.swarmServiceName ?? c.composeService;
+
   return (
     <TableRow>
       <TableCell>
@@ -320,10 +345,12 @@ function ContainerRow({ c }: { c: HostContainerRow }) {
 
 export function ContainersTable({ rows }: { rows: HostContainerRow[] }) {
   const groups = groupContainers(rows);
+
   return (
     <div className="flex flex-col gap-4">
       {groups.map((g) => {
         const running = g.rows.filter((r) => r.state === "running").length;
+
         return (
           <section key={g.key} className="bg-chatcn-card rounded-lg border">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2.5 text-sm">

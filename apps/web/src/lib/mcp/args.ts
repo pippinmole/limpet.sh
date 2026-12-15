@@ -32,6 +32,7 @@ export const minSeverityArg = severityEnum
 // filter) when min is absent.
 export function severitiesAtLeast(min: Severity | undefined): Severity[] | null {
   if (!min) return null;
+
   return SEVERITIES.slice(0, SEVERITIES.indexOf(min) + 1);
 }
 
@@ -51,7 +52,9 @@ export const kindArg = z
 // The dashboard's ?kind= facet for a kind argument; null = both.
 export function vulnKinds(kind: KindArg): VulnKind[] | null {
   if (kind === "host") return ["package"];
+
   if (kind === "image") return ["image"];
+
   return null;
 }
 

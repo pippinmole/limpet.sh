@@ -23,6 +23,7 @@ func TestMap(t *testing.T) {
 		item                 inventory.Item
 		known, fromPURL      bool
 	}
+
 	tests := []struct {
 		name string
 		purl string
@@ -218,6 +219,7 @@ func TestMap(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			w := tc.want
 			if got.Ecosystem != w.eco || got.Distro != w.distro || got.Release != w.release ||
 				got.Item != w.item || got.KnownType != w.known || got.DistroFromPURL != w.fromPURL {
@@ -282,6 +284,7 @@ func TestOSFromQualifier(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		got, ok := OSFromQualifier(p)
 		if got != tc.want || ok != tc.ok {
 			t.Errorf("OSFromQualifier(%q) = %+v, %v; want %+v, %v", tc.purl, got, ok, tc.want, tc.ok)

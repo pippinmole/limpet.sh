@@ -28,12 +28,16 @@ export async function GET(
   ctx: RouteContext<"/dashboard/hosts/[hostId]/vulnerabilities/export">,
 ) {
   const viewer = await getViewer();
+
   if (!viewer) return new Response("Unauthorized", { status: 401 });
+
   if (viewer.mustChangePassword) return new Response("Forbidden", { status: 403 });
+
   const { workspaceId } = viewer;
 
   const { hostId } = await ctx.params;
   const host = await getHost(workspaceId, hostId);
+
   if (!host) return new Response("Not Found", { status: 404 });
 
   const { filters } = parseHostVulnFilters(searchParamsOf(request.nextUrl.searchParams));

@@ -37,6 +37,7 @@ func TestParsePriority(t *testing.T) {
 			t.Errorf("ParsePriority(%q) = %v, want %v", in, got, want)
 		}
 	}
+
 	for p := PriorityUnknown; p <= PriorityCritical; p++ {
 		if got := ParsePriority(p.String()); got != p {
 			t.Errorf("ParsePriority(%v.String()) = %v", p, got)
@@ -103,6 +104,7 @@ func TestBucketOrderAndNames(t *testing.T) {
 		if b.String() != want[i] {
 			t.Errorf("%d: %q, want %q", b, b.String(), want[i])
 		}
+
 		if i > 0 && b <= Bucket(i) {
 			t.Errorf("bucket %v not above its predecessor", b)
 		}
@@ -156,6 +158,7 @@ func TestOrdering(t *testing.T) {
 			t.Errorf("%q should rank above %q (Compare = %d, keys %d vs %d)",
 				a.name, b.name, c, Assess(a.in).Key, Assess(b.in).Key)
 		}
+
 		if Assess(a.in).Bucket < Assess(b.in).Bucket {
 			t.Errorf("list order contradicts buckets: %q (%v) above %q (%v)",
 				a.name, Assess(a.in).Bucket, b.name, Assess(b.in).Bucket)
@@ -166,10 +169,12 @@ func TestOrdering(t *testing.T) {
 	for i, o := range ordered {
 		ins[i] = o.in
 	}
+
 	shuffled := slices.Clone(ins)
 	slices.Reverse(shuffled)
 	shuffled[0], shuffled[len(shuffled)/2] = shuffled[len(shuffled)/2], shuffled[0]
 	slices.SortStableFunc(shuffled, Compare)
+
 	for i := range ins {
 		if Assess(shuffled[i]).Key != Assess(ins[i]).Key {
 			t.Fatalf("sort mismatch at %d: got %+v, want %q", i, shuffled[i], ordered[i].name)
@@ -180,6 +185,7 @@ func TestOrdering(t *testing.T) {
 func TestTiesAndKeyProperties(t *testing.T) {
 	a := Input{DistroPriority: PriorityHigh, EPSS: f(0.02), CVSS: f(7.5), FixAvailable: true}
 	b := a
+
 	b.EPSS, b.CVSS = f(0.02), f(7.5) // distinct pointers, same values
 	if Compare(a, b) != 0 {
 		t.Error("identical signals must tie")
@@ -195,16 +201,19 @@ func TestTiesAndKeyProperties(t *testing.T) {
 	}
 	// Keys are non-negative and fit comfortably in a bigint.
 	hi := Assess(Input{KEV: true, EPSS: f(1), DistroPriority: PriorityCritical, CVSS: f(10), FixAvailable: true}).Key
+
 	lo := Assess(Input{DistroPriority: PriorityNegligible}).Key
 	if lo <= 0 || hi >= 1<<40 {
 		t.Errorf("key range [%d, %d] unexpected", lo, hi)
 	}
 	// Out-of-range and NaN inputs are clamped, never overflow neighbors.
 	weird := Assess(Input{DistroPriority: PriorityLow, EPSS: f(-3), CVSS: f(99)}).Key
+
 	sane := Assess(Input{DistroPriority: PriorityLow, CVSS: f(10)}).Key
 	if weird != sane {
 		t.Errorf("clamping: %d vs %d", weird, sane)
 	}
+
 	if Assess(Input{DistroPriority: PriorityLow, CVSS: f(math.NaN())}).Key !=
 		Assess(Input{DistroPriority: PriorityLow}).Key {
 		t.Error("NaN CVSS should behave as absent")

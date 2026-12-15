@@ -19,9 +19,12 @@ const MAX_PATHS = 2;
 function notAssessedTitle(r: ImagePackageRow): string {
   if (r.distro && r.releaseSupported === false)
     return `${r.distro} ${r.release} is out of support: its advisories aren't imported`;
+
   if (r.distro && r.release === "") return "Distro package without a release: can't be matched";
+
   if (r.distro && isAssessedDistro(r.distro) && r.releaseSupported === null)
     return `${r.distro} ${r.release} isn't a release the matcher knows: its advisories aren't imported`;
+
   return `The matcher doesn't cover ${r.ecosystem}${r.distro ? ` (${r.distro})` : ""} packages yet`;
 }
 
@@ -32,6 +35,7 @@ function StatusCell({ r }: { r: ImagePackageRow }) {
         r.unfixed > 0 && `${r.unfixed} no fix yet`,
         r.fixable > 0 && `${r.fixable} fixable`,
       ].filter(Boolean);
+
       return (
         <div className="flex flex-col items-start gap-0.5">
           <div className="flex flex-wrap items-center gap-1">
@@ -49,6 +53,7 @@ function StatusCell({ r }: { r: ImagePackageRow }) {
         </div>
       );
     }
+
     case "not-assessed":
       return (
         <Badge
@@ -76,6 +81,7 @@ export const packageColumns = col.columns([
     enableHiding: false,
     cell: ({ row }) => {
       const r = row.original;
+
       return (
         <div className="flex max-w-72 min-w-0 flex-col">
           <span className="truncate font-medium" title={r.name}>
@@ -99,6 +105,7 @@ export const packageColumns = col.columns([
     header: ({ column }) => <DataTableColumnHeader column={column} title="Ecosystem" />,
     cell: ({ row }) => {
       const r = row.original;
+
       return (
         <div className="flex flex-col items-start gap-0.5">
           <Badge variant="outline" className="font-normal">
@@ -121,8 +128,10 @@ export const packageColumns = col.columns([
     enableSorting: false,
     cell: ({ row }) => {
       const r = row.original;
+
       if (!r.sourceName || (r.sourceName === r.name && r.sourceVersion === r.version))
         return <span className="text-chatcn-fg-muted">—</span>;
+
       return (
         <div className="flex flex-col">
           <span className="text-sm">{r.sourceName}</span>
@@ -139,7 +148,9 @@ export const packageColumns = col.columns([
     enableSorting: false,
     cell: ({ row }) => {
       const paths = row.original.paths;
+
       if (paths.length === 0) return <span className="text-chatcn-fg-muted">—</span>;
+
       return (
         <div
           className="flex max-w-72 flex-col font-mono text-xs"

@@ -20,6 +20,7 @@ export function NavSettings() {
   const { setOpenMobile } = useSidebar();
   const pathname = usePathname();
   const active = checkIsActive(pathname, { url: SETTINGS_URL }, [SETTINGS_URL]);
+
   return (
     <SidebarMenu>
       <SidebarMenuItem>

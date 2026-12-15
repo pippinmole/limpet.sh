@@ -87,6 +87,7 @@ func Parse(s string) (Version, error) {
 	if err != nil {
 		return Version{}, err // non-nil *ParseError; never a typed nil
 	}
+
 	return v, nil
 }
 
@@ -98,9 +99,11 @@ func ParseStrict(s string) (Version, error) {
 	if err != nil {
 		return Version{}, err
 	}
+
 	if warn != nil {
 		return Version{}, warn
 	}
+
 	return v, nil
 }
 
@@ -110,6 +113,7 @@ func MustParse(s string) Version {
 	if err != nil {
 		panic(err)
 	}
+
 	return v
 }
 
@@ -128,24 +132,30 @@ func parse(input string) (Version, *ParseError, *ParseError) {
 	if s == "" {
 		return fail("version string is empty")
 	}
+
 	end := 0
 	for end < len(s) && !isBlank(s[end]) {
 		end++
 	}
+
 	if strings.TrimLeft(s[end:], " \t") != "" {
 		return fail("version string has embedded spaces")
 	}
+
 	s = s[:end]
 
 	var v Version
+
 	if colon := strings.IndexByte(s, ':'); colon >= 0 {
 		epoch, reason := parseEpoch(s[:colon])
 		if reason != "" {
 			return fail(reason)
 		}
+
 		if colon+1 == len(s) {
 			return fail("nothing after colon in version number")
 		}
+
 		v.Epoch = epoch
 		s = s[colon+1:]
 	}
@@ -158,11 +168,13 @@ func parse(input string) (Version, *ParseError, *ParseError) {
 	} else {
 		v.Upstream = s
 	}
+
 	if v.Upstream == "" {
 		return fail("version number is empty")
 	}
 
 	var warn *ParseError
+
 	switch {
 	case !isDigit(v.Upstream[0]):
 		warn = &ParseError{Input: input, Reason: "version number does not start with digit", Warning: true}
@@ -171,6 +183,7 @@ func parse(input string) (Version, *ParseError, *ParseError) {
 	case strings.IndexFunc(v.Revision, func(r rune) bool { return !validRevision(r) }) >= 0:
 		warn = &ParseError{Input: input, Reason: "invalid character in revision number", Warning: true}
 	}
+
 	return v, warn, nil
 }
 
@@ -187,22 +200,28 @@ func validRevision(r rune) bool {
 // be in 0..INT_MAX ("-0" is therefore accepted, as dpkg does).
 func parseEpoch(s string) (int, string) {
 	digits := s
+
 	neg := false
 	if digits != "" && (digits[0] == '+' || digits[0] == '-') {
 		neg = digits[0] == '-'
 		digits = digits[1:]
 	}
+
 	n := 0
 	for n < len(digits) && isDigit(digits[n]) {
 		n++
 	}
+
 	if n == 0 {
 		return 0, "epoch in version is empty"
 	}
+
 	if n != len(digits) {
 		return 0, "epoch in version is not number"
 	}
+
 	digits = strings.TrimLeft(digits, "0")
+
 	var val int64
 	for i := 0; i < len(digits); i++ {
 		val = val*10 + int64(digits[i]-'0')
@@ -210,12 +229,15 @@ func parseEpoch(s string) (int, string) {
 			if neg {
 				return 0, "epoch in version is negative"
 			}
+
 			return 0, "epoch in version is too big"
 		}
 	}
+
 	if neg && val != 0 {
 		return 0, "epoch in version is negative"
 	}
+
 	return int(val), ""
 }
 
@@ -229,11 +251,14 @@ func (v Version) String() string {
 	if v.Epoch != 0 || strings.ContainsRune(v.Upstream, ':') || strings.ContainsRune(v.Revision, ':') {
 		fmt.Fprintf(&b, "%d:", v.Epoch)
 	}
+
 	b.WriteString(v.Upstream)
+
 	if v.Revision != "" {
 		b.WriteByte('-')
 		b.WriteString(v.Revision)
 	}
+
 	return b.String()
 }
 
@@ -247,9 +272,11 @@ func Compare(a, b Version) int {
 	case a.Epoch > b.Epoch:
 		return 1
 	}
+
 	if c := verrevcmp(a.Upstream, b.Upstream); c != 0 {
 		return c
 	}
+
 	return verrevcmp(a.Revision, b.Revision)
 }
 
@@ -266,10 +293,12 @@ func CompareStrings(a, b string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+
 	vb, err := Parse(b)
 	if err != nil {
 		return 0, err
 	}
+
 	return Compare(va, vb), nil
 }
 
@@ -307,41 +336,52 @@ func verrevcmp(a, b string) int {
 		if k < len(s) {
 			return order(s[k])
 		}
+
 		return 0
 	}
+
 	for i < len(a) || j < len(b) {
 		for (i < len(a) && !isDigit(a[i])) || (j < len(b) && !isDigit(b[j])) {
 			ac, bc := weight(a, i), weight(b, j)
 			if ac != bc {
 				return sign(ac - bc)
 			}
+
 			i++
 			j++
 		}
+
 		for i < len(a) && a[i] == '0' {
 			i++
 		}
+
 		for j < len(b) && b[j] == '0' {
 			j++
 		}
+
 		firstDiff := 0
 		for i < len(a) && j < len(b) && isDigit(a[i]) && isDigit(b[j]) {
 			if firstDiff == 0 {
 				firstDiff = int(a[i]) - int(b[j])
 			}
+
 			i++
 			j++
 		}
+
 		if i < len(a) && isDigit(a[i]) {
 			return 1
 		}
+
 		if j < len(b) && isDigit(b[j]) {
 			return -1
 		}
+
 		if firstDiff != 0 {
 			return sign(firstDiff)
 		}
 	}
+
 	return 0
 }
 
@@ -352,5 +392,6 @@ func sign(n int) int {
 	case n > 0:
 		return 1
 	}
+
 	return 0
 }

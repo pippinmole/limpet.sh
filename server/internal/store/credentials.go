@@ -46,6 +46,7 @@ type AgentCredential struct {
 // AgentCredential returns the stored credential of an agent.
 func (s *Store) AgentCredential(ctx context.Context, agentID string) (c AgentCredential, err error) {
 	var prev *string
+
 	err = s.Pool.QueryRow(ctx, `
 		SELECT a.workspace_id, c.secret_hash,
 		       CASE WHEN c.previous_expires_at > now() THEN c.previous_secret_hash END,
@@ -57,6 +58,7 @@ func (s *Store) AgentCredential(ctx context.Context, agentID string) (c AgentCre
 	if prev != nil {
 		c.PreviousSecretHash = *prev
 	}
+
 	return c, err
 }
 
@@ -68,6 +70,7 @@ func (s *Store) ConfirmRotation(ctx context.Context, agentID string) error {
 		UPDATE agent_credentials SET previous_secret_hash = NULL, previous_expires_at = NULL
 		WHERE agent_id = $1 AND previous_secret_hash IS NOT NULL
 	`, agentID)
+
 	return err
 }
 
@@ -93,9 +96,12 @@ func (s *Store) RotateAgentCredential(ctx context.Context, agentID, presentedHas
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	var current string
-	var prev *string
-	var prevValid, revoked bool
+	var (
+		current            string
+		prev               *string
+		prevValid, revoked bool
+	)
+
 	err = tx.QueryRow(ctx, `
 		SELECT c.secret_hash, c.previous_secret_hash, COALESCE(c.previous_expires_at > now(), false),
 		       a.revoked_at IS NOT NULL
@@ -108,9 +114,11 @@ func (s *Store) RotateAgentCredential(ctx context.Context, agentID, presentedHas
 	} else if err != nil {
 		return err
 	}
+
 	if revoked {
 		return ErrAgentRevoked
 	}
+
 	switch {
 	case presentedHash != "" && presentedHash == current:
 		_, err = tx.Exec(ctx, `
@@ -128,9 +136,11 @@ func (s *Store) RotateAgentCredential(ctx context.Context, agentID, presentedHas
 	default:
 		return ErrInvalidCredential
 	}
+
 	if err != nil {
 		return err
 	}
+
 	return tx.Commit(ctx)
 }
 
@@ -148,7 +158,9 @@ func (s *Store) CleanupCredentials(ctx context.Context) (r CleanupResult, err er
 	if err != nil {
 		return r, err
 	}
+
 	r.EnrollmentTokens = tag.RowsAffected()
+
 	tag, err = s.Pool.Exec(ctx, `
 		UPDATE agent_credentials SET previous_secret_hash = NULL, previous_expires_at = NULL
 		WHERE previous_expires_at <= now()
@@ -156,6 +168,8 @@ func (s *Store) CleanupCredentials(ctx context.Context) (r CleanupResult, err er
 	if err != nil {
 		return r, err
 	}
+
 	r.PreviousSecrets = tag.RowsAffected()
+
 	return r, nil
 }

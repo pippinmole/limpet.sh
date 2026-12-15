@@ -71,32 +71,40 @@ func parseSPDX(b []byte) (*Document, error) {
 	if err := json.Unmarshal(b, &d); err != nil {
 		return nil, fmt.Errorf("sbom: spdx: %w", err)
 	}
+
 	if !strings.HasPrefix(d.SPDXVersion, "SPDX-2.") {
 		return nil, fmt.Errorf("sbom: spdx: unsupported version %q", d.SPDXVersion)
 	}
+
 	doc := &Document{Format: FormatSPDX, Created: parseTime(d.CreationInfo.Created)}
+
 	var tools [][2]string
+
 	for _, c := range d.CreationInfo.Creators {
 		if t, ok := strings.CutPrefix(c, "Tool:"); ok {
 			n, v := splitTool(t)
 			tools = append(tools, [2]string{n, v})
 		}
 	}
+
 	doc.ToolName, doc.ToolVersion = pickTool(tools)
 
 	files := make(map[string]string, len(d.Files))
 	for _, f := range d.Files {
 		files[f.SPDXID] = f.FileName
 	}
+
 	generatedFrom := map[string]string{} // binary id -> source id
 	isSource := map[string]bool{}
 	binaries := map[string][]string{}        // source id -> binary ids
 	contains := map[string]map[string]bool{} // package id -> file ids
 	evidence := map[string][]string{}        // package id -> file names
+
 	for _, r := range d.Relationships {
 		switch {
 		case r.Type == "GENERATED_FROM":
 			generatedFrom[r.Element] = r.Related
+
 			isSource[r.Related] = true
 			if r.Element != r.Related {
 				binaries[r.Related] = append(binaries[r.Related], r.Element)
@@ -105,6 +113,7 @@ func parseSPDX(b []byte) (*Document, error) {
 			if contains[r.Element] == nil {
 				contains[r.Element] = map[string]bool{}
 			}
+
 			contains[r.Element][r.Related] = true
 		case r.Type == "OTHER" && strings.HasPrefix(r.Comment, "evident-by"):
 			if f, ok := files[r.Related]; ok {
@@ -119,6 +128,7 @@ func parseSPDX(b []byte) (*Document, error) {
 			if ref.ReferenceType != "purl" {
 				continue
 			}
+
 			if u, err := purl.Parse(ref.ReferenceLocator); err == nil {
 				purls[p.SPDXID] = goModuleSubpath(u, p.Name)
 				break
@@ -131,33 +141,42 @@ func parseSPDX(b []byte) (*Document, error) {
 			doc.OS = purl.OSRelease{ID: strings.ToLower(p.Name), VersionID: p.VersionInfo}
 			continue
 		}
+
 		u, ok := purls[p.SPDXID]
 		if !ok {
 			if p.VersionInfo != "" { // the document root has neither
 				doc.Skipped++
 			}
+
 			continue
 		}
+
 		if isSource[p.SPDXID] && u.Type == "deb" && debSourceOnly(u.Name, evidence[p.SPDXID]) {
 			continue
 		}
+
 		if isSource[p.SPDXID] && u.Type == "apk" && filesCovered(contains, p.SPDXID, binaries[p.SPDXID]) {
 			continue
 		}
+
 		if src, ok := purls[generatedFrom[p.SPDXID]]; ok && src.Type == u.Type && u.Qualifier("upstream") == "" {
 			q := make(map[string]string, len(u.Qualifiers)+1)
 			for k, v := range u.Qualifiers {
 				q[k] = v
 			}
+
 			q["upstream"] = src.Name + "@" + src.Version
 			u.Qualifiers = q
 		}
+
 		paths := append(sourceInfoPaths(p.SourceInfo), evidence[p.SPDXID]...)
 		doc.Packages = append(doc.Packages, Package{PURL: u, Paths: cleanPaths(u.Type, paths)})
 	}
+
 	if doc.OS.ID == "" {
 		doc.OS = osFromPURLs(doc.Packages)
 	}
+
 	return doc, nil
 }
 
@@ -167,19 +186,24 @@ func parseSPDX(b []byte) (*Document, error) {
 // <name>:<arch>.md5sums, …). Every installed deb has its own info files.
 func debSourceOnly(name string, evidence []string) bool {
 	own, info := false, false
+
 	for _, f := range evidence {
 		rest, ok := strings.CutPrefix(strings.TrimPrefix(f, "/"), "var/lib/dpkg/info/")
 		if !ok {
 			continue
 		}
+
 		info = true
+
 		if i := strings.IndexAny(rest, ".:"); i >= 0 {
 			rest = rest[:i]
 		}
+
 		if rest == name {
 			own = true
 		}
 	}
+
 	return info && !own
 }
 
@@ -193,15 +217,19 @@ func goModuleSubpath(u purl.PURL, spdxName string) purl.PURL {
 	if u.Type != "golang" || u.Subpath == "" {
 		return u
 	}
+
 	full := u.Name + "/" + u.Subpath
 	if u.Namespace != "" {
 		full = u.Namespace + "/" + full
 	}
+
 	if spdxName != full {
 		return u
 	}
+
 	i := strings.LastIndex(full, "/")
 	u.Namespace, u.Name, u.Subpath = full[:i], full[i+1:], ""
+
 	return u
 }
 
@@ -213,18 +241,22 @@ func filesCovered(contains map[string]map[string]bool, id string, binaries []str
 	if len(binaries) == 0 {
 		return false
 	}
+
 	for f := range contains[id] {
 		covered := false
+
 		for _, b := range binaries {
 			if contains[b][f] {
 				covered = true
 				break
 			}
 		}
+
 		if !covered {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -235,15 +267,19 @@ func sourceInfoPaths(s string) []string {
 	if !ok {
 		return nil
 	}
+
 	i := strings.LastIndex(rest, ": ")
 	if i < 0 {
 		return nil
 	}
+
 	var out []string
+
 	for _, p := range strings.Split(rest[i+2:], ",") {
 		if p = strings.TrimSpace(p); strings.HasPrefix(p, "/") {
 			out = append(out, p)
 		}
 	}
+
 	return out
 }

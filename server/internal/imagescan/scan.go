@@ -84,6 +84,7 @@ func New(cfg Config) *Scanner {
 	cfg.Timeout = cmp.Or(cfg.Timeout, DefaultTimeout)
 	cfg.CPUs = cmp.Or(cfg.CPUs, DefaultCPUs)
 	cfg.MemoryBytes = cmp.Or(cfg.MemoryBytes, DefaultMemoryBytes)
+
 	return &Scanner{cfg: cfg}
 }
 
@@ -136,6 +137,7 @@ func (s *Scanner) Scan(ctx context.Context, ref registry.Ref, p registry.Platfor
 	if err != nil {
 		return nil, err
 	}
+
 	var total int64
 	for _, l := range img.Layers {
 		total += l.Size
@@ -143,6 +145,7 @@ func (s *Scanner) Scan(ctx context.Context, ref registry.Ref, p registry.Platfor
 			return nil, &Error{Kind: KindUnsupported, Err: fmt.Errorf("layer media type %q", l.MediaType)}
 		}
 	}
+
 	if total > s.cfg.MaxCompressedBytes {
 		return nil, &Error{Kind: KindTooLarge, Err: fmt.Errorf("layers are %d bytes compressed, over the %d byte limit",
 			total, s.cfg.MaxCompressedBytes)}
@@ -151,10 +154,12 @@ func (s *Scanner) Scan(ctx context.Context, ref registry.Ref, p registry.Platfor
 	if err := os.MkdirAll(s.cfg.Dir, 0o700); err != nil {
 		return nil, &Error{Kind: KindFailed, Err: err}
 	}
+
 	dir, err := os.MkdirTemp(s.cfg.Dir, DirPrefix)
 	if err != nil {
 		return nil, &Error{Kind: KindFailed, Err: err}
 	}
+
 	defer func() {
 		if rerr := os.RemoveAll(dir); rerr != nil {
 			log.Printf("image scan: removing %s: %v", dir, rerr)
@@ -165,6 +170,7 @@ func (s *Scanner) Scan(ctx context.Context, ref registry.Ref, p registry.Platfor
 	if err := s.pull(ctx, img, dir, rootfs); err != nil {
 		return nil, err
 	}
+
 	return s.catalog(ctx, rootfs)
 }
 
@@ -173,17 +179,20 @@ func (s *Scanner) pull(ctx context.Context, img *registry.Image, dir, rootfs str
 	if err := os.Mkdir(rootfs, 0o755); err != nil {
 		return &Error{Kind: KindFailed, Err: err}
 	}
+
 	root, err := os.OpenRoot(rootfs)
 	if err != nil {
 		return &Error{Kind: KindFailed, Err: err}
 	}
 	defer root.Close()
+
 	x := &extractor{root: root, budget: s.cfg.MaxUncompressedBytes}
 	for i, l := range img.Layers {
 		if err := s.applyLayer(ctx, img, l, filepath.Join(dir, fmt.Sprintf("layer-%d", i)), x); err != nil {
 			return err
 		}
 	}
+
 	return nil
 }
 
@@ -196,16 +205,20 @@ func (s *Scanner) applyLayer(ctx context.Context, img *registry.Image, l registr
 		f.Close()
 		os.Remove(file)
 	}()
+
 	if err := s.cfg.Registry.DownloadBlob(ctx, img.Ref, l, s.cfg.MaxCompressedBytes, f); err != nil {
 		var re *registry.Error
 		if errors.As(err, &re) {
 			return err
 		}
+
 		return &Error{Kind: KindFailed, Err: fmt.Errorf("layer %s: %w", l.Digest, err)}
 	}
+
 	if _, err := f.Seek(0, 0); err != nil {
 		return &Error{Kind: KindFailed, Err: err}
 	}
+
 	switch err := x.layer(f, l.MediaType); {
 	case err == nil:
 		return nil
@@ -222,18 +235,23 @@ func (s *Scanner) applyLayer(ctx context.Context, img *registry.Image, l registr
 // (killed mid-scan). Run it once at worker start, before any scan.
 func SweepDir(dir string) error {
 	dir = cmp.Or(dir, DefaultDir())
+
 	ents, err := os.ReadDir(dir)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
+
 	if err != nil {
 		return err
 	}
+
 	var errs []error
+
 	for _, e := range ents {
 		if strings.HasPrefix(e.Name(), DirPrefix) {
 			errs = append(errs, os.RemoveAll(filepath.Join(dir, e.Name())))
 		}
 	}
+
 	return errors.Join(errs...)
 }

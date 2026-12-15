@@ -12,8 +12,11 @@ import { isUuid } from "@/lib/queries-inventory";
 // `ssh-keygen -lf` prints, so the user can compare it on the host.
 export function sshFingerprint(key: string | null): string | null {
   const b64 = key?.split(/\s+/)[1];
+
   if (!b64) return null;
+
   const digest = createHash("sha256").update(Buffer.from(b64, "base64")).digest("base64");
+
   return `SHA256:${digest.replace(/=+$/, "")}`;
 }
 
@@ -33,6 +36,7 @@ export async function getCollectorAgents(workspaceId: string): Promise<Collector
      ORDER BY a.last_seen_at DESC NULLS LAST, a.name`,
     [workspaceId],
   );
+
   return rows;
 }
 
@@ -52,6 +56,7 @@ export const getHostCollectors = cache(async function getHostCollectors(
   hostId: string,
 ): Promise<HostCollector[]> {
   if (!isUuid(hostId)) return [];
+
   const { rows } = await pool.query<HostCollector>(
     `SELECT a.id, a.name, ${AGENT_STATUS_SQL} AS status, ah.mode
      FROM agent_hosts ah
@@ -61,6 +66,7 @@ export const getHostCollectors = cache(async function getHostCollectors(
      ORDER BY a.revoked_at IS NOT NULL, ah.mode <> 'local', a.name`,
     [workspaceId, hostId],
   );
+
   return rows;
 });
 
@@ -133,7 +139,9 @@ export async function getRemoteTarget(
     [workspaceId, agentId, hostId],
   );
   const r = rows[0];
+
   if (!r) return null;
+
   return {
     agentId: r.agent_id,
     agentName: r.agent_name,

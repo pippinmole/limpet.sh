@@ -91,9 +91,11 @@ func (g *Guard) CheckURL(raw string) (*url.URL, error) {
 	if err != nil {
 		return nil, fmt.Errorf("invalid URL: %w", err)
 	}
+
 	if u.Host == "" || u.Hostname() == "" {
 		return nil, errors.New("invalid URL: missing host")
 	}
+
 	switch u.Scheme {
 	case "https":
 	case "http":
@@ -103,22 +105,28 @@ func (g *Guard) CheckURL(raw string) (*url.URL, error) {
 	default:
 		return nil, blocked("unsupported URL scheme %q", u.Scheme)
 	}
+
 	if u.User != nil {
 		return nil, blocked("credentials in the URL are not allowed")
 	}
+
 	if !g.AllowPrivate {
 		port := 443
+
 		if p := u.Port(); p != "" {
 			n, err := strconv.Atoi(p)
 			if err != nil {
 				return nil, fmt.Errorf("invalid URL port %q", p)
 			}
+
 			port = n
 		}
+
 		allowed := g.AllowedPorts
 		if len(allowed) == 0 {
 			allowed = defaultPorts
 		}
+
 		if !slices.Contains(allowed, port) {
 			return nil, blocked("port %d is not allowed (allowed: %v)", port, allowed)
 		}
@@ -129,6 +137,7 @@ func (g *Guard) CheckURL(raw string) (*url.URL, error) {
 			}
 		}
 	}
+
 	return u, nil
 }
 
@@ -151,21 +160,27 @@ func (g *Guard) CheckSMTP(host string, port int) error {
 	if port < 1 || port > 65535 {
 		return fmt.Errorf("invalid port %d", port)
 	}
+
 	h := strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
 	a, err := netip.ParseAddr(h)
+
 	isIP := err == nil
 	if !isIP && (len(host) > 253 || !hostnameRE.MatchString(host)) {
 		return fmt.Errorf("invalid host name %q", host)
 	}
+
 	if g.AllowPrivate {
 		return nil
 	}
+
 	if !slices.Contains(SMTPPorts, port) {
 		return blocked("SMTP port %d is not allowed (allowed: %v)", port, SMTPPorts)
 	}
+
 	if isIP {
 		return CheckAddr(a)
 	}
+
 	return nil
 }
 
@@ -176,7 +191,9 @@ func (g *Guard) DialSMTP(ctx context.Context, host string, port int) (net.Conn, 
 	if err := g.CheckSMTP(host, port); err != nil {
 		return nil, err
 	}
+
 	h := strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+
 	return g.DialContext(ctx, "tcp", net.JoinHostPort(h, strconv.Itoa(port)))
 }
 
@@ -187,25 +204,30 @@ func (g *Guard) Resolve(ctx context.Context, host string) ([]netip.Addr, error) 
 	if a, err := netip.ParseAddr(strings.Trim(host, "[]")); err == nil {
 		return []netip.Addr{a.Unmap()}, g.check(a)
 	}
+
 	lookup := g.Lookup
 	if lookup == nil {
 		lookup = func(ctx context.Context, host string) ([]netip.Addr, error) {
 			return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 		}
 	}
+
 	addrs, err := lookup(ctx, host)
 	if err != nil {
 		return nil, fmt.Errorf("resolve %s: %w", host, err)
 	}
+
 	if len(addrs) == 0 {
 		return nil, fmt.Errorf("resolve %s: no addresses", host)
 	}
+
 	for i, a := range addrs {
 		addrs[i] = a.Unmap()
 		if err := g.check(addrs[i]); err != nil {
 			return nil, fmt.Errorf("%s resolves to %s: %w", host, addrs[i], err)
 		}
 	}
+
 	return addrs, nil
 }
 
@@ -213,6 +235,7 @@ func (g *Guard) check(a netip.Addr) error {
 	if g.AllowPrivate {
 		return nil
 	}
+
 	return CheckAddr(a)
 }
 
@@ -222,10 +245,12 @@ func (g *Guard) DialContext(ctx context.Context, network, address string) (net.C
 	if err != nil {
 		return nil, err
 	}
+
 	addrs, err := g.Resolve(ctx, host)
 	if err != nil {
 		return nil, err
 	}
+
 	d := &net.Dialer{
 		Timeout: 5 * time.Second,
 		// Defense in depth: check the socket's actual peer address.
@@ -234,17 +259,22 @@ func (g *Guard) DialContext(ctx context.Context, network, address string) (net.C
 			if err != nil {
 				return blocked("unparseable dial address %q", address)
 			}
+
 			return g.check(ap.Addr().Unmap())
 		},
 	}
+
 	var lastErr error
+
 	for _, a := range addrs {
 		conn, err := d.DialContext(ctx, network, net.JoinHostPort(a.String(), port))
 		if err == nil {
 			return conn, nil
 		}
+
 		lastErr = err
 	}
+
 	return nil, lastErr
 }
 
@@ -264,6 +294,7 @@ func (g *Guard) Client(timeout time.Duration) *http.Client {
 		IdleConnTimeout:       30 * time.Second,
 		ForceAttemptHTTP2:     true,
 	}
+
 	return &http.Client{
 		Transport: tr,
 		Timeout:   timeout,
@@ -271,13 +302,16 @@ func (g *Guard) Client(timeout time.Duration) *http.Client {
 			if len(via) > MaxRedirects {
 				return blocked("more than %d redirects", MaxRedirects)
 			}
+
 			orig := via[0].URL
 			if req.URL.Scheme != orig.Scheme || !strings.EqualFold(req.URL.Host, orig.Host) {
 				return blocked("redirect to a different origin (%s)", req.URL.Redacted())
 			}
+
 			if _, err := g.CheckURL(req.URL.String()); err != nil {
 				return err
 			}
+
 			return nil
 		},
 	}
@@ -308,6 +342,7 @@ var blockedPrefixes = func() []netip.Prefix {
 	} {
 		out = append(out, netip.MustParsePrefix(s))
 	}
+
 	return out
 }()
 
@@ -330,10 +365,12 @@ func CheckAddr(a netip.Addr) error {
 	case !a.IsGlobalUnicast():
 		return blocked("%s is not a global unicast address", a)
 	}
+
 	for _, p := range blockedPrefixes {
 		if p.Contains(a) {
 			return blocked("%s is in reserved range %s", a, p)
 		}
 	}
+
 	return nil
 }

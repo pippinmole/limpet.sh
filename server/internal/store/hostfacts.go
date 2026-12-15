@@ -48,6 +48,7 @@ func applyFactSet(ctx context.Context, tx pgx.Tx, hostID, snapshotID string, at 
 		confirmedAt time.Time
 		haveState   = true
 	)
+
 	err := tx.QueryRow(ctx, `
 		SELECT set_hash, confirmed_at FROM host_fact_state WHERE host_id = $1 AND kind = $2
 	`, hostID, set.Kind).Scan(&curHash, &confirmedAt)
@@ -56,18 +57,22 @@ func applyFactSet(ctx context.Context, tx pgx.Tx, hostID, snapshotID string, at 
 	} else if err != nil {
 		return res, err
 	}
+
 	if haveState && !at.After(confirmedAt) {
 		res.Outcome = InventoryStale
 		return res, nil
 	}
+
 	if haveState && !set.Additive && curHash != nil && *curHash == set.Hash {
 		res.Outcome = InventoryUnchanged
 		_, err := tx.Exec(ctx, `
 			UPDATE host_fact_state SET confirmed_at = $3, confirmed_snapshot_id = $4
 			WHERE host_id = $1 AND kind = $2
 		`, hostID, set.Kind, at, snapshotID)
+
 		return res, err
 	}
+
 	res.Outcome = InventoryDiffed
 
 	owner := rangeOwner{cols: []string{"host_id"}, vals: []any{hostID}}
@@ -79,6 +84,7 @@ func applyFactSet(ctx context.Context, tx pgx.Tx, hostID, snapshotID string, at 
 	if set.Additive {
 		hash = nil
 	}
+
 	_, err = tx.Exec(ctx, `
 		INSERT INTO host_fact_state (host_id, kind, set_hash, confirmed_at, confirmed_snapshot_id, changed_at)
 		VALUES ($1, $2, $3, $4, $5, $4)
@@ -88,6 +94,7 @@ func applyFactSet(ctx context.Context, tx pgx.Tx, hostID, snapshotID string, at 
 			confirmed_snapshot_id = EXCLUDED.confirmed_snapshot_id,
 			changed_at = CASE WHEN $6 THEN EXCLUDED.changed_at ELSE host_fact_state.changed_at END
 	`, hostID, set.Kind, hash, at, snapshotID, res.Opened+res.Closed > 0)
+
 	return res, err
 }
 
@@ -104,6 +111,7 @@ func (o rangeOwner) where(alias string) string {
 	for i, c := range o.cols {
 		parts[i] = fmt.Sprintf("%s%s = $%d", alias, c, i+1)
 	}
+
 	return strings.Join(parts, " AND ")
 }
 
@@ -128,39 +136,53 @@ func reconcileRanges(ctx context.Context, tx pgx.Tx, owner rangeOwner, snapshotI
 	n := len(owner.vals)
 
 	args := append([]any{}, owner.vals...)
+
 	where := owner.where("")
 	if t.ScopeCol != "" {
 		where += fmt.Sprintf(" AND %s = $%d", t.ScopeCol, n+1)
+
 		args = append(args, set.Scope)
 	}
+
 	sel := "row_key, row_hash"
 	if hasDetail {
 		sel += ", detail_hash"
 	}
+
 	if hasLive {
 		sel += ", live_hash"
 	}
+
 	rows, err := tx.Query(ctx, fmt.Sprintf(`SELECT %s FROM %s WHERE %s AND removed_at IS NULL`, sel, t.Name, where), args...)
 	if err != nil {
 		return 0, 0, 0, err
 	}
+
 	open := map[string]hostfacts.Open{}
+
 	for rows.Next() {
-		var k string
-		var o hostfacts.Open
+		var (
+			k string
+			o hostfacts.Open
+		)
+
 		dest := []any{&k, &o.Hash}
 		if hasDetail {
 			dest = append(dest, &o.DetailHash)
 		}
+
 		if hasLive {
 			dest = append(dest, &o.LiveHash)
 		}
+
 		if err := rows.Scan(dest...); err != nil {
 			rows.Close()
 			return 0, 0, 0, err
 		}
+
 		open[k] = o
 	}
+
 	if err := rows.Err(); err != nil {
 		return 0, 0, 0, err
 	}
@@ -173,6 +195,7 @@ func reconcileRanges(ctx context.Context, tx pgx.Tx, owner rangeOwner, snapshotI
 			}
 		}
 	}
+
 	add, closeKeys, live := hostfacts.DiffRanges(open, set)
 
 	if len(closeKeys) > 0 {
@@ -186,20 +209,25 @@ func reconcileRanges(ctx context.Context, tx pgx.Tx, owner rangeOwner, snapshotI
 
 	if len(add) > 0 {
 		cols := append(append([]string{}, owner.cols...), "row_key", "row_hash", "first_seen_at", "first_seen_snapshot_id")
+
 		cols = append(cols, t.Columns...)
 		if hasDetail {
 			cols = append(append(cols, t.Detail...), "detail_hash")
 		}
+
 		if hasLive {
 			cols = append(append(cols, t.Live...), "live_hash")
 		}
+
 		data := make([][]any, len(add))
 		for i, r := range add {
 			if len(r.Values) != len(t.Columns) || (hasLive && len(r.Live) != len(t.Live)) ||
 				(hasDetail && !r.Partial && len(r.Detail) != len(t.Detail)) {
 				return 0, 0, 0, fmt.Errorf("%s row %q: value count does not match the table", t.Name, r.Key)
 			}
+
 			row := append(append([]any{}, owner.vals...), r.Key, r.Hash, at, snapshotID)
+
 			row = append(row, r.Values...)
 			if hasDetail {
 				if r.Partial {
@@ -207,13 +235,17 @@ func reconcileRanges(ctx context.Context, tx pgx.Tx, owner rangeOwner, snapshotI
 				} else {
 					row = append(row, r.Detail...)
 				}
+
 				row = append(row, r.DetailHash)
 			}
+
 			if hasLive {
 				row = append(append(row, r.Live...), r.LiveHash)
 			}
+
 			data[i] = row
 		}
+
 		if _, err := tx.CopyFrom(ctx, pgx.Identifier{t.Name}, cols, pgx.CopyFromRows(data)); err != nil {
 			return 0, 0, 0, fmt.Errorf("open %s ranges: %w", t.Name, err)
 		}
@@ -222,22 +254,27 @@ func reconcileRanges(ctx context.Context, tx pgx.Tx, owner rangeOwner, snapshotI
 	// Partial rows that replaced an open range inherit what they don't
 	// know from it (the replaced range was closed at exactly `at`).
 	batch := &pgx.Batch{}
+
 	for _, r := range add {
 		if _, had := open[r.Key]; !had || !r.Partial {
 			continue
 		}
+
 		var sets []string
 		for _, c := range t.Detail {
 			sets = append(sets, fmt.Sprintf("%s = o.%s", c, c))
 		}
+
 		for i, c := range t.Live {
 			if r.Live[i] == nil {
 				sets = append(sets, fmt.Sprintf("%s = o.%s", c, c))
 			}
 		}
+
 		if len(sets) == 0 {
 			continue
 		}
+
 		batch.Queue(fmt.Sprintf(`
 			UPDATE %[1]s AS c SET %[2]s FROM %[1]s AS o
 			WHERE %[3]s AND c.row_key = $%[5]d AND c.removed_at IS NULL
@@ -249,21 +286,26 @@ func reconcileRanges(ctx context.Context, tx pgx.Tx, owner rangeOwner, snapshotI
 	// (nil) live values keep the stored ones.
 	for _, r := range live {
 		sets := []string{fmt.Sprintf("live_hash = $%d", n+2)}
+
 		qargs := append(append([]any{}, owner.vals...), r.Key, r.LiveHash)
 		for i, c := range t.Live {
 			if r.Partial && r.Live[i] == nil {
 				continue
 			}
+
 			qargs = append(qargs, r.Live[i])
 			sets = append(sets, fmt.Sprintf("%s = $%d", c, len(qargs)))
 		}
+
 		batch.Queue(fmt.Sprintf(`UPDATE %s SET %s WHERE %s AND row_key = $%d AND removed_at IS NULL`,
 			t.Name, strings.Join(sets, ", "), owner.where(""), n+1), qargs...)
 	}
+
 	if batch.Len() > 0 {
 		if err := tx.SendBatch(ctx, batch).Close(); err != nil {
 			return 0, 0, 0, fmt.Errorf("update %s ranges: %w", t.Name, err)
 		}
 	}
+
 	return len(add), len(closeKeys), len(live), nil
 }

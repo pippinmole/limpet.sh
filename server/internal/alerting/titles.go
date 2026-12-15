@@ -16,6 +16,7 @@ func PortTitle(transport string, port int, allowlist bool) string {
 	if allowlist {
 		s += " (not allowed)"
 	}
+
 	return s
 }
 
@@ -28,6 +29,7 @@ func PackageTitle(name string, installed bool) string {
 	if installed {
 		return "Package " + name + " is installed"
 	}
+
 	return "Package " + name + " is not installed"
 }
 
@@ -37,9 +39,11 @@ func OSName(id, version, family string) string {
 	if name == "" {
 		name = family
 	}
+
 	if version != "" {
 		name += " " + version
 	}
+
 	return name
 }
 
@@ -49,6 +53,7 @@ func OSTitle(name string, notIn bool) string {
 	if notIn {
 		return "OS " + name + " is not allowed"
 	}
+
 	return "OS is " + name
 }
 
@@ -59,19 +64,23 @@ const RebootTitle = "Reboot required"
 // openssl (image nginx:1.25)".
 func VulnTitle(vulnKey, pkg, severity string, kev bool, image string) string {
 	prefix := ""
+
 	switch {
 	case kev:
 		prefix = "KEV "
 	case severity != "":
 		prefix = strings.ToUpper(severity[:1]) + severity[1:] + " "
 	}
+
 	s := prefix + vulnKey
 	if pkg != "" {
 		s += " in " + pkg
 	}
+
 	if image != "" {
 		s += " (image " + image + ")"
 	}
+
 	return s
 }
 
@@ -87,14 +96,17 @@ func DurationWords(minutes int) string {
 		if n == 1 {
 			return "1 " + s
 		}
+
 		return fmt.Sprintf("%d %ss", n, s)
 	}
+
 	switch {
 	case minutes%1440 == 0:
 		return unit(minutes/1440, "day")
 	case minutes%60 == 0:
 		return unit(minutes/60, "hour")
 	}
+
 	return unit(minutes, "minute")
 }
 

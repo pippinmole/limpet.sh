@@ -20,6 +20,7 @@ export function TimeAgo({
   className?: string;
 }) {
   if (!iso && fallback) return <span className={className}>{fallback}</span>;
+
   return (
     <time
       dateTime={iso ?? undefined}

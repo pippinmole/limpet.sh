@@ -9,6 +9,7 @@ import { AttentionIcon } from "./attention-icon";
 // Overview card shows the top few, /dashboard/attention all of them.
 export function AttentionList({ items }: { items: AttentionItem[] }) {
   if (items.length === 0) return <AllClear />;
+
   return (
     <ul className="flex flex-col">
       {items.map((it) => (

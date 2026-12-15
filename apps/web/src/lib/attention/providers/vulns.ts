@@ -42,6 +42,7 @@ export const vulnerabilities: AttentionProvider<VulnCounts> = {
   key: "vulns",
   load: async (ctx) => {
     const [r] = await ctx.query<Row>(SQL);
+
     return {
       kev: Number(r?.kev ?? 0),
       kevHosts: Number(r?.kev_hosts ?? 0),
@@ -52,6 +53,7 @@ export const vulnerabilities: AttentionProvider<VulnCounts> = {
   },
   map: (v) => {
     const items: AttentionItem[] = [];
+
     if (v.kev > 0) {
       items.push({
         key: "kev",
@@ -69,6 +71,7 @@ export const vulnerabilities: AttentionProvider<VulnCounts> = {
         href: "/dashboard/vulnerabilities?kind=package&kev=1",
       });
     }
+
     if (v.criticalFixable > 0) {
       items.push({
         key: "critical-fixable",
@@ -82,6 +85,7 @@ export const vulnerabilities: AttentionProvider<VulnCounts> = {
         href: "/dashboard/vulnerabilities?kind=package&severity=critical&fix=available",
       });
     }
+
     return items;
   },
 };

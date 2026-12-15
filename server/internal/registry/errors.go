@@ -68,6 +68,7 @@ func (e *Error) Error() string {
 	if e.Host == "" {
 		return fmt.Sprintf("registry: %s: %v", e.Kind, e.Err)
 	}
+
 	return fmt.Sprintf("registry %s: %s: %v", e.Host, e.Kind, e.Err)
 }
 
@@ -79,6 +80,7 @@ func KindOf(err error) ErrorKind {
 	if errors.As(err, &e) {
 		return e.Kind
 	}
+
 	return KindTransient
 }
 
@@ -88,6 +90,7 @@ func RetryAt(err error) time.Time {
 	if errors.As(err, &e) {
 		return e.RetryAt
 	}
+
 	return time.Time{}
 }
 

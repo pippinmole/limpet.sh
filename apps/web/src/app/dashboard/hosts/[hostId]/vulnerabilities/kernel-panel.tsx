@@ -20,11 +20,14 @@ export function KernelPanel({
   packagesHref: string;
 }) {
   if (kernels.length === 0 && unknownFindings === 0) return null;
+
   const unknown = runningKernel === null;
   // One row per kernel release; image + modules packages are listed together.
   const releases = new Map<string, KernelPackage[]>();
+
   for (const k of kernels) {
     const list = releases.get(k.kernelRelease) ?? [];
+
     list.push(k);
     releases.set(k.kernelRelease, list);
   }
@@ -53,6 +56,7 @@ export function KernelPanel({
               const running = pkgs[0].isRunning;
               const vulns = Math.max(...pkgs.map((p) => p.vulnCount));
               const fixable = Math.max(...pkgs.map((p) => p.fixableCount));
+
               return (
                 <li key={rel} className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="text-chatcn-fg font-mono text-xs">{rel}</span>

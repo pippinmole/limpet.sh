@@ -50,20 +50,25 @@ func (s *Store) ReconcileHostFindings(ctx context.Context, hostID string) (Recon
 // transaction.
 func (s *Store) ReconcileHostFindingsTx(ctx context.Context, hostID string, after AfterReconcile) (ReconcileResult, error) {
 	var res ReconcileResult
+
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return res, err
 	}
+
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	var workspaceID string
+
 	err = tx.QueryRow(ctx, `SELECT workspace_id FROM hosts WHERE id = $1 FOR NO KEY UPDATE`, hostID).Scan(&workspaceID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return res, nil // host deleted since the job was queued
 	}
+
 	if err != nil {
 		return res, err
 	}
+
 	res.HostFound = true
 
 	// Images in the vulnerable_image scope, with the owner's effective
@@ -72,6 +77,7 @@ func (s *Store) ReconcileHostFindingsTx(ctx context.Context, hostID string, afte
 	if err != nil {
 		return res, err
 	}
+
 	res.Images = len(images)
 	sbomIDs := sbomIDsOf(images)
 
@@ -84,16 +90,19 @@ func (s *Store) ReconcileHostFindingsTx(ctx context.Context, hostID string, afte
 	`, hostID).Scan(&pending); err != nil {
 		return res, err
 	}
+
 	if !pending {
 		if pending, err = imageListsPending(ctx, tx, sbomIDs); err != nil {
 			return res, err
 		}
 	}
+
 	if pending {
 		return res, ErrUnevaluated
 	}
 
 	var kernel *string
+
 	err = tx.QueryRow(ctx, `
 		SELECT kernel_release FROM snapshots WHERE host_id = $1
 		ORDER BY collected_at DESC, received_at DESC LIMIT 1
@@ -101,6 +110,7 @@ func (s *Store) ReconcileHostFindingsTx(ctx context.Context, hostID string, afte
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return res, err
 	}
+
 	res.RunningKernel = deref(kernel)
 
 	rows, err := tx.Query(ctx, `
@@ -115,8 +125,11 @@ func (s *Store) ReconcileHostFindingsTx(ctx context.Context, hostID string, afte
 	if err != nil {
 		return res, err
 	}
+
 	var matches []findings.HostMatch
+
 	vulnKeys := map[string]bool{}
+
 	for rows.Next() {
 		var m findings.HostMatch
 		if err := rows.Scan(&m.SoftwareID, &m.Ecosystem, &m.Package, &m.Source, &m.Version, &m.KernelRelease,
@@ -125,12 +138,15 @@ func (s *Store) ReconcileHostFindingsTx(ctx context.Context, hostID string, afte
 			rows.Close()
 			return res, err
 		}
+
 		matches = append(matches, m)
 		vulnKeys[m.Match.VulnKey] = true
 	}
+
 	if err := rows.Err(); err != nil {
 		return res, err
 	}
+
 	imageMatches, err := loadListMatches(ctx, tx, sbomIDs, vulnKeys)
 	if err != nil {
 		return res, err
@@ -140,6 +156,7 @@ func (s *Store) ReconcileHostFindingsTx(ctx context.Context, hostID string, afte
 	if err != nil {
 		return res, err
 	}
+
 	desired := findings.Build(matches, res.RunningKernel, cves)
 	desired = append(desired, buildImageFindings(images, imageMatches, cves)...)
 
@@ -150,9 +167,12 @@ func (s *Store) ReconcileHostFindingsTx(ctx context.Context, hostID string, afte
 	if err != nil {
 		return res, err
 	}
+
 	existing, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (findings.Existing, error) {
 		var e findings.Existing
+
 		err := r.Scan(&e.ID, &e.DedupKey, &e.Status, &e.FirstSeenAt, &e.ReopenedAt, &e.ReopenCount)
+
 		return e, err
 	})
 	if err != nil {
@@ -166,11 +186,13 @@ func (s *Store) ReconcileHostFindingsTx(ctx context.Context, hostID string, afte
 	if err := writeFindings(ctx, tx, hostID, plan, now); err != nil {
 		return res, err
 	}
+
 	if after != nil {
 		if err := after(ctx, tx, res); err != nil {
 			return res, err
 		}
 	}
+
 	return res, tx.Commit(ctx)
 }
 
@@ -181,10 +203,12 @@ func loadCVEs(ctx context.Context, tx pgx.Tx, keys map[string]bool) (map[string]
 			ids = append(ids, k)
 		}
 	}
+
 	out := map[string]findings.CVE{}
 	if len(ids) == 0 {
 		return out, nil
 	}
+
 	rows, err := tx.Query(ctx, `
 		SELECT id, is_kev, epss_score::float8, epss_percentile::float8, cvss_v3_score::float8
 		FROM cves WHERE id = ANY($1)
@@ -193,14 +217,19 @@ func loadCVEs(ctx context.Context, tx pgx.Tx, keys map[string]bool) (map[string]
 		return nil, err
 	}
 	defer rows.Close()
+
 	for rows.Next() {
-		var id string
-		var c findings.CVE
+		var (
+			id string
+			c  findings.CVE
+		)
 		if err := rows.Scan(&id, &c.KEV, &c.EPSS, &c.EPSSPercentile, &c.CVSS); err != nil {
 			return nil, err
 		}
+
 		out[id] = c
 	}
+
 	return out, rows.Err()
 }
 
@@ -229,6 +258,7 @@ func writeFindings(ctx context.Context, tx pgx.Tx, hostID string, plan findings.
 		`); err != nil {
 			return err
 		}
+
 		stage := make([][]any, len(plan.Upserts))
 		for i, u := range plan.Upserts {
 			var (
@@ -239,6 +269,7 @@ func writeFindings(ctx context.Context, tx pgx.Tx, hostID string, plan findings.
 				imgID, imgOS, imgArch, imgVariant = im.ID, im.OS, im.Arch, im.Variant
 				refs, containers = orEmpty(im.Refs), orEmpty(im.Containers)
 			}
+
 			stage[i] = []any{
 				u.Kind, u.DedupKey, u.VulnKey, u.Source, u.InstalledVersion,
 				u.FixedVersion, nilIfEmpty(u.FixChannel), u.RequiresPro(), nilIfEmpty(u.FixAdvisoryID),
@@ -249,9 +280,11 @@ func writeFindings(ctx context.Context, tx pgx.Tx, hostID string, plan findings.
 				imgID, imgOS, imgArch, imgVariant, refs, containers,
 			}
 		}
+
 		if _, err := tx.CopyFrom(ctx, pgx.Identifier{"findings_stage"}, findingCols, pgx.CopyFromRows(stage)); err != nil {
 			return fmt.Errorf("stage findings: %w", err)
 		}
+
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO findings (host_id, status, last_seen_at, resolved_at, details, `+strings.Join(findingCols, ", ")+`)
 			SELECT $1, 'open', $2, NULL, '{}', `+strings.Join(findingCols, ", ")+`
@@ -278,6 +311,7 @@ func writeFindings(ctx context.Context, tx pgx.Tx, hostID string, plan findings.
 			return fmt.Errorf("upsert findings: %w", err)
 		}
 	}
+
 	if len(plan.Resolve) > 0 {
 		if _, err := tx.Exec(ctx, `
 			UPDATE findings SET status = 'resolved', resolved_at = $2
@@ -286,6 +320,7 @@ func writeFindings(ctx context.Context, tx pgx.Tx, hostID string, plan findings.
 			return err
 		}
 	}
+
 	return syncFindingPeriods(ctx, tx, periodsOfHost, hostID, now)
 }
 
@@ -300,8 +335,10 @@ type RerankResult struct {
 // changed. It never changes the open/resolved lifecycle. A zero since
 // re-ranks every open finding.
 func (s *Store) RerankFindings(ctx context.Context, since time.Time) (RerankResult, error) {
-	var res RerankResult
-	var after string
+	var (
+		res   RerankResult
+		after string
+	)
 	for {
 		rows, err := s.Pool.Query(ctx, `
 			SELECT f.id::text, f.distro_severity, COALESCE(f.fix_channel, ''), f.severity_key,
@@ -315,6 +352,7 @@ func (s *Store) RerankFindings(ctx context.Context, since time.Time) (RerankResu
 		if err != nil {
 			return res, err
 		}
+
 		var (
 			ids, buckets     []string
 			ranks            []int
@@ -323,6 +361,7 @@ func (s *Store) RerankFindings(ctx context.Context, since time.Time) (RerankResu
 			epss, pcts, cvss []*float64
 			n                int
 		)
+
 		for rows.Next() {
 			var (
 				id, fixChannel   string
@@ -337,19 +376,25 @@ func (s *Store) RerankFindings(ctx context.Context, since time.Time) (RerankResu
 				rows.Close()
 				return res, err
 			}
+
 			n++
 			after = id
+
 			r := findings.Assess(dsev, fixChannel, c)
 			if int64(r.Key) == oldKey && oldKEV == c.KEV && eqF(oldE, c.EPSS) && eqF(oldP, c.EPSSPercentile) && eqF(oldC, c.CVSS) {
 				continue
 			}
+
 			ids, buckets, ranks, keys = append(ids, id), append(buckets, r.Bucket.String()), append(ranks, int(r.Bucket)), append(keys, int64(r.Key))
 			kevs, epss, pcts, cvss = append(kevs, c.KEV), append(epss, c.EPSS), append(pcts, c.EPSSPercentile), append(cvss, c.CVSS)
 		}
+
 		if err := rows.Err(); err != nil {
 			return res, err
 		}
+
 		res.Checked += n
+
 		if len(ids) > 0 {
 			err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 				tag, err := tx.Exec(ctx, `
@@ -362,13 +407,16 @@ func (s *Store) RerankFindings(ctx context.Context, since time.Time) (RerankResu
 				if err != nil {
 					return err
 				}
+
 				res.Updated += int(tag.RowsAffected())
+
 				return syncFindingPeriods(ctx, tx, periodsOfFindings, ids, time.Now().UTC())
 			})
 			if err != nil {
 				return res, err
 			}
 		}
+
 		if n < 5000 {
 			return res, nil
 		}
@@ -379,6 +427,7 @@ func orEmpty(s []string) []string {
 	if s == nil {
 		return []string{}
 	}
+
 	return s
 }
 
@@ -388,5 +437,6 @@ func eqF(a, b *float64) bool {
 	}
 	// Stored as numeric(6,5)/(3,1): compare at that precision.
 	d := *a - *b
+
 	return d < 1e-6 && d > -1e-6
 }

@@ -11,10 +11,12 @@ export function vulnHref(vulnKey: string): string {
 // Advisory ids as external links to the Debian / Ubuntu trackers.
 export function AdvisoryLinks({ ids, className }: { ids: string[]; className?: string }) {
   if (ids.length === 0) return null;
+
   return (
     <span className={cn("inline-flex flex-wrap gap-x-2 gap-y-0.5 text-xs", className)}>
       {ids.map((id) => {
         const url = advisoryUrl(id);
+
         return url ? (
           <a
             key={id}

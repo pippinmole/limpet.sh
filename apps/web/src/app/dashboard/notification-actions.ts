@@ -42,6 +42,7 @@ const allowPrivate = () =>
 
 function cleanName(v: unknown): string | null {
   const s = typeof v === "string" ? v.trim() : "";
+
   return s.length >= 1 && s.length <= 100 ? s : null;
 }
 
@@ -71,14 +72,20 @@ export async function createChannel(
 ): Promise<ActionResult<{ id: string; generated: Record<string, string> }>> {
   const workspaceId = await adminWorkspaceId();
   const spec = channelType(String(input?.type));
+
   if (!spec) return { ok: false, error: "Unknown channel type." };
+
   const name = cleanName(input.name);
   const v = validateChannelValues(spec, input.values ?? {}, { allowPrivate: allowPrivate() });
+
   if (!name) v.errors.name = "Name is required (up to 100 characters)";
+
   if (Object.keys(v.errors).length > 0) {
     return { ok: false, error: "Please fix the highlighted fields.", fieldErrors: v.errors };
   }
+
   const generated: Record<string, string> = {};
+
   for (const f of spec.fields) if (f.generated) generated[f.key] = generateSecret();
 
   const { rows } = await pool.query<{ id: string }>(
@@ -86,7 +93,9 @@ export async function createChannel(
      VALUES ($1, $2, $3, $4, $5) RETURNING id`,
     [workspaceId, name, spec.type, v.config, { ...v.secrets, ...generated }],
   );
+
   refresh();
+
   return { ok: true, id: rows[0].id, generated };
 }
 
@@ -95,7 +104,9 @@ export async function updateChannel(
   input: Omit<ChannelInput, "type">,
 ): Promise<ActionResult> {
   const workspaceId = await adminWorkspaceId();
+
   if (!isUuid(id)) return { ok: false, error: "Channel not found." };
+
   const { rows } = await pool.query<{ type: string; secret_keys: string[] }>(
     `SELECT type, ARRAY(SELECT jsonb_object_keys(secrets)) AS secret_keys
      FROM notification_channels WHERE id = $1 AND workspace_id = $2`,
@@ -103,16 +114,21 @@ export async function updateChannel(
   );
   const current = rows[0];
   const spec = current && channelType(current.type);
+
   if (!current || !spec) return { ok: false, error: "Channel not found." };
+
   const name = cleanName(input.name);
   const v = validateChannelValues(spec, input.values ?? {}, {
     allowPrivate: allowPrivate(),
     existingSecrets: current.secret_keys,
   });
+
   if (!name) v.errors.name = "Name is required (up to 100 characters)";
+
   if (Object.keys(v.errors).length > 0) {
     return { ok: false, error: "Please fix the highlighted fields.", fieldErrors: v.errors };
   }
+
   // config is replaced; secrets are merged (a blank secret keeps its value,
   // generated ones only change through rotateChannelSecret).
   await pool.query(
@@ -122,6 +138,7 @@ export async function updateChannel(
     [id, workspaceId, name, v.config, v.secrets],
   );
   refresh();
+
   return { ok: true };
 }
 
@@ -130,47 +147,63 @@ export async function rotateChannelSecret(
   key: string,
 ): Promise<ActionResult<{ secret: string }>> {
   const workspaceId = await adminWorkspaceId();
+
   if (!isUuid(id)) return { ok: false, error: "Channel not found." };
+
   const { rows } = await pool.query<{ type: string }>(
     `SELECT type FROM notification_channels WHERE id = $1 AND workspace_id = $2`,
     [id, workspaceId],
   );
   const spec = rows[0] && channelType(rows[0].type);
+
   if (!spec?.fields.some((f) => f.generated && f.key === key)) {
     return { ok: false, error: "This channel has no such generated secret." };
   }
+
   const secret = generateSecret();
+
   await pool.query(
     `UPDATE notification_channels SET secrets = secrets || jsonb_build_object($3::text, $4::text), updated_at = now()
      WHERE id = $1 AND workspace_id = $2`,
     [id, workspaceId, key, secret],
   );
   refresh();
+
   return { ok: true, secret };
 }
 
 export async function setChannelEnabled(id: string, enabled: boolean): Promise<ActionResult> {
   const workspaceId = await adminWorkspaceId();
+
   if (!isUuid(id)) return { ok: false, error: "Channel not found." };
+
   const r = await pool.query(
     `UPDATE notification_channels SET enabled = $3, updated_at = now() WHERE id = $1 AND workspace_id = $2`,
     [id, workspaceId, enabled === true],
   );
+
   if (r.rowCount === 0) return { ok: false, error: "Channel not found." };
+
   refresh();
+
   return { ok: true };
 }
 
 export async function deleteChannel(id: string): Promise<ActionResult> {
   const workspaceId = await adminWorkspaceId();
+
   if (!isUuid(id)) return { ok: false, error: "Channel not found." };
+
   // Rule links cascade; the delivery log keeps its rows (channel_id -> NULL).
   const r = await pool.query(
     `DELETE FROM notification_channels WHERE id = $1 AND workspace_id = $2`,
     [id, workspaceId],
   );
+
   if (r.rowCount === 0) return { ok: false, error: "Channel not found." };
+
   refresh();
+
   return { ok: true };
 }
 
@@ -184,19 +217,25 @@ export type TestResult = {
 // Notifier path real alerts take) and wait briefly for its outcome.
 export async function sendTestNotification(id: string): Promise<ActionResult<TestResult>> {
   const workspaceId = await adminWorkspaceId();
+
   if (!isUuid(id)) return { ok: false, error: "Channel not found." };
+
   const client = await pool.connect();
   let deliveryId: string;
+
   try {
     await client.query("BEGIN");
     const ch = await client.query<{ name: string; type: string }>(
       `SELECT name, type FROM notification_channels WHERE id = $1 AND workspace_id = $2`,
       [id, workspaceId],
     );
+
     if (ch.rowCount === 0) {
       await client.query("ROLLBACK");
+
       return { ok: false, error: "Channel not found." };
     }
+
     const n = await client.query<{ id: string }>(
       `INSERT INTO notifications (workspace_id, kind, summary) VALUES ($1, 'test', 'Test notification from upkeep.sh') RETURNING id`,
       [workspaceId],
@@ -206,6 +245,7 @@ export async function sendTestNotification(id: string): Promise<ActionResult<Tes
        VALUES ($1, $2, $3, $4, $5) RETURNING id`,
       [workspaceId, n.rows[0].id, id, ch.rows[0].name, ch.rows[0].type],
     );
+
     deliveryId = d.rows[0].id;
     await enqueueAlertDelivery(client, deliveryId, 1);
     await client.query("COMMIT");
@@ -219,6 +259,7 @@ export async function sendTestNotification(id: string): Promise<ActionResult<Tes
   // The worker polls every second; a webhook attempt times out after 10s.
   const deadline = Date.now() + 15_000;
   let last: TestResult = { status: "pending", statusCode: null, error: null };
+
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 500));
     const { rows } = await pool.query<{
@@ -229,15 +270,20 @@ export async function sendTestNotification(id: string): Promise<ActionResult<Tes
       `SELECT status, last_status_code, last_error FROM notification_deliveries WHERE id = $1 AND workspace_id = $2`,
       [deliveryId, workspaceId],
     );
+
     if (!rows[0]) break;
+
     last = {
       status: rows[0].status,
       statusCode: rows[0].last_status_code,
       error: rows[0].last_error,
     };
+
     if (last.status === "delivered" || last.status === "failed") break;
   }
+
   refresh();
+
   return { ok: true, ...last };
 }
 
@@ -250,14 +296,18 @@ async function validateScheduleFor(
   input: ScheduleInput,
 ): Promise<{ schedule?: CleanSchedule; fieldErrors: Record<string, string> }> {
   const res = validateSchedule(input);
+
   if (!res.schedule) return res;
+
   const { rows } = await pool.query<{ n: string }>(
     `SELECT count(*) AS n FROM notification_channels WHERE workspace_id = $1 AND id = ANY($2::uuid[])`,
     [workspaceId, res.schedule.channelIds],
   );
+
   if (Number(rows[0].n) !== res.schedule.channelIds.length) {
     return { fieldErrors: { channelIds: "Unknown channel" } };
   }
+
   return res;
 }
 
@@ -272,6 +322,7 @@ async function writeSchedule(
   s: CleanSchedule,
 ): Promise<string | null> {
   const client = await pool.connect();
+
   try {
     await client.query("BEGIN");
     const params = [
@@ -285,6 +336,7 @@ async function writeSchedule(
       s.timezone,
     ];
     let reset = false;
+
     if (id) {
       // Locked so the comparison and the UPDATE see the same row.
       const prev = await client.query<{
@@ -300,12 +352,16 @@ async function writeSchedule(
         [id, workspaceId],
       );
       const p = prev.rows[0];
+
       if (!p) {
         await client.query("ROLLBACK");
+
         return null;
       }
+
       reset = resetsNextRun({ ...p, dayOfMonth: p.day_of_month }, s);
     }
+
     const res = id
       ? await client.query<{ id: string }>(
           `UPDATE report_schedules
@@ -321,10 +377,13 @@ async function writeSchedule(
           params,
         );
     const scheduleId = res.rows[0]?.id;
+
     if (!scheduleId) {
       await client.query("ROLLBACK");
+
       return null;
     }
+
     await client.query(
       `DELETE FROM report_schedule_channels WHERE schedule_id = $1 AND workspace_id = $2`,
       [scheduleId, workspaceId],
@@ -337,6 +396,7 @@ async function writeSchedule(
       [scheduleId, s.channelIds, workspaceId],
     );
     await client.query("COMMIT");
+
     return scheduleId;
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
@@ -351,9 +411,13 @@ export async function createReportSchedule(
 ): Promise<ActionResult<{ id: string }>> {
   const workspaceId = await adminWorkspaceId();
   const { schedule, fieldErrors } = await validateScheduleFor(workspaceId, input);
+
   if (!schedule) return { ok: false, error: "Please fix the highlighted fields.", fieldErrors };
+
   const id = await writeSchedule(workspaceId, null, schedule);
+
   refreshReports();
+
   return id ? { ok: true, id } : { ok: false, error: "Could not create the schedule." };
 }
 
@@ -362,11 +426,17 @@ export async function updateReportSchedule(
   input: ScheduleInput,
 ): Promise<ActionResult> {
   const workspaceId = await adminWorkspaceId();
+
   if (!isUuid(id)) return { ok: false, error: "Schedule not found." };
+
   const { schedule, fieldErrors } = await validateScheduleFor(workspaceId, input);
+
   if (!schedule) return { ok: false, error: "Please fix the highlighted fields.", fieldErrors };
+
   const done = await writeSchedule(workspaceId, id, schedule);
+
   refreshReports();
+
   return done ? { ok: true } : { ok: false, error: "Schedule not found." };
 }
 
@@ -375,7 +445,9 @@ export async function setReportScheduleEnabled(
   enabled: boolean,
 ): Promise<ActionResult> {
   const workspaceId = await adminWorkspaceId();
+
   if (!isUuid(id)) return { ok: false, error: "Schedule not found." };
+
   // Enabling a disabled schedule resets next_run_at (see resetsNextRun);
   // the right-hand side reads the old row. Disabling leaves it alone.
   const r = await pool.query(
@@ -385,22 +457,30 @@ export async function setReportScheduleEnabled(
      WHERE id = $1 AND workspace_id = $2`,
     [id, workspaceId, enabled === true],
   );
+
   if (r.rowCount === 0) return { ok: false, error: "Schedule not found." };
+
   refreshReports();
+
   return { ok: true };
 }
 
 export async function deleteReportSchedule(id: string): Promise<ActionResult> {
   const workspaceId = await adminWorkspaceId();
+
   if (!isUuid(id)) return { ok: false, error: "Schedule not found." };
+
   // Channel links and past reports cascade; the delivery log keeps its rows
   // (notifications.report_id -> NULL).
   const r = await pool.query(`DELETE FROM report_schedules WHERE id = $1 AND workspace_id = $2`, [
     id,
     workspaceId,
   ]);
+
   if (r.rowCount === 0) return { ok: false, error: "Schedule not found." };
+
   refreshReports();
+
   return { ok: true };
 }
 
@@ -410,18 +490,24 @@ export async function deleteReportSchedule(id: string): Promise<ActionResult> {
 // sent by hand. Doesn't wait: building and delivering take a few seconds.
 export async function sendReportNow(id: string): Promise<ActionResult> {
   const workspaceId = await adminWorkspaceId();
+
   if (!isUuid(id)) return { ok: false, error: "Schedule not found." };
+
   const client = await pool.connect();
+
   try {
     await client.query("BEGIN");
     const s = await client.query(
       `SELECT 1 FROM report_schedules WHERE id = $1 AND workspace_id = $2 FOR SHARE`,
       [id, workspaceId],
     );
+
     if (s.rowCount === 0) {
       await client.query("ROLLBACK");
+
       return { ok: false, error: "Schedule not found." };
     }
+
     await enqueueReportSendNow(client, id);
     await client.query("COMMIT");
   } catch (e) {
@@ -430,5 +516,6 @@ export async function sendReportNow(id: string): Promise<ActionResult> {
   } finally {
     client.release();
   }
+
   return { ok: true };
 }

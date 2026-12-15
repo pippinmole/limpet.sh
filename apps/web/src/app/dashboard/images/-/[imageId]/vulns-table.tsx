@@ -26,6 +26,7 @@ export function ImageVulnsTable({
   emptyMessage: string;
 }) {
   const server = useServerTable(state, total, VULNS_TABLE);
+
   return (
     <DataTable
       columns={vulnColumns}

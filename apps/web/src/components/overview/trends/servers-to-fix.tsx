@@ -10,6 +10,7 @@ import { Legend } from "./parts";
 export function ServersToFix({ servers, source }: { servers: ServerToFix[]; source: TrendSource }) {
   const most = Math.max(...servers.map((s) => s.critical + s.high));
   const kind = source === "images" ? "image" : "package";
+
   return (
     <>
       <Legend
@@ -47,6 +48,7 @@ export function ServersToFix({ servers, source }: { servers: ServerToFix[]; sour
 
 function Segment({ value, of, color }: { value: number; of: number; color: string }) {
   if (value === 0) return null;
+
   return (
     <span
       className="h-full min-w-1 rounded-xs last:rounded-r-full"

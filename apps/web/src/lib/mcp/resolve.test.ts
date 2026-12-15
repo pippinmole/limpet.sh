@@ -25,6 +25,7 @@ describe("resolveHost", () => {
 
   test("no match: a tool error naming the reference", async () => {
     const err = await resolveHost("ws", "nope", async () => []).catch((e: unknown) => e);
+
     expect(err).toBeInstanceOf(ToolError);
     expect((err as Error).message).toContain('"nope"');
   });
@@ -33,6 +34,7 @@ describe("resolveHost", () => {
     const err = await resolveHost("ws", "web-01", async () => [web("a", "eu"), web("b")]).catch(
       (e: unknown) => e,
     );
+
     expect(err).toBeInstanceOf(ToolError);
     expect((err as Error).message).toContain("web-01 (eu): a; web-01: b");
   });
@@ -48,14 +50,17 @@ describe("resolveImage", () => {
     let seen: unknown;
     const found = await resolveImage("ws", "app:1", "linux/arm64", async (_ws, _ref, p) => {
       seen = p;
+
       return [img("arm64")];
     });
+
     expect(found).toEqual(img("arm64"));
     expect(seen).toEqual({ os: "linux", arch: "arm64", variant: "" });
   });
 
   test("no match: a tool error naming the reference and pointing at list_images", async () => {
     const err = await resolveImage("ws", "nope:1", null, async () => []).catch((e: unknown) => e);
+
     expect(err).toBeInstanceOf(ToolError);
     expect((err as Error).message).toContain('reference "nope:1"');
     expect((err as Error).message).toContain("list_images");
@@ -66,6 +71,7 @@ describe("resolveImage", () => {
       img("amd64"),
       img("arm64", []),
     ]).catch((e: unknown) => e);
+
     expect(err).toBeInstanceOf(ToolError);
     expect((err as Error).message).toContain(
       "app:1 (linux/amd64): sha256:abc platform linux/amd64; abc (linux/arm64): sha256:abc platform linux/arm64",
@@ -76,8 +82,10 @@ describe("resolveImage", () => {
     let called = false;
     const err = await resolveImage("ws", "app:1", "amd64", async () => {
       called = true;
+
       return [];
     }).catch((e: unknown) => e);
+
     expect(err).toBeInstanceOf(ToolError);
     expect((err as Error).message).toContain("os/arch[/variant]");
     expect(called).toBe(false);

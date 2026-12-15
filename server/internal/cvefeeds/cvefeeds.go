@@ -54,26 +54,32 @@ func ParseKEV(r io.Reader) (KEVCatalog, error) {
 	if err := json.NewDecoder(r).Decode(&doc); err != nil {
 		return KEVCatalog{}, fmt.Errorf("kev: %w", err)
 	}
+
 	if len(doc.Vulnerabilities) == 0 {
 		return KEVCatalog{}, errors.New("kev: empty catalog")
 	}
+
 	if doc.Count != 0 && doc.Count != len(doc.Vulnerabilities) {
 		return KEVCatalog{}, fmt.Errorf("kev: count %d but %d entries", doc.Count, len(doc.Vulnerabilities))
 	}
+
 	cat := KEVCatalog{Version: doc.CatalogVersion, Entries: make([]KEVEntry, 0, len(doc.Vulnerabilities))}
 	for _, v := range doc.Vulnerabilities {
 		added, err := time.Parse(time.DateOnly, v.DateAdded)
 		if err != nil {
 			return KEVCatalog{}, fmt.Errorf("kev %s: dateAdded: %w", v.CVEID, err)
 		}
+
 		e := KEVEntry{CVE: strings.TrimSpace(v.CVEID), DateAdded: added, Ransomware: strings.EqualFold(v.Ransomware, "Known")}
 		if v.DueDate != "" {
 			if due, err := time.Parse(time.DateOnly, v.DueDate); err == nil {
 				e.DueDate = &due
 			}
 		}
+
 		cat.Entries = append(cat.Entries, e)
 	}
+
 	return cat, nil
 }
 
@@ -108,12 +114,16 @@ func NewEPSSReader(r io.Reader) (*EPSSReader, error) {
 	if err != nil {
 		return nil, fmt.Errorf("epss: %w", err)
 	}
+
 	br := bufio.NewReader(gz)
+
 	first, err := br.ReadString('\n')
 	if err != nil {
 		return nil, fmt.Errorf("epss: header: %w", err)
 	}
+
 	var h EPSSHeader
+
 	for _, kv := range strings.Split(strings.TrimPrefix(strings.TrimSpace(first), "#"), ",") {
 		k, v, _ := strings.Cut(kv, ":")
 		switch k {
@@ -125,19 +135,24 @@ func NewEPSSReader(r io.Reader) (*EPSSReader, error) {
 			}
 		}
 	}
+
 	if h.ScoreDate.IsZero() {
 		return nil, fmt.Errorf("epss: no score_date in %q", first)
 	}
+
 	cr := csv.NewReader(br)
 	cr.FieldsPerRecord = 3
 	cr.ReuseRecord = true
+
 	cols, err := cr.Read()
 	if err != nil {
 		return nil, fmt.Errorf("epss: columns: %w", err)
 	}
+
 	if cols[0] != "cve" || cols[1] != "epss" || cols[2] != "percentile" {
 		return nil, fmt.Errorf("epss: unexpected columns %v", cols)
 	}
+
 	return &EPSSReader{Header: h, gz: gz, csv: cr}, nil
 }
 
@@ -147,6 +162,7 @@ func (e *EPSSReader) Next() (EPSSScore, error) {
 	if err != nil {
 		return EPSSScore{}, err
 	}
+
 	return EPSSScore{CVE: rec[0], Score: rec[1], Percentile: rec[2]}, nil
 }
 

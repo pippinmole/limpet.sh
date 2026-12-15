@@ -28,6 +28,7 @@ func statuses(snap collector.Snapshot) map[string]string {
 	for k, v := range snap.Collectors {
 		out[k] = v.Status
 	}
+
 	return out
 }
 
@@ -68,37 +69,47 @@ func TestCollectUbuntu(t *testing.T) {
 	if snap.Host != wantHost {
 		t.Errorf("host = %+v, want %+v", snap.Host, wantHost)
 	}
+
 	if want := (collector.OSRelease{ID: "ubuntu", VersionID: "22.04", Codename: "jammy", Kernel: "6.8.0-45-generic", Arch: "amd64"}); snap.OS != want {
 		t.Errorf("os = %+v, want %+v", snap.OS, want)
 	}
+
 	if snap.SchemaVersion != 1 || snap.CollectedAt != "2026-09-26T12:00:00Z" {
 		t.Errorf("schema_version/collected_at = %d/%s", snap.SchemaVersion, snap.CollectedAt)
 	}
+
 	if len(snap.Packages) != 4 {
 		t.Fatalf("got %d packages, want 4", len(snap.Packages))
 	}
+
 	for _, p := range snap.Packages {
 		if p.Ecosystem != "deb" || p.Source == "" || p.SourceVersion == "" {
 			t.Errorf("package missing ecosystem/source: %+v", p)
 		}
 	}
+
 	if len(snap.ListeningSockets) != 3 || snap.ListeningSockets[2].Proto != "udp" {
 		t.Errorf("got %d listening sockets, want 2 TCP LISTEN + 1 UDP: %+v", len(snap.ListeningSockets), snap.ListeningSockets)
 	}
+
 	if snap.UptimeSeconds == nil || *snap.UptimeSeconds != 350735 {
 		t.Errorf("uptime = %v", snap.UptimeSeconds)
 	}
+
 	if len(snap.Services) != 2 || snap.Services[1].Name != "ssh.service" ||
 		snap.Services[1].StartMode != "auto" || snap.Services[1].State != "running" ||
 		snap.Services[0].StartMode != "disabled" || snap.Services[0].State != "stopped" {
 		t.Errorf("services = %+v", snap.Services)
 	}
+
 	if len(snap.Users) != 3 || snap.Users[2].Name != "ubuntu" || !snap.Users[2].Admin {
 		t.Errorf("users = %+v", snap.Users)
 	}
+
 	if snap.Facts == nil || snap.Facts.NeedsRestart == nil || snap.Facts.UnattendedUpgrades == nil {
 		t.Fatalf("facts = %+v", snap.Facts)
 	}
+
 	if nr := snap.Facts.NeedsRestart.Processes; len(nr) != 1 || nr[0].Unit != "ssh.service" ||
 		!reflect.DeepEqual(nr[0].Libraries, []string{"/usr/lib/x86_64-linux-gnu/libssl.so.3"}) {
 		t.Errorf("needs_restart = %+v", nr)
@@ -108,9 +119,11 @@ func TestCollectUbuntu(t *testing.T) {
 		uu.PackageInstalled == nil || *uu.PackageInstalled {
 		t.Errorf("unattended_upgrades = %+v", uu)
 	}
+
 	if !snap.RebootRequired || !reflect.DeepEqual(snap.RebootPackages, []string{"linux-image-6.8.0-45-generic", "libc6"}) {
 		t.Errorf("reboot = %v %v", snap.RebootRequired, snap.RebootPackages)
 	}
+
 	if snap.PublicIPv4 != "203.0.113.7" {
 		t.Errorf("public_ipv4 = %q", snap.PublicIPv4)
 	}
@@ -127,21 +140,27 @@ func TestCollectPackageSourceFailure(t *testing.T) {
 	if deb.Status != collector.StatusError || !strings.Contains(deb.Error, "var/lib/dpkg/status") {
 		t.Errorf("deb_packages = %+v, want error mentioning the dpkg database", deb)
 	}
+
 	if snap.Packages != nil {
 		t.Errorf("packages = %+v, want nil", snap.Packages)
 	}
+
 	if st := snap.Collectors[collector.CollectorOS].Status; st != collector.StatusOK {
 		t.Errorf("os status = %s, want ok", st)
 	}
+
 	if snap.OS.ID != "debian" || snap.Host.Hostname != "deb-host" {
 		t.Errorf("rest of snapshot not collected: os=%+v host=%+v", snap.OS, snap.Host)
 	}
+
 	if st := snap.Collectors[collector.CollectorTCPListeners]; st.Status != collector.StatusSkipped {
 		t.Errorf("tcp_listeners without procfs = %+v, want skipped", st)
 	}
+
 	if st := snap.Collectors[collector.CollectorKernel]; st.Status != collector.StatusSkipped || snap.OS.Kernel != "" {
 		t.Errorf("kernel without procfs = %+v (%q), want skipped", st, snap.OS.Kernel)
 	}
+
 	for _, name := range []string{collector.CollectorUptime, collector.CollectorUDPListeners, collector.CollectorDeletedLibs} {
 		if st := snap.Collectors[name]; st.Status != collector.StatusSkipped {
 			t.Errorf("%s without procfs = %+v, want skipped", name, st)
@@ -156,6 +175,7 @@ func TestCollectPackageSourceFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if !strings.Contains(string(b), `"packages":null`) {
 		t.Errorf("payload should carry packages:null, got %s", b)
 	}
@@ -177,6 +197,7 @@ func TestCollectNonLinuxAndUndetected(t *testing.T) {
 			if snap.Host.OSFamily != tt.wantFamily {
 				t.Errorf("os_family = %q, want %q", snap.Host.OSFamily, tt.wantFamily)
 			}
+
 			if got := snap.Collectors[collector.CollectorOS].Status; got != tt.wantOS {
 				t.Errorf("os status = %s, want %s", got, tt.wantOS)
 			}
@@ -193,6 +214,7 @@ func TestCollectNonLinuxAndUndetected(t *testing.T) {
 					t.Errorf("%s = %+v, want skipped", name, st)
 				}
 			}
+
 			if snap.Packages != nil {
 				t.Errorf("packages = %+v, want nil", snap.Packages)
 			}
@@ -213,11 +235,14 @@ func (f fsTarget) FS() fs.FS         { return f.fsys }
 func TestCollectAgentBlock(t *testing.T) {
 	tgt := target.NewLocal("testdata/ubuntu", "testdata/proc")
 	c := testCollector()
+
 	b, _ := json.Marshal(c.Collect(context.Background(), tgt))
 	if strings.Contains(string(b), `"agent"`) {
 		t.Errorf("agent block sent without Collector.Agent: %s", b)
 	}
+
 	c.Agent = &collector.Agent{Version: "1.2.3", Platform: "linux/amd64", IntervalSeconds: 900}
+
 	b, _ = json.Marshal(c.Collect(context.Background(), tgt))
 	if !strings.Contains(string(b), `"agent":{"version":"1.2.3","platform":"linux/amd64","interval_seconds":900}`) {
 		t.Errorf("agent block missing or wrong: %s", b)

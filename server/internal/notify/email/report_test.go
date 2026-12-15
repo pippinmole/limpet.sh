@@ -25,14 +25,17 @@ import (
 // fixture is the shared report snapshot fixture (apps/web/src/lib).
 func fixture(t *testing.T) (*reports.Snapshot, []byte) {
 	t.Helper()
+
 	raw, err := os.ReadFile("../../../../apps/web/src/lib/report-snapshot.example.json")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	var s reports.Snapshot
 	if err := json.Unmarshal(raw, &s); err != nil {
 		t.Fatal(err)
 	}
+
 	return &s, raw
 }
 
@@ -53,6 +56,7 @@ func TestRenderReportPlainText(t *testing.T) {
 	if SubjectPrefix+m.Subject != "[upkeep.sh] Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting" {
 		t.Errorf("subject %q", m.Subject)
 	}
+
 	for _, want := range []string{"Open findings: 42 (+12, +40%)", "Open in upkeep.sh: https://upkeep.example/dashboard/reports/r-1", "under Reports in the dashboard"} {
 		if !strings.Contains(m.Body, want) {
 			t.Errorf("body lacks %q:\n%s", want, m.Body)
@@ -71,18 +75,22 @@ type renderServer struct {
 
 func newRenderServer(t *testing.T, handle http.HandlerFunc) *renderServer {
 	t.Helper()
+
 	rs := &renderServer{}
 	rs.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rs.calls.Add(1)
+
 		if r.Method != http.MethodPost || r.URL.Path != RenderPath || r.Header.Get("Content-Type") != "application/json" {
 			t.Errorf("request %s %s (%s)", r.Method, r.URL.Path, r.Header.Get("Content-Type"))
 		}
+
 		rs.auth.Store(r.Header.Get("Authorization"))
 		b, _ := io.ReadAll(r.Body)
 		rs.body.Store(b)
 		handle(w, r)
 	}))
 	t.Cleanup(rs.Close)
+
 	return rs
 }
 
@@ -106,6 +114,7 @@ var (
 func renderNotifier(g *netguard.Guard, url string) *Notifier {
 	n := newNotifier(g)
 	n.Reports = NewReportRenderer(url, testSecret)
+
 	return n
 }
 
@@ -114,6 +123,7 @@ func TestSendRenderedReport(t *testing.T) {
 	snap, rawSnap := fixture(t)
 	rs := newRenderServer(t, renderOK(testSubject, testHTML, testText))
 	f := newFake(t, nil)
+
 	n := renderNotifier(f.guard(), rs.URL+"/") // trailing slash is trimmed
 	if _, err := n.Send(context.Background(), f.cfg(SecurityNone),
 		reportNote(snap, "https://upkeep.example/dashboard/reports/r-1")); err != nil {
@@ -124,6 +134,7 @@ func TestSendRenderedReport(t *testing.T) {
 	if got := rs.auth.Load(); got != "Bearer "+testSecret {
 		t.Errorf("authorization %q", got)
 	}
+
 	var req struct {
 		Snapshot  json.RawMessage `json:"snapshot"`
 		ReportURL *string         `json:"report_url"`
@@ -131,11 +142,15 @@ func TestSendRenderedReport(t *testing.T) {
 	if err := json.Unmarshal(rs.body.Load().([]byte), &req); err != nil {
 		t.Fatal(err)
 	}
+
 	if req.ReportURL == nil || *req.ReportURL != "https://upkeep.example/dashboard/reports/r-1" {
 		t.Errorf("report_url %v", req.ReportURL)
 	}
+
 	var sent, want any
+
 	_ = json.Unmarshal(req.Snapshot, &sent)
+
 	_ = json.Unmarshal(rawSnap, &want)
 	if a, b := mustJSON(t, sent), mustJSON(t, want); a != b {
 		t.Errorf("snapshot sent differs from the stored one:\n%s\n%s", a, b)
@@ -146,11 +161,14 @@ func TestSendRenderedReport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	h := m.Header
+
 	subj, _ := (&mime.WordDecoder{}).DecodeHeader(h.Get("Subject"))
 	if subj != testSubject {
 		t.Errorf("subject %q", subj)
 	}
+
 	for k, want := range map[string]string{
 		"From": `"upkeep.sh" <alerts@example.com>`, "Message-Id": "<d-report@example.com>", "Mime-Version": "1.0",
 		"Auto-Submitted": "auto-generated", "X-Upkeep-Kind": "report", "X-Upkeep-Delivery": "d-report",
@@ -160,10 +178,12 @@ func TestSendRenderedReport(t *testing.T) {
 			t.Errorf("%s: %q, want %q", k, got, want)
 		}
 	}
+
 	mt, params, err := mime.ParseMediaType(h.Get("Content-Type"))
 	if err != nil || mt != "multipart/alternative" || !strings.HasPrefix(params["boundary"], "=_upkeep_") {
 		t.Fatalf("content type %q: %v", h.Get("Content-Type"), err)
 	}
+
 	mr := multipart.NewReader(m.Body, params["boundary"])
 	for i, want := range []struct{ ct, body string }{
 		{"text/plain; charset=utf-8", testText},
@@ -173,17 +193,21 @@ func TestSendRenderedReport(t *testing.T) {
 		if err != nil {
 			t.Fatalf("part %d: %v", i, err)
 		}
+
 		if got := p.Header.Get("Content-Type"); got != want.ct {
 			t.Errorf("part %d content type %q", i, got)
 		}
+
 		b, err := io.ReadAll(p)
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if got := strings.ReplaceAll(string(b), "\r\n", "\n"); got != want.body {
 			t.Errorf("part %d body:\n%q\nwant\n%q", i, got, want.body)
 		}
 	}
+
 	if _, err := mr.NextPart(); err != io.EOF {
 		t.Fatalf("more than two parts: %v", err)
 	}
@@ -194,24 +218,29 @@ func mailRead(data string) (*mail.Message, error) { return mail.ReadMessage(stri
 
 func mustJSON(t *testing.T, v any) string {
 	t.Helper()
+
 	b, err := json.Marshal(v)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return string(b)
 }
 
 // Without SW_DASHBOARD_URL there is no report link: report_url is null.
 func TestRenderReportURLNull(t *testing.T) {
 	snap, _ := fixture(t)
+
 	rs := newRenderServer(t, renderOK(testSubject, testHTML, testText))
 	if _, err := NewReportRenderer(rs.URL, testSecret).Render(context.Background(), snap, ""); err != nil {
 		t.Fatal(err)
 	}
+
 	var req map[string]json.RawMessage
 	if err := json.Unmarshal(rs.body.Load().([]byte), &req); err != nil {
 		t.Fatal(err)
 	}
+
 	if string(req["report_url"]) != "null" || len(req["snapshot"]) < 100 {
 		t.Fatalf("request %s", rs.body.Load())
 	}
@@ -227,10 +256,12 @@ func TestRenderedSubject(t *testing.T) {
 		"[upkeep.sh] " + strings.Repeat("é", 150): "[upkeep.sh] " + strings.Repeat("é", 98) + "…",
 	} {
 		rs := newRenderServer(t, renderOK(in, testHTML, testText))
+
 		r, err := NewReportRenderer(rs.URL, testSecret).Render(context.Background(), snap, "")
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if r.Subject != want {
 			t.Errorf("subject %q -> %q, want %q", in, r.Subject, want)
 		}
@@ -238,14 +269,17 @@ func TestRenderedSubject(t *testing.T) {
 
 	// And end to end: no injected header.
 	rs := newRenderServer(t, renderOK("[upkeep.sh] Weekly\r\nBcc: victim@example.net", testHTML, testText))
+
 	f := newFake(t, nil)
 	if _, err := renderNotifier(f.guard(), rs.URL).Send(context.Background(), f.cfg(SecurityNone), reportNote(snap, "")); err != nil {
 		t.Fatal(err)
 	}
+
 	m, err := mailRead(f.last().data)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if m.Header.Get("Bcc") != "" || len(f.last().rcpt) != 2 {
 		t.Fatalf("injected header: %v", m.Header)
 	}
@@ -257,6 +291,7 @@ func TestRenderFailuresAreRetried(t *testing.T) {
 	status := func(code int, body string) http.HandlerFunc {
 		return func(w http.ResponseWriter, _ *http.Request) { http.Error(w, body, code) }
 	}
+
 	raw := func(body string) http.HandlerFunc {
 		return func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, body) }
 	}
@@ -289,13 +324,16 @@ func TestRenderFailuresAreRetried(t *testing.T) {
 			f := newFake(t, nil)
 			n := renderNotifier(f.guard(), rs.URL)
 			n.Reports.HTTP.Timeout = 200 * time.Millisecond
+
 			_, err := n.Send(context.Background(), f.cfg(SecurityNone), reportNote(snap, ""))
 			if err == nil || notify.IsPermanent(err) || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("err %v (permanent %v), want retryable containing %q", err, notify.IsPermanent(err), tc.want)
 			}
+
 			if len(err.Error()) > 500 {
 				t.Errorf("error too long for the delivery log: %d bytes", len(err.Error()))
 			}
+
 			if f.count() != 0 {
 				t.Fatal("connected to the SMTP server after a failed render")
 			}
@@ -306,7 +344,9 @@ func TestRenderFailuresAreRetried(t *testing.T) {
 	rs := newRenderServer(t, renderOK(testSubject, testHTML, testText))
 	url := rs.URL
 	rs.Close()
+
 	f := newFake(t, nil)
+
 	_, err := renderNotifier(f.guard(), url).Send(context.Background(), f.cfg(SecurityNone), reportNote(snap, ""))
 	if err == nil || notify.IsPermanent(err) || !strings.Contains(err.Error(), "web unreachable") {
 		t.Fatalf("connection refused: %v", err)
@@ -318,6 +358,7 @@ func TestRenderAfterValidation(t *testing.T) {
 	snap, _ := fixture(t)
 	rs := newRenderServer(t, renderOK(testSubject, testHTML, testText))
 	f := newFake(t, nil)
+
 	_, err := renderNotifier(f.guard(), rs.URL).Send(context.Background(), f.cfg(SecurityNone, "to", ""), reportNote(snap, ""))
 	if !notify.IsPermanent(err) || rs.calls.Load() != 0 {
 		t.Fatalf("err %v, render calls %d", err, rs.calls.Load())
@@ -330,6 +371,7 @@ func TestNewReportRenderer(t *testing.T) {
 			t.Errorf("%q: want nil (not configured)", c)
 		}
 	}
+
 	if r := NewReportRenderer(" http://web:3000/ ", "s"); r == nil || r.url != "http://web:3000/api/internal/render/report" {
 		t.Fatalf("renderer %+v", r)
 	}
@@ -352,6 +394,7 @@ func TestPlainEmailsUnchanged(t *testing.T) {
 		"alert": alert(finding(notify.EventAlertFiring, "high", true)), "digest": dig, "test": test,
 	}
 	f := newFake(t, nil)
+
 	if *updateGolden {
 		s := settings{from: "alerts@example.com", to: []string{"ops@example.com", "oncall@example.org"}}
 		for name, note := range cases {
@@ -359,16 +402,19 @@ func TestPlainEmailsUnchanged(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if err := os.WriteFile("testdata/"+name+".eml", msg, 0o644); err != nil { //nolint:gosec // committed file, stays world-readable
 				t.Fatal(err)
 			}
 		}
 	}
+
 	for name, note := range cases {
 		golden, err := os.ReadFile("testdata/" + name + ".eml")
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if _, err := renderNotifier(f.guard(), rs.URL).Send(context.Background(), f.cfg(SecurityNone), note); err != nil {
 			t.Fatal(err)
 		}
@@ -377,6 +423,7 @@ func TestPlainEmailsUnchanged(t *testing.T) {
 			t.Errorf("%s email changed:\n%s\nwant\n%s", name, got, want)
 		}
 	}
+
 	if rs.calls.Load() != 0 {
 		t.Fatalf("renderer called %d times for non-report emails", rs.calls.Load())
 	}
@@ -386,23 +433,30 @@ func TestPlainEmailsUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	s := settings{from: "alerts@example.com", to: []string{"ops@example.com", "oncall@example.org"}}
 	note := reportNote(snap, "https://upkeep.example/dashboard/reports/r-1")
+
 	msg, err := newNotifier(&netguard.Guard{}).buildMessage(s, note, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if !bytes.Equal(msg, golden) {
 		t.Errorf("plain-text report changed:\n%s", msg)
 	}
+
 	if _, err := newNotifier(f.guard()).Send(context.Background(), f.cfg(SecurityNone), note); err != nil {
 		t.Fatal(err)
 	}
+
 	if got := f.last().data; got != strings.ReplaceAll(string(golden), "\r\n", "\n") {
 		t.Errorf("sent plain-text report differs:\n%s", got)
 	}
+
 	for name := range cases {
 		golden, _ := os.ReadFile("testdata/" + name + ".eml")
+
 		msg, err := newNotifier(&netguard.Guard{}).buildMessage(s, cases[name], nil)
 		if err != nil || !bytes.Equal(msg, golden) {
 			t.Errorf("%s: bytes differ from testdata (%v)", name, err)
@@ -416,10 +470,12 @@ func TestMultipartBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	_, bb, _ := multipartBody(testText, testHTML)
 	if ba == bb || len(ba) != len("=_upkeep_")+32 {
 		t.Fatalf("boundaries %q %q", ba, bb)
 	}
+
 	if strings.Count(a, ba) != 3 || !strings.HasSuffix(a, "--"+ba+"--\r\n") {
 		t.Fatalf("body:\n%s", a)
 	}

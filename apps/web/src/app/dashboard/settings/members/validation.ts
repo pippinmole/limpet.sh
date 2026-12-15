@@ -7,6 +7,7 @@ import { isRole, type Role } from "@/lib/roles";
 
 export const USERNAME_PATTERN = /^[a-zA-Z0-9_.]{3,30}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export const MIN_PASSWORD = 8;
 const MAX_PASSWORD = 128;
 
@@ -31,7 +32,9 @@ export function validatePassword(password: unknown): string | null {
   if (typeof password !== "string" || password.length < MIN_PASSWORD) {
     return `Use at least ${MIN_PASSWORD} characters.`;
   }
+
   if (password.length > MAX_PASSWORD) return "That password is too long.";
+
   return null;
 }
 
@@ -56,26 +59,35 @@ export function validateNewMember(input: unknown): {
   const password = typeof v.password === "string" ? v.password : "";
 
   const fieldErrors: Record<string, string> = {};
+
   if (!USERNAME_PATTERN.test(username)) {
     fieldErrors.username = "3 to 30 characters: letters, numbers, underscores and dots.";
   }
+
   if (!EMAIL_PATTERN.test(email) || email.length > 254) {
     fieldErrors.email = "Enter a valid email address.";
   }
+
   if (!isRole(role)) fieldErrors.role = "Pick a role.";
+
   const pw = validatePassword(password);
+
   if (pw) fieldErrors.password = pw;
 
   if (Object.keys(fieldErrors).length > 0) return { member: null, fieldErrors };
+
   return { member: { username, email, name, role: role as Role, password }, fieldErrors };
 }
 
 // A readable temporary password for the "Generate" button: 16 characters
 // from an alphabet without look-alikes (no 0/O, 1/l/I).
 const ALPHABET = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
 export function generateTemporaryPassword(length = 16): string {
   const bytes = new Uint32Array(length);
+
   crypto.getRandomValues(bytes);
+
   return Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join("");
 }
 

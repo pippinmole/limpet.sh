@@ -323,22 +323,28 @@ const ociLabelPrefix = "org.opencontainers.image."
 // is deterministic.
 func FilterDockerLabels(labels map[string]string) map[string]string {
 	var keys []string
+
 	for k := range labels {
 		if dockerLabelAllowed(k) {
 			keys = append(keys, k)
 		}
 	}
+
 	if len(keys) == 0 {
 		return nil
 	}
+
 	sort.Strings(keys)
+
 	if len(keys) > MaxDockerLabels {
 		keys = keys[:MaxDockerLabels]
 	}
+
 	out := make(map[string]string, len(keys))
 	for _, k := range keys {
 		out[k] = labels[k]
 	}
+
 	return out
 }
 

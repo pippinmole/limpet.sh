@@ -55,14 +55,21 @@ export function dockerCollection(
 ): DockerCollection {
   const s = collectorStatus?.[collector] as (CollectorStatus & { truncated?: boolean }) | undefined;
   const engine = collectorStatus?.docker_engine;
+
   if (!s) return onlyRemote ? { kind: "remote" } : { kind: "not_reported" };
+
   if (s.status === "ok") return { kind: "ok", truncated: s.truncated === true };
+
   if (s.status === "error") return { kind: "error", error: s.error ?? null };
+
   if (s.reason === DOCKER_REASON_REMOTE) return { kind: "remote" };
+
   if (s.reason === DOCKER_REASON_NO_SOCKET) return { kind: "not_enabled" };
+
   if (s.reason === DOCKER_REASON_ENGINE || engine?.status === "error") {
     return { kind: "engine_unavailable", error: engine?.error ?? null };
   }
+
   return { kind: "skipped", reason: s.reason ?? null };
 }
 
@@ -73,6 +80,7 @@ export function isHostInstall(
   collectorStatus: Record<string, CollectorStatus> | null | undefined,
 ): boolean {
   const m = collectorStatus?.host_mount;
+
   return m?.status === "skipped" && m.reason?.startsWith("agent runs on the host") === true;
 }
 
@@ -92,6 +100,7 @@ async function freshness(
     [workspaceId, hostId, kind],
   );
   const r = rows[0];
+
   return r
     ? { confirmedAt: r.confirmed_at.toISOString(), changedAt: r.changed_at.toISOString() }
     : null;
@@ -119,6 +128,7 @@ export const getHostDockerEngine = cache(async function getHostDockerEngine(
   hostId: string,
 ): Promise<HostDockerEngine | null> {
   if (!isUuid(hostId)) return null;
+
   const { rows } = await pool.query<{
     engine_version: string | null;
     api_version: string | null;
@@ -138,7 +148,9 @@ export const getHostDockerEngine = cache(async function getHostDockerEngine(
     [workspaceId, hostId],
   );
   const r = rows[0];
+
   if (!r || !r.engine_collected_at) return null;
+
   return {
     engineVersion: r.engine_version,
     apiVersion: r.api_version,
@@ -207,6 +219,7 @@ export type HostContainerRow = {
 
 export async function getHostContainers(workspaceId: string, hostId: string) {
   if (!isUuid(hostId)) return { rows: [] as HostContainerRow[], freshness: null };
+
   const { rows } = await pool.query<
     ImageScoreDbRow & {
       image_os: string | null;
@@ -251,6 +264,7 @@ export async function getHostContainers(workspaceId: string, hostId: string) {
      ORDER BY c.name`,
     [workspaceId, hostId],
   );
+
   return {
     rows: rows.map((r): HostContainerRow => ({
       id: r.container_id,
@@ -292,6 +306,7 @@ export async function getHostDockerCounts(
   hostId: string,
 ): Promise<HostDockerCounts> {
   if (!isUuid(hostId)) return { containers: 0, running: 0, images: 0 };
+
   const { rows } = await pool.query<{ containers: string; running: string; images: string }>(
     `SELECT (SELECT count(*) FROM host_containers c
              WHERE c.host_id = h.id AND c.removed_at IS NULL) AS containers,
@@ -304,6 +319,7 @@ export async function getHostDockerCounts(
     [workspaceId, hostId],
   );
   const r = rows[0];
+
   return {
     containers: Number(r?.containers ?? 0),
     running: Number(r?.running ?? 0),
@@ -336,6 +352,7 @@ export type HostImageRow = {
 
 export async function getHostImages(workspaceId: string, hostId: string) {
   if (!isUuid(hostId)) return { rows: [] as HostImageRow[], freshness: null };
+
   const { rows } = await pool.query<
     ImageScoreDbRow & {
       image_id: string;
@@ -375,6 +392,7 @@ export async function getHostImages(workspaceId: string, hostId: string) {
      ORDER BY (i.repo_tags = '{}'), i.repo_tags[1], i.image_id`,
     [workspaceId, hostId],
   );
+
   return {
     rows: rows.map((r): HostImageRow => ({
       imageId: r.image_id,
@@ -443,6 +461,7 @@ export async function getHostDockerHistory(
   opts: { before: string | null; limit: number },
 ): Promise<DockerHistory> {
   if (!isUuid(hostId)) return { boundaries: [], more: false };
+
   const b = await pool.query<{ at: string }>(
     `WITH owned AS (SELECT id FROM hosts WHERE id = $2 AND workspace_id = $1)
      SELECT ${utcKey("at")} AS at FROM (
@@ -464,7 +483,9 @@ export async function getHostDockerHistory(
   );
   const all = b.rows.map((r) => r.at);
   const page = all.slice(0, opts.limit);
+
   if (page.length === 0) return { boundaries: [], more: false };
+
   const newest = page[0];
   const oldest = page[page.length - 1];
 
@@ -521,7 +542,9 @@ export async function getHostDockerHistory(
   );
 
   const byAt = new Map<string, DockerRangeEvent[]>();
+
   for (const at of page) byAt.set(at, []);
+
   for (const e of ev.rows) {
     byAt.get(e.at)?.push({
       kind: e.kind,
@@ -540,6 +563,7 @@ export async function getHostDockerHistory(
       repoTags: e.repo_tags ?? [],
     });
   }
+
   return {
     boundaries: page.map((at) => ({
       at,

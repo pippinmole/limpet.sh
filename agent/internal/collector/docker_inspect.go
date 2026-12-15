@@ -42,32 +42,40 @@ func dockerInspectAll[R any](ctx context.Context, what string, ids []string,
 ) (out []R, errs []error, err error) {
 	out = make([]R, len(ids))
 	errs = make([]error, len(ids))
+
 	var (
 		wg      sync.WaitGroup
 		stopped bool
 		anyErr  bool
 		mu      sync.Mutex
 	)
+
 	sem := make(chan struct{}, dockerInspectConcurrency)
+
 launch:
 	for i, id := range ids {
 		if ctx.Err() != nil {
 			stopped = true
 			break
 		}
+
 		select {
 		case sem <- struct{}{}:
 		case <-ctx.Done():
 			stopped = true
 			break launch
 		}
+
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
+
 			cctx, cancel := context.WithTimeout(ctx, DockerCallTimeout)
 			r, err := inspect(cctx, id)
+
 			cancel()
+
 			switch {
 			case err == nil:
 				out[i] = r
@@ -75,16 +83,20 @@ launch:
 				errs[i] = errDockerGone
 			default:
 				errs[i] = err
+
 				mu.Lock()
 				anyErr = true
 				mu.Unlock()
 			}
 		}()
 	}
+
 	wg.Wait()
+
 	if stopped || (anyErr && ctx.Err() != nil) {
 		return nil, nil, fmt.Errorf("docker %s inspect: %w", what, context.Cause(ctx))
 	}
+
 	return out, errs, nil
 }
 
@@ -95,9 +107,11 @@ func dockerInspectError(err error) string {
 	if len(s) <= DockerInspectErrorMax {
 		return s
 	}
+
 	i := DockerInspectErrorMax
 	for i > 0 && !utf8.RuneStart(s[i]) {
 		i--
 	}
+
 	return s[:i]
 }

@@ -19,6 +19,7 @@ const ok = {
 describe("validateNewMember", () => {
   test("accepts a valid member and normalises the email", () => {
     const { member, fieldErrors } = validateNewMember(ok);
+
     expect(fieldErrors).toEqual({});
     expect(member).toEqual({
       username: "Jane.Doe",
@@ -36,6 +37,7 @@ describe("validateNewMember", () => {
       role: "owner",
       password: "short",
     });
+
     expect(member).toBeNull();
     expect(Object.keys(fieldErrors).sort()).toEqual(["email", "password", "role", "username"]);
   });
@@ -57,6 +59,7 @@ describe("validatePassword", () => {
 describe("generateTemporaryPassword", () => {
   test("is long enough, valid and varies", () => {
     const a = generateTemporaryPassword();
+
     expect(a).toHaveLength(16);
     expect(validatePassword(a)).toBeNull();
     expect(a).not.toMatch(/[0O1lI]/);

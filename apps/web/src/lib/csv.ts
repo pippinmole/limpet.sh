@@ -20,9 +20,13 @@ const NEEDS_QUOTES = /[",\r\n]/;
 
 export function csvCell(value: CsvCell): string {
   if (value === null || value === undefined) return "";
+
   if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
+
   if (typeof value === "boolean") return value ? "true" : "false";
+
   const s = FORMULA_START.test(value) ? `'${value}` : value;
+
   return NEEDS_QUOTES.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
 }
 

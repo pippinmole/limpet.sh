@@ -52,6 +52,7 @@ function RepoScoreCell({ sc }: { sc: RepoScore | undefined }) {
       </span>
     );
   }
+
   return (
     <div className="flex flex-col items-start gap-0.5">
       <ImageScoreCell
@@ -193,6 +194,7 @@ export default async function FleetImagesPage({
             ) : (
               rows.map((r) => {
                 const shown = r.tags.slice(0, MAX_TAGS);
+
                 return (
                   <TableRow key={r.repo || "(untagged)"}>
                     <TableCell className="max-w-sm align-top">
@@ -219,6 +221,7 @@ export default async function FleetImagesPage({
                         <div className="flex flex-wrap gap-1">
                           {shown.map((t) => {
                             const drift = t.tag !== null && tagDrifts(t);
+
                             return (
                               <Link
                                 key={t.tag ?? ""}

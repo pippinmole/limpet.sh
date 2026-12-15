@@ -49,6 +49,7 @@ export function EmptyState({
 }) {
   const s = SIZE[size];
   const showIcon = loading || Icon;
+
   return (
     <div
       role={loading ? "status" : undefined}

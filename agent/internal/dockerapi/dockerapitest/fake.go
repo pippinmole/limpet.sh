@@ -73,10 +73,12 @@ func (f *Fake) ContainerInspect(_ context.Context, id string) (container.Inspect
 	if f.ContainerInspectErr != nil {
 		return container.InspectResponse{}, f.ContainerInspectErr
 	}
+
 	r, ok := f.ContainerInspects[id]
 	if !ok {
 		return r, fmt.Errorf("no such container: %s: %w", id, cerrdefs.ErrNotFound)
 	}
+
 	return r, nil
 }
 
@@ -86,10 +88,12 @@ func (f *Fake) ImageInspect(_ context.Context, id string) (image.InspectResponse
 	if f.ImageInspectErr != nil {
 		return image.InspectResponse{}, f.ImageInspectErr
 	}
+
 	r, ok := f.ImageInspects[id]
 	if !ok {
 		return r, fmt.Errorf("no such image: %s: %w", id, cerrdefs.ErrNotFound)
 	}
+
 	return r, nil
 }
 

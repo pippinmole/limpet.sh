@@ -48,12 +48,14 @@ func TestCollectDockerImages(t *testing.T) {
 		`"Labels":{"org.opencontainers.image.version":"18.0","com.example.token":"hunter2"}}}`), &pgInspect); err != nil {
 		t.Fatal(err)
 	}
+
 	f.ImageInspects[pg] = pgInspect
 
 	got, truncated, err := CollectDockerImages(context.Background(), f)
 	if err != nil || truncated {
 		t.Fatalf("truncated %v, err %v", truncated, err)
 	}
+
 	want := []DockerImage{
 		{
 			ID: pg, RepoTags: []string{"postgres:18", "postgres:latest"}, RepoDigests: []string{"postgres@sha256:abc"},
@@ -69,6 +71,7 @@ func TestCollectDockerImages(t *testing.T) {
 		gb, _ := json.MarshalIndent(got, "", " ")
 		t.Errorf("images =\n%s", gb)
 	}
+
 	b, _ := json.Marshal(got)
 	for _, s := range []string{"hunter2", "PGPASSWORD", "maintainer", "<none>"} {
 		if strings.Contains(string(b), s) {
@@ -83,6 +86,7 @@ func TestCollectDockerImagesDisappearedAndErrors(t *testing.T) {
 		Images:        []image.Summary{{ID: gone}, {ID: a}},
 		ImageInspects: map[string]image.InspectResponse{a: {ID: a}},
 	}
+
 	got, truncated, err := CollectDockerImages(context.Background(), f)
 	if err != nil || truncated || len(got) != 1 || got[0].ID != a {
 		t.Errorf("disappeared: got %+v, truncated %v, err %v", got, truncated, err)
@@ -96,6 +100,7 @@ func TestCollectDockerImagesDisappearedAndErrors(t *testing.T) {
 		RepoDigests: []string{"<none>@<none>"}, Labels: map[string]string{"org.opencontainers.image.source": "x", "k": "v"},
 	}}
 	got, truncated, err = CollectDockerImages(context.Background(), f)
+
 	want := []DockerImage{{
 		ID: a, RepoTags: []string{"a:1", "b:1"}, Created: "2023-11-14T22:13:20Z",
 		Labels: map[string]string{"org.opencontainers.image.source": "x"}, InspectError: "boom",
@@ -108,10 +113,12 @@ func TestCollectDockerImagesDisappearedAndErrors(t *testing.T) {
 	for i := range tags {
 		tags[i] = fmt.Sprintf("r:%03d", i)
 	}
+
 	f.Images[0].RepoTags = tags
 	if got, truncated, err := CollectDockerImages(context.Background(), f); err != nil || !truncated || len(got[0].RepoTags) != MaxDockerRepoTagsPerImage {
 		t.Errorf("partial caps: truncated %v, err %v", truncated, err)
 	}
+
 	f.ImagesErr = errors.New("boom")
 	if _, _, err := CollectDockerImages(context.Background(), f); err == nil || !strings.Contains(err.Error(), "docker image list") {
 		t.Errorf("list error: %v", err)
@@ -120,11 +127,13 @@ func TestCollectDockerImagesDisappearedAndErrors(t *testing.T) {
 
 func TestCollectDockerImagesCaps(t *testing.T) {
 	f := &dockerapitest.Fake{ImageInspects: map[string]image.InspectResponse{}}
+
 	for i := MaxDockerImages; i >= 0; i-- {
 		id := "sha256:" + dockerID(i)
 		f.Images = append(f.Images, image.Summary{ID: id})
 		f.ImageInspects[id] = image.InspectResponse{ID: id}
 	}
+
 	got, truncated, err := CollectDockerImages(context.Background(), f)
 	if err != nil || !truncated || len(got) != MaxDockerImages || got[0].ID != "sha256:"+dockerID(0) {
 		t.Errorf("top-level cap: %d images, truncated %v, err %v", len(got), truncated, err)
@@ -136,6 +145,7 @@ func TestCollectDockerImagesCaps(t *testing.T) {
 		digests = append(digests, fmt.Sprintf("r@sha256:%03d", i))
 		layers = append(layers, fmt.Sprintf("sha256:%03d", MaxDockerLayersPerImage-i)) // descending: must not be sorted
 	}
+
 	for name, in := range map[string]image.InspectResponse{
 		"tags":    {RepoTags: tags},
 		"digests": {RepoDigests: digests},
@@ -145,6 +155,7 @@ func TestCollectDockerImagesCaps(t *testing.T) {
 		if !cut {
 			t.Errorf("%s: not cut", name)
 		}
+
 		switch name {
 		case "tags":
 			if len(img.RepoTags) != MaxDockerRepoTagsPerImage || img.RepoTags[0] != "r:000" {

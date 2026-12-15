@@ -112,11 +112,13 @@ func Open(ctx context.Context, socketPath string) (*Engine, error) {
 	if err != nil {
 		return nil, fmt.Errorf("docker client for %s: %w", socketPath, err)
 	}
+
 	e := &Engine{c: c}
 	if _, err := e.Ping(ctx); err != nil {
 		c.Close()
 		return nil, fmt.Errorf("docker engine at %s: %w", socketPath, err)
 	}
+
 	return e, nil
 }
 
@@ -125,12 +127,15 @@ func checkSocketPath(socketPath string) error {
 	if errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("%w: nothing at %s", ErrSocketNotMounted, socketPath)
 	}
+
 	if err != nil {
 		return fmt.Errorf("docker socket: %w", err)
 	}
+
 	if fi.IsDir() {
 		return fmt.Errorf("%w: %s is a directory", ErrSocketNotMounted, socketPath)
 	}
+
 	return nil
 }
 
@@ -141,9 +146,11 @@ func CheckAPIVersion(v string) error {
 	if v == "" {
 		return fmt.Errorf("docker engine reported no API version (need %s or newer)", MinAPIVersion)
 	}
+
 	if versions.LessThan(v, MinAPIVersion) {
 		return fmt.Errorf("docker engine API version %s is too old (need %s or newer, Docker Engine 20.10+)", v, MinAPIVersion)
 	}
+
 	return nil
 }
 
@@ -159,6 +166,7 @@ func (e *Engine) Ping(ctx context.Context) (client.PingResult, error) {
 			return p, verr
 		}
 	}
+
 	return p, err
 }
 

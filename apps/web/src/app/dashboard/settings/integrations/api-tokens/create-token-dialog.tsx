@@ -70,7 +70,9 @@ export function CreateTokenButton({ mcpUrl }: { mcpUrl: string }) {
 
   function change(next: boolean) {
     if (pending) return;
+
     setOpen(next);
+
     if (next) {
       setName("");
       setExpiry(DEFAULT_TOKEN_EXPIRY);
@@ -84,17 +86,23 @@ export function CreateTokenButton({ mcpUrl }: { mcpUrl: string }) {
     e.preventDefault();
     setError(null);
     const parsed = newTokenSchema.safeParse({ name, expiry });
+
     if (!parsed.success) {
       setNameError(parsed.error.issues.find((i) => i.path[0] === "name")?.message ?? null);
       document.getElementById("token-name")?.focus();
+
       return;
     }
+
     startTransition(async () => {
       const res = await createApiToken(parsed.data);
+
       if (res.ok) {
         setCreated({ token: res.token, name: res.name, expiresAt: res.expiresAt });
+
         return;
       }
+
       if (res.fieldErrors?.name) setNameError(res.fieldErrors.name);
       else setError(res.error);
     });

@@ -155,8 +155,10 @@ export async function getAgentsWithHosts(workspaceId: string): Promise<AgentWith
 
   const agents: AgentWithHosts[] = [];
   const byId = new Map<string, AgentWithHosts>();
+
   for (const r of rows) {
     let agent = byId.get(r.agent_id);
+
     if (!agent) {
       agent = {
         id: r.agent_id,
@@ -175,6 +177,7 @@ export async function getAgentsWithHosts(workspaceId: string): Promise<AgentWith
       byId.set(r.agent_id, agent);
       agents.push(agent);
     }
+
     if (r.host_id && r.hostname !== null && r.mode && r.target_ref !== null) {
       agent.hosts.push({
         hostId: r.host_id,
@@ -203,6 +206,7 @@ export async function getAgentsWithHosts(workspaceId: string): Promise<AgentWith
       });
     }
   }
+
   return agents;
 }
 
@@ -311,6 +315,7 @@ export async function getHosts(workspaceId: string): Promise<HostListRow[]> {
      ORDER BY h.archived_at IS NOT NULL, h.last_seen_at DESC NULLS LAST, h.hostname, h.id`,
     [workspaceId],
   );
+
   return rows.map((r) => ({
     id: r.id,
     hostname: r.hostname,

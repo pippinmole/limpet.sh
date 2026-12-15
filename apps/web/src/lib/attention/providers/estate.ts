@@ -59,7 +59,9 @@ export const firingAlerts = fromEstate("alerts", ({ signals }) =>
 
 export const staleHosts = fromEstate("stale", ({ hosts }) => {
   const stale = hosts.filter((h) => h.stale && h.reported);
+
   if (stale.length === 0) return [];
+
   return [
     {
       key: "stale",
@@ -75,7 +77,9 @@ export const staleHosts = fromEstate("stale", ({ hosts }) => {
 
 export const rebootRequired = fromEstate("reboot", ({ hosts }) => {
   const reboot = hosts.filter((h) => h.reboot);
+
   if (reboot.length === 0) return [];
+
   return [
     {
       key: "reboot",
@@ -108,7 +112,9 @@ export const failedDeliveries = fromEstate("deliveries", ({ signals }) =>
 
 export const neverConnected = fromEstate("never", ({ signals }) => {
   const names = signals.neverConnected;
+
   if (names.length === 0) return [];
+
   return [
     {
       key: "never",
@@ -126,7 +132,9 @@ export const neverConnected = fromEstate("never", ({ signals }) => {
 
 export const waitingHosts = fromEstate("waiting", ({ hosts }) => {
   const waiting = hosts.filter((h) => !h.reported);
+
   if (waiting.length === 0) return [];
+
   return [
     {
       key: "waiting",

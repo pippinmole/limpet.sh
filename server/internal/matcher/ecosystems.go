@@ -61,6 +61,7 @@ func AdvisoryScope(eco, distro, release string) (string, string) {
 	if e, ok := ecosystems[eco]; ok && e.language() {
 		return "", eco
 	}
+
 	return distro, release
 }
 
@@ -93,6 +94,7 @@ func Assessed(eco, distro, release string, supported bool) bool {
 	if !ok || !e.distros[distro] {
 		return false
 	}
+
 	return distro == "" || (release != "" && supported)
 }
 
@@ -123,6 +125,7 @@ func set(xs ...string) map[string]bool {
 	for _, x := range xs {
 		m[x] = true
 	}
+
 	return m
 }
 
@@ -144,6 +147,7 @@ func (apkComparator) Validate(v string) error {
 	if !apkversion.Valid(v) {
 		return fmt.Errorf("apkversion: invalid version %q", v)
 	}
+
 	return nil
 }
 
@@ -151,9 +155,11 @@ func (c apkComparator) Compare(a, b string) (int, error) {
 	if err := c.Validate(a); err != nil {
 		return 0, err
 	}
+
 	if err := c.Validate(b); err != nil {
 		return 0, err
 	}
+
 	return apkversion.Compare(a, b), nil
 }
 

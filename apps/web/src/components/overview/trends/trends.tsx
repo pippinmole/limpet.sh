@@ -19,6 +19,7 @@ function openSummary({ points }: VulnTrends): string {
   const now = pointTotal(points[points.length - 1]);
   const change = now - pointTotal(points[0]);
   const since = `since ${formatDay(points[0].at)}`;
+
   return change === 0
     ? `${n(now)} open now, the same as on ${formatDay(points[0].at)}.`
     : `${n(now)} open now, ${change < 0 ? "down" : "up"} ${n(Math.abs(change))} ${since}.`;
@@ -27,7 +28,9 @@ function openSummary({ points }: VulnTrends): string {
 function flowSummary({ weeks }: VulnTrends): string {
   if (weeks.length < 2)
     return `${n(weeks[0].opened)} new and ${n(weeks[0].fixed)} fixed this week.`;
+
   const ahead = weeks.filter((w) => w.fixed > w.opened).length;
+
   return `More fixed than new in ${ahead} of the last ${weeks.length} weeks.`;
 }
 
@@ -42,6 +45,7 @@ export function Trends({
   servers: ServerToFix[];
 }) {
   const nothing = <NothingToShow>{NOTHING_YET[filters.source]}</NothingToShow>;
+
   return (
     <TrendsView filters={filters}>
       <TrendCard title="Open vulnerabilities" description={trends && openSummary(trends)}>

@@ -55,6 +55,7 @@ export default async function FleetVulnerabilitiesPage({
 
   // Nothing open anywhere (not a filter miss): say why and what's next.
   const nothingOpen = counts.package.vulns === 0 && counts.image.vulns === 0;
+
   if (status === "open" && !filtered && nothingOpen) {
     return (
       <main className="flex min-h-0 flex-1 flex-col gap-6 p-4 sm:p-6">

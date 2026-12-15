@@ -16,6 +16,7 @@ import { NUMERIC_COLUMN, NUMERIC_HEADER, TimeAgo } from "../hosts/table-cells";
 import { AgentRowActions } from "./agent-row-actions";
 
 const STATUSES: AgentStatus[] = ["online", "stale", "never", "revoked"];
+
 export const STATUS_OPTIONS = STATUSES.map((value) => ({
   value,
   label: AGENT_STATUS_LABEL[value],
@@ -30,12 +31,15 @@ function vulnSummary(a: AgentWithHosts) {
   let open = 0;
   let kev = 0;
   let top: number | null = null;
+
   for (const h of a.hosts) {
     open += h.openVulns;
     kev += h.kevVulns;
     const i = SEVERITIES.indexOf(h.topVulnSeverity as (typeof SEVERITIES)[number]);
+
     if (i >= 0 && (top === null || i < top)) top = i;
   }
+
   return { open, kev, top: top === null ? null : SEVERITIES[top] };
 }
 
@@ -71,6 +75,7 @@ export const agentColumns = col.columns([
     sortFn: (a, b) => STATUS_RANK[a.original.status] - STATUS_RANK[b.original.status],
     cell: ({ row }) => {
       const s = row.original.status;
+
       return (
         <span className="inline-flex flex-wrap items-center gap-1">
           <StatusBadge tone={agentStatusTone(s)} label={AGENT_STATUS_LABEL[s]} />
@@ -103,7 +108,9 @@ export const agentColumns = col.columns([
     ),
     cell: ({ row }) => {
       const v = vulnSummary(row.original);
+
       if (v.open === 0) return <span className="text-chatcn-fg-muted">0</span>;
+
       return (
         <span className="inline-flex flex-wrap items-center justify-end gap-1">
           {v.top && <SeverityBadge severity={v.top} />}

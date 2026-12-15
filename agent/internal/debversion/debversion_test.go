@@ -18,30 +18,38 @@ func TestDpkgVectors(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
+
 	n := 0
+
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
 		line := sc.Text()
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
+
 		fields := strings.Fields(line)
 		if len(fields) != 3 {
 			t.Fatalf("bad vector line %q", line)
 		}
+
 		got, err := CompareStrings(fields[0], fields[1])
 		if fields[2] == "ERR" {
 			if err == nil {
 				t.Errorf("CompareStrings(%q, %q): dpkg rejects this, want error", fields[0], fields[1])
 			}
+
 			continue
 		}
+
 		want, _ := strconv.Atoi(fields[2])
 		if err != nil || got != want {
 			t.Errorf("CompareStrings(%q, %q) = %d, %v; dpkg says %d", fields[0], fields[1], got, err, want)
 		}
+
 		n++
 	}
+
 	if n < 500 {
 		t.Fatalf("only %d vectors checked", n)
 	}

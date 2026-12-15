@@ -27,6 +27,7 @@ export function FleetVulnsTable({
 }) {
   const server = useServerTable(state, total, fleetVulnsTable(status));
   const columns = useMemo(() => fleetColumns(status), [status]);
+
   return (
     <DataTable
       columns={columns}

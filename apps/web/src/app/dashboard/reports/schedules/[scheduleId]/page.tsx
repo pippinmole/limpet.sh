@@ -27,7 +27,9 @@ export default async function PastReportsPage({
   const { workspaceId } = await requireViewer();
   const { scheduleId } = await params;
   const schedule = await getReportSchedule(workspaceId, scheduleId);
+
   if (!schedule) notFound();
+
   const reports = await getScheduleReports(workspaceId, schedule.id, LIMIT);
 
   return (

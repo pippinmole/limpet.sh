@@ -57,17 +57,20 @@ func newScanner(v string) *scanner {
 	sc := &scanner{s: v}
 	sc.t.typ = tokInitialDigit
 	sc.digits()
+
 	return sc
 }
 
 // digits reads a decimal number; none at all is invalid.
 func (sc *scanner) digits() {
 	i := 0
+
 	var n uint64
 	for i < len(sc.s) && sc.s[i] >= '0' && sc.s[i] <= '9' {
 		n = n*10 + uint64(sc.s[i]-'0')
 		i++
 	}
+
 	sc.t.number, sc.t.value, sc.s = n, sc.s[:i], sc.s[i:]
 	if i == 0 {
 		sc.t.typ = tokInvalid
@@ -80,8 +83,10 @@ func (sc *scanner) span(ok func(byte) bool) string {
 	for i < len(sc.s) && ok(sc.s[i]) {
 		i++
 	}
+
 	v := sc.s[:i]
 	sc.s = sc.s[i:]
+
 	return v
 }
 
@@ -96,12 +101,14 @@ func (sc *scanner) next() {
 		t.typ = tokEnd
 		return
 	}
+
 	switch c := sc.s[0]; {
 	case isLower(c):
 		if t.typ > tokDigit {
 			t.typ = tokInvalid
 			return
 		}
+
 		t.value, t.typ = sc.s[:1], tokLetter
 		sc.s = sc.s[1:]
 	case c == '.' || c >= '0' && c <= '9':
@@ -110,8 +117,10 @@ func (sc *scanner) next() {
 				t.typ = tokInvalid
 				return
 			}
+
 			sc.s = sc.s[1:]
 		}
+
 		switch t.typ {
 		case tokInitialDigit, tokDigit:
 			t.typ = tokDigit
@@ -121,39 +130,48 @@ func (sc *scanner) next() {
 			t.typ = tokInvalid
 			return
 		}
+
 		sc.digits()
 	case c == '_':
 		if t.typ > tokSuffixNo {
 			t.typ = tokInvalid
 			return
 		}
+
 		sc.s = sc.s[1:]
 		t.value = sc.span(isLower)
+
 		t.suffix = suffixes[t.value] // "" and unknown words: suffixInvalid
 		if t.suffix == suffixInvalid {
 			t.typ = tokInvalid
 			return
 		}
+
 		t.typ = tokSuffix
 	case c == '~':
 		if t.typ >= tokCommitHash {
 			t.typ = tokInvalid
 			return
 		}
+
 		sc.s = sc.s[1:]
+
 		t.value = sc.span(isHex)
 		if t.value == "" {
 			t.typ = tokInvalid
 			return
 		}
+
 		t.typ = tokCommitHash
 	case c == '-':
 		if t.typ >= tokRevisionNo || len(sc.s) < 2 || sc.s[1] != 'r' {
 			t.typ = tokInvalid
 			return
 		}
+
 		sc.s = sc.s[2:]
 		t.typ = tokRevisionNo
+
 		sc.digits()
 	default:
 		t.typ = tokInvalid
@@ -169,6 +187,7 @@ func cmpTokens(a, b *token) int {
 		if a.value[0] == '0' || b.value[0] == '0' {
 			return blobSort(a.value, b.value)
 		}
+
 		return cmpUint(a.number, b.number)
 	case tokInitialDigit, tokSuffixNo, tokRevisionNo:
 		return cmpUint(a.number, b.number)
@@ -188,6 +207,7 @@ func cmpUint(a, b uint64) int {
 	case a > b:
 		return 1
 	}
+
 	return 0
 }
 
@@ -200,5 +220,6 @@ func blobSort(a, b string) int {
 			return cmpUint(uint64(a[i]), uint64(b[i]))
 		}
 	}
+
 	return cmpUint(uint64(len(a)), uint64(len(b)))
 }

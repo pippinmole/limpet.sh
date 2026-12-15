@@ -35,7 +35,9 @@ export function isAssessed(
   supported: boolean | null,
 ): boolean {
   const distros = ASSESSED_ECOSYSTEMS[ecosystem];
+
   if (!distros || !distros.includes(distro)) return false;
+
   return distro === "" || (release !== "" && supported === true);
 }
 
@@ -50,6 +52,7 @@ export type ReleaseStatus = "supported" | "out_of_support" | "unknown";
 
 export function releaseStatusOf(supported: boolean | null): ReleaseStatus {
   if (supported === null) return "unknown";
+
   return supported ? "supported" : "out_of_support";
 }
 
@@ -68,5 +71,6 @@ export function assessedSql(
     ([eco, distros]) =>
       `(${ecosystem} = ${lit(eco)} AND ${distro} IN (${distros.map(lit).join(", ")}))`,
   );
+
   return `((${arms.join(" OR ")}) AND (${distro} = '' OR (${release} <> '' AND coalesce(${supported}, false))))`;
 }

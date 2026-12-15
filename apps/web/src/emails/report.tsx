@@ -111,6 +111,7 @@ function Headline({ rows }: { rows: HeadlineRow[] }) {
 
 function More({ n, reportUrl }: { n: number; reportUrl: string | null }) {
   if (n <= 0) return null;
+
   return (
     <Text style={s.text}>
       {reportUrl ? (
@@ -166,6 +167,7 @@ function ReportSection({
 
 export default function ReportEmail({ snapshot, reportUrl }: ReportEmailProps) {
   const m = reportEmailModel(snapshot, reportUrl);
+
   return (
     <Html lang="en">
       <Head />

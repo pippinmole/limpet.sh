@@ -20,13 +20,19 @@ export async function changePassword(
   formData: FormData,
 ): Promise<ChangePasswordState> {
   const viewer = await getViewer();
+
   if (!viewer) redirect("/login");
+
   const currentPassword = String(formData.get("currentPassword") ?? "");
   const newPassword = String(formData.get("newPassword") ?? "");
   const confirm = String(formData.get("confirmPassword") ?? "");
+
   if (newPassword.length < 8) return { error: "Use at least 8 characters for the new password." };
+
   if (newPassword.length > 128) return { error: "That password is too long." };
+
   if (newPassword !== confirm) return { error: "The new passwords don't match." };
+
   if (newPassword === currentPassword) {
     return { error: "Choose a password different from the current one." };
   }
@@ -45,8 +51,10 @@ export async function changePassword(
             : "Could not change the password. Please try again.",
       };
     }
+
     throw err;
   }
+
   await pool.query(
     `UPDATE users SET must_change_password = false, updated_at = now() WHERE id = $1`,
     [viewer.userId],

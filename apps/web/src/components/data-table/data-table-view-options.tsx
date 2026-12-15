@@ -25,6 +25,7 @@ export function DataTableViewOptions<TData extends object>({
   table: ReactTable<DataTableFeatures, TData>;
 }) {
   const columns = table.getAllLeafColumns().filter((c) => c.getCanHide());
+
   if (columns.length === 0) return null;
 
   return (
@@ -43,6 +44,7 @@ export function DataTableViewOptions<TData extends object>({
         <MenuSeparator />
         {columns.map((column) => {
           const header = column.columnDef.header;
+
           return (
             <MenuCheckboxItem
               key={column.id}

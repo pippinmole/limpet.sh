@@ -49,10 +49,12 @@ type EnrollResponse struct {
 // subsequent requests use it as a bearer token over TLS.
 func (c *Client) Enroll(in EnrollRequest) (*EnrollResponse, error) {
 	body, _ := json.Marshal(in)
+
 	req, err := http.NewRequest(http.MethodPost, c.BaseURL+"/v1/enroll", bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
+
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := c.HTTPClient.Do(req)
@@ -60,14 +62,17 @@ func (c *Client) Enroll(in EnrollRequest) (*EnrollResponse, error) {
 		return nil, err
 	}
 	defer resp.Body.Close()
+
 	if resp.StatusCode != http.StatusOK {
 		b, _ := io.ReadAll(resp.Body)
 		return nil, fmt.Errorf("enroll failed: %s: %s", resp.Status, b)
 	}
+
 	var out EnrollResponse
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return nil, err
 	}
+
 	return &out, nil
 }
 
@@ -89,15 +94,18 @@ func (c *Client) PushSnapshot(agentID, agentSecret string, snap collector.Snapsh
 	if err != nil {
 		return PushResult{}, err
 	}
+
 	resp, err := c.post("/v1/snapshots", agentID, agentSecret, body)
 	if err != nil {
 		return PushResult{}, err
 	}
 	defer resp.Body.Close()
+
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusAccepted {
 		b, _ := io.ReadAll(resp.Body)
 		return PushResult{}, fmt.Errorf("push snapshot failed: %s: %s", resp.Status, b)
 	}
+
 	return PushResult{RotateCredentials: resp.Header.Get(RotateHeader) != ""}, nil
 }
 
@@ -112,17 +120,21 @@ func (c *Client) RotateCredentials(agentID, agentSecret string) (*EnrollResponse
 		return nil, err
 	}
 	defer resp.Body.Close()
+
 	if resp.StatusCode != http.StatusOK {
 		b, _ := io.ReadAll(resp.Body)
 		return nil, fmt.Errorf("rotate credentials failed: %s: %s", resp.Status, b)
 	}
+
 	var out EnrollResponse
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return nil, err
 	}
+
 	if out.AgentID != agentID || out.AgentSecret == "" {
 		return nil, fmt.Errorf("rotate credentials: unexpected response for agent %q", out.AgentID)
 	}
+
 	return &out, nil
 }
 
@@ -132,11 +144,14 @@ func (c *Client) post(path, agentID, agentSecret string, body []byte) (*http.Res
 	if err != nil {
 		return nil, err
 	}
+
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
+
 	req.Header.Set("X-Agent-ID", agentID)
 	req.Header.Set("Authorization", "Bearer "+agentSecret)
+
 	return c.HTTPClient.Do(req)
 }
 
@@ -169,16 +184,20 @@ func (c *Client) FetchConfig(agentID, agentSecret, etag string) (*AgentConfig, s
 	if err != nil {
 		return nil, etag, err
 	}
+
 	req.Header.Set("X-Agent-ID", agentID)
 	req.Header.Set("Authorization", "Bearer "+agentSecret)
+
 	if etag != "" {
 		req.Header.Set("If-None-Match", etag)
 	}
+
 	resp, err := c.HTTPClient.Do(req)
 	if err != nil {
 		return nil, etag, err
 	}
 	defer resp.Body.Close()
+
 	switch resp.StatusCode {
 	case http.StatusNotModified:
 		return nil, etag, nil
@@ -189,10 +208,12 @@ func (c *Client) FetchConfig(agentID, agentSecret, etag string) (*AgentConfig, s
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 		return nil, etag, fmt.Errorf("fetch config failed: %s: %s", resp.Status, b)
 	}
+
 	var out AgentConfig
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&out); err != nil {
 		return nil, etag, err
 	}
+
 	return &out, resp.Header.Get("ETag"), nil
 }
 
@@ -219,21 +240,26 @@ func (c *Client) ReportStatus(agentID, agentSecret string, rep StatusReport) err
 	if rep.Targets == nil {
 		rep.Targets = []TargetStatus{}
 	}
+
 	body, err := json.Marshal(rep)
 	if err != nil {
 		return err
 	}
+
 	resp, err := c.post("/v1/agent/status", agentID, agentSecret, body)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
+
 	switch resp.StatusCode {
 	case http.StatusNoContent, http.StatusOK:
 		return nil
 	case http.StatusNotFound, http.StatusMethodNotAllowed:
 		return ErrRemoteUnsupported
 	}
+
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+
 	return fmt.Errorf("report status failed: %s: %s", resp.Status, b)
 }

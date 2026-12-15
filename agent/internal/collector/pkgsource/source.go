@@ -58,8 +58,10 @@ func NewRegistry(sources ...Source) *Registry {
 		if seen[s.Name()] {
 			panic(fmt.Sprintf("pkgsource: duplicate source name %q", s.Name()))
 		}
+
 		seen[s.Name()] = true
 	}
+
 	return &Registry{sources: sources}
 }
 
@@ -71,11 +73,13 @@ func Default() *Registry {
 // Applicable returns the sources that apply to o, in registry order.
 func (r *Registry) Applicable(o detect.OS) []Source {
 	var out []Source
+
 	for _, s := range r.sources {
 		if s.Applies(o) {
 			out = append(out, s)
 		}
 	}
+
 	return out
 }
 
@@ -94,6 +98,7 @@ func (r *Registry) Collect(ctx context.Context, t target.Target, o detect.OS) (p
 			status[s.Name()] = collector.Skipped(fmt.Sprintf("not applicable to %s", describe(o)))
 			continue
 		}
+
 		got, err := s.Collect(ctx, t)
 		if err != nil {
 			status[s.Name()] = collector.Failed(err)
@@ -103,12 +108,15 @@ func (r *Registry) Collect(ctx context.Context, t target.Target, o detect.OS) (p
 		for i := range got {
 			got[i].Ecosystem = s.Ecosystem()
 		}
+
 		if pkgs == nil {
 			pkgs = []collector.Package{} // ok-but-empty serializes as [], not null
 		}
+
 		pkgs = append(pkgs, got...)
 		status[s.Name()] = collector.OK()
 	}
+
 	return pkgs, status
 }
 

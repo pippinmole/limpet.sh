@@ -27,6 +27,7 @@ import type { User } from "./types";
 
 function initialsFor(user: User): string {
   const source = user.name || user.email;
+
   return source.slice(0, 2).toUpperCase();
 }
 

@@ -45,6 +45,7 @@ func Valid(v string) bool {
 	for sc.t.typ < tokEnd {
 		sc.next()
 	}
+
 	return sc.t.typ == tokEnd
 }
 
@@ -57,6 +58,7 @@ func Compare(a, b string) int {
 	case Greater:
 		return 1
 	}
+
 	return 0
 }
 
@@ -71,9 +73,11 @@ func compare(a, b string, fuzzy bool) int {
 		case 1:
 			return Greater
 		}
+
 		sa.next()
 		sb.next()
 	}
+
 	ta, tb := &sa.t, &sb.t
 	switch {
 	case ta.typ == tb.typ: // both ended, or both invalid at the same place
@@ -91,6 +95,7 @@ func compare(a, b string, fuzzy bool) int {
 	case tb.typ > ta.typ:
 		return Greater
 	}
+
 	return Equal
 }
 
@@ -98,6 +103,7 @@ func compare(a, b string, fuzzy bool) int {
 // ">~") into a result mask; 0 if it isn't one (apk_version_result_mask).
 func ParseOp(op string) int {
 	r := 0
+
 	for i := 0; i < len(op); i++ {
 		switch op[i] {
 		case '<':
@@ -112,6 +118,7 @@ func ParseOp(op string) int {
 			return 0
 		}
 	}
+
 	return r
 }
 
@@ -121,5 +128,6 @@ func Match(a string, op int, b string) bool {
 	if op&(Equal|Less|Greater) == Equal|Less|Greater {
 		return true
 	}
+
 	return compare(a, b, op&Fuzzy != 0)&op != 0
 }

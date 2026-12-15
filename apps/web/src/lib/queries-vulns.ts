@@ -80,8 +80,10 @@ function foldSummary(rows: SummaryRow[]): VulnSummary {
     unfixed: 0,
     runningKernelUnknown: 0,
   };
+
   for (const r of rows) {
     const open = Number(r.open);
+
     s.open += open;
     s.resolved += Number(r.resolved);
     s.kev += Number(r.kev);
@@ -90,14 +92,17 @@ function foldSummary(rows: SummaryRow[]): VulnSummary {
     s.unfixed += Number(r.unfixed);
     s.runningKernelUnknown += Number(r.rk_unknown);
     const sev: Severity = isSeverity(r.severity) ? r.severity : "unknown";
+
     s.bySeverity[sev] += open;
   }
+
   for (const sev of Object.keys(s.bySeverity) as Severity[]) {
     if (s.bySeverity[sev] > 0) {
       s.topSeverity = sev;
       break;
     }
   }
+
   return s;
 }
 
@@ -107,6 +112,7 @@ async function hostSummary(
   kind: string,
 ): Promise<VulnSummary> {
   if (!isUuid(hostId)) return foldSummary([]);
+
   const { rows } = await pool.query<SummaryRow>(
     `SELECT ${SUMMARY_COLUMNS}
      FROM hosts h
@@ -115,6 +121,7 @@ async function hostSummary(
      GROUP BY f.severity`,
     [workspaceId, hostId, kind],
   );
+
   return foldSummary(rows);
 }
 
@@ -191,6 +198,7 @@ export async function getOverviewStats(workspaceId: string): Promise<OverviewSta
     ),
   ]);
   const h = hosts.rows[0];
+
   return {
     hosts: Number(h.hosts),
     staleHosts: Number(h.stale),
@@ -300,6 +308,7 @@ export const FINDING_COLUMNS = `
 
 export function mapFinding(r: FindingDbRow): FindingRow {
   const image = r.kind === "vulnerable_image" && r.image_id !== null;
+
   return {
     kind: image ? "image" : "package",
     image: image
@@ -387,7 +396,9 @@ async function getCve(vulnKey: string): Promise<CveDetail | null> {
     [vulnKey],
   );
   const r = rows[0];
+
   if (!r) return null;
+
   return {
     id: r.id,
     description: r.description,
@@ -451,6 +462,7 @@ export async function getHostFindingDetail(
   vulnKey: string,
 ): Promise<HostFindingDetail | null> {
   if (!isUuid(hostId)) return null;
+
   const { rows } = await pool.query<FindingDbRow>(
     `SELECT ${FINDING_COLUMNS}, NULL::text AS description
      FROM hosts h
@@ -461,7 +473,9 @@ export async function getHostFindingDetail(
               f.source_package`,
     [workspaceId, hostId, vulnKey],
   );
+
   if (rows.length === 0) return null;
+
   const ids = [...new Set(rows.flatMap((r) => r.advisory_ids))];
   const [cve, adv] = await Promise.all([
     getCve(vulnKey),
@@ -471,6 +485,7 @@ export async function getHostFindingDetail(
       [ids],
     ),
   ]);
+
   return { findings: rows.map(mapFinding), cve, advisories: adv.rows.map(mapAdvisory) };
 }
 
@@ -492,6 +507,7 @@ export async function getHostKernels(
   hostId: string,
 ): Promise<KernelPackage[]> {
   if (!isUuid(hostId)) return [];
+
   const { rows } = await pool.query<{
     software_id: string;
     name: string;
@@ -513,6 +529,7 @@ export async function getHostKernels(
      ORDER BY k.is_running DESC NULLS LAST, k.kernel_release DESC, k.name`,
     [workspaceId, hostId],
   );
+
   return rows.map((r) => ({
     softwareId: r.software_id,
     name: r.name,
@@ -569,6 +586,7 @@ export async function getPackageVulns(
   softwareId: string,
 ): Promise<PackageVulnSheet | null> {
   if (!isUuid(hostId) || !/^\d{1,18}$/.test(softwareId)) return null;
+
   const pkg = await pool.query<{
     software_id: string;
     name: string;
@@ -592,6 +610,7 @@ export async function getPackageVulns(
     [workspaceId, hostId, softwareId],
   );
   const p = pkg.rows[0];
+
   if (!p) return null;
 
   // The EXISTS repeats the ownership check so this statement is safe on
@@ -628,6 +647,7 @@ export async function getPackageVulns(
               c.epss_score DESC NULLS LAST, sw.vuln_key`,
     [workspaceId, hostId, softwareId],
   );
+
   return {
     pkg: {
       softwareId: p.software_id,
@@ -674,7 +694,9 @@ export async function getChangeEffects(
   pairs: { from: string; to: string }[],
 ): Promise<Map<string, ChangeEffect>> {
   const out = new Map<string, ChangeEffect>();
+
   if (!isUuid(hostId) || pairs.length === 0) return out;
+
   const { rows } = await pool.query<{
     old_id: string;
     new_id: string;
@@ -708,6 +730,7 @@ export async function getChangeEffects(
      ) intro`,
     [workspaceId, hostId, pairs.map((p) => p.from), pairs.map((p) => p.to)],
   );
+
   for (const r of rows) {
     out.set(`${r.old_id}>${r.new_id}`, {
       fixed: Number(r.fixed),
@@ -715,6 +738,7 @@ export async function getChangeEffects(
       introduced: Number(r.introduced),
     });
   }
+
   return out;
 }
 
@@ -855,6 +879,7 @@ export async function getFleetVulnDetail(
       [workspaceId, vulnKey],
     ),
   ]);
+
   if (!cve && adv.rows.length === 0 && fnd.rows.length === 0) return null;
 
   const advIds = adv.rows.map((a) => a.id);
@@ -891,6 +916,7 @@ export async function getFleetVulnDetail(
     label: r.label,
     osId: r.os_id,
   });
+
   return {
     cve,
     advisories: adv.rows.map(mapAdvisory),
@@ -926,12 +952,17 @@ export async function getFleetVulnDetail(
 // Folds per-host image findings (worst first) into one row per image key.
 function groupImages(rows: VulnHostRow[]): VulnImageRow[] {
   const groups = new Map<string, VulnHostRow[]>();
+
   for (const r of rows) {
     if (!r.image) continue;
+
     const id = `${r.image.imageId}|${r.image.os}|${r.image.arch}|${r.image.variant}`;
+
     groups.set(id, [...(groups.get(id) ?? []), r]);
   }
+
   const out: VulnImageRow[] = [];
+
   for (const all of groups.values()) {
     const open = all.filter((r) => !r.resolvedAt);
     const shown = open.length > 0 ? open : all; // worst first, as queried
@@ -949,26 +980,35 @@ function groupImages(rows: VulnHostRow[]): VulnImageRow[] {
       ),
       resolvedAt: null,
     };
+
     for (const r of all) {
       for (const ref of r.image?.refs ?? []) {
         if (!row.image.refs.includes(ref)) row.image.refs.push(ref);
       }
+
       if (!row.open && r.resolvedAt && (!row.resolvedAt || r.resolvedAt > row.resolvedAt)) {
         row.resolvedAt = r.resolvedAt;
       }
+
       let h = row.hosts.find((x) => x.hostId === r.hostId);
+
       if (!h) {
         h = { hostId: r.hostId, hostname: r.hostname, label: r.label, containers: [], open: false };
         row.hosts.push(h);
       }
+
       if (!r.resolvedAt) h.open = true;
+
       for (const c of r.image?.containers ?? []) {
         if (!h.containers.includes(c)) h.containers.push(c);
+
         if (!row.image.containers.includes(c)) row.image.containers.push(c);
       }
     }
+
     for (const r of shown) {
       if (row.packages.some((x) => x.sourcePackage === r.sourcePackage)) continue;
+
       row.packages.push({
         sourcePackage: r.sourcePackage,
         installedVersion: r.installedVersion,
@@ -977,8 +1017,10 @@ function groupImages(rows: VulnHostRow[]): VulnImageRow[] {
         origin: r.imageOrigin,
       });
     }
+
     row.hosts.sort((a, b) => Number(b.open) - Number(a.open));
     out.push(row);
   }
+
   return out.sort((a, b) => Number(b.open) - Number(a.open));
 }

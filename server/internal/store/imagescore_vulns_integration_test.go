@@ -26,6 +26,7 @@ type imageVulnRow struct {
 
 func (f *imageFixture) sbomVulns(sbomID int64) map[string]imageVulnRow {
 	f.t.Helper()
+
 	rows, err := f.s.Pool.Query(context.Background(), `
 		SELECT source_package || ':' || vuln_key, installed_version, severity, severity_rank, severity_key,
 		       fixed_version, fix_channel, packages, software_ids, is_kev, epss_score::float8,
@@ -36,20 +37,27 @@ func (f *imageFixture) sbomVulns(sbomID int64) map[string]imageVulnRow {
 		f.t.Fatal(err)
 	}
 	defer rows.Close()
+
 	out := map[string]imageVulnRow{}
+
 	for rows.Next() {
-		var k string
-		var r imageVulnRow
+		var (
+			k string
+			r imageVulnRow
+		)
 		if err := rows.Scan(&k, &r.Installed, &r.Severity, &r.Rank, &r.Key, &r.Fixed, &r.Channel,
 			&r.Packages, &r.SoftwareIDs, &r.KEV, &r.EPSS, &r.CVSS, &r.AdvisoryIDs, &r.Ecosystem,
 			&r.DistroSever); err != nil {
 			f.t.Fatal(err)
 		}
+
 		out[k] = r
 	}
+
 	if err := rows.Err(); err != nil {
 		f.t.Fatal(err)
 	}
+
 	return out
 }
 
@@ -68,10 +76,12 @@ func TestImageSBOMVulnsPersisted(t *testing.T) {
 		f.deb("libssl3", "openssl", "3.0.2-10"), f.deb("openssl", "openssl", "3.0.2-9"),
 		f.deb("zlib1g", "zlib", "1.2.13-1"), f.deb("bash", "bash", "5.1-6"))
 	sc := f.score(res.SBOMID)
+
 	got := f.sbomVulns(res.SBOMID)
 	if len(got) != 2 || sc.Score.Vulns != 2 {
 		t.Fatalf("rows %v, score %+v", got, sc.Score)
 	}
+
 	o := got["openssl:"+cve1]
 	if o.Installed != "3.0.2-9" || o.Severity != "high" || o.Rank != 5 || o.Fixed == nil ||
 		*o.Fixed != "3.0.2-11" || o.Channel == nil || *o.Channel != "standard" ||
@@ -80,6 +90,7 @@ func TestImageSBOMVulnsPersisted(t *testing.T) {
 		!slices.Equal(o.AdvisoryIDs, []string{"UBUNTU-" + cve1}) {
 		t.Errorf("openssl row: %+v", o)
 	}
+
 	z := got["zlib:"+cve2]
 	if z.Installed != "1.2.13-1" || z.Severity != "medium" || z.Fixed != nil || z.Channel != nil ||
 		!slices.Equal(z.Packages, []string{"zlib1g"}) {
@@ -97,7 +108,9 @@ func TestImageSBOMVulnsPersisted(t *testing.T) {
 		cve1); err != nil {
 		t.Fatal(err)
 	}
+
 	f.score(res.SBOMID)
+
 	o = f.sbomVulns(res.SBOMID)["openssl:"+cve1]
 	if !o.KEV || o.Severity != "critical" || o.Rank != 6 || o.EPSS == nil || *o.EPSS != 0.12345 ||
 		o.CVSS == nil || *o.CVSS != 9.1 {
@@ -107,6 +120,7 @@ func TestImageSBOMVulnsPersisted(t *testing.T) {
 	f.onHost(f.hostID, k, "x:1")
 	f.container(f.hostID, k, "x", "running", 1)
 	f.reconcileHost(f.hostID)
+
 	var fkey int64
 	if err := f.s.Pool.QueryRow(ctx, `
 		SELECT severity_key FROM findings WHERE host_id = $1 AND kind = 'vulnerable_image' AND vuln_key = $2
@@ -116,11 +130,13 @@ func TestImageSBOMVulnsPersisted(t *testing.T) {
 
 	// A rewritten list replaces the rows as a whole (zlib gone).
 	time.Sleep(10 * time.Millisecond) // updated_at must move past the old score
+
 	res2 := f.list(k, "", SBOMSourceAttestation,
 		f.deb("libssl3", "openssl", "3.0.2-10"), f.deb("bash", "bash", "5.1-6"))
 	if res2.SBOMID != res.SBOMID {
 		t.Fatalf("list id changed: %d -> %d", res.SBOMID, res2.SBOMID)
 	}
+
 	got = f.sbomVulns(res.SBOMID)
 	if len(got) != 1 || got["openssl:"+cve1].Installed != "3.0.2-10" ||
 		!slices.Equal(got["openssl:"+cve1].Packages, []string{"libssl3"}) {
@@ -132,11 +148,14 @@ func TestImageSBOMVulnsPersisted(t *testing.T) {
 	if _, err := f.s.Pool.Exec(ctx, `DELETE FROM image_sbom_vulns WHERE sbom_id = $1`, res.SBOMID); err != nil {
 		t.Fatal(err)
 	}
+
 	stale, err := f.s.StaleImageScores(ctx, 100000)
 	if err != nil || !slices.Contains(stale, res.SBOMID) {
 		t.Fatalf("score without rows not stale: %v %v", stale, err)
 	}
+
 	f.score(res.SBOMID)
+
 	stale, err = f.s.StaleImageScores(ctx, 100000)
 	if err != nil || slices.Contains(stale, res.SBOMID) || len(f.sbomVulns(res.SBOMID)) != 1 {
 		t.Errorf("after re-score: stale %v %v", stale, err)

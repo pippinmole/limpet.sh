@@ -130,13 +130,16 @@ func TestCollectDockerEngine(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := &dockerapitest.Fake{VersionResult: tt.version, InfoResult: tt.info}
+
 			eng, sw, err := CollectDockerEngine(context.Background(), f)
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if eng != tt.wantEng {
 				t.Errorf("engine = %+v, want %+v", eng, tt.wantEng)
 			}
+
 			if !reflect.DeepEqual(sw, tt.wantSwarm) {
 				t.Errorf("swarm = %+v, want %+v", sw, tt.wantSwarm)
 			}

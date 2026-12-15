@@ -54,6 +54,7 @@ export default async function DashboardPage({
       ...estate.signals.neverConnected,
       ...estate.hosts.filter((h) => !h.reported).map((h) => h.name),
     ];
+
     return (
       <main className="flex min-h-0 flex-1 flex-col gap-6 p-4 sm:p-6">
         {header}

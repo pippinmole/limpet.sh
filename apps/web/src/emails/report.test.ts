@@ -54,6 +54,7 @@ function largeSnapshot(): ReportSnapshot {
     containers: Array.from({ length: 50 }, (_, j) => `container-${i}-${j}`),
     hosts: many,
   }));
+
   return {
     ...fixture,
     host_actions: hostActions,
@@ -95,13 +96,16 @@ function emptyCoverage(): ReportSnapshot {
 describe("report email", () => {
   test("renders the shared fixture", async () => {
     const r = await renderReportEmail(fixture, url);
+
     expect(r.subject).toBe(
       "[upkeep.sh] Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting",
     );
+
     for (const h of HEADINGS) {
       expect(r.html).toContain(h);
       expect(r.text).toContain(h);
     }
+
     for (const v of [
       "openssl → 3.0.2-0ubuntu1.18",
       "curl → 7.81.0-1ubuntu1.21",
@@ -116,6 +120,7 @@ describe("report email", () => {
       expect(r.html).toContain(v);
       expect(r.text).toContain(v);
     }
+
     // Week-on-week: absolute always, percent only when given.
     expect(r.text).toMatch(/Open findings\s+42 {2}\+12 \(\+40%\)\n/);
     expect(r.text).toMatch(/Patch now\s+1 {2}\+1\n/);
@@ -131,6 +136,7 @@ describe("report email", () => {
 
   test("no comparison without a previous report", async () => {
     const r = await renderReportEmail({ ...fixture, changes: null }, null);
+
     expect(r.text).not.toContain("since the last report");
     expect(r.text).toMatch(/Open findings\s+42\n/);
     expect(r.html).not.toContain("href=");
@@ -141,11 +147,13 @@ describe("report email", () => {
       { ...fixture, changes: { ...fixture.changes!, comparable: false, metrics: {} } },
       url,
     );
+
     expect(r.text).toContain("tier numbers aren't compared");
   });
 
   test("coverage gaps section is always there", async () => {
     const r = await renderReportEmail(emptyCoverage(), url);
+
     expect(r.html).toContain("Coverage gaps");
     expect(r.html).toContain("No coverage gaps");
     expect(r.text).toContain("No coverage gaps");
@@ -154,6 +162,7 @@ describe("report email", () => {
   test("large estate: capped lists and under Gmail's clip limit", async () => {
     const r = await renderReportEmail(largeSnapshot(), url);
     const bytes = new TextEncoder().encode(r.html).length;
+
     expect(bytes).toBeLessThan(100 * 1024);
     // 200 per host tier, capped; images 300; reboots and coverage 400.
     expect(r.html).toContain(`…and ${200 - SECTION_CAP} more, see the full report`);
@@ -167,6 +176,7 @@ describe("report email", () => {
 
   test("more line is plain text without a report URL", async () => {
     const r = await renderReportEmail(largeSnapshot(), null);
+
     expect(r.text).toContain(`…and ${400 - SECTION_CAP} more, see the full report\n`);
     expect(r.html).not.toContain("href=");
   });

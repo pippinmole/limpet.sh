@@ -94,16 +94,21 @@ func TestCollectSystemdServices(t *testing.T) {
 		300: "systemd-fsck@dev-sda1.service",
 		400: "run-u12.service", // transient: no unit file, not reported
 	}
+
 	svcs, truncated, err := CollectSystemdServices(systemdHost(), running)
 	if err != nil || truncated {
 		t.Fatalf("err=%v truncated=%v", err, truncated)
 	}
+
 	got := map[string]Service{}
+
 	var names []string
+
 	for _, s := range svcs {
 		got[s.Name] = s
 		names = append(names, s.Name)
 	}
+
 	wantNames := []string{
 		"apt-daily.service", "cron.service", "cups.service", "custom.service", "dyn.service",
 		"empty-masked.service", "nginx.service", "postgresql@15-main.service", "snapd.service",
@@ -182,11 +187,13 @@ func TestCollectSystemdServicesNoProcAndNoSystemd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	for _, s := range svcs {
 		if s.State != "" {
 			t.Errorf("%s: state %q without procfs, want empty", s.Name, s.State)
 		}
 	}
+
 	if _, _, err := CollectSystemdServices(fstest.MapFS{"etc/os-release": unit("ID=alpine\n")}, nil); !errors.Is(err, ErrNoSystemd) {
 		t.Errorf("no unit dirs: err = %v, want ErrNoSystemd", err)
 	}
@@ -197,6 +204,7 @@ func TestCollectSystemdServicesCap(t *testing.T) {
 	for i := 0; i < MaxServices+3; i++ {
 		fsys[fmt.Sprintf("lib/systemd/system/s%05d.service", i)] = unit("[Service]\nExecStart=/bin/true\n")
 	}
+
 	svcs, truncated, err := CollectSystemdServices(fsys, nil)
 	if err != nil || !truncated || len(svcs) != MaxServices || svcs[0].Name != "s00000.service" {
 		t.Errorf("err=%v truncated=%v n=%d", err, truncated, len(svcs))
@@ -216,10 +224,12 @@ func (d deniedFS) check(op, name string) error {
 	if !d.denied[name] {
 		return nil
 	}
+
 	err := d.err
 	if err == nil {
 		err = fs.ErrPermission
 	}
+
 	return &fs.PathError{Op: op, Path: name, Err: err}
 }
 
@@ -227,6 +237,7 @@ func (d deniedFS) Open(name string) (fs.File, error) {
 	if err := d.check("open", name); err != nil {
 		return nil, err
 	}
+
 	return d.MapFS.Open(name)
 }
 
@@ -234,6 +245,7 @@ func (d deniedFS) ReadDir(name string) ([]fs.DirEntry, error) {
 	if err := d.check("open", name); err != nil {
 		return nil, err
 	}
+
 	return d.MapFS.ReadDir(name)
 }
 
@@ -241,6 +253,7 @@ func (d deniedFS) ReadFile(name string) ([]byte, error) {
 	if err := d.check("open", name); err != nil {
 		return nil, err
 	}
+
 	return d.MapFS.ReadFile(name)
 }
 
@@ -249,6 +262,7 @@ func denied(fsys fstest.MapFS, paths ...string) deniedFS {
 	for _, p := range paths {
 		d.denied[p] = true
 	}
+
 	return d
 }
 
@@ -266,14 +280,17 @@ func TestCollectSystemdServicesUnreadableFiles(t *testing.T) {
 		"lib/systemd/system/apt-daily.service",
 		"etc/systemd/system/cron.service.d/override.conf",
 	)
+
 	svcs, truncated, err := CollectSystemdServices(fsys, map[int]string{1: "netplan-ovs-cleanup.service"})
 	if err != nil || truncated {
 		t.Fatalf("err=%v truncated=%v", err, truncated)
 	}
+
 	got := map[string]Service{}
 	for _, s := range svcs {
 		got[s.Name] = s
 	}
+
 	want := map[string]Service{
 		// Not wanted and unread: disabled vs static, and User=, unknown.
 		"netplan-ovs-cleanup.service": {
@@ -319,6 +336,7 @@ func TestCollectSystemdServicesUnreadableFiles(t *testing.T) {
 			t.Errorf("%s:\n got %+v\nwant %+v", name, g, w)
 		}
 	}
+
 	if len(svcs) != 13 { // systemdHost's 11 without running instances, plus 2
 		t.Errorf("got %d services, want 13", len(svcs))
 	}
@@ -331,10 +349,12 @@ func TestCollectSystemdServicesUnreadableDir(t *testing.T) {
 	if err != nil || !truncated {
 		t.Fatalf("err=%v truncated=%v, want truncated", err, truncated)
 	}
+
 	names := map[string]bool{}
 	for _, s := range svcs {
 		names[s.Name] = true
 	}
+
 	if !names["ssh.service"] || names["custom.service"] {
 		t.Errorf("names = %v: want lib/ units, none from etc/", names)
 	}
@@ -348,11 +368,14 @@ func TestCollectSystemdServicesUnreadableDir(t *testing.T) {
 // Only permission errors are tolerated: anything else still fails.
 func TestCollectSystemdServicesReadError(t *testing.T) {
 	fsys := denied(systemdHost(), "lib/systemd/system/nginx.service")
+
 	fsys.err = errors.New("input/output error")
 	if _, _, err := CollectSystemdServices(fsys, nil); err == nil || errors.Is(err, fs.ErrPermission) {
 		t.Errorf("err = %v, want the I/O error", err)
 	}
+
 	fsys = denied(systemdHost(), "lib/systemd/system")
+
 	fsys.err = errors.New("input/output error")
 	if _, _, err := CollectSystemdServices(fsys, nil); err == nil {
 		t.Error("unit dir I/O error: want failure")
@@ -398,6 +421,7 @@ func TestProcessUnits(t *testing.T) {
 	p.process("812", "sshd", "0::/system.slice/ssh.service\n", "")
 	p.process("900", "bash", "0::/user.slice/user-1000.slice/session-3.scope\n", "")
 	p.file("self/comm", "agent") // non-numeric entries are ignored
+
 	got := ProcessUnits(p.root)
 	if want := map[int]string{812: "ssh.service"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ProcessUnits = %v, want %v", got, want)

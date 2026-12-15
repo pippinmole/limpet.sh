@@ -37,6 +37,7 @@ func TestCheckAddr(t *testing.T) {
 			t.Errorf("%s: want blocked, got %v", s, err)
 		}
 	}
+
 	for _, s := range []string{"8.8.8.8", "1.1.1.1", "93.184.216.34", "2606:4700:4700::1111", "2a00:1450:4009:81f::200e"} {
 		if err := CheckAddr(netip.MustParseAddr(s)); err != nil {
 			t.Errorf("%s: want allowed, got %v", s, err)
@@ -63,17 +64,20 @@ func TestCheckURL(t *testing.T) {
 			t.Errorf("%q: want error", bad)
 		}
 	}
+
 	for _, ok := range []string{"https://example.com/hook", "https://example.com:443/x?y=1", "https://example.com:8443/", "https://8.8.8.8/"} {
 		if _, err := g.CheckURL(ok); err != nil {
 			t.Errorf("%q: %v", ok, err)
 		}
 	}
+
 	dev := &Guard{AllowPrivate: true}
 	for _, ok := range []string{"http://localhost:9000/hook", "https://127.0.0.1:1234/", "http://10.0.0.5/"} {
 		if _, err := dev.CheckURL(ok); err != nil {
 			t.Errorf("escape hatch %q: %v", ok, err)
 		}
 	}
+
 	if _, err := dev.CheckURL("ftp://x/"); err == nil {
 		t.Error("escape hatch must still refuse non-http schemes")
 	}
@@ -81,10 +85,13 @@ func TestCheckURL(t *testing.T) {
 
 func TestFromEnv(t *testing.T) {
 	t.Setenv(EnvAllowPrivate, "")
+
 	if FromEnv().AllowPrivate {
 		t.Fatal("escape hatch must be off by default")
 	}
+
 	t.Setenv(EnvAllowPrivate, "true")
+
 	if !FromEnv().AllowPrivate {
 		t.Fatal("escape hatch not read")
 	}
@@ -96,9 +103,11 @@ func lookupTable(m map[string][]string) func(context.Context, string) ([]netip.A
 		for _, s := range m[host] {
 			out = append(out, netip.MustParseAddr(s))
 		}
+
 		if len(out) == 0 {
 			return nil, errors.New("no such host")
 		}
+
 		return out, nil
 	}
 }
@@ -111,10 +120,12 @@ func TestResolveRefusesAnyBlockedAnswer(t *testing.T) {
 		"meta.test":    {"169.254.169.254"},
 		"mapped.test":  {"::ffff:127.0.0.1"},
 	})}
+
 	ctx := context.Background()
 	if _, err := g.Resolve(ctx, "public.test"); err != nil {
 		t.Fatal(err)
 	}
+
 	for _, h := range []string{"mixed.test", "private.test", "meta.test", "mapped.test"} {
 		if _, err := g.Resolve(ctx, h); !errors.Is(err, ErrBlocked) {
 			t.Errorf("%s: want blocked, got %v", h, err)
@@ -127,18 +138,22 @@ func TestResolveRefusesAnyBlockedAnswer(t *testing.T) {
 // check runs on the address actually dialed.
 func TestDNSRebindingIsBlockedAtDialTime(t *testing.T) {
 	var calls atomic.Int32
+
 	g := &Guard{Lookup: func(context.Context, string) ([]netip.Addr, error) {
 		if calls.Add(1) == 1 {
 			return []netip.Addr{netip.MustParseAddr("93.184.216.34")}, nil
 		}
+
 		return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
 	}}
 	if _, err := g.CheckURL("https://rebind.test/hook"); err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err := g.Resolve(context.Background(), "rebind.test"); err != nil {
 		t.Fatalf("validation lookup: %v", err)
 	}
+
 	_, err := g.Client(2*time.Second).Post("https://rebind.test/hook", "application/json", strings.NewReader("{}"))
 	if !errors.Is(err, ErrBlocked) {
 		t.Fatalf("rebinding to loopback not blocked: %v", err)
@@ -149,6 +164,7 @@ func TestDNSRebindingIsBlockedAtDialTime(t *testing.T) {
 // reachable through the dev escape hatch.
 func TestLoopbackServerBlockedUnlessEscapeHatch(t *testing.T) {
 	var hits atomic.Int32
+
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits.Add(1) }))
 	defer srv.Close()
 
@@ -161,16 +177,20 @@ func TestLoopbackServerBlockedUnlessEscapeHatch(t *testing.T) {
 	if _, err := strict.DialContext(context.Background(), "tcp", net.JoinHostPort("localhost", "443")); !errors.Is(err, ErrBlocked) {
 		t.Fatalf("strict dial to localhost: %v", err)
 	}
+
 	if hits.Load() != 0 {
 		t.Fatal("server was reached")
 	}
 
 	dev := &Guard{AllowPrivate: true}
+
 	resp, err := dev.Client(2 * time.Second).Get(srv.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	resp.Body.Close()
+
 	if hits.Load() != 1 {
 		t.Fatal("escape hatch did not reach the server")
 	}
@@ -181,6 +201,7 @@ func TestRedirects(t *testing.T) {
 		t.Error("cross-origin redirect was followed")
 	}))
 	defer other.Close()
+
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/cross":
@@ -205,11 +226,14 @@ func TestRedirects(t *testing.T) {
 			t.Errorf("%s: want blocked, got %v", p, err)
 		}
 	}
+
 	resp, err := c.Post(srv.URL+"/same", "application/json", strings.NewReader("{}"))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	resp.Body.Close()
+
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("same-origin redirect: %d", resp.StatusCode)
 	}
@@ -217,6 +241,7 @@ func TestRedirects(t *testing.T) {
 	// With the strict guard a redirect to metadata fails the scheme/address
 	// check even when it keeps the origin's host shape.
 	strict := (&Guard{Lookup: lookupTable(map[string][]string{"hook.test": {"93.184.216.34"}})}).Client(time.Second)
+
 	req, _ := http.NewRequest(http.MethodGet, "https://hook.test/", http.NoBody)
 	if err := strict.CheckRedirect(mustReq(t, "https://169.254.169.254/"), []*http.Request{req}); !errors.Is(err, ErrBlocked) {
 		t.Errorf("redirect to metadata: %v", err)
@@ -228,6 +253,7 @@ func mustReq(t *testing.T, u string) *http.Request {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return r
 }
 
@@ -236,10 +262,12 @@ func portOf(t *testing.T, u string) int {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	var n int
 	for _, c := range p {
 		n = n*10 + int(c-'0')
 	}
+
 	return n
 }
 
@@ -250,21 +278,25 @@ func TestCheckSMTP(t *testing.T) {
 			t.Errorf("port %d: %v", port, err)
 		}
 	}
+
 	for _, ok := range []string{"mail.example.com.", "8.8.8.8", "2606:4700:4700::1111", "[2606:4700:4700::1111]", "smtp_relay.example.com"} {
 		if err := g.CheckSMTP(ok, 587); err != nil {
 			t.Errorf("%q: %v", ok, err)
 		}
 	}
+
 	for _, port := range []int{22, 80, 443, 8443, 2586, 1025, 110, 143, 993} {
 		if err := g.CheckSMTP("smtp.example.com", port); !errors.Is(err, ErrBlocked) {
 			t.Errorf("port %d: want blocked, got %v", port, err)
 		}
 	}
+
 	for _, bad := range []string{"127.0.0.1", "::1", "[::1]", "10.1.2.3", "192.168.0.1", "169.254.169.254", "::ffff:10.0.0.1"} {
 		if err := g.CheckSMTP(bad, 587); !errors.Is(err, ErrBlocked) {
 			t.Errorf("%q: want blocked, got %v", bad, err)
 		}
 	}
+
 	for _, bad := range []string{
 		"", "smtp.example.com:587", "smtp://smtp.example.com", "mail example.com",
 		"mail.example.com\r\nRCPT TO:<x@y>", "-bad.example.com", "a..b", "user@mail.example.com", "mail.example.com/x",
@@ -273,6 +305,7 @@ func TestCheckSMTP(t *testing.T) {
 			t.Errorf("%q: want error", bad)
 		}
 	}
+
 	for _, port := range []int{0, -1, 65536} {
 		if err := g.CheckSMTP("smtp.example.com", port); err == nil {
 			t.Errorf("port %d: want error", port)
@@ -292,6 +325,7 @@ func TestCheckSMTP(t *testing.T) {
 			t.Errorf("escape hatch %s:%d: %v", ok.host, ok.port, err)
 		}
 	}
+
 	if err := dev.CheckSMTP("bad host", 25); err == nil {
 		t.Error("escape hatch must still refuse malformed hosts")
 	}
@@ -306,17 +340,21 @@ func TestDialSMTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ln.Close()
+
 	var hits atomic.Int32
+
 	go func() {
 		for {
 			c, err := ln.Accept()
 			if err != nil {
 				return
 			}
+
 			hits.Add(1)
 			c.Close()
 		}
 	}()
+
 	port := ln.Addr().(*net.TCPAddr).Port
 
 	strict := &Guard{Lookup: lookupTable(map[string][]string{
@@ -326,15 +364,18 @@ func TestDialSMTP(t *testing.T) {
 		"meta.test":  {"169.254.169.254"},
 		"localhost":  {"127.0.0.1", "::1"},
 	})}
+
 	ctx := context.Background()
 	for _, h := range []string{"loop.test", "priv.test", "mixed.test", "meta.test", "127.0.0.1", "localhost"} {
 		if _, err := strict.DialSMTP(ctx, h, 587); !errors.Is(err, ErrBlocked) {
 			t.Errorf("%s: want blocked, got %v", h, err)
 		}
 	}
+
 	if _, err := strict.DialSMTP(ctx, "127.0.0.1", port); !errors.Is(err, ErrBlocked) {
 		t.Errorf("strict dial to the loopback listener: %v", err)
 	}
+
 	if hits.Load() != 0 {
 		t.Fatal("listener was reached by the strict guard")
 	}
@@ -343,11 +384,14 @@ func TestDialSMTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	c.Close()
+
 	deadline := time.Now().Add(2 * time.Second)
 	for hits.Load() == 0 && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
+
 	if hits.Load() != 1 {
 		t.Fatal("escape hatch did not reach the listener")
 	}

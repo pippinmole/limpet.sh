@@ -50,7 +50,9 @@ func TestPlanDocker(t *testing.T) {
 	if len(plan.notes) != 0 {
 		t.Errorf("notes = %v", plan.notes)
 	}
+
 	got := kinds(plan.sets)
+
 	ctrs, imgs := got[KindDockerContainers], got[KindDockerImages]
 	if len(got) != 2 || ctrs.Additive || !imgs.Additive {
 		t.Fatalf("sets = %+v", got)
@@ -65,17 +67,21 @@ func TestPlanDocker(t *testing.T) {
 	if !c1.Partial || c1.Detail != nil || c1.Live[0] != nil || c1.Live[1] != "boom" {
 		t.Errorf("partial c1 = %+v", c1)
 	}
+
 	c2 := ctrs.Rows[1]
 	if c2.Partial || c2.Values[7] != "web" || c2.Values[8] != "s1" || c2.Values[10] != "t1" || c2.Values[5] != nil {
 		t.Errorf("c2 values = %#v", c2.Values)
 	}
+
 	wantPorts := []containerPort{{HostIP: "0.0.0.0", HostPort: 8080, ContainerPort: 80, Proto: "tcp"}, {HostIP: "::", HostPort: 8080, ContainerPort: 80, Proto: "tcp"}}
 	if !reflect.DeepEqual(c2.Detail[0], wantPorts) {
 		t.Errorf("ports = %#v", c2.Detail[0])
 	}
+
 	if !reflect.DeepEqual(c2.Detail[1], []string{"a", "z"}) || c2.Detail[3] != false || c2.Detail[2] != nil {
 		t.Errorf("c2 detail = %#v", c2.Detail)
 	}
+
 	wantMounts := []containerMount{{Type: "volume", Destination: "/data", RW: true}, {Type: "bind", Source: "/", Destination: "/host"}}
 	if !reflect.DeepEqual(c2.Detail[5], wantMounts) {
 		t.Errorf("mounts (volume source must be dropped) = %#v", c2.Detail[5])
@@ -84,6 +90,7 @@ func TestPlanDocker(t *testing.T) {
 	if len(imgs.Rows) != 2 || imgs.Rows[1].Partial != true || imgs.Rows[0].Partial {
 		t.Fatalf("image rows = %+v", imgs.Rows)
 	}
+
 	if len(plan.images) != 1 || plan.images[0].ImageID != "sha256:i" || plan.images[0].Created == nil ||
 		!plan.images[0].Created.Equal(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)) ||
 		!reflect.DeepEqual(plan.images[0].Layers, []string{"sha256:b", "sha256:a"}) {
@@ -93,9 +100,11 @@ func TestPlanDocker(t *testing.T) {
 	if e := plan.engine; e == nil || e.ImageStore != "" || !e.Rootless || e.Swarm == nil || e.Swarm.ClusterID != "c1" {
 		t.Errorf("engine = %+v", plan.engine)
 	}
+
 	if plan.networks == nil || plan.networks.Truncated {
 		t.Errorf("networks = %+v", plan.networks)
 	}
+
 	if sw := plan.swarm; sw == nil || sw.ClusterID != "c1" || len(sw.Set.Rows) != 1 ||
 		sw.Set.Rows[0].Values[5] != "web" || sw.Set.Rows[0].Live[0] != 1 {
 		t.Errorf("swarm = %+v", plan.swarm)
@@ -121,6 +130,7 @@ func TestPlanDockerAuthority(t *testing.T) {
 		p := decode(t, `{"schema_version": 1, "collectors": {`+collectors+`},
 			"docker": {"containers": [{"id": "c1"}], "images": [{"id": "i"}], "swarm_services": [{"id": "s", "name": "s"}],
 			           "engine": {"version": "1"}, "swarm": {"state": "active", "cluster_id": "c", "role": "manager"}}}`)
+
 		plan := planDocker(p)
 		if len(plan.sets) != 0 || plan.engine != nil || plan.networks != nil || plan.swarm != nil || plan.images != nil {
 			t.Errorf("%s: plan = %+v", name, plan)
@@ -143,6 +153,7 @@ func TestPlanDockerAuthority(t *testing.T) {
 	if plan := planDocker(p); len(plan.sets) != 0 || len(plan.notes) != 1 || !strings.Contains(plan.notes[0], "docker block dropped") {
 		t.Errorf("malformed plan = %+v", plan)
 	}
+
 	if in := buildSnapshotInput(p, "a", time.Now(), time.Now(), ""); len(in.FactSets) != 0 {
 		t.Errorf("malformed block produced fact sets: %+v", in.FactSets)
 	}

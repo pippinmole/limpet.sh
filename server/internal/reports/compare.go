@@ -56,6 +56,7 @@ func (h HostSummary) contribution(keep func(string) bool) map[string]int {
 	add("reboots_required", boolInt(h.RebootRequired))
 	add("no_fix_findings", h.NoFixFindings)
 	add("total_open_findings", h.TotalOpenFindings)
+
 	return out
 }
 
@@ -72,6 +73,7 @@ func Compare(prev *Snapshot, prevReportID string, cur Snapshot) *Changes {
 	if prev == nil {
 		return nil
 	}
+
 	c := &Changes{
 		PreviousReportID:    prevReportID,
 		PreviousGeneratedAt: prev.GeneratedAt.UTC(),
@@ -91,6 +93,7 @@ func Compare(prev *Snapshot, prevReportID string, cur Snapshot) *Changes {
 
 	c.HostsAdded = hostDiff(cur.Hosts, prev.Hosts, keep)
 	c.HostsArchived = hostDiff(prev.Hosts, cur.Hosts, keep)
+
 	return c
 }
 
@@ -100,6 +103,7 @@ func metricChange(prev, cur int) MetricChange {
 		p := math.Round(float64(m.Delta)/float64(prev)*1000) / 10
 		m.Percent = &p
 	}
+
 	return m
 }
 
@@ -110,12 +114,16 @@ func hostDiff(in, other []HostSummary, keep func(string) bool) []HostChange {
 	for _, h := range other {
 		seen[h.ID] = true
 	}
+
 	out := []HostChange{}
+
 	for _, h := range in {
 		if !seen[h.ID] {
 			out = append(out, HostChange{ID: h.ID, Name: h.Name, Contribution: h.contribution(keep)})
 		}
 	}
+
 	slices.SortFunc(out, func(a, b HostChange) int { return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID)) })
+
 	return out
 }

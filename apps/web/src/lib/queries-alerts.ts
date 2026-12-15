@@ -51,6 +51,7 @@ export async function getAlertRules(workspaceId: string): Promise<AlertRuleRow[]
      ORDER BY r.name, r.created_at`,
     [workspaceId],
   );
+
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
@@ -98,14 +99,17 @@ export type AlertFilters = {
 export function alertFilters(s: DataTableServerState): AlertFilters {
   const values = (id: string) => {
     const f = s.columnFilters.find((c) => c.id === id);
+
     return Array.isArray(f?.value) ? (f.value as string[]) : null;
   };
+
   const states = values("state")?.filter((v): v is AlertState =>
     (ALERT_STATES as readonly string[]).includes(v),
   );
   const ruleIds = values("rule")?.filter(isUuid);
   const hostIds = values("host")?.filter(isUuid);
   const sort = s.sorting[0];
+
   return {
     q: s.globalFilter || null,
     states: states?.length ? states : null,
@@ -170,6 +174,7 @@ export async function getAlerts(
      LIMIT $6 OFFSET $7`,
     [workspaceId, f.q, f.states, f.ruleIds, f.hostIds, f.pageSize, (f.page - 1) * f.pageSize],
   );
+
   return {
     rows: rows.map((r) => ({
       id: r.id,
@@ -217,6 +222,7 @@ export async function getAlertFacets(workspaceId: string): Promise<AlertFacets> 
       [workspaceId],
     ),
   ]);
+
   return {
     states: ALERT_STATES.map((s) => ({
       value: s,
@@ -230,10 +236,12 @@ export async function getAlertFacets(workspaceId: string): Promise<AlertFacets> 
 // Firing alerts on one host (the host page's badge).
 export async function getHostFiringAlerts(workspaceId: string, hostId: string): Promise<number> {
   if (!isUuid(hostId)) return 0;
+
   const { rows } = await pool.query<{ n: string }>(
     `SELECT count(*) AS n FROM alert_instances
      WHERE workspace_id = $1 AND host_id = $2 AND state = 'firing'`,
     [workspaceId, hostId],
   );
+
   return Number(rows[0]?.n ?? 0);
 }

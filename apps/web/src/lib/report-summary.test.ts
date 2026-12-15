@@ -56,6 +56,7 @@ describe("report summary", () => {
       { patch_now: 2, patch_this_week: 1, images_to_update: 3, stale_agents: 1 },
       [["h1", "h2"]],
     );
+
     expect(reportSummary(s)).toBe(
       "2 urgent actions, 1 to patch this week, 3 images to update, 2 hosts not reporting",
     );
@@ -63,6 +64,7 @@ describe("report summary", () => {
 
   test("hosts counted once across agents", () => {
     const s = withHeadline({ stale_agents: 2 }, [["h1", "h2"], ["h2"]]);
+
     expect(reportSummary(s)).toBe("2 hosts not reporting");
   });
 

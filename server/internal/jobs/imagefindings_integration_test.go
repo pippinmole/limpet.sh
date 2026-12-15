@@ -35,6 +35,7 @@ func TestImageFindingsPipeline(t *testing.T) {
 	_, _ = rand.Read(b)
 	cve := fmt.Sprintf("CVE-1903-%d", 1000000+int(b[0])<<16|int(b[1])<<8|int(b[2]))
 	f.cves = append(f.cves, cve)
+
 	fixed, sev := "3.0.2-2", "high"
 	if _, err := f.s.UpsertAdvisories(ctx, []osv.Advisory{{
 		ID: "UBUNTU-" + cve, Source: f.tag, VulnKey: cve, CVEIDs: []string{cve}, Aliases: []string{},
@@ -57,6 +58,7 @@ func TestImageFindingsPipeline(t *testing.T) {
 		_, _ = f.s.Pool.Exec(ctx, `DELETE FROM container_images WHERE image_id = $1`, key.ImageID)
 		_, _ = f.s.Pool.Exec(ctx, `DELETE FROM river_job WHERE args->>'image_id' = $1`, key.ImageID)
 	})
+
 	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	f.exec(`INSERT INTO host_images (host_id, image_id, repo_tags, os, arch, variant, row_key, row_hash, detail_hash, live_hash, first_seen_at)
 	        VALUES ($1, $2, '{nginx:1.27}', 'linux', 'amd64', '', $2, 'h', 'd', 'l', $3)`, f.hostID, key.ImageID, t0)
@@ -70,12 +72,15 @@ func TestImageFindingsPipeline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if err := client.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() {
 		stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
+
 		_ = client.Stop(stopCtx)
 	})
 
@@ -96,10 +101,12 @@ func TestImageFindingsPipeline(t *testing.T) {
 	for len(fake.all()) < 1 && time.Now().Before(deadline) {
 		time.Sleep(100 * time.Millisecond)
 	}
+
 	got := fake.all()
 	if len(got) != 1 || len(got[0].Events) != 1 {
 		t.Fatalf("notifications: %+v", got)
 	}
+
 	ev := got[0].Events[0]
 	if ev.Finding == nil || ev.Finding.Kind != "vulnerable_image" || ev.Finding.VulnKey != cve ||
 		ev.Finding.ImageID != key.ImageID || !slices.Equal(ev.Finding.ImageRefs, []string{"nginx:1.27"}) ||
@@ -108,6 +115,7 @@ func TestImageFindingsPipeline(t *testing.T) {
 			"?host="+f.hostID+"&q="+cve+"&tab=vulnerabilities" {
 		t.Fatalf("image finding event: %+v / %+v", ev, ev.Finding)
 	}
+
 	sc, err := f.s.ImageScoreOf(ctx, f.workspaceID, key)
 	if err != nil || sc == nil || !sc.Scored || *sc.Vulns != 1 || *sc.WorstSeverity != "high" {
 		t.Fatalf("score after the chain: %+v %v", sc, err)

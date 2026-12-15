@@ -28,6 +28,7 @@ function setupCommands(username: string, publicKey: string): string {
   const home = `/home/${username}`;
   const keys = `${home}/.ssh/authorized_keys`;
   const line = authorizedKeysLine(publicKey);
+
   return [
     `id -u ${username} >/dev/null 2>&1 || sudo useradd --system --create-home --home-dir ${home} --shell /bin/sh ${username}`,
     `sudo install -d -m 700 -o ${username} -g ${username} ${home}/.ssh`,
@@ -82,14 +83,19 @@ export function RemoteTargetPanel({
 
   useEffect(() => {
     let cancelled = false;
+
     const load = async () => {
       const t = await fetchRemoteTarget(agentId, hostId).catch(() => undefined);
+
       if (cancelled || t === undefined) return;
+
       setTarget(t);
       setLoaded(true);
     };
+
     void load();
     const id = setInterval(load, POLL_MS);
+
     return () => {
       cancelled = true;
       clearInterval(id);
@@ -103,6 +109,7 @@ export function RemoteTargetPanel({
       </div>
     );
   }
+
   if (!target) {
     return <p className="text-chatcn-fg-muted text-sm">This remote host no longer exists.</p>;
   }
@@ -119,8 +126,11 @@ export function RemoteTargetPanel({
     setConfirmError(null);
     startTransition(async () => {
       const res = await confirmHostKey(agentId, hostId, key);
+
       if (!res.ok) setConfirmError(res.error);
+
       const next = await fetchRemoteTarget(agentId, hostId).catch(() => undefined);
+
       if (next !== undefined) setTarget(next);
     });
   }
@@ -243,6 +253,7 @@ function StatusLine({ target: t }: { target: RemoteTarget }) {
       </Alert>
     );
   }
+
   return (
     <div className="text-chatcn-fg-muted flex items-center gap-2">
       <Spinner className="size-4" />

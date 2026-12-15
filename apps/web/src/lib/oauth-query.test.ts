@@ -12,6 +12,7 @@ describe("oauthQueryFrom", () => {
 
   test("keeps repeated parameters", () => {
     const q = oauthQueryFrom({ client_id: "c", ba_param: ["a", "b"], sig: "s" });
+
     expect(q).toBe("client_id=c&ba_param=a&ba_param=b&sig=s");
   });
 });

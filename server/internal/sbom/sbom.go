@@ -58,6 +58,7 @@ func Parse(format string, b []byte) (*Document, error) {
 	case FormatCycloneDX:
 		return parseCycloneDX(b)
 	}
+
 	return nil, fmt.Errorf("sbom: unsupported format %q", format)
 }
 
@@ -81,6 +82,7 @@ func isPackageDB(p string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -88,25 +90,33 @@ func isPackageDB(p string) bool {
 // distro types, sorts, de-duplicates and caps them.
 func cleanPaths(typ string, in []string) []string {
 	var out []string
+
 	distro := purl.DistroScoped(typ)
+
 	for _, p := range in {
 		p = strings.TrimSpace(p)
 		if p == "" {
 			continue
 		}
+
 		if !strings.HasPrefix(p, "/") {
 			p = "/" + p
 		}
+
 		if distro && !isPackageDB(p) {
 			continue
 		}
+
 		out = append(out, p)
 	}
+
 	slices.Sort(out)
+
 	out = slices.Compact(out)
 	if len(out) > maxPathsPerPackage {
 		out = out[:maxPathsPerPackage]
 	}
+
 	return out
 }
 
@@ -120,6 +130,7 @@ func splitTool(s string) (name, version string) {
 	if m := toolRE.FindStringSubmatch(s); m != nil {
 		return m[1], m[2]
 	}
+
 	return s, ""
 }
 
@@ -131,9 +142,11 @@ func pickTool(tools [][2]string) (name, version string) {
 			return t[0], t[1]
 		}
 	}
+
 	if len(tools) > 0 {
 		return tools[0][0], tools[0][1]
 	}
+
 	return "", ""
 }
 
@@ -144,10 +157,12 @@ func pickTool(tools [][2]string) (name, version string) {
 //	distro=debian-12, distro=alpine-3.20.3          Syft, Trivy
 func osFromPURLs(pkgs []Package) purl.OSRelease {
 	votes := map[purl.OSRelease]int{}
+
 	for _, p := range pkgs {
 		if !purl.DistroScoped(p.PURL.Type) {
 			continue
 		}
+
 		if n := p.PURL.Qualifier("os_name"); n != "" {
 			votes[purl.OSRelease{
 				ID: strings.ToLower(n), VersionID: p.PURL.Qualifier("os_version"),
@@ -157,13 +172,16 @@ func osFromPURLs(pkgs []Package) purl.OSRelease {
 			votes[o]++
 		}
 	}
+
 	var best purl.OSRelease
+
 	n := 0
 	for o, c := range votes {
 		if c > n || (c == n && cmp.Compare(o.ID+o.VersionID+o.VersionCodename, best.ID+best.VersionID+best.VersionCodename) < 0) {
 			best, n = o, c
 		}
 	}
+
 	return best
 }
 
@@ -172,5 +190,6 @@ func parseTime(s string) time.Time {
 	if err != nil {
 		return time.Time{}
 	}
+
 	return t.UTC()
 }

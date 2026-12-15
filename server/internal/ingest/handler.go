@@ -70,6 +70,7 @@ func (h *Handler) Enroll(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid body", http.StatusBadRequest)
 		return
 	}
+
 	if req.EnrollmentToken == "" {
 		http.Error(w, "enrollment_token required", http.StatusBadRequest)
 		return
@@ -79,8 +80,10 @@ func (h *Handler) Enroll(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("generate secret: %v", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
+
 		return
 	}
+
 	agentID, err := h.Store.EnrollAgent(r.Context(), store.EnrollInput{
 		Token:      req.EnrollmentToken,
 		Hostname:   clip(req.Hostname, 255),
@@ -94,8 +97,10 @@ func (h *Handler) Enroll(w http.ResponseWriter, r *http.Request) {
 	} else if err != nil {
 		log.Printf("enroll agent: %v", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
+
 		return
 	}
+
 	log.Printf("agent %s enrolled", agentID)
 	writeJSON(w, http.StatusOK, enrollResponse{AgentID: agentID, AgentSecret: secret})
 }
@@ -106,10 +111,12 @@ func (h *Handler) Enroll(w http.ResponseWriter, r *http.Request) {
 // describes is resolved from its host block (store.resolveHost).
 func (h *Handler) Snapshot(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+
 	agentID, auth, ok := h.authenticate(w, r)
 	if !ok {
 		return
 	}
+
 	if auth.usedPrevious {
 		log.Printf("agent %s: authenticated with its previous (pre-rotation) secret; asking it to rotate again", agentID)
 	} else if auth.cred.PreviousSecretHash != "" {
@@ -119,6 +126,7 @@ func (h *Handler) Snapshot(w http.ResponseWriter, r *http.Request) {
 			log.Printf("agent %s: confirm rotation: %v", agentID, err)
 		}
 	}
+
 	if h.shouldRotate(auth) {
 		w.Header().Set(RotateHeader, "1")
 	}
@@ -128,6 +136,7 @@ func (h *Handler) Snapshot(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid body", http.StatusBadRequest)
 		return
 	}
+
 	if payload.SchemaVersion < MinSupportedSchemaVersion {
 		http.Error(w, "unsupported schema_version", http.StatusBadRequest)
 		return
@@ -159,8 +168,10 @@ func (h *Handler) Snapshot(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		log.Printf("agent %s: insert snapshot: %v", agentID, err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
+
 		return
 	}
+
 	hostID := res.HostID
 	switch {
 	case res.Host.Reattached:
@@ -173,20 +184,24 @@ func (h *Handler) Snapshot(w http.ResponseWriter, r *http.Request) {
 	case res.Host.DuplicateOf != "":
 		log.Printf("agent %s: host %s flagged possible duplicate of %s (same machine-id)", agentID, hostID, res.Host.DuplicateOf)
 	}
+
 	for _, inv := range res.Inventory {
 		if inv.Outcome != store.InventoryUnchanged {
 			log.Printf("host %s: %s inventory %s (+%d -%d, %d new versions, %d source resets)",
 				hostID, inv.Ecosystem, inv.Outcome, inv.Added, inv.Removed, len(inv.NewSoftwareIDs), len(inv.ResetSoftwareIDs))
 		}
 	}
+
 	for _, f := range res.Facts {
 		if f.Opened+f.Closed > 0 {
 			log.Printf("host %s: %s changed (+%d -%d ranges)", hostID, f.Kind, f.Opened, f.Closed)
 		}
 	}
+
 	if sw := res.SwarmServices; sw != nil && sw.Opened+sw.Closed > 0 {
 		log.Printf("host %s: swarm services changed (+%d -%d ranges)", hostID, sw.Opened, sw.Closed)
 	}
+
 	if res.KernelChanged {
 		log.Printf("host %s: running kernel now %q", hostID, in.KernelRelease)
 	}
@@ -213,20 +228,24 @@ type agentAuth struct {
 // failure it has already written the 401.
 func (h *Handler) authenticate(w http.ResponseWriter, r *http.Request) (agentID string, a agentAuth, ok bool) {
 	agentID = r.Header.Get("X-Agent-ID")
+
 	secret := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if agentID == "" || secret == "" {
 		http.Error(w, "missing credentials", http.StatusUnauthorized)
 		return "", a, false
 	}
+
 	cred, err := h.Store.AgentCredential(r.Context(), agentID)
 	if err != nil {
 		http.Error(w, "invalid credentials", http.StatusUnauthorized)
 		return "", a, false
 	}
+
 	a.cred = cred
 	// Both comparisons always run (each in constant time), so timing
 	// doesn't reveal which one matched.
 	cur := authn.VerifySecret(secret, cred.SecretHash)
+
 	prev := cred.PreviousSecretHash != "" && authn.VerifySecret(secret, cred.PreviousSecretHash)
 	switch {
 	case cur:
@@ -237,10 +256,12 @@ func (h *Handler) authenticate(w http.ResponseWriter, r *http.Request) (agentID 
 		http.Error(w, "invalid credentials", http.StatusUnauthorized)
 		return "", a, false
 	}
+
 	if cred.Revoked {
 		http.Error(w, "agent revoked", http.StatusUnauthorized)
 		return "", a, false
 	}
+
 	return agentID, a, true
 }
 
@@ -262,16 +283,20 @@ func (h *Handler) Rotate(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+
 	secret, hash, err := authn.GenerateSecret()
 	if err != nil {
 		log.Printf("generate secret: %v", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
+
 		return
 	}
+
 	grace := h.RotationGrace
 	if grace <= 0 {
 		grace = DefaultRotationGrace
 	}
+
 	err = h.Store.RotateAgentCredential(r.Context(), agentID, auth.matchedHash, hash, grace)
 	switch {
 	case errors.Is(err, store.ErrAgentRevoked):
@@ -283,8 +308,10 @@ func (h *Handler) Rotate(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		log.Printf("agent %s: rotate credential: %v", agentID, err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
+
 		return
 	}
+
 	log.Printf("agent %s: credential rotated (previous secret valid for %s or until the new one is used)", agentID, grace)
 	writeJSON(w, http.StatusOK, enrollResponse{AgentID: agentID, AgentSecret: secret})
 }
@@ -324,6 +351,7 @@ func buildSnapshotInput(payload SnapshotPayload, agentID string, collectedAt, no
 			in.CollectorStatus = b
 		}
 	}
+
 	for _, s := range payload.ListeningSockets {
 		in.ListeningSockets = append(in.ListeningSockets, store.SocketInput{
 			Proto: s.Proto, LocalAddr: s.LocalAddr, Port: s.Port, PID: s.PID, ProcessName: s.ProcessName,
@@ -332,21 +360,26 @@ func buildSnapshotInput(payload SnapshotPayload, agentID string, collectedAt, no
 
 	sets, skipped := planInventory(payload)
 	in.Inventory = sets
+
 	for _, sk := range skipped {
 		log.Printf("agent %s: %q inventory not diffed: %s", agentID, sk.Ecosystem, sk.Reason)
 	}
 
 	factSets, notes := planFacts(payload)
 	in.FactSets = factSets
+
 	for _, n := range notes {
 		log.Printf("agent %s: %q", agentID, n)
 	}
+
 	in.UptimeSeconds = uptimeSeconds(payload)
 	in.Arch = hostArch(payload)
+
 	facts, err := linuxFacts(payload, in.OSFamily)
 	if err != nil {
 		log.Printf("agent %s: facts block dropped: %q", agentID, err)
 	}
+
 	in.Facts = facts
 
 	dp := planDocker(payload)
@@ -354,10 +387,12 @@ func buildSnapshotInput(payload SnapshotPayload, agentID string, collectedAt, no
 	in.DockerImages = dp.images
 	in.DockerEngine = dp.engine
 	in.DockerNetworks = dp.networks
+
 	in.SwarmServices = dp.swarm
 	for _, n := range dp.notes {
 		log.Printf("agent %s: %q", agentID, n)
 	}
+
 	return in
 }
 
@@ -378,6 +413,7 @@ func hostClaim(p SnapshotPayload) store.HostClaim {
 	if p.Host == nil {
 		return store.HostClaim{Ref: store.LocalRef}
 	}
+
 	c := store.HostClaim{
 		Ref:       strings.TrimSpace(p.Host.Ref),
 		MachineID: sanitizeIdentity(p.Host.Identity.MachineID),
@@ -386,9 +422,11 @@ func hostClaim(p SnapshotPayload) store.HostClaim {
 	if c.Ref == "" {
 		c.Ref = store.LocalRef
 	}
+
 	if !collectorOK(p, CollectorHostIdentity) {
 		c.MachineID = ""
 	}
+
 	return c
 }
 
@@ -399,6 +437,7 @@ func sanitizeIdentity(v string) string {
 	if v == "" || v == "uninitialized" || len(v) > 128 || strings.ContainsAny(v, "\x00\n\t ") {
 		return ""
 	}
+
 	return strings.ToLower(v)
 }
 
@@ -410,15 +449,19 @@ func osFamily(p SnapshotPayload) string {
 		if p.OS.ID != "" {
 			return "linux"
 		}
+
 		return ""
 	}
+
 	if !collectorOK(p, CollectorOS) {
 		return ""
 	}
+
 	switch f := p.Host.OSFamily; f {
 	case "linux", "windows", "macos":
 		return f
 	}
+
 	return ""
 }
 
@@ -426,10 +469,12 @@ func agentReport(p SnapshotPayload) store.AgentReport {
 	if p.Agent == nil {
 		return store.AgentReport{}
 	}
+
 	r := store.AgentReport{Version: clip(p.Agent.Version, 64), Platform: clip(p.Agent.Platform, 64)}
 	if s := p.Agent.IntervalSeconds; s > 0 && s <= 7*24*3600 {
 		r.IntervalSeconds = s
 	}
+
 	return r
 }
 
@@ -437,6 +482,7 @@ func clip(s string, n int) string {
 	if len(s) > n {
 		return s[:n]
 	}
+
 	return s
 }
 
@@ -449,9 +495,11 @@ func kernelRelease(p SnapshotPayload) string {
 	if k == "" || len(k) > 256 || strings.ContainsAny(k, "\x00\n\t ") {
 		return ""
 	}
+
 	if p.Collectors != nil && p.Collectors[CollectorKernel].Status != CollectorStatusOK {
 		return ""
 	}
+
 	return k
 }
 
@@ -465,10 +513,12 @@ func clientIP(r *http.Request) string {
 		parts := strings.Split(xff, ",")
 		return strings.TrimSpace(parts[0])
 	}
+
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
 	}
+
 	return host
 }
 

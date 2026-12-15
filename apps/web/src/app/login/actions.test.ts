@@ -33,7 +33,9 @@ const OAUTH_QUERY = "client_id=c&sig=s&exp=1";
 
 function form(fields: Record<string, string>): FormData {
   const f = new FormData();
+
   for (const [k, v] of Object.entries(fields)) f.set(k, v);
+
   return f;
 }
 
@@ -47,8 +49,10 @@ async function redirectOf(p: Promise<unknown>): Promise<string> {
     await p;
   } catch (err) {
     if (err instanceof Redirect) return err.url;
+
     throw err;
   }
+
   throw new Error("expected a redirect");
 }
 

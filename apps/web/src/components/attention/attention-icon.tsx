@@ -41,6 +41,7 @@ const TONE_CLASS: Record<AttentionTone, string> = {
 // The coloured icon chip in front of a "Needs attention" row.
 export function AttentionIcon({ icon, tone }: { icon: IconKey; tone: AttentionTone }) {
   const Icon = ICONS[icon];
+
   return (
     <span
       className={cn(

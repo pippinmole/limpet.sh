@@ -29,6 +29,7 @@ export function listView(o: ImageOverview): ListView {
 
 export function ImageListStateNote({ overview }: { overview: ImageOverview }) {
   const { list, score, digests } = overview;
+
   if (!list) {
     return digests.length === 0 ? (
       <Alert>
@@ -54,6 +55,7 @@ export function ImageListStateNote({ overview }: { overview: ImageOverview }) {
 
   if (list.status === "unavailable") {
     const agent = list.reason === SBOM_REASON_PRIVATE;
+
     return (
       <Alert>
         <PackageX className="size-4" />
@@ -98,8 +100,10 @@ export function ImageListStateNote({ overview }: { overview: ImageOverview }) {
 
   // ok: the list is there; say what it doesn't cover.
   const why = releaseNotAssessed(list.distro, list.releaseSupported);
+
   if (why && list.distro) {
     const label = releaseName(list.distro, list.distroVersion, list.release, list.distroName);
+
     return (
       <Alert>
         <InfoIcon className="size-4" />
@@ -111,6 +115,7 @@ export function ImageListStateNote({ overview }: { overview: ImageOverview }) {
       </Alert>
     );
   }
+
   if (score && !score.scored) {
     return (
       <Alert>
@@ -123,5 +128,6 @@ export function ImageListStateNote({ overview }: { overview: ImageOverview }) {
       </Alert>
     );
   }
+
   return null;
 }

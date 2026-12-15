@@ -63,6 +63,7 @@ func (c *Collector) collectDocker(ctx context.Context, t target.Target, isLinux 
 			status[name] = st
 		}
 	}
+
 	switch {
 	case t.Mode() != target.ModeLocal:
 		skipAll(collector.Skipped(ReasonRemoteHost))
@@ -80,7 +81,9 @@ func (c *Collector) collectDocker(ctx context.Context, t target.Target, isLinux 
 
 	openCtx, openCancel := context.WithTimeout(ctx, dockerOpenTimeout)
 	cl, err := c.OpenDocker(openCtx, c.DockerSocket)
+
 	openCancel()
+
 	switch {
 	case errors.Is(err, dockerapi.ErrSocketNotMounted):
 		skipAll(collector.Skipped(ReasonDockerSocketNotMounted))
@@ -91,9 +94,12 @@ func (c *Collector) collectDocker(ctx context.Context, t target.Target, isLinux 
 		// skipped rather than repeating the same error four times; either
 		// way the server never reads their sections as authoritative.
 		skipAll(collector.Skipped(ReasonDockerEngineUnavailable))
+
 		status[collector.CollectorDockerEngine] = collector.Failed(err)
+
 		return nil
 	}
+
 	defer cl.Close()
 
 	docker := &collector.Docker{}
@@ -119,6 +125,7 @@ func (c *Collector) collectDocker(ctx context.Context, t target.Target, isLinux 
 		if len(networks) > 0 {
 			docker.Networks = networks
 		}
+
 		status[collector.CollectorDockerNetworks] = collector.OKTruncated(truncated)
 	}
 
@@ -149,6 +156,7 @@ func (c *Collector) collectDocker(ctx context.Context, t target.Target, isLinux 
 			if len(services) > 0 {
 				docker.SwarmServices = services
 			}
+
 			status[collector.CollectorSwarmServices] = collector.OKTruncated(truncated)
 		}
 	}
@@ -159,14 +167,17 @@ func (c *Collector) collectDocker(ctx context.Context, t target.Target, isLinux 
 		if len(containers) > 0 {
 			docker.Containers = containers
 		}
+
 		status[collector.CollectorDockerContainers] = collector.OKTruncated(truncated)
 	}
+
 	if images, truncated, err := collector.CollectDockerImages(ctx, cl); err != nil {
 		status[collector.CollectorDockerImages] = collector.Failed(err)
 	} else {
 		if len(images) > 0 {
 			docker.Images = images
 		}
+
 		status[collector.CollectorDockerImages] = collector.OKTruncated(truncated)
 	}
 
@@ -174,5 +185,6 @@ func (c *Collector) collectDocker(ctx context.Context, t target.Target, isLinux 
 		docker.Images == nil && docker.Networks == nil && docker.SwarmServices == nil {
 		return nil
 	}
+
 	return docker
 }

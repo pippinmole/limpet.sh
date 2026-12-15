@@ -11,6 +11,7 @@ type Params = Promise<{ hostId: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { host } = await requireHost((await params).hostId);
+
   return { title: `Images · ${hostTitle(host)}` };
 }
 

@@ -21,6 +21,7 @@ function isActive(pathname: string, s: { url: string }) {
 // of links above it.
 export function SettingsNav() {
   const pathname = usePathname();
+
   return (
     <>
       <nav
@@ -29,6 +30,7 @@ export function SettingsNav() {
       >
         {settingsSections.map((s) => {
           const active = isActive(pathname, s);
+
           return (
             <Link
               key={s.url}
@@ -54,6 +56,7 @@ export function SettingsNav() {
             <SidebarMenu className="-ml-2">
               {settingsSections.map((s) => {
                 const active = isActive(pathname, s);
+
                 return (
                   <SidebarMenuItem key={s.url}>
                     <SidebarMenuButton asChild isActive={active}>

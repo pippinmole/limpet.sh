@@ -19,7 +19,9 @@ export function Providers({ children }: Props) {
         setOpen((open) => !open);
       }
     };
+
     document.addEventListener("keydown", down);
+
     return () => document.removeEventListener("keydown", down);
   }, []);
 

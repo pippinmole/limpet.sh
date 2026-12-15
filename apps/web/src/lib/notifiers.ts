@@ -40,8 +40,11 @@ export const DIGEST_INTERVALS = [900, 3600, 6 * 3600, 86400, 7 * 86400];
 
 export function durationLabel(seconds: number): string {
   if (seconds === 0) return "Off";
+
   if (seconds % 86400 === 0) return seconds === 86400 ? "1 day" : `${seconds / 86400} days`;
+
   if (seconds % 3600 === 0) return seconds === 3600 ? "1 hour" : `${seconds / 3600} hours`;
+
   return `${Math.round(seconds / 60)} minutes`;
 }
 
@@ -51,18 +54,25 @@ export function durationLabel(seconds: number): string {
 // SW_NOTIFY_ALLOW_PRIVATE_NETWORKS relaxes both sides (dev only).
 function checkUrl(raw: string, allowPrivate: boolean): string | null {
   let u: URL;
+
   try {
     u = new URL(raw);
   } catch {
     return "is not a valid URL";
   }
+
   if (u.protocol !== "https:" && !(allowPrivate && u.protocol === "http:")) {
     return "must use https";
   }
+
   if (u.username || u.password) return "must not contain credentials";
+
   if (allowPrivate) return null;
+
   if (u.port && u.port !== "443" && u.port !== "8443") return "must use port 443 or 8443";
+
   const host = u.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+
   if (
     host === "localhost" ||
     host.endsWith(".localhost") ||
@@ -78,6 +88,7 @@ function checkUrl(raw: string, allowPrivate: boolean): string | null {
   ) {
     return "must be a public address";
   }
+
   return null;
 }
 
@@ -97,38 +108,51 @@ export function validateChannelValues(
   opts: { allowPrivate: boolean; existingSecrets?: string[] },
 ): ValidatedConfig {
   const out: ValidatedConfig = { config: {}, secrets: {}, errors: {} };
+
   for (const f of spec.fields) {
     if (f.generated) continue;
+
     const raw = values[f.key];
     let v = typeof raw === "string" ? raw.trim() : typeof raw === "boolean" ? String(raw) : "";
+
     if (f.type === "bool") v = v === "true" ? "true" : "false";
+
     if (!v) {
       const kept = f.secret && opts.existingSecrets?.includes(f.key);
+
       if (f.required && !kept) out.errors[f.key] = `${f.label} is required`;
+
       continue;
     }
+
     if (f.maxLength && v.length > f.maxLength) {
       out.errors[f.key] = `${f.label} is longer than ${f.maxLength} characters`;
       continue;
     }
+
     if (f.type === "url") {
       const err = checkUrl(v, opts.allowPrivate);
+
       if (err) {
         out.errors[f.key] = `${f.label} ${err}`;
         continue;
       }
     }
+
     if (f.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
       out.errors[f.key] = `${f.label} is not a valid email address`;
       continue;
     }
+
     if (f.type === "select" && !f.options?.some((o) => o.value === v)) {
       out.errors[f.key] = `${f.label}: invalid choice`;
       continue;
     }
+
     if (f.secret) out.secrets[f.key] = v;
     else out.config[f.key] = v;
   }
+
   return out;
 }
 
@@ -137,5 +161,6 @@ export function validateChannelValues(
 export function channelTarget(type: string, config: Record<string, string>): string {
   const spec = channelType(type);
   const f = spec?.fields.find((f) => !f.secret && config[f.key]);
+
   return f ? config[f.key] : "";
 }

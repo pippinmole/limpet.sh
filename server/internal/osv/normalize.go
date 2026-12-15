@@ -42,6 +42,7 @@ func NewReleases(rs []Release) Releases {
 	for _, r := range rs {
 		m[r.Distro+"\x00"+r.Version] = r
 	}
+
 	return Releases{byVersion: m}
 }
 
@@ -51,13 +52,16 @@ func NewReleases(rs []Release) Releases {
 // doesn't reload every feed.
 func (rs Releases) Fingerprint(distro string) string {
 	var keys []string
+
 	for _, r := range rs.byVersion {
 		if r.Supported && r.Distro == distro {
 			keys = append(keys, r.Distro+"/"+r.Version+"/"+r.Codename)
 		}
 	}
+
 	sort.Strings(keys)
 	sum := sha256.Sum256([]byte(fmt.Sprintf("v%d|%s", NormalizeVersion, strings.Join(keys, ","))))
+
 	return hex.EncodeToString(sum[:])
 }
 
@@ -70,10 +74,12 @@ func (rs Releases) Lookup(ecosystem string) (rel Release, channel string, ok boo
 	if !ok {
 		return Release{}, "", false
 	}
+
 	rel, ok = rs.byVersion[distro+"\x00"+version]
 	if !ok || !rel.Supported {
 		return Release{}, "", false
 	}
+
 	return rel, channel, true
 }
 
@@ -91,6 +97,7 @@ var releaseVersionRe = regexp.MustCompile(`^\d+(\.\d+)*$`)
 func ParseEcosystem(eco string) (distro, version, channel string, ok bool) {
 	parts := strings.Split(eco, ":")
 	channel = ChannelStandard
+
 	switch {
 	case len(parts) == 2 && parts[0] == "Debian":
 		distro, version = "debian", parts[1]
@@ -102,16 +109,20 @@ func ParseEcosystem(eco string) (distro, version, channel string, ok bool) {
 			channel = ChannelUbuntuPro
 			rest = rest[1:]
 		}
+
 		if len(rest) == 0 || len(rest) > 2 || (len(rest) == 2 && rest[1] != "LTS") {
 			return "", "", "", false
 		}
+
 		distro, version = "ubuntu", rest[0]
 	default:
 		return "", "", "", false
 	}
+
 	if !releaseVersionRe.MatchString(version) {
 		return "", "", "", false
 	}
+
 	return distro, version, channel, true
 }
 
@@ -128,6 +139,7 @@ func DistroFor(ecosystemDir string) string {
 	if _, ok := Languages[ecosystemDir]; ok {
 		return ""
 	}
+
 	return strings.ToLower(ecosystemDir)
 }
 
@@ -214,14 +226,17 @@ func Normalize(r *Record, source string, rels Releases) (adv Advisory, relevant 
 	if IsMalicious(r.ID) {
 		return adv, false, nil
 	}
+
 	mod, err := parseTime(r.Modified)
 	if err != nil || mod == nil {
 		return adv, false, fmt.Errorf("osv %s: bad modified %q", r.ID, r.Modified)
 	}
+
 	adv.Modified = *mod
 	if adv.Published, err = parseTime(r.Published); err != nil {
 		return adv, false, fmt.Errorf("osv %s: bad published: %w", r.ID, err)
 	}
+
 	if adv.Withdrawn, err = parseTime(r.Withdrawn); err != nil {
 		return adv, false, fmt.Errorf("osv %s: bad withdrawn: %w", r.ID, err)
 	}
@@ -255,43 +270,57 @@ func Normalize(r *Record, source string, rels Releases) (adv Advisory, relevant 
 			if !dup {
 				break
 			}
+
 			if !multi || sameRange(rows[i], row) {
 				return false
 			}
+
 			row.Seq++
 		}
+
 		seen[row.pk()] = len(rows)
 		rows = append(rows, row)
+
 		return true
 	}
+
 	for i, a := range r.Affected {
 		if a.Package.Name == "" {
 			continue
 		}
+
 		if eco, ok := LanguageFor(a.Package.Ecosystem); ok {
 			language = true
+
 			n, err := languageRows(r, i, eco, add)
 			if err != nil {
 				return adv, false, err
 			}
+
 			if n.rows > 0 {
 				keep = append(keep, i)
 				keepVersions[i] = n.fromVersions
 			}
+
 			continue
 		}
+
 		rel, channel, ok := rels.Lookup(a.Package.Ecosystem)
 		if !ok {
 			continue
 		}
+
 		sev := affectedSeverity(rel.Distro, a, adv.Severity)
 		added := false
+
 		for _, rg := range a.Ranges {
 			if rg.Type != "ECOSYSTEM" {
 				continue
 			}
+
 			for _, row := range rangeRows(rg.Events) {
 				row.Distro, row.Release, row.SourcePackage = rel.Distro, rel.Codename, a.Package.Name
+
 				row.Channel, row.Ecosystem, row.DistroSeverity = channel, a.Package.Ecosystem, sev
 				switch {
 				case rel.Distro == "alpine" && row.FixedVersion != nil && *row.FixedVersion == "0":
@@ -303,16 +332,20 @@ func Normalize(r *Record, source string, rels Releases) (adv Advisory, relevant 
 				default:
 					row.Status = "unfixed"
 				}
+
 				added = add(row, false) || added
 			}
 		}
+
 		if added {
 			keep = append(keep, i)
 		}
 	}
+
 	if len(rows) == 0 {
 		return adv, false, nil
 	}
+
 	if language {
 		// A language record's CVSS is its own (GitHub's, PyPA's) for the
 		// record's key: authoritative when the key is the record itself
@@ -325,7 +358,9 @@ func Normalize(r *Record, source string, rels Releases) (adv Advisory, relevant 
 			adv.CVSSIfMissing = adv.VulnKey != r.ID
 		}
 	}
+
 	sort.Slice(rows, func(i, j int) bool { return rows[i].pk() < rows[j].pk() })
+
 	if adv.Withdrawn == nil {
 		adv.Affected = rows
 	}
@@ -333,7 +368,9 @@ func Normalize(r *Record, source string, rels Releases) (adv Advisory, relevant 
 	if adv.Raw, err = r.trimmedRaw(keep, keepVersions); err != nil {
 		return adv, false, fmt.Errorf("osv %s: trim raw: %w", r.ID, err)
 	}
+
 	adv.ContentHash = contentHash(adv)
+
 	return adv, true, nil
 }
 
@@ -354,6 +391,7 @@ type langRows struct {
 // medium); PYSEC and GO records have none.
 func languageRows(r *Record, i int, eco string, add func(AffectedRow, bool) bool) (langRows, error) {
 	var out langRows
+
 	a := r.Affected[i]
 	base := AffectedRow{
 		Release: eco, SourcePackage: languageName(a.Package.Ecosystem, a.Package.Name),
@@ -361,41 +399,51 @@ func languageRows(r *Record, i int, eco string, add func(AffectedRow, bool) bool
 		DistroSeverity: normSeverity(r.GHSASeverity),
 	}
 	usable := false
+
 	for _, rg := range a.Ranges {
 		if rg.Type != "SEMVER" && rg.Type != "ECOSYSTEM" {
 			continue
 		}
+
 		for _, row := range rangeRows(rg.Events) {
 			usable = true
 			row.Distro, row.Release, row.SourcePackage = base.Distro, base.Release, base.SourcePackage
 			row.Channel, row.Ecosystem, row.DistroSeverity = base.Channel, base.Ecosystem, base.DistroSeverity
+
 			row.Status = "unfixed"
 			if row.FixedVersion != nil {
 				row.Status = "fixed"
 			}
+
 			if add(row, true) {
 				out.rows++
 			}
 		}
 	}
+
 	if usable {
 		return out, nil
 	}
+
 	vs, err := r.versions(i)
 	if err != nil {
 		return out, fmt.Errorf("osv %s: affected[%d].versions: %w", r.ID, i, err)
 	}
+
 	for _, v := range vs {
 		if v == "" {
 			continue
 		}
+
 		row := base
+
 		row.Introduced, row.LastAffected, row.Status = v, &v, "unfixed"
 		if add(row, true) {
 			out.rows++
 			out.fromVersions = true
 		}
 	}
+
 	return out, nil
 }
 
@@ -412,6 +460,7 @@ func cvssV3(sevs []Severity) string {
 			return s.Score
 		}
 	}
+
 	return ""
 }
 
@@ -422,12 +471,14 @@ func rangeRows(events []Event) []AffectedRow {
 		out  []AffectedRow
 		open *AffectedRow
 	)
+
 	for _, e := range events {
 		switch {
 		case e.Introduced != nil:
 			if open != nil {
 				out = append(out, *open)
 			}
+
 			open = &AffectedRow{Introduced: *e.Introduced}
 		case e.Fixed != nil && open != nil:
 			v := *e.Fixed
@@ -441,9 +492,11 @@ func rangeRows(events []Event) []AffectedRow {
 			open = nil
 		}
 	}
+
 	if open != nil {
 		out = append(out, *open)
 	}
+
 	return out
 }
 
@@ -464,9 +517,11 @@ func affectedSeverity(distro string, a Affected, recordSev *string) *string {
 	case "alpine":
 		return nil
 	}
+
 	if s := normSeverity(a.EcosystemSpecific.UbuntuPriority); s != nil {
 		return s
 	}
+
 	if cm := a.DatabaseSpecific.CVEsMap; cm != nil {
 		var best *string
 		for _, c := range cm.CVEs {
@@ -475,14 +530,18 @@ func affectedSeverity(distro string, a Affected, recordSev *string) *string {
 				best = s
 			}
 		}
+
 		if best != nil {
 			return best
 		}
 	}
+
 	if recordSev == nil {
 		return nil
 	}
+
 	v := *recordSev
+
 	return &v
 }
 
@@ -494,6 +553,7 @@ func recordPriority(sevs []Severity) *string {
 			return normSeverity(s.Score)
 		}
 	}
+
 	return nil
 }
 
@@ -504,6 +564,7 @@ func normSeverity(s string) *string {
 	if s == "" || s == "not yet assigned" {
 		return nil
 	}
+
 	return &s
 }
 
@@ -518,6 +579,7 @@ func wrappedCVE(id string) (string, bool) {
 			return c, true
 		}
 	}
+
 	return "", false
 }
 
@@ -528,11 +590,13 @@ func IsPerCVE(id string) bool {
 	if IsCVE(id) {
 		return true
 	}
+
 	for _, p := range perCVEPrefixes {
 		if strings.HasPrefix(id, p+"CVE-") {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -546,20 +610,26 @@ func cveIDs(r *Record) []string {
 		}
 	}
 	add(r.ID)
+
 	if c, ok := wrappedCVE(r.ID); ok {
 		add(c)
 	}
+
 	for _, s := range r.Aliases {
 		add(s)
 	}
+
 	for _, s := range r.Upstream {
 		add(s)
 	}
+
 	out := make([]string, 0, len(set))
 	for s := range set {
 		out = append(out, s)
 	}
+
 	slices.Sort(out)
+
 	return out
 }
 
@@ -572,17 +642,21 @@ func vulnKey(id string, cves, aliases []string) string {
 	if IsCVE(id) {
 		return id
 	}
+
 	if c, ok := wrappedCVE(id); ok {
 		return c
 	}
+
 	if len(cves) == 1 {
 		return cves[0]
 	}
+
 	if len(cves) == 0 {
 		if g := ghsaAlias(id, aliases); g != "" {
 			return g
 		}
 	}
+
 	return id
 }
 
@@ -603,6 +677,7 @@ func contentHash(a Advisory) string {
 		a.CVEIDs, a.Aliases, a.Upstream, a.Related, a.Severity, a.Published, a.Withdrawn,
 		a.Modified, a.Affected, a.Raw,
 	})
+
 	return hex.EncodeToString(h.Sum(nil))
 }
 
@@ -610,5 +685,6 @@ func nonNil(s []string) []string {
 	if s == nil {
 		return []string{}
 	}
+
 	return s
 }

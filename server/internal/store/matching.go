@@ -44,15 +44,20 @@ func (r *MatchResult) add(o MatchResult) {
 // Idempotent. Unknown ids are ignored.
 func (s *Store) MatchVersions(ctx context.Context, ids []int64) (MatchResult, error) {
 	var res MatchResult
+
 	for len(ids) > 0 {
 		n := min(len(ids), MatchChunkSize)
+
 		r, err := s.matchChunk(ctx, ids[:n])
 		if err != nil {
 			return res, err
 		}
+
 		res.add(r)
+
 		ids = ids[n:]
 	}
+
 	return res, nil
 }
 
@@ -78,11 +83,14 @@ func (r *svRow) advisoryKey() sourceKey {
 
 func (s *Store) matchChunk(ctx context.Context, ids []int64) (MatchResult, error) {
 	var res MatchResult
+
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return res, err
 	}
+
 	defer func() { _ = tx.Rollback(ctx) }()
+
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, matcherLock); err != nil {
 		return res, err
 	}
@@ -100,7 +108,9 @@ func (s *Store) matchChunk(ctx context.Context, ids []int64) (MatchResult, error
 	if err != nil {
 		return res, err
 	}
+
 	var svs []*svRow
+
 	for rows.Next() {
 		r := &svRow{}
 		if err := rows.Scan(&r.id, &r.ecosystem, &r.distro, &r.release, &r.name, &r.version,
@@ -108,15 +118,18 @@ func (s *Store) matchChunk(ctx context.Context, ids []int64) (MatchResult, error
 			rows.Close()
 			return res, err
 		}
+
 		r.target = matcher.Resolve(matcher.Binary{
 			Ecosystem: r.ecosystem, Distro: r.distro, Name: r.name, Version: r.version,
 			Source: deref(r.sourceName), SourceVersion: deref(r.sourceVersion), SourceInferred: r.inferred,
 		})
 		svs = append(svs, r)
 	}
+
 	if err := rows.Err(); err != nil {
 		return res, err
 	}
+
 	if len(svs) == 0 {
 		return res, tx.Commit(ctx)
 	}
@@ -125,6 +138,7 @@ func (s *Store) matchChunk(ctx context.Context, ids []int64) (MatchResult, error
 	if err != nil {
 		return res, err
 	}
+
 	old, err := loadMatches(ctx, tx, ids)
 	if err != nil {
 		return res, err
@@ -136,6 +150,7 @@ func (s *Store) matchChunk(ctx context.Context, ids []int64) (MatchResult, error
 		upSrc, upVer, upKernel, upMaxFix []*string
 		copyRows                         [][]any
 	)
+
 	for _, r := range svs {
 		var ms []matcher.Match
 		// Resolve only sets a source for ecosystems with a comparator.
@@ -145,31 +160,38 @@ func (s *Store) matchChunk(ctx context.Context, ids []int64) (MatchResult, error
 				res.BadVersions++
 			} else {
 				var st matcher.Stats
+
 				ms, st = matcher.Evaluate(r.target.Version, c, advRows[r.advisoryKey()])
 				res.BadVersions += st.BadVersions
 			}
 		}
+
 		res.Evaluated++
 		res.Matches += len(ms)
+
 		sameTarget := deref(r.oldMatchSource) == r.target.Source && deref(r.oldMatchVersion) == r.target.Version
 		if sameTarget && matcher.SameMatches(old[r.id], ms) {
 			unchanged = append(unchanged, r.id)
 		} else {
 			changed = append(changed, r.id)
+
 			for _, m := range ms {
 				var fc any
 				if m.FixChannel != "" {
 					fc = m.FixChannel
 				}
+
 				copyRows = append(copyRows, []any{
 					r.id, m.VulnKey, m.AdvisoryIDs, m.FixedVersion, fc,
 					nilIfEmpty(m.FixAdvisoryID), m.Severity, matcher.Version,
 				})
 			}
 		}
+
 		upIDs = append(upIDs, r.id)
 		upSrc = append(upSrc, strPtrOrNil(r.target.Source))
 		upVer = append(upVer, strPtrOrNil(r.target.Version))
+
 		upKernel = append(upKernel, strPtrOrNil(r.target.KernelRelease))
 		if len(ms) > 0 {
 			upMaxFix = append(upMaxFix, matcher.MaxStandardFix(c, ms))
@@ -182,6 +204,7 @@ func (s *Store) matchChunk(ctx context.Context, ids []int64) (MatchResult, error
 		if _, err := tx.Exec(ctx, `DELETE FROM software_vulnerabilities WHERE software_id = ANY($1)`, changed); err != nil {
 			return res, err
 		}
+
 		if len(copyRows) > 0 {
 			if _, err := tx.CopyFrom(ctx, pgx.Identifier{"software_vulnerabilities"},
 				[]string{
@@ -193,6 +216,7 @@ func (s *Store) matchChunk(ctx context.Context, ids []int64) (MatchResult, error
 			}
 		}
 	}
+
 	if len(unchanged) > 0 {
 		if _, err := tx.Exec(ctx, `
 			UPDATE software_vulnerabilities SET matcher_version = $2
@@ -201,6 +225,7 @@ func (s *Store) matchChunk(ctx context.Context, ids []int64) (MatchResult, error
 			return res, err
 		}
 	}
+
 	if _, err := tx.Exec(ctx, `
 		UPDATE software_versions sv SET
 			match_source = u.src, match_version = u.ver, kernel_release = u.kernel,
@@ -211,7 +236,9 @@ func (s *Store) matchChunk(ctx context.Context, ids []int64) (MatchResult, error
 	`, upIDs, upSrc, upVer, upKernel, upMaxFix, matcher.Version); err != nil {
 		return res, err
 	}
+
 	res.Changed = changed
+
 	return res, tx.Commit(ctx)
 }
 
@@ -219,21 +246,26 @@ func (s *Store) matchChunk(ctx context.Context, ids []int64) (MatchResult, error
 // keys) for the (distro, release, source) targets of svs.
 func loadAdvisoryRows(ctx context.Context, tx pgx.Tx, svs []*svRow) (map[sourceKey][]matcher.Row, error) {
 	seen := map[sourceKey]bool{}
+
 	var ds, rs, ps []string
+
 	for _, r := range svs {
 		if r.target.Source == "" {
 			continue
 		}
+
 		k := r.advisoryKey()
 		if !seen[k] {
 			seen[k] = true
 			ds, rs, ps = append(ds, k.distro), append(rs, k.release), append(ps, k.source)
 		}
 	}
+
 	out := map[sourceKey][]matcher.Row{}
 	if len(ds) == 0 {
 		return out, nil
 	}
+
 	rows, err := tx.Query(ctx, `
 		SELECT aa.distro, aa.release, aa.source_package, aa.advisory_id, a.vuln_key, a.cve_ids,
 		       aa.channel, aa.introduced, aa.fixed_version, aa.last_affected, aa.distro_severity, aa.status
@@ -246,6 +278,7 @@ func loadAdvisoryRows(ctx context.Context, tx pgx.Tx, svs []*svRow) (map[sourceK
 		return nil, err
 	}
 	defer rows.Close()
+
 	for rows.Next() {
 		var (
 			k sourceKey
@@ -255,8 +288,10 @@ func loadAdvisoryRows(ctx context.Context, tx pgx.Tx, svs []*svRow) (map[sourceK
 			&m.Channel, &m.Introduced, &m.Fixed, &m.LastAffected, &m.Severity, &m.Status); err != nil {
 			return nil, err
 		}
+
 		out[k] = append(out[k], m)
 	}
+
 	return out, rows.Err()
 }
 
@@ -272,7 +307,9 @@ func loadMatches(ctx context.Context, q pgx.Tx, ids []int64) (map[int64][]matche
 		return nil, err
 	}
 	defer rows.Close()
+
 	out := map[int64][]matcher.Match{}
+
 	for rows.Next() {
 		var (
 			id          int64
@@ -282,12 +319,15 @@ func loadMatches(ctx context.Context, q pgx.Tx, ids []int64) (map[int64][]matche
 		if err := rows.Scan(&id, &m.VulnKey, &m.AdvisoryIDs, &m.FixedVersion, &fc, &fixFrom, &m.Severity); err != nil {
 			return nil, err
 		}
+
 		m.FixChannel, m.FixAdvisoryID = deref(fc), deref(fixFrom)
 		out[id] = append(out[id], m)
 	}
+
 	for _, ms := range out {
 		matcher.SortMatches(ms) // Go string order, as Evaluate returns (not the DB collation)
 	}
+
 	return out, rows.Err()
 }
 
@@ -303,8 +343,11 @@ type SweepResult struct {
 // whose ingest-time match job was lost.
 func (s *Store) SweepStaleVersions(ctx context.Context) (SweepResult, error) {
 	start := time.Now()
-	var res SweepResult
-	var after int64
+
+	var (
+		res   SweepResult
+		after int64
+	)
 	for {
 		rows, err := s.Pool.Query(ctx, `
 			SELECT id FROM software_versions
@@ -314,21 +357,28 @@ func (s *Store) SweepStaleVersions(ctx context.Context) (SweepResult, error) {
 		if err != nil {
 			return res, err
 		}
+
 		ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
 		if err != nil {
 			return res, err
 		}
+
 		if len(ids) == 0 {
 			break
 		}
+
 		r, err := s.MatchVersions(ctx, ids)
 		if err != nil {
 			return res, err
 		}
+
 		res.add(r)
+
 		after = ids[len(ids)-1]
 	}
+
 	res.Seconds = time.Since(start).Seconds()
+
 	return res, nil
 }
 
@@ -369,11 +419,14 @@ type changeKey struct {
 // advisories after this drain's key read or after the key is re-dirtied.
 func (s *Store) DrainAdvisoryChanges(ctx context.Context, opts DrainOptions) (DrainResult, error) {
 	start := time.Now()
+
 	var res DrainResult
+
 	batch := opts.BatchSize
 	if batch <= 0 {
 		batch = 1000
 	}
+
 	var (
 		lastAt  time.Time
 		lastKey [3]string
@@ -395,29 +448,38 @@ func (s *Store) DrainAdvisoryChanges(ctx context.Context, opts DrainOptions) (Dr
 		if err != nil {
 			return res, err
 		}
+
 		var keys []changeKey
+
 		for rows.Next() {
 			var k changeKey
 			if err := rows.Scan(&k.distro, &k.release, &k.source, &k.changedAt); err != nil {
 				rows.Close()
 				return res, err
 			}
+
 			keys = append(keys, k)
 		}
+
 		if err := rows.Err(); err != nil {
 			return res, err
 		}
+
 		if len(keys) == 0 {
 			break
 		}
+
 		last := keys[len(keys)-1]
 		lastAt, lastKey = last.changedAt, [3]string{last.distro, last.release, last.source}
 
-		var ds, rs, ps []string
-		var ats []time.Time
+		var (
+			ds, rs, ps []string
+			ats        []time.Time
+		)
 		for _, k := range keys {
 			ds, rs, ps, ats = append(ds, k.distro), append(rs, k.release), append(ps, k.source), append(ats, k.changedAt)
 		}
+
 		rows, err = s.Pool.Query(ctx, `
 			SELECT id, d, r, p FROM (
 				SELECT sv.id, k.d, k.r, k.p
@@ -437,25 +499,34 @@ func (s *Store) DrainAdvisoryChanges(ctx context.Context, opts DrainOptions) (Dr
 		if err != nil {
 			return res, err
 		}
+
 		var ids []int64
+
 		withSW := map[sourceKey]bool{}
+
 		for rows.Next() {
-			var id int64
-			var k sourceKey
+			var (
+				id int64
+				k  sourceKey
+			)
 			if err := rows.Scan(&id, &k.distro, &k.release, &k.source); err != nil {
 				rows.Close()
 				return res, err
 			}
+
 			ids = append(ids, id)
 			withSW[k] = true
 		}
+
 		if err := rows.Err(); err != nil {
 			return res, err
 		}
+
 		r, err := s.MatchVersions(ctx, ids)
 		if err != nil {
 			return res, err
 		}
+
 		res.add(r)
 		res.KeysWithSW += len(withSW)
 
@@ -467,16 +538,20 @@ func (s *Store) DrainAdvisoryChanges(ctx context.Context, opts DrainOptions) (Dr
 		if err != nil {
 			return res, err
 		}
+
 		res.Keys += len(keys)
+
 		res.Kept += len(keys) - int(tag.RowsAffected())
 		if len(keys) < batch {
 			break
 		}
 	}
+
 	res.Seconds = time.Since(start).Seconds()
 	if res.BadVersions > 0 {
 		log.Printf("advisory_rematch: %d unparsable versions skipped", res.BadVersions)
 	}
+
 	return res, nil
 }
 
@@ -486,6 +561,7 @@ func (s *Store) HostsWithSoftware(ctx context.Context, ids []int64) ([]string, e
 	if len(ids) == 0 {
 		return nil, nil
 	}
+
 	rows, err := s.Pool.Query(ctx, `
 		SELECT DISTINCT host_id::text FROM host_software
 		WHERE software_id = ANY($1) AND removed_at IS NULL
@@ -493,6 +569,7 @@ func (s *Store) HostsWithSoftware(ctx context.Context, ids []int64) ([]string, e
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
@@ -500,6 +577,7 @@ func deref(p *string) string {
 	if p == nil {
 		return ""
 	}
+
 	return *p
 }
 
@@ -507,6 +585,7 @@ func strPtrOrNil(s string) *string {
 	if s == "" {
 		return nil
 	}
+
 	return &s
 }
 
@@ -514,5 +593,6 @@ func nilIfEmpty(s string) any {
 	if s == "" {
 		return nil
 	}
+
 	return s
 }

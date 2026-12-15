@@ -48,6 +48,7 @@ func NewReportRenderer(baseURL, secret string) *ReportRenderer {
 	if baseURL == "" || secret == "" {
 		return nil
 	}
+
 	return &ReportRenderer{
 		url:    baseURL + RenderPath,
 		secret: secret,
@@ -73,9 +74,11 @@ type RenderedReport struct {
 // like a failed send.
 func (r *ReportRenderer) Render(ctx context.Context, snap *reports.Snapshot, reportURL string) (RenderedReport, error) {
 	var out RenderedReport
+
 	fail := func(format string, a ...any) (RenderedReport, error) {
 		return out, fmt.Errorf("render report email: "+format, a...)
 	}
+
 	req := struct {
 		Snapshot  *reports.Snapshot `json:"snapshot"`
 		ReportURL *string           `json:"report_url"`
@@ -83,32 +86,40 @@ func (r *ReportRenderer) Render(ctx context.Context, snap *reports.Snapshot, rep
 	if reportURL != "" {
 		req.ReportURL = &reportURL
 	}
+
 	body, err := json.Marshal(req)
 	if err != nil {
 		return fail("%v", err)
 	}
+
 	hreq, err := http.NewRequestWithContext(ctx, http.MethodPost, r.url, bytes.NewReader(body))
 	if err != nil {
 		return fail("%v", err)
 	}
+
 	hreq.Header.Set("Content-Type", "application/json")
 	hreq.Header.Set("Accept", "application/json")
 	hreq.Header.Set("Authorization", "Bearer "+r.secret)
+
 	resp, err := r.HTTP.Do(hreq)
 	if err != nil {
 		return fail("web unreachable: %v", err)
 	}
 	defer resp.Body.Close()
+
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, MaxRenderBytes+1))
 	if err != nil {
 		return fail("reading web's response: %v", err)
 	}
+
 	if resp.StatusCode != http.StatusOK {
 		return fail("web returned %d: %s", resp.StatusCode, errorText(raw))
 	}
+
 	if len(raw) > MaxRenderBytes {
 		return fail("web's response is larger than %d bytes", MaxRenderBytes)
 	}
+
 	var res struct {
 		Subject *string `json:"subject"`
 		HTML    *string `json:"html"`
@@ -117,22 +128,28 @@ func (r *ReportRenderer) Render(ctx context.Context, snap *reports.Snapshot, rep
 	if err := json.Unmarshal(raw, &res); err != nil {
 		return fail("web's response is not the expected JSON: %v", err)
 	}
+
 	if res.Subject == nil || res.HTML == nil || res.Text == nil {
 		return fail("web's response lacks subject, html or text")
 	}
+
 	out.Subject = sanitizeHeader(strings.ToValidUTF8(*res.Subject, "�"))
 	if out.Subject == "" || out.Subject == strings.TrimSpace(SubjectPrefix) {
 		return fail("web returned an empty subject")
 	}
+
 	if !strings.HasPrefix(out.Subject, SubjectPrefix) {
 		out.Subject = SubjectPrefix + out.Subject
 	}
+
 	out.Subject = render.Truncate(out.Subject, len(SubjectPrefix)+maxSubject)
 	out.HTML = strings.ToValidUTF8(*res.HTML, "�")
+
 	out.Text = strings.ToValidUTF8(*res.Text, "�")
 	if strings.TrimSpace(out.HTML) == "" || strings.TrimSpace(out.Text) == "" {
 		return fail("web returned an empty html or text part")
 	}
+
 	return out, nil
 }
 
@@ -142,6 +159,7 @@ func errorText(raw []byte) string {
 	if s == "" {
 		return "(empty response)"
 	}
+
 	return render.Truncate(s, maxRenderError)
 }
 

@@ -14,6 +14,7 @@ const TABS = [
 // Link tabs, same pattern as the host tabs.
 export function AlertTabs() {
   const pathname = usePathname();
+
   return (
     <nav
       aria-label="Alert sections"
@@ -21,6 +22,7 @@ export function AlertTabs() {
     >
       {TABS.map((t) => {
         const active = pathname === t.href;
+
         return (
           <Link
             key={t.href}

@@ -16,6 +16,7 @@ const col = dataTableColumnHelper<McpCallRow>();
 // Arguments on one line: `host=web-01 package=openssl`, or "none".
 function argumentsText(args: unknown): string {
   if (!args || typeof args !== "object") return "";
+
   return Object.entries(args as Record<string, unknown>)
     .map(([k, v]) => `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`)
     .join(" ");
@@ -77,6 +78,7 @@ function columns(isAdmin: boolean, currentUserId: string) {
       meta: { className: "lg:w-full" },
       cell: ({ getValue }) => {
         const text = getValue();
+
         return text ? (
           <code className="block max-w-md truncate text-xs" title={text}>
             {text}
@@ -136,6 +138,7 @@ export function ActivityTable({
   currentUserId: string;
 }) {
   const server = useServerTable(state, total, MCP_ACTIVITY_TABLE);
+
   return (
     <DataTable
       columns={columns(isAdmin, currentUserId)}

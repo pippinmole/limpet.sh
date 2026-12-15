@@ -23,6 +23,7 @@ type periodRow struct {
 // a period overlaps the one before it.
 func (f *matchFixture) periods(key string) []periodRow {
 	f.t.Helper()
+
 	rows, err := f.s.Pool.Query(context.Background(), `
 		SELECT p.severity, p.opened_at, p.closed_at, p.detected, p.resolved
 		FROM finding_periods p JOIN findings f ON f.id = p.finding_id
@@ -32,15 +33,22 @@ func (f *matchFixture) periods(key string) []periodRow {
 		f.t.Fatal(err)
 	}
 	defer rows.Close()
-	var out []periodRow
-	var last *time.Time
+
+	var (
+		out  []periodRow
+		last *time.Time
+	)
+
 	for rows.Next() {
-		var r periodRow
-		var opened time.Time
-		var closed *time.Time
+		var (
+			r      periodRow
+			opened time.Time
+			closed *time.Time
+		)
 		if err := rows.Scan(&r.Severity, &opened, &closed, &r.Detected, &r.Resolved); err != nil {
 			f.t.Fatal(err)
 		}
+
 		if len(out) > 0 {
 			if last == nil || opened.Before(*last) {
 				f.t.Errorf("%s: period opened %v before the previous one closed (%v)", key, opened, last)
@@ -48,17 +56,21 @@ func (f *matchFixture) periods(key string) []periodRow {
 				f.t.Errorf("%s: continued period opened %v, previous closed %v", key, opened, *last)
 			}
 		}
+
 		last, r.Open = closed, closed == nil
 		out = append(out, r)
 	}
+
 	if err := rows.Err(); err != nil {
 		f.t.Fatal(err)
 	}
+
 	return out
 }
 
 func (f *matchFixture) wantPeriods(step, key string, want ...periodRow) {
 	f.t.Helper()
+
 	if got := f.periods(key); !slices.Equal(got, want) {
 		f.t.Errorf("%s: periods = %+v, want %+v", step, got, want)
 	}
@@ -70,6 +82,7 @@ func TestFindingPeriods(t *testing.T) {
 	cve := f.cve()
 	key := findings.DedupKey("swlib", cve)
 	f.upsert(f.perCVE(cve, row("swlib", osv.ChannelStandard, sp("1.0-2"), "medium")))
+
 	push := func(minute int, version string) {
 		t.Helper()
 		f.matchPush(f.pushK(minute, "", []inventory.Item{srcPkg("libsw1", version, "swlib", version)}...))
@@ -77,6 +90,7 @@ func TestFindingPeriods(t *testing.T) {
 	}
 
 	push(1, "1.0-1")
+
 	first := periodRow{Severity: "medium", Open: true, Detected: true}
 	f.wantPeriods("opened", key, first)
 
@@ -85,18 +99,22 @@ func TestFindingPeriods(t *testing.T) {
 
 	// Re-ranked: continues at the new severity, neither new nor fixed.
 	since := time.Now().Add(-time.Minute)
+
 	if _, err := f.s.Pool.Exec(ctx, `
 		INSERT INTO cves (id, is_kev, epss_score) VALUES ($1, true, 0.9)
 		ON CONFLICT (id) DO UPDATE SET is_kev = true, epss_score = 0.9, updated_at = now()`, cve); err != nil {
 		t.Fatal(err)
 	}
+
 	if rr, err := f.s.RerankFindings(ctx, since); err != nil || rr.Updated < 1 {
 		t.Fatalf("rerank: %+v, %v", rr, err)
 	}
+
 	medium := periodRow{Severity: "medium", Detected: true}
 	f.wantPeriods("re-ranked", key, medium, periodRow{Severity: "critical", Open: true})
 
 	push(2, "1.0-2")
+
 	critical := periodRow{Severity: "critical", Resolved: true}
 	f.wantPeriods("fixed", key, medium, critical)
 
@@ -110,9 +128,11 @@ func TestFindingPeriods(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+
 	if _, err := tx.Exec(ctx, `UPDATE findings SET severity = 'low' WHERE host_id = $1 AND dedup_key = $2`, f.hostID, key); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := syncFindingPeriods(ctx, tx, periodsOfHost, f.hostID, time.Now().Add(-24*time.Hour)); err != nil {
 		t.Errorf("sync with an earlier clock: %v", err)
 	}

@@ -5,8 +5,11 @@ import Link from "next/link";
 // client FilterBar build the same link.
 export function clearFiltersHref(action: string, hidden?: Record<string, string | null>): string {
   const qs = new URLSearchParams();
+
   for (const [k, v] of Object.entries(hidden ?? {})) if (v) qs.set(k, v);
+
   const s = qs.toString();
+
   return s ? `${action}?${s}` : action;
 }
 

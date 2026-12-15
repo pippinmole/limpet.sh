@@ -8,6 +8,7 @@ import { formatDateTime, relativeTime } from "@/lib/time";
 // the Containers heading.
 export function DockerEngineStrip({ engine }: { engine: HostDockerEngine }) {
   const items: { label: string; value: React.ReactNode; title?: string }[] = [];
+
   if (engine.engineVersion) {
     items.push({
       label: "Engine",
@@ -15,6 +16,7 @@ export function DockerEngineStrip({ engine }: { engine: HostDockerEngine }) {
       title: engine.apiVersion ? `Highest supported API version ${engine.apiVersion}` : undefined,
     });
   }
+
   if (engine.storageDriver || engine.imageStore) {
     items.push({
       label: "Storage",
@@ -30,10 +32,13 @@ export function DockerEngineStrip({ engine }: { engine: HostDockerEngine }) {
         .join(", "),
     });
   }
+
   if (engine.rootless !== null) {
     items.push({ label: "Rootless", value: engine.rootless ? "Yes" : "No" });
   }
+
   let swarm: React.ReactNode = "Not in a Swarm";
+
   if (engine.swarmState === "locked") {
     swarm = (
       <Badge
@@ -61,6 +66,7 @@ export function DockerEngineStrip({ engine }: { engine: HostDockerEngine }) {
       </span>
     );
   }
+
   items.push({ label: "Swarm", value: swarm });
 
   return (

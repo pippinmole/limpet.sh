@@ -19,6 +19,7 @@ export type McpCallLogger = (call: McpCallRecord) => Promise<void>;
 export const logMcpCall: McpCallLogger = async (call) => {
   const { viewer } = call;
   const cred = viewer.credential;
+
   try {
     await pool.query(
       `INSERT INTO mcp_calls (workspace_id, user_id, credential_kind, oauth_client_id, api_token_id,

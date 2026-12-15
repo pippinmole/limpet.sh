@@ -59,7 +59,9 @@ const LIST_STATUSES = ["ok", "unavailable", "error", "none"] as const;
 // inspected, so its key isn't known).
 export function mapImageScore(r: ImageScoreDbRow): ImageScore | null {
   const status = LIST_STATUSES.find((x) => x === r.list_status);
+
   if (!status) return null;
+
   return {
     listStatus: status,
     listReason: r.list_reason,

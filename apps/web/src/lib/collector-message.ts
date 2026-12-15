@@ -15,17 +15,21 @@ export function sentenceCase(msg: string): string {
 export function splitFirstSentence(msg: string): { summary: string; rest: string } {
   let inCode = false;
   let depth = 0;
+
   for (let i = 0; i < msg.length - 2; i++) {
     const c = msg[i];
+
     if (c === "`") inCode = !inCode;
     else if (inCode) continue;
     else if (c === "(") depth++;
     else if (c === ")") depth = Math.max(0, depth - 1);
     else if (c === "." && depth === 0 && /\s/.test(msg[i + 1])) {
       const rest = msg.slice(i + 1).trimStart();
+
       if (/^[A-Z]/.test(rest)) return { summary: msg.slice(0, i + 1), rest };
     }
   }
+
   return { summary: msg, rest: "" };
 }
 
@@ -35,9 +39,12 @@ export type MessageSegment = { code: boolean; text: string };
 // backtick is kept as literal text.
 export function inlineCodeSegments(text: string): MessageSegment[] {
   const parts = text.split("`");
+
   if (parts.length % 2 === 0) {
     const last = parts.pop()!;
+
     parts[parts.length - 1] += "`" + last;
   }
+
   return parts.map((t, i) => ({ code: i % 2 === 1, text: t })).filter((s) => s.text !== "");
 }

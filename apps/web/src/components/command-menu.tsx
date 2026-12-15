@@ -95,12 +95,15 @@ export function CommandMenu({ hasSwarm }: { hasSwarm: boolean }) {
 
   const onOpenChange = (next: boolean) => {
     setOpen(next);
+
     if (!next) setQuery("");
   };
+
   const run = (command: () => unknown) => {
     onOpenChange(false);
     command();
   };
+
   const go = (url: string) => run(() => router.push(url));
 
   const q = query.trim();
@@ -113,9 +116,11 @@ export function CommandMenu({ hasSwarm }: { hasSwarm: boolean }) {
   // first one (adjusting state during render, not in an effect).
   const [selected, setSelected] = React.useState("");
   const [seenData, setSeenData] = React.useState(data);
+
   if (data !== seenData) {
     setSeenData(data);
     const first = firstResultValue(data);
+
     if (first) setSelected(first);
   }
 

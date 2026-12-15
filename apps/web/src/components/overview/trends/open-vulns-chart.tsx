@@ -85,6 +85,7 @@ export function OpenVulnsChart({ points }: { points: TrendPoint[] }) {
               isAnimationActive={false}
               content={({ active, payload }) => {
                 const p = payload?.[0]?.payload as TrendPoint | undefined;
+
                 return active && p ? (
                   <ChartTooltip
                     title={formatPoint(p.at, span)}

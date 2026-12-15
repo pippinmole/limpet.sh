@@ -23,6 +23,7 @@ import (
 //	printf '1700000000.{"hello":"world"}' | openssl dgst -sha256 -hmac whsec_test
 func TestSignVector(t *testing.T) {
 	got := Sign("whsec_test", 1700000000, []byte(`{"hello":"world"}`))
+
 	want := "v1=f592bbf3951cfc94e560eecfb5d9dd4da6b0fff2e626235f8ab4b54860925d0b"
 	if got != want {
 		t.Fatalf("Sign = %s, want %s", got, want)
@@ -33,6 +34,7 @@ func TestVerify(t *testing.T) {
 	body := []byte(`{"a":1}`)
 	now := time.Unix(1700000000, 0)
 	sig := Sign("s3cret", now.Unix(), body)
+
 	ok := func(secret, sig, ts string, body []byte, at time.Time) error {
 		return Verify(secret, sig, ts, body, at, 5*time.Minute)
 	}
@@ -43,6 +45,7 @@ func TestVerify(t *testing.T) {
 	if err := ok("s3cret", "v1=00, "+sig, "1700000000", body, now); err != nil {
 		t.Fatal(err)
 	}
+
 	for name, err := range map[string]error{
 		"wrong secret":   ok("other", sig, "1700000000", body, now),
 		"tampered body":  ok("s3cret", sig, "1700000000", []byte(`{"a":2}`), now),
@@ -61,11 +64,13 @@ func TestVerify(t *testing.T) {
 func tlsGuard(srv *httptest.Server) *netguard.Guard {
 	pool := x509.NewCertPool()
 	pool.AddCert(srv.Certificate())
+
 	return &netguard.Guard{AllowPrivate: true, TLSConfig: &tls.Config{RootCAs: pool}}
 }
 
 func sample() notify.Notification {
 	sev := "critical"
+
 	return notify.Notification{
 		Version: notify.PayloadVersion, ID: "n-1", DeliveryID: "d-1", Kind: notify.KindAlert,
 		CreatedAt: time.Unix(1700000000, 0).UTC(), Rule: &notify.RuleRef{ID: "r-1", Name: "Critical"},
@@ -86,9 +91,11 @@ func TestSendSignsAndPosts(t *testing.T) {
 		body    []byte
 		headers http.Header
 	}
+
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got.body, _ = io.ReadAll(r.Body)
 		got.headers = r.Header.Clone()
+
 		w.WriteHeader(http.StatusAccepted)
 		_, _ = w.Write([]byte("thanks"))
 	}))
@@ -97,26 +104,32 @@ func TestSendSignsAndPosts(t *testing.T) {
 	n := New(tlsGuard(srv))
 	n.Now = func() time.Time { return time.Unix(1700000100, 0) }
 	cfg := notify.Config{"url": srv.URL + "/hook", "secret": "whsec_abc"}
+
 	res, err := n.Send(context.Background(), cfg, sample())
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if res.StatusCode != http.StatusAccepted || res.Response != "thanks" {
 		t.Fatalf("result %+v", res)
 	}
+
 	h := got.headers
 	if h.Get("Content-Type") != "application/json" || h.Get(HeaderDelivery) != "d-1" ||
 		h.Get(HeaderKind) != "alert" || h.Get(HeaderTimestamp) != "1700000100" || h.Get("User-Agent") != UserAgent {
 		t.Fatalf("headers %v", h)
 	}
+
 	if err := Verify("whsec_abc", h.Get(HeaderSignature), h.Get(HeaderTimestamp), got.body,
 		time.Unix(1700000100, 0), 5*time.Minute); err != nil {
 		t.Fatalf("signature: %v", err)
 	}
+
 	var decoded notify.Notification
 	if err := json.Unmarshal(got.body, &decoded); err != nil {
 		t.Fatal(err)
 	}
+
 	if decoded.Version != notify.PayloadVersion || decoded.Events[0].Finding.VulnKey != "CVE-2024-1" || decoded.Rule.Name != "Critical" {
 		t.Fatalf("payload %s", got.body)
 	}
@@ -124,28 +137,35 @@ func TestSendSignsAndPosts(t *testing.T) {
 
 func TestSendClassifiesResponses(t *testing.T) {
 	code := 0
+
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if code == http.StatusFound {
 			w.Header().Set("Location", "https://elsewhere.invalid/")
 		}
+
 		w.WriteHeader(code)
 	}))
 	defer srv.Close()
+
 	n := New(tlsGuard(srv))
 	cfg := notify.Config{"url": srv.URL, "secret": "x"}
+
 	for c, wantPermanent := range map[int]bool{
 		500: false, 502: false, 503: false, 429: false, 408: false,
 		400: true, 401: true, 404: true, 410: true, 302: true,
 	} {
 		code = c
+
 		res, err := n.Send(context.Background(), cfg, sample())
 		if err == nil {
 			t.Errorf("%d: no error", c)
 			continue
 		}
+
 		if notify.IsPermanent(err) != wantPermanent {
 			t.Errorf("%d: permanent = %v, want %v (%v)", c, notify.IsPermanent(err), wantPermanent, err)
 		}
+
 		if c != 302 && res.StatusCode != c {
 			t.Errorf("%d: status %d", c, res.StatusCode)
 		}
@@ -159,8 +179,10 @@ func TestSendBlocksPrivateDestinations(t *testing.T) {
 		t.Error("request reached a loopback server")
 	}))
 	defer srv.Close()
+
 	g := tlsGuard(srv)
 	g.AllowPrivate = false
+
 	n := New(g)
 	for _, u := range []string{srv.URL, "https://127.0.0.1/", "https://169.254.169.254/latest/meta-data", "http://example.com/"} {
 		_, err := n.Send(context.Background(), notify.Config{"url": u, "secret": "x"}, sample())
@@ -175,6 +197,7 @@ func TestValidate(t *testing.T) {
 	if err := n.Validate(notify.Config{"url": "https://example.com/h", "secret": "s"}); err != nil {
 		t.Fatal(err)
 	}
+
 	for name, cfg := range map[string]notify.Config{
 		"no url":    {"secret": "s"},
 		"no secret": {"url": "https://example.com/h"},

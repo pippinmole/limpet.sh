@@ -13,14 +13,18 @@ func sameDevice(a, b string) bool {
 	if err != nil {
 		return true
 	}
+
 	fb, err := os.Stat(b)
 	if err != nil {
 		return true
 	}
+
 	sa, ok1 := fa.Sys().(*syscall.Stat_t)
+
 	sb, ok2 := fb.Sys().(*syscall.Stat_t)
 	if !ok1 || !ok2 {
 		return true
 	}
+
 	return sa.Dev == sb.Dev
 }

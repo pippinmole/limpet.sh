@@ -57,31 +57,38 @@ async function validateRule(
 ): Promise<{ rule?: CleanRule; fieldErrors: Record<string, string> }> {
   const errors: Record<string, string> = {};
   const name = typeof input?.name === "string" ? input.name.trim() : "";
+
   if (name.length < 1 || name.length > 100) errors.name = "Name is required (up to 100 characters)";
 
   // The worker validates again (internal/alerting) and skips a rule it
   // can't read; the shared vectors keep the two validators identical.
   const cond = validateCondition(input?.condition);
+
   if (!cond.ok) errors[`condition.${cond.field}`] = cond.message;
 
   const interval = Number(input?.digestIntervalSeconds);
+
   if (!DIGEST_INTERVALS.includes(interval)) errors.digestIntervalSeconds = "Invalid interval";
 
   // No channels is allowed: the rule then only shows alerts in the dashboard.
   const channelIds = Array.isArray(input?.channelIds)
     ? [...new Set(input.channelIds.filter(isUuid))]
     : [];
+
   if (channelIds.length > 0) {
     const { rows } = await pool.query<{ n: string }>(
       `SELECT count(*) AS n FROM notification_channels WHERE workspace_id = $1 AND id = ANY($2::uuid[])`,
       [workspaceId, channelIds],
     );
+
     if (Number(rows[0].n) !== channelIds.length) errors.channelIds = "Unknown channel";
   }
 
   let hostIds: string[] | null = null;
+
   if (input?.hostScope === "selected") {
     hostIds = Array.isArray(input.hostIds) ? [...new Set(input.hostIds.filter(isUuid))] : [];
+
     if (hostIds.length === 0) {
       errors.hostIds = "Pick at least one host, or choose all hosts";
     } else {
@@ -89,10 +96,13 @@ async function validateRule(
         `SELECT count(*) AS n FROM hosts WHERE workspace_id = $1 AND id = ANY($2::uuid[])`,
         [workspaceId, hostIds],
       );
+
       if (Number(rows[0].n) !== hostIds.length) errors.hostIds = "Unknown host";
     }
   }
+
   if (Object.keys(errors).length > 0 || !cond.ok) return { fieldErrors: errors };
+
   return {
     fieldErrors: {},
     rule: {
@@ -110,15 +120,20 @@ async function validateRule(
 // Runs fn in a transaction that also queues an evaluation pass.
 async function withEvaluation<T>(fn: (client: PoolClient) => Promise<T | null>): Promise<T | null> {
   const client = await pool.connect();
+
   try {
     await client.query("BEGIN");
     const out = await fn(client);
+
     if (out === null) {
       await client.query("ROLLBACK");
+
       return null;
     }
+
     await enqueueAlertRulesEvaluate(client);
     await client.query("COMMIT");
+
     return out;
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
@@ -157,7 +172,9 @@ async function writeRule(
           params,
         );
     const ruleId = res.rows[0]?.id;
+
     if (!ruleId) return null;
+
     await client.query(`DELETE FROM alert_rule_channels WHERE rule_id = $1 AND workspace_id = $2`, [
       ruleId,
       workspaceId,
@@ -169,6 +186,7 @@ async function writeRule(
        SELECT $1, unnest($2::uuid[]), $3`,
       [ruleId, r.channelIds, workspaceId],
     );
+
     return ruleId;
   });
 }
@@ -176,34 +194,49 @@ async function writeRule(
 export async function createAlertRule(input: RuleInput): Promise<ActionResult<{ id: string }>> {
   const workspaceId = await adminWorkspaceId();
   const { rule, fieldErrors } = await validateRule(workspaceId, input);
+
   if (!rule) return { ok: false, error: "Please fix the highlighted fields.", fieldErrors };
+
   const id = await writeRule(workspaceId, null, rule);
+
   refresh();
+
   return id ? { ok: true, id } : { ok: false, error: "Could not create the rule." };
 }
 
 export async function updateAlertRule(id: string, input: RuleInput): Promise<ActionResult> {
   const workspaceId = await adminWorkspaceId();
+
   if (!isUuid(id)) return { ok: false, error: "Rule not found." };
+
   const { rule, fieldErrors } = await validateRule(workspaceId, input);
+
   if (!rule) return { ok: false, error: "Please fix the highlighted fields.", fieldErrors };
+
   const done = await writeRule(workspaceId, id, rule);
+
   refresh();
+
   return done ? { ok: true } : { ok: false, error: "Rule not found." };
 }
 
 // Disabling resolves the rule's alerts silently at the next pass.
 export async function setAlertRuleEnabled(id: string, enabled: boolean): Promise<ActionResult> {
   const workspaceId = await adminWorkspaceId();
+
   if (!isUuid(id)) return { ok: false, error: "Rule not found." };
+
   const done = await withEvaluation(async (client) => {
     const r = await client.query(
       `UPDATE alert_rules SET enabled = $3, updated_at = now() WHERE id = $1 AND workspace_id = $2`,
       [id, workspaceId, enabled === true],
     );
+
     return r.rowCount ? true : null;
   });
+
   refresh();
+
   return done ? { ok: true } : { ok: false, error: "Rule not found." };
 }
 
@@ -212,14 +245,19 @@ export async function setAlertRuleEnabled(id: string, enabled: boolean): Promise
 // next pass. Pending digest items go with it.
 export async function deleteAlertRule(id: string): Promise<ActionResult> {
   const workspaceId = await adminWorkspaceId();
+
   if (!isUuid(id)) return { ok: false, error: "Rule not found." };
+
   const done = await withEvaluation(async (client) => {
     const r = await client.query(`DELETE FROM alert_rules WHERE id = $1 AND workspace_id = $2`, [
       id,
       workspaceId,
     ]);
+
     return r.rowCount ? true : null;
   });
+
   refresh();
+
   return done ? { ok: true } : { ok: false, error: "Rule not found." };
 }

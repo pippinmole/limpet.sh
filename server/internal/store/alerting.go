@@ -72,7 +72,9 @@ func loadRules(ctx context.Context, tx pgx.Tx, ruleIDs []string) (map[string]*ru
 		return nil, err
 	}
 	defer rows.Close()
+
 	out := map[string]*ruleWithChannels{}
+
 	for rows.Next() {
 		var (
 			r                  ruleWithChannels
@@ -83,12 +85,15 @@ func loadRules(ctx context.Context, tx pgx.Tx, ruleIDs []string) (map[string]*ru
 			&r.LastDigestAt, &r.CreatedAt, &cids, &cnames, &ctyp); err != nil {
 			return nil, err
 		}
+
 		r.DigestInterval = time.Duration(interval) * time.Second
 		for i := range cids {
 			r.channels = append(r.channels, channelRef{cids[i], cnames[i], ctyp[i]})
 		}
+
 		out[r.ID] = &r
 	}
+
 	return out, rows.Err()
 }
 
@@ -105,8 +110,10 @@ func (e eventRow) event(dashboardURL string) (notify.Event, error) {
 	if err := json.Unmarshal(e.payload, &ev); err != nil {
 		return ev, fmt.Errorf("event %d payload: %w", e.id, err)
 	}
+
 	ev.ID, ev.Type, ev.OccurredAt = e.id, e.typ, e.at.UTC()
 	ev.URL = eventURL(dashboardURL, ev)
+
 	return ev, nil
 }
 
@@ -115,6 +122,7 @@ func eventURL(base string, ev notify.Event) string {
 	if base == "" {
 		return ""
 	}
+
 	switch {
 	case ev.Finding != nil && ev.Host != nil && ev.Finding.ImageID != "":
 		// The image detail page's Vulnerabilities tab, searched to this
@@ -127,6 +135,7 @@ func eventURL(base string, ev notify.Event) string {
 		// The alerts list filtered to the host (apps/web/src/lib/alerts-table.ts).
 		return base + "/dashboard/alerts?host=" + url.QueryEscape(ev.Host.ID)
 	}
+
 	return ""
 }
 
@@ -139,6 +148,7 @@ func ImageFindingURL(base, imageID, hostID, vulnKey string) string {
 	q.Set("host", hostID)
 	q.Set("tab", "vulnerabilities")
 	q.Set("q", vulnKey)
+
 	return strings.TrimRight(base, "/") + "/dashboard/images/-/" + url.PathEscape(imageID) + "?" + q.Encode()
 }
 
@@ -151,6 +161,7 @@ func ImageFindingURL(base, imageID, hostID, vulnKey string) string {
 // for a transition.
 func (s *Store) EvaluateAlerts(ctx context.Context, now time.Time, opt AlertOptions) (EvalResult, error) {
 	var total EvalResult
+
 	for {
 		res, n, err := s.evaluateBatch(ctx, now, opt, 500)
 		total.Events += res.Events
@@ -158,6 +169,7 @@ func (s *Store) EvaluateAlerts(ctx context.Context, now time.Time, opt AlertOpti
 		total.Skipped += res.Skipped
 		total.Digested += res.Digested
 		total.Notifications += res.Notifications
+
 		total.Deliveries += res.Deliveries
 		if err != nil || n < 500 {
 			return total, err
@@ -167,14 +179,18 @@ func (s *Store) EvaluateAlerts(ctx context.Context, now time.Time, opt AlertOpti
 
 func (s *Store) evaluateBatch(ctx context.Context, now time.Time, opt AlertOptions, limit int) (EvalResult, int, error) {
 	var res EvalResult
+
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return res, 0, err
 	}
+
 	defer func() { _ = tx.Rollback(ctx) }()
+
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, int64(alertingLock)); err != nil {
 		return res, 0, err
 	}
+
 	rows, err := tx.Query(ctx, `
 		SELECT id, rule_id::text, type, payload, occurred_at
 		FROM alert_events WHERE processed_at IS NULL ORDER BY id LIMIT $1
@@ -182,48 +198,64 @@ func (s *Store) evaluateBatch(ctx context.Context, now time.Time, opt AlertOptio
 	if err != nil {
 		return res, 0, err
 	}
+
 	events, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (eventRow, error) {
 		var e eventRow
+
 		err := r.Scan(&e.id, &e.ruleID, &e.typ, &e.payload, &e.at)
+
 		return e, err
 	})
 	if err != nil {
 		return res, 0, err
 	}
+
 	res.Events = len(events)
 	if len(events) == 0 {
 		return res, 0, nil
 	}
+
 	ruleIDs := make([]string, 0, len(events))
 	for _, e := range events {
 		if !slices.Contains(ruleIDs, e.ruleID) {
 			ruleIDs = append(ruleIDs, e.ruleID)
 		}
 	}
+
 	rules, err := loadRules(ctx, tx, ruleIDs)
 	if err != nil {
 		return res, 0, err
 	}
 
-	var digestRules []string
-	var digestEvents []int64
+	var (
+		digestRules  []string
+		digestEvents []int64
+	)
+
 	immediate := map[string][]eventRow{}
+
 	var order []*ruleWithChannels
+
 	for _, e := range events {
 		r := rules[e.ruleID]
 		if r == nil || !r.Sends(e.typ) {
 			res.Skipped++ // disabled, no channel left, or resolutions off since
 			continue
 		}
+
 		res.Sent++
+
 		if r.Digest {
 			digestRules, digestEvents = append(digestRules, r.ID), append(digestEvents, e.id)
 			res.Digested++
+
 			continue
 		}
+
 		if _, seen := immediate[r.ID]; !seen {
 			order = append(order, r)
 		}
+
 		immediate[r.ID] = append(immediate[r.ID], e)
 	}
 
@@ -235,29 +267,37 @@ func (s *Store) evaluateBatch(ctx context.Context, now time.Time, opt AlertOptio
 			return res, 0, err
 		}
 	}
+
 	var deliveries []string
+
 	for _, r := range order {
 		ids, nNotif, err := createNotifications(ctx, tx, r, notify.KindAlert, immediate[r.ID], now, opt.DashboardURL)
 		if err != nil {
 			return res, 0, err
 		}
+
 		res.Notifications += nNotif
+
 		deliveries = append(deliveries, ids...)
 	}
+
 	res.Deliveries = len(deliveries)
 
 	ids := make([]int64, len(events))
 	for i, e := range events {
 		ids[i] = e.id
 	}
+
 	if _, err := tx.Exec(ctx, `UPDATE alert_events SET processed_at = $2 WHERE id = ANY ($1)`, ids, now); err != nil {
 		return res, 0, err
 	}
+
 	if len(deliveries) > 0 && opt.Enqueue != nil {
 		if err := opt.Enqueue(ctx, tx, deliveries); err != nil {
 			return res, 0, err
 		}
 	}
+
 	return res, len(events), tx.Commit(ctx)
 }
 
@@ -271,9 +311,12 @@ func createNotifications(ctx context.Context, tx pgx.Tx, r *ruleWithChannels, ki
 		if err != nil {
 			return nil, 0, err
 		}
+
 		events = append(events, ev)
 	}
+
 	var deliveries []string
+
 	chunks := alerting.Chunk(events)
 	for _, chunk := range chunks {
 		n := notify.Notification{
@@ -284,16 +327,19 @@ func createNotifications(ctx context.Context, tx pgx.Tx, r *ruleWithChannels, ki
 		if err := tx.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&n.ID); err != nil {
 			return nil, 0, err
 		}
+
 		payload, err := json.Marshal(n)
 		if err != nil {
 			return nil, 0, err
 		}
+
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO notifications (id, workspace_id, rule_id, kind, event_count, summary, payload, created_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		`, n.ID, r.WorkspaceID, r.ID, kind, len(chunk), n.Summary, payload, now); err != nil {
 			return nil, 0, err
 		}
+
 		for _, c := range r.channels {
 			var id string
 			if err := tx.QueryRow(ctx, `
@@ -302,9 +348,11 @@ func createNotifications(ctx context.Context, tx pgx.Tx, r *ruleWithChannels, ki
 			`, r.WorkspaceID, n.ID, c.id, c.name, c.typ, now).Scan(&id); err != nil {
 				return nil, 0, err
 			}
+
 			deliveries = append(deliveries, id)
 		}
 	}
+
 	return deliveries, len(chunks), nil
 }
 
@@ -319,37 +367,49 @@ type DigestResult struct {
 // rule switched to immediate are sent at once.
 func (s *Store) FlushDigests(ctx context.Context, now time.Time, opt AlertOptions) (DigestResult, error) {
 	var res DigestResult
+
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return res, err
 	}
+
 	defer func() { _ = tx.Rollback(ctx) }()
+
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, int64(alertingLock)); err != nil {
 		return res, err
 	}
+
 	rows, err := tx.Query(ctx, `SELECT DISTINCT rule_id::text FROM alert_digest_items`)
 	if err != nil {
 		return res, err
 	}
+
 	ruleIDs, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil || len(ruleIDs) == 0 {
 		return res, err
 	}
+
 	live, err := loadRules(ctx, tx, ruleIDs)
 	if err != nil {
 		return res, err
 	}
-	var deliveries []string
-	var drop []string
+
+	var (
+		deliveries []string
+		drop       []string
+	)
+
 	for _, id := range ruleIDs {
 		r := live[id]
 		if r == nil {
 			drop = append(drop, id)
 			continue
 		}
+
 		if !alerting.DigestDue(r.Rule, now) {
 			continue
 		}
+
 		rows, err := tx.Query(ctx, `
 			DELETE FROM alert_digest_items i USING alert_events e
 			WHERE i.rule_id = $1 AND e.id = i.event_id
@@ -358,47 +418,60 @@ func (s *Store) FlushDigests(ctx context.Context, now time.Time, opt AlertOption
 		if err != nil {
 			return res, err
 		}
+
 		evs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (eventRow, error) {
 			var e eventRow
+
 			err := row.Scan(&e.id, &e.ruleID, &e.typ, &e.payload, &e.at)
+
 			return e, err
 		})
 		if err != nil {
 			return res, err
 		}
+
 		if len(evs) == 0 {
 			continue
 		}
+
 		slices.SortFunc(evs, func(a, b eventRow) int { return cmp.Compare(a.id, b.id) })
+
 		kind := notify.KindDigest
 		if !r.Digest {
 			kind = notify.KindAlert
 		}
+
 		ids, n, err := createNotifications(ctx, tx, r, kind, evs, now, opt.DashboardURL)
 		if err != nil {
 			return res, err
 		}
+
 		if r.Digest {
 			if _, err := tx.Exec(ctx, `UPDATE alert_rules SET last_digest_at = $2 WHERE id = $1`, id, now); err != nil {
 				return res, err
 			}
 		}
+
 		res.Rules++
 		res.Events += len(evs)
 		res.Notifications += n
+
 		deliveries = append(deliveries, ids...)
 	}
+
 	if len(drop) > 0 {
 		if _, err := tx.Exec(ctx, `DELETE FROM alert_digest_items WHERE rule_id = ANY ($1::uuid[])`, drop); err != nil {
 			return res, err
 		}
 	}
+
 	res.Deliveries = len(deliveries)
 	if len(deliveries) > 0 && opt.Enqueue != nil {
 		if err := opt.Enqueue(ctx, tx, deliveries); err != nil {
 			return res, err
 		}
 	}
+
 	return res, tx.Commit(ctx)
 }
 
@@ -431,6 +504,7 @@ func (s *Store) LoadDelivery(ctx context.Context, id string) (Delivery, error) {
 		reportID        *string
 		snapshot        []byte
 	)
+
 	err := s.Pool.QueryRow(ctx, `
 		SELECT d.id::text, d.workspace_id::text, d.status, n.kind, n.id::text, d.channel_id::text,
 		       COALESCE(c.type, d.channel_type), c.enabled, c.config, c.secrets, n.payload, n.created_at,
@@ -445,23 +519,29 @@ func (s *Store) LoadDelivery(ctx context.Context, id string) (Delivery, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return d, ErrNotFound
 	}
+
 	if err != nil {
 		return d, err
 	}
+
 	if enabled == nil { // channel deleted
 		d.ChannelID = nil
 	} else {
 		d.ChannelEnabled = *enabled
 	}
+
 	d.Config = notify.Config{}
+
 	for _, raw := range [][]byte{config, secrets} {
 		if len(raw) == 0 {
 			continue
 		}
+
 		var m map[string]any
 		if err := json.Unmarshal(raw, &m); err != nil {
 			return d, fmt.Errorf("channel config: %w", err)
 		}
+
 		for k, v := range m {
 			switch v := v.(type) {
 			case string:
@@ -472,6 +552,7 @@ func (s *Store) LoadDelivery(ctx context.Context, id string) (Delivery, error) {
 			}
 		}
 	}
+
 	if len(payload) > 0 {
 		d.HasPayload = true
 		if err := json.Unmarshal(payload, &d.Notification); err != nil {
@@ -483,6 +564,7 @@ func (s *Store) LoadDelivery(ctx context.Context, id string) (Delivery, error) {
 			Summary: alerting.Summary(d.Kind, nil), Events: []notify.Event{},
 		}
 	}
+
 	if d.Kind == notify.KindReport {
 		if reportID == nil {
 			d.ReportDeleted = true
@@ -491,10 +573,13 @@ func (s *Store) LoadDelivery(ctx context.Context, id string) (Delivery, error) {
 			if err := json.Unmarshal(snapshot, &snap); err != nil {
 				return d, fmt.Errorf("report %s snapshot: %w", *reportID, err)
 			}
+
 			d.Notification.Report = &notify.Report{ID: *reportID, Snapshot: &snap}
 		}
 	}
+
 	d.Notification.DeliveryID = d.ID
+
 	return d, nil
 }
 
@@ -522,15 +607,19 @@ func (s *Store) RecordAttempt(ctx context.Context, deliveryID string, a Attempt,
 		return 0, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+
 	var code, errText any
 	if a.StatusCode != 0 {
 		code = a.StatusCode
 	}
+
 	if a.Error != "" {
 		// Backstop only: notifiers already cap the response body they append.
 		errText = truncate(a.Error, 64<<10)
 	}
+
 	var n int
+
 	err = tx.QueryRow(ctx, `
 		UPDATE notification_deliveries SET attempts = attempts + 1, status = $2, last_status_code = $3,
 		       last_error = $4, updated_at = $5,
@@ -540,15 +629,18 @@ func (s *Store) RecordAttempt(ctx context.Context, deliveryID string, a Attempt,
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, ErrNotFound
 	}
+
 	if err != nil {
 		return 0, err
 	}
+
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO notification_delivery_attempts (delivery_id, attempt, attempted_at, status_code, error, duration_ms)
 		VALUES ($1, $2, $3, $4, $5, $6)
 	`, deliveryID, n, now, code, errText, int(a.Duration.Milliseconds())); err != nil {
 		return 0, err
 	}
+
 	return n, tx.Commit(ctx)
 }
 
@@ -556,10 +648,12 @@ func truncate(s string, n int) string {
 	if len(s) <= n {
 		return s
 	}
+
 	cut := n
 	for cut > 0 && !utf8RuneStart(s[cut]) {
 		cut--
 	}
+
 	return s[:cut] + "…"
 }
 
@@ -581,6 +675,7 @@ type PruneResult struct {
 // mcpCallAge.
 func (s *Store) PruneAlerting(ctx context.Context, now time.Time, eventAge, logAge, reportAge, mcpCallAge time.Duration) (PruneResult, error) {
 	var res PruneResult
+
 	tag, err := s.Pool.Exec(ctx, `
 		DELETE FROM alert_events e WHERE e.processed_at < $1
 		  AND NOT EXISTS (SELECT 1 FROM alert_digest_items i WHERE i.event_id = e.id)
@@ -588,15 +683,18 @@ func (s *Store) PruneAlerting(ctx context.Context, now time.Time, eventAge, logA
 	if err != nil {
 		return res, err
 	}
+
 	res.Events = tag.RowsAffected()
 	if tag, err = s.Pool.Exec(ctx, `DELETE FROM notifications WHERE created_at < $1`, now.Add(-logAge)); err != nil {
 		return res, err
 	}
+
 	res.Notifications = tag.RowsAffected()
 	// Alert history: resolved instances, on the delivery log's retention.
 	if tag, err = s.Pool.Exec(ctx, `DELETE FROM alert_instances WHERE state = 'resolved' AND resolved_at < $1`, now.Add(-logAge)); err != nil {
 		return res, err
 	}
+
 	res.Instances = tag.RowsAffected()
 	// "Latest" is LatestReport's order (generated_at, then id), so exactly
 	// one report per schedule survives however old it is.
@@ -607,6 +705,7 @@ func (s *Store) PruneAlerting(ctx context.Context, now time.Time, eventAge, logA
 	`, now.Add(-reportAge)); err != nil {
 		return res, err
 	}
+
 	res.Reports = tag.RowsAffected()
 	// Per workspace, so each delete walks mcp_calls_workspace_created_idx.
 	if tag, err = s.Pool.Exec(ctx, `
@@ -615,6 +714,8 @@ func (s *Store) PruneAlerting(ctx context.Context, now time.Time, eventAge, logA
 	`, now.Add(-mcpCallAge)); err != nil {
 		return res, err
 	}
+
 	res.MCPCalls = tag.RowsAffected()
+
 	return res, nil
 }

@@ -37,6 +37,7 @@ function hostPath(id: string): string {
 
 function HostLinks({ hosts }: { hosts: ReportHostRef[] }) {
   if (hosts.length === 0) return <span className="text-chatcn-fg-muted">none</span>;
+
   return (
     <>
       {hosts.map((h, i) => (
@@ -72,6 +73,7 @@ function RiskBadges(a: {
   max_epss: number | null;
 }) {
   const epss = formatEpss(a.max_epss);
+
   return (
     <>
       {a.kev && <KevBadge />}
@@ -118,6 +120,7 @@ function HostActionItem({ a, tz }: { a: ReportHostAction; tz: string }) {
   const binaries =
     a.binary_packages.length > 0 &&
     !(a.binary_packages.length === 1 && a.binary_packages[0] === a.package);
+
   return (
     <Item
       title={
@@ -214,12 +217,16 @@ const IMAGE_STATUS: Record<string, string> = {
 
 function SectionItems({ id, s }: { id: SectionId; s: ReportSnapshot }) {
   const tz = s.schedule.timezone;
+
   switch (id) {
     case "patch_now":
     case "patch_this_week":
+
     case "when_convenient": {
       const actions = s.host_actions.filter((a) => a.tier === id);
+
       if (actions.length === 0) return null;
+
       return (
         <ul>
           {actions.map((a) => (
@@ -232,8 +239,10 @@ function SectionItems({ id, s }: { id: SectionId; s: ReportSnapshot }) {
         </ul>
       );
     }
+
     case "images":
       if (s.image_actions.length === 0) return null;
+
       return (
         <ul>
           {s.image_actions.map((a) => (
@@ -243,6 +252,7 @@ function SectionItems({ id, s }: { id: SectionId; s: ReportSnapshot }) {
       );
     case "reboots":
       if (s.reboots_required.length === 0) return null;
+
       return (
         <ul>
           {s.reboots_required.map((r) => (
@@ -262,14 +272,17 @@ function SectionItems({ id, s }: { id: SectionId; s: ReportSnapshot }) {
       );
     case "no_fix":
       return null;
+
     case "coverage": {
       const c = s.coverage;
+
       if (
         c.stale_agents.length + c.hosts_without_docker.length + c.images_not_scored.length ===
         0
       ) {
         return null;
       }
+
       return (
         <ul>
           {c.stale_agents.map((a) => (

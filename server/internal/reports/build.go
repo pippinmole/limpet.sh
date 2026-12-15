@@ -45,6 +45,7 @@ func findingTier(f InputFinding) int {
 	case f.Severity >= severity.BucketHigh, f.EPSS != nil && *f.EPSS >= severity.EPSSHigh:
 		return 1
 	}
+
 	return 2
 }
 
@@ -63,10 +64,12 @@ func Build(in Inputs, sched ScheduleRef, trigger string, period Period, now time
 	for _, h := range in.Hosts {
 		hosts[h.ID] = HostRef(h)
 	}
+
 	ref := func(id string) HostRef {
 		if h, ok := hosts[id]; ok {
 			return h
 		}
+
 		return HostRef{ID: id, Name: id}
 	}
 
@@ -86,26 +89,31 @@ func Build(in Inputs, sched ScheduleRef, trigger string, period Period, now time
 	s.Hosts = buildHostSummaries(in, s)
 
 	images := map[ImageKey]bool{}
+
 	for _, c := range in.Containers {
 		if c.Image != nil {
 			images[*c.Image] = true
 		}
 	}
+
 	s.Estate = Estate{Hosts: len(in.Hosts), Containers: len(in.Containers), Images: len(images)}
 
 	h := &s.Headline
 	for _, a := range s.HostActions {
 		h.addTier(a.Tier)
 	}
+
 	for _, a := range s.ImageActions {
 		h.addTier(a.Tier)
 	}
+
 	h.ImagesToUpdate = len(s.ImageActions)
 	h.RebootsRequired = len(s.RebootsRequired)
 	h.NoFixFindings = s.NoFix.Findings
 	h.TotalOpenFindings = len(in.Findings)
 	h.OpenedSinceLast, h.ResolvedSinceLast = in.Opened, in.Resolved
 	h.StaleAgents = len(s.Coverage.StaleAgents)
+
 	return s
 }
 
@@ -139,15 +147,19 @@ func newGroup() *group {
 func (g *group) add(f InputFinding) {
 	g.tier = min(g.tier, findingTier(f))
 	g.kev = g.kev || f.KEV
+
 	g.worst = max(g.worst, f.Severity)
 	if f.EPSS != nil && (g.maxEPSS == nil || *f.EPSS > *g.maxEPSS) {
 		e := *f.EPSS
 		g.maxEPSS = &e
 	}
+
 	if g.oldest.IsZero() || f.FirstSeenAt.Before(g.oldest) {
 		g.oldest = f.FirstSeenAt
 	}
+
 	g.hostIDs[f.HostID] = true
+
 	g.vulnKeys[f.VulnKey] = true
 	for _, p := range f.Packages {
 		g.packages[p] = true
@@ -159,7 +171,9 @@ func (g *group) hosts(ref func(string) HostRef) []HostRef {
 	for id := range g.hostIDs {
 		out = append(out, ref(id))
 	}
+
 	sortHostRefs(out)
+
 	return out
 }
 
@@ -172,7 +186,9 @@ func sortedKeys(m map[string]bool) []string {
 	if out == nil {
 		out = []string{}
 	}
+
 	slices.Sort(out)
+
 	return out
 }
 
@@ -183,11 +199,14 @@ type hostActionKey struct {
 func buildHostActions(fs []InputFinding, ref func(string) HostRef) []HostAction {
 	groups := map[hostActionKey]*group{}
 	fixed := map[hostActionKey]string{}
+
 	for _, f := range fs {
 		if f.Kind != findings.KindVulnerablePackage || f.FixedVersion == nil {
 			continue
 		}
+
 		k := hostActionKey{f.Ecosystem, f.Distro, f.Release, f.SourcePackage, f.FixChannel}
+
 		g, ok := groups[k]
 		if !ok {
 			g = newGroup()
@@ -196,6 +215,7 @@ func buildHostActions(fs []InputFinding, ref func(string) HostRef) []HostAction 
 		} else if versionLess(k.ecosystem, fixed[k], *f.FixedVersion) {
 			fixed[k] = *f.FixedVersion
 		}
+
 		g.add(f)
 	}
 
@@ -203,6 +223,7 @@ func buildHostActions(fs []InputFinding, ref func(string) HostRef) []HostAction 
 		key hostActionKey
 		HostAction
 	}
+
 	lines := make([]line, 0, len(groups))
 	for k, g := range groups {
 		a := HostAction{
@@ -222,6 +243,7 @@ func buildHostActions(fs []InputFinding, ref func(string) HostRef) []HostAction 
 		a.CVECount, a.HostCount = len(a.CVEs), len(a.Hosts)
 		lines = append(lines, line{k, a})
 	}
+
 	slices.SortFunc(lines, func(a, b line) int {
 		return cmp.Or(
 			compareUrgency(a.Tier, a.KEV, a.WorstSeverity, a.HostCount, b.Tier, b.KEV, b.WorstSeverity, b.HostCount),
@@ -233,10 +255,12 @@ func buildHostActions(fs []InputFinding, ref func(string) HostRef) []HostAction 
 			cmp.Compare(a.FixedVersion, b.FixedVersion),
 		)
 	})
+
 	out := make([]HostAction, len(lines))
 	for i, l := range lines {
 		out[i] = l.HostAction
 	}
+
 	return out
 }
 
@@ -255,6 +279,7 @@ func boolInt(b bool) int {
 	if b {
 		return 1
 	}
+
 	return 0
 }
 
@@ -265,6 +290,7 @@ func bucketOf(name string) severity.Bucket {
 			return b
 		}
 	}
+
 	return severity.BucketUnknown
 }
 
@@ -284,6 +310,7 @@ func versionLess(ecosystem, a, b string) bool {
 			return vb
 		}
 	}
+
 	return a < b
 }
 
@@ -293,17 +320,22 @@ func buildImageActions(in Inputs, ref func(string) HostRef) []ImageAction {
 		open, fixable int
 		using         map[string]bool // hosts with a finding for or a container using the image
 	}
+
 	groups := map[ImageKey]*imageGroup{}
+
 	for _, f := range in.Findings {
 		if f.Kind != findings.KindVulnerableImage || f.Image == nil {
 			continue
 		}
+
 		g, ok := groups[*f.Image]
 		if !ok {
 			g = &imageGroup{group: newGroup(), using: map[string]bool{}}
 			groups[*f.Image] = g
 		}
+
 		g.open++
+
 		g.using[f.HostID] = true
 		if imageFixable(f) {
 			g.fixable++
@@ -315,19 +347,24 @@ func buildImageActions(in Inputs, ref func(string) HostRef) []ImageAction {
 	for _, im := range in.Images {
 		refs[im.Key] = im.Refs
 	}
+
 	containers := map[ImageKey]map[string]bool{}
+
 	for _, c := range in.Containers {
 		if c.Image == nil || groups[*c.Image] == nil {
 			continue
 		}
+
 		if containers[*c.Image] == nil {
 			containers[*c.Image] = map[string]bool{}
 		}
+
 		containers[*c.Image][c.Name] = true
 		groups[*c.Image].using[c.HostID] = true
 	}
 
 	out := []ImageAction{}
+
 	for k, g := range groups {
 		if g.fixable == 0 {
 			continue
@@ -352,6 +389,7 @@ func buildImageActions(in Inputs, ref func(string) HostRef) []ImageAction {
 		}
 		out = append(out, a)
 	}
+
 	slices.SortFunc(out, func(a, b ImageAction) int {
 		return cmp.Or(
 			compareUrgency(a.Tier, a.KEV, a.WorstSeverity, len(a.Hosts), b.Tier, b.KEV, b.WorstSeverity, len(b.Hosts)),
@@ -361,6 +399,7 @@ func buildImageActions(in Inputs, ref func(string) HostRef) []ImageAction {
 			cmp.Compare(a.Variant, b.Variant),
 		)
 	})
+
 	return out
 }
 
@@ -369,31 +408,40 @@ func noFix(f InputFinding) bool {
 	if f.Kind == findings.KindVulnerableImage {
 		return !imageFixable(f)
 	}
+
 	return f.FixedVersion == nil
 }
 
 func buildNoFix(fs []InputFinding) NoFix {
-	var n NoFix
-	var worst severity.Bucket
+	var (
+		n     NoFix
+		worst severity.Bucket
+	)
+
 	for _, f := range fs {
 		if !noFix(f) {
 			continue
 		}
+
 		n.Findings++
 		if f.KEV {
 			n.KEVFindings++
 		}
+
 		if f.Kind == findings.KindVulnerableImage {
 			n.ImageFindings++
 		} else {
 			n.HostPackageFindings++
 		}
+
 		worst = max(worst, f.Severity)
 	}
+
 	if n.Findings > 0 {
 		w := worst.String()
 		n.WorstSeverity = &w
 	}
+
 	return n
 }
 
@@ -405,9 +453,11 @@ func buildReboots(rs []InputReboot, ref func(string) HostRef) []Reboot {
 		slices.Sort(pkgs)
 		out = append(out, Reboot{HostID: h.ID, HostName: h.Name, Packages: slices.Compact(pkgs), Since: utc(r.Since)})
 	}
+
 	slices.SortFunc(out, func(a, b Reboot) int {
 		return cmp.Or(cmp.Compare(a.HostName, b.HostName), cmp.Compare(a.HostID, b.HostID))
 	})
+
 	return out
 }
 
@@ -422,25 +472,32 @@ func buildCoverage(in Inputs, ref func(string) HostRef) Coverage {
 		for _, id := range a.HostIDs {
 			hs = append(hs, ref(id))
 		}
+
 		sortHostRefs(hs)
 		c.StaleAgents = append(c.StaleAgents, StaleAgent{AgentID: a.ID, Name: a.Name, LastSeenAt: utc(a.LastSeenAt), Hosts: hs})
 	}
+
 	slices.SortFunc(c.StaleAgents, func(a, b StaleAgent) int {
 		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.AgentID, b.AgentID))
 	})
+
 	for _, id := range in.HostsWithoutDocker {
 		c.HostsWithoutDocker = append(c.HostsWithoutDocker, ref(id))
 	}
+
 	sortHostRefs(c.HostsWithoutDocker)
+
 	for _, im := range in.Images {
 		if im.NotScored == "" {
 			continue
 		}
+
 		c.ImagesNotScored = append(c.ImagesNotScored, ImageNotScored{
 			ImageID: im.Key.ImageID, ImageRefs: orEmpty(im.Refs),
 			OS: im.Key.OS, Arch: im.Key.Arch, Variant: im.Key.Variant, Status: im.NotScored,
 		})
 	}
+
 	slices.SortFunc(c.ImagesNotScored, func(a, b ImageNotScored) int {
 		return cmp.Or(
 			cmp.Compare(strings.Join(a.ImageRefs, ","), strings.Join(b.ImageRefs, ",")),
@@ -448,16 +505,19 @@ func buildCoverage(in Inputs, ref func(string) HostRef) Coverage {
 			cmp.Compare(a.Arch, b.Arch), cmp.Compare(a.Variant, b.Variant),
 		)
 	})
+
 	return c
 }
 
 func buildHostSummaries(in Inputs, s Snapshot) []HostSummary {
 	byID := make(map[string]*HostSummary, len(in.Hosts))
+
 	out := make([]HostSummary, len(in.Hosts))
 	for i, h := range in.Hosts {
 		out[i] = HostSummary{ID: h.ID, Name: h.Name}
 		byID[h.ID] = &out[i]
 	}
+
 	tier := func(h *HostSummary, t string) {
 		switch t {
 		case TierPatchNow:
@@ -468,6 +528,7 @@ func buildHostSummaries(in Inputs, s Snapshot) []HostSummary {
 			h.WhenConvenient++
 		}
 	}
+
 	for _, a := range s.HostActions {
 		for _, r := range a.Hosts {
 			if h := byID[r.ID]; h != nil {
@@ -475,6 +536,7 @@ func buildHostSummaries(in Inputs, s Snapshot) []HostSummary {
 			}
 		}
 	}
+
 	for _, a := range s.ImageActions {
 		for _, r := range a.Hosts {
 			if h := byID[r.ID]; h != nil {
@@ -483,11 +545,13 @@ func buildHostSummaries(in Inputs, s Snapshot) []HostSummary {
 			}
 		}
 	}
+
 	for _, r := range s.RebootsRequired {
 		if h := byID[r.HostID]; h != nil {
 			h.RebootRequired = true
 		}
 	}
+
 	for _, f := range in.Findings {
 		if h := byID[f.HostID]; h != nil {
 			h.TotalOpenFindings++
@@ -496,7 +560,9 @@ func buildHostSummaries(in Inputs, s Snapshot) []HostSummary {
 			}
 		}
 	}
+
 	slices.SortFunc(out, func(a, b HostSummary) int { return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID)) })
+
 	return out
 }
 
@@ -504,6 +570,7 @@ func orEmpty(s []string) []string {
 	if s == nil {
 		return []string{}
 	}
+
 	return s
 }
 
@@ -511,6 +578,8 @@ func utc(t *time.Time) *time.Time {
 	if t == nil {
 		return nil
 	}
+
 	u := t.UTC()
+
 	return &u
 }

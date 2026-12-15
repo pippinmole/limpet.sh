@@ -76,12 +76,14 @@ func TestParse(t *testing.T) {
 			t.Errorf("Parse(%q): %v", tc.in, err)
 			continue
 		}
+
 		if tc.want.Qualifiers == nil {
 			tc.want.Qualifiers = got.Qualifiers
 			if len(got.Qualifiers) != 0 {
 				t.Errorf("Parse(%q): unexpected qualifiers %v", tc.in, got.Qualifiers)
 			}
 		}
+
 		if got.Type != tc.want.Type || got.Namespace != tc.want.Namespace || got.Name != tc.want.Name ||
 			got.Version != tc.want.Version || got.Subpath != tc.want.Subpath ||
 			!maps.Equal(got.Qualifiers, tc.want.Qualifiers) {

@@ -36,18 +36,24 @@ export async function revokeConsent(
   if (typeof consentId !== "string" || !isUuid(consentId)) {
     return { ok: false, error: REVOKE_ERRORS.notFound };
   }
+
   await db.query("BEGIN");
+
   try {
     const { rows } = await db.query<{ client_id: string; user_id: string | null }>(
       `SELECT client_id, user_id FROM oauth_consents WHERE id = $1 FOR UPDATE`,
       [consentId],
     );
     const consent = rows[0];
+
     if (!consent || (!viewer.isAdmin && consent.user_id !== viewer.userId)) {
       await db.query("ROLLBACK");
+
       return { ok: false, error: consent ? REVOKE_ERRORS.forbidden : REVOKE_ERRORS.notFound };
     }
+
     const params = [consent.client_id, consent.user_id];
+
     // Access tokens first: they reference refresh tokens (refresh_id).
     await db.query(
       `DELETE FROM oauth_access_tokens WHERE client_id = $1 AND user_id IS NOT DISTINCT FROM $2`,
@@ -59,6 +65,7 @@ export async function revokeConsent(
     );
     await db.query(`DELETE FROM oauth_consents WHERE id = $1`, [consentId]);
     await db.query("COMMIT");
+
     return { ok: true };
   } catch (err) {
     await db.query("ROLLBACK").catch(() => {});

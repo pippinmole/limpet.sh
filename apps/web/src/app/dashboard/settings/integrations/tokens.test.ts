@@ -21,8 +21,10 @@ const admin = { userId: ADMIN, isAdmin: true };
 
 describe("createToken", () => {
   let calls: Parameters<CreateKey>[0][];
+
   const createKey: CreateKey = async (body) => {
     calls.push(body);
+
     return {
       key: "upk_secret",
       expiresAt: body.expiresIn ? new Date(Date.UTC(2027, 0, 1)) : null,
@@ -39,6 +41,7 @@ describe("createToken", () => {
       expiry: "90",
       userId: OTHER,
     });
+
     expect(res).toEqual({
       ok: true,
       token: "upk_secret",
@@ -57,6 +60,7 @@ describe("createToken", () => {
     for (const expiry of ["30", "90", "365", "never"]) {
       await createToken(createKey, member, { name: "t", expiry });
     }
+
     expect(calls.map((c) => c.expiresIn)).toEqual([30 * 86_400, 90 * 86_400, 365 * 86_400, null]);
     expect(await createToken(createKey, member, { name: "t", expiry: "never" })).toMatchObject({
       ok: true,
@@ -66,10 +70,13 @@ describe("createToken", () => {
 
   test("rejects a missing or long name and an unknown expiry, without creating", async () => {
     const blank = await createToken(createKey, member, { name: "   ", expiry: "90" });
+
     expect(blank).toMatchObject({ ok: false, fieldErrors: { name: expect.any(String) } });
     const long = await createToken(createKey, member, { name: "x".repeat(65), expiry: "90" });
+
     expect(long).toMatchObject({ ok: false, fieldErrors: { name: expect.any(String) } });
     const expiry = await createToken(createKey, member, { name: "t", expiry: "7" });
+
     expect(expiry).toMatchObject({ ok: false, fieldErrors: { expiry: expect.any(String) } });
     expect(await createToken(createKey, member, null)).toMatchObject({ ok: false });
     expect(calls).toEqual([]);
@@ -84,15 +91,20 @@ describe("revokeToken", () => {
   const db = {
     async query(sql: string, params: unknown[] = []): Promise<{ rows: never[] }> {
       queries.push(sql.split(/\s+/).slice(0, 3).join(" "));
+
       if (sql.startsWith("DELETE FROM api_tokens")) {
         const [id, owner] = params;
         const hit = rows.filter((r) => r.id === id && (owner === null || r.user_id === owner));
+
         rows = rows.filter((r) => !hit.includes(r));
+
         return { rows: hit.map((r) => ({ id: r.id })) as never[] };
       }
+
       if (sql.startsWith("SELECT 1 FROM api_tokens")) {
         return { rows: rows.filter((r) => r.id === params[0]).map(() => ({})) as never[] };
       }
+
       throw new Error(`unexpected query: ${sql}`);
     },
   };
@@ -142,6 +154,7 @@ describe("revokeToken", () => {
         error: TOKEN_ERRORS.notFound,
       });
     }
+
     expect(queries).toEqual([]);
   });
 });

@@ -26,26 +26,34 @@ func V3BaseScore(vector string) (float64, error) {
 	if len(parts) < 9 || !strings.HasPrefix(parts[0], "CVSS:3.") {
 		return 0, fmt.Errorf("cvss: not a v3 vector: %q", vector)
 	}
+
 	m := map[string]string{}
+
 	for _, p := range parts[1:] {
 		k, v, ok := strings.Cut(p, ":")
 		if !ok {
 			return 0, fmt.Errorf("cvss: bad metric %q", p)
 		}
+
 		m[k] = v
 	}
+
 	get := func(metric string) (float64, error) {
 		w, ok := weights[metric][m[metric]]
 		if !ok {
 			return 0, fmt.Errorf("cvss: bad or missing %s in %q", metric, vector)
 		}
+
 		return w, nil
 	}
+
 	scope := m["S"]
 	if scope != "U" && scope != "C" {
 		return 0, fmt.Errorf("cvss: bad or missing S in %q", vector)
 	}
+
 	var pr float64
+
 	switch m["PR"] {
 	case "N":
 		pr = 0.85
@@ -56,30 +64,39 @@ func V3BaseScore(vector string) (float64, error) {
 	default:
 		return 0, fmt.Errorf("cvss: bad or missing PR in %q", vector)
 	}
+
 	var w [6]float64
+
 	for i, metric := range []string{"AV", "AC", "UI", "C", "I", "A"} {
 		v, err := get(metric)
 		if err != nil {
 			return 0, err
 		}
+
 		w[i] = v
 	}
+
 	av, ac, ui, c, i, a := w[0], w[1], w[2], w[3], w[4], w[5]
 
 	iss := 1 - (1-c)*(1-i)*(1-a)
+
 	var impact float64
 	if scope == "U" {
 		impact = 6.42 * iss
 	} else {
 		impact = 7.52*(iss-0.029) - 3.25*math.Pow(iss-0.02, 15)
 	}
+
 	exploitability := 8.22 * av * ac * pr * ui
+
 	if impact <= 0 {
 		return 0, nil
 	}
+
 	if scope == "U" {
 		return roundup(math.Min(impact+exploitability, 10)), nil
 	}
+
 	return roundup(math.Min(1.08*(impact+exploitability), 10)), nil
 }
 
@@ -90,5 +107,6 @@ func roundup(x float64) float64 {
 	if n%10000 == 0 {
 		return float64(n) / 100000
 	}
+
 	return float64(n/10000+1) / 10
 }

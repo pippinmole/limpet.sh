@@ -100,6 +100,7 @@ func (f *Fetcher) now() time.Time {
 	if f.Cfg.Now != nil {
 		return f.Cfg.Now()
 	}
+
 	return time.Now()
 }
 
@@ -108,59 +109,76 @@ func (f *Fetcher) now() time.Time {
 // Outcome, recorded on image_sbom_state.
 func (f *Fetcher) Run(ctx context.Context, key store.ImageKey) (Outcome, error) {
 	out := Outcome{Key: key}
+
 	st, err := f.Store.ServerImageSBOMState(ctx, key)
 	if err != nil {
 		return out, err
 	}
+
 	if st != nil && st.Status == store.SBOMStatusOK {
 		out.Status = StatusSkipped
 		return out, nil
 	}
+
 	if !f.Cfg.Enabled {
 		return f.fail(ctx, out, st, failure{status: store.SBOMStatusUnavailable, reason: store.SBOMReasonFetchDisabled})
 	}
+
 	if out.Digests, err = f.Store.ImageRepoDigests(ctx, key); err != nil {
 		return out, err
 	}
+
 	if len(out.Digests) == 0 {
 		// Never enqueued without one; a host may have dropped it since.
 		return f.fail(ctx, out, st, failure{status: store.SBOMStatusUnavailable, reason: store.SBOMReasonPrivate})
 	}
 
 	var fails []failure
+
 	for _, d := range out.Digests {
 		ref, err := registry.ParseRepoDigest(d)
 		if err != nil {
 			fails = append(fails, classify(&registry.Error{Kind: registry.KindDenied, Err: err}))
 			continue
 		}
+
 		s, err := f.Cfg.Registry.FetchSBOM(ctx, ref, registry.Platform{OS: key.OS, Architecture: key.Arch, Variant: key.Variant}, key.ImageID)
 		if err != nil {
 			if ctx.Err() != nil {
 				return out, ctx.Err() // shutting down or timed out: River retries
 			}
+
 			fails = append(fails, classify(err))
+
 			continue
 		}
+
 		out.Ref, out.Via = d, s.Via
+
 		doc, err := sbom.Parse(s.Format, s.Document)
 		if err != nil {
 			fails = append(fails, failure{
 				status: store.SBOMStatusUnavailable, rank: 3,
 				reason: "registry SBOM could not be read", err: err,
 			})
+
 			continue
 		}
+
 		if err := f.store(ctx, &out, doc, store.SBOMSourceAttestation); err != nil {
 			return out, err
 		}
+
 		out.Status = store.SBOMStatusOK
+
 		return out, nil
 	}
+
 	fl := worst(fails)
 	if fl.reason == store.SBOMReasonNoAttestation && f.Cfg.Scanner != nil {
 		fl.handover, out.Scan = true, true
 	}
+
 	return f.fail(ctx, out, st, fl)
 }
 
@@ -170,6 +188,7 @@ func (f *Fetcher) store(ctx context.Context, out *Outcome, doc *sbom.Document, s
 	if err != nil {
 		return err
 	}
+
 	in := store.ImageSBOMInput{
 		Key: out.Key, Source: source,
 		ToolName: doc.ToolName, ToolVersion: doc.ToolVersion, GeneratedAt: doc.Created,
@@ -178,21 +197,27 @@ func (f *Fetcher) store(ctx context.Context, out *Outcome, doc *sbom.Document, s
 	if doc.OS.ID != "" {
 		in.Release = purl.ReleaseFor(doc.OS, ix)
 	}
+
 	for _, p := range doc.Packages {
 		m, err := purl.Map(p.PURL, doc.OS, ix)
 		if err != nil {
 			out.Unmapped++
 			continue
 		}
+
 		in.Packages = append(in.Packages, store.ImagePackage{Package: m, Paths: p.Paths})
 	}
+
 	out.Unmapped += doc.Skipped
+
 	res, err := f.Store.WriteImageSBOM(ctx, in)
 	if err != nil {
 		return fmt.Errorf("write image sbom: %w", err)
 	}
+
 	out.ToolName, out.ToolVersion, out.OS, out.Release, out.Packages =
 		doc.ToolName, doc.ToolVersion, doc.OS, in.Release, res.Packages
+
 	return nil
 }
 
@@ -204,16 +229,20 @@ func (f *Fetcher) fail(ctx context.Context, out Outcome, st *store.ImageSBOMStat
 		if st != nil {
 			attempts = st.Attempts
 		}
+
 		next := f.now().Add(f.backoff(attempts))
 		if fl.retryAt.After(next) {
 			next = fl.retryAt
 		}
+
 		out.NextAttemptAt = &next
 	}
+
 	_, err := f.Store.RecordImageSBOMFailure(ctx, store.ImageSBOMFailure{
 		Key: out.Key, Status: out.Status, Reason: out.Reason, NextAttemptAt: out.NextAttemptAt,
 		Handover: fl.handover,
 	})
+
 	return out, err
 }
 
@@ -223,12 +252,15 @@ func (f *Fetcher) backoff(attempts int) time.Duration {
 	if base <= 0 {
 		base = DefaultRetryBase
 	}
+
 	if maxd <= 0 {
 		maxd = DefaultRetryMax
 	}
+
 	d := base
 	for i := 0; i < attempts && d < maxd; i++ {
 		d *= 2
 	}
+
 	return min(d, maxd)
 }

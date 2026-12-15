@@ -25,6 +25,7 @@ func TestParseDpkgStatusFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	want := []collector.Package{
 		// Source absent: source = binary. Its Description continuation line
 		// " Version: 9.9" must not overwrite the real Version.
@@ -107,6 +108,7 @@ func TestParseDpkgStatusRecords(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("got %+v, want %+v", got, tt.want)
 			}
@@ -118,10 +120,12 @@ func TestParseDpkgStatusBlankLineVariants(t *testing.T) {
 	// Records separated by a whitespace-only line, and the last one
 	// terminated by a single newline but no blank line.
 	in := "Package: a\nStatus: install ok installed\nVersion: 1\n \nPackage: b\nStatus: install ok installed\nVersion: 2\n"
+
 	got, err := parseDpkgStatus(strings.NewReader(in))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if len(got) != 2 || got[0].Name != "a" || got[1].Name != "b" {
 		t.Errorf("got %+v, want packages a and b", got)
 	}
@@ -158,6 +162,7 @@ func TestDpkgCollectFromHostRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if len(got) != 4 {
 		t.Errorf("got %d packages, want 4", len(got))
 	}

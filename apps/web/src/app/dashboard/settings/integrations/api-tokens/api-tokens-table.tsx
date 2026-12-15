@@ -13,6 +13,7 @@ const col = dataTableColumnHelper<ApiTokenRow>();
 
 function Time({ iso, never }: { iso: string | null; never: string }) {
   if (!iso) return <span className="text-chatcn-fg-muted">{never}</span>;
+
   return (
     <span className="whitespace-nowrap" title={formatDateTime(iso)}>
       {relativeTime(iso)}
@@ -24,6 +25,7 @@ function Time({ iso, never }: { iso: string | null; never: string }) {
 // the server, so it doesn't depend on the browser's clock.
 function Expires({ token }: { token: ApiTokenRow }) {
   if (!token.expiresAt) return <span className="text-chatcn-fg-muted">Never</span>;
+
   return (
     <span
       className="flex items-center gap-2 whitespace-nowrap"

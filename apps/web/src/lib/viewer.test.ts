@@ -24,10 +24,13 @@ let clients: { clientId: string; userId: string; id: string; name: string }[];
 
 const query = mock(async (sql: string, params: unknown[] = []) => {
   if (sql.includes("FROM workspaces")) return { rows: [{ id: WORKSPACE }] };
+
   if (sql.includes("FROM users")) {
     const u = users[String(params[0])];
+
     return { rows: u ? [u] : [] };
   }
+
   if (sql.includes("FROM oauth_clients")) {
     return {
       rows: clients
@@ -35,6 +38,7 @@ const query = mock(async (sql: string, params: unknown[] = []) => {
         .map((c) => ({ id: c.id, name: c.name })),
     };
   }
+
   throw new Error(`unexpected query: ${sql}`);
 });
 
@@ -51,9 +55,11 @@ let tokens: Record<string, TokenRow>;
 
 const verifyApiKey = mock(async ({ body }: { body: { key: string } }) => {
   const t = tokens[body.key];
+
   if (!t || !t.enabled || (t.expiresAt && t.expiresAt.getTime() < Date.now())) {
     return { valid: false, error: { code: "INVALID_API_KEY" }, key: null };
   }
+
   return { valid: true, error: null, key: t };
 });
 

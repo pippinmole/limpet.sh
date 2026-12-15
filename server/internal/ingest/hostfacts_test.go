@@ -14,6 +14,7 @@ func kinds(sets []hostfacts.Set) map[string]hostfacts.Set {
 	for _, s := range sets {
 		out[s.Kind] = s
 	}
+
 	return out
 }
 
@@ -60,34 +61,43 @@ func TestPlanFacts(t *testing.T) {
 	p := decode(t, strings.Replace(fullPayload, jammy,
 		`"os": {"id": "ubuntu", "version_id": "22.04", "codename": "jammy", "arch": "amd64"}`, 1))
 	sets, notes := planFacts(p)
+
 	got := kinds(sets)
 	if len(got) != 4 {
 		t.Fatalf("kinds = %v", got)
 	}
 
 	tcp := got["listeners:tcp"]
+
 	var keys []string
 	for _, r := range tcp.Rows {
 		keys = append(keys, r.Key)
 	}
+
 	if want := []string{"tcp 0.0.0.0:5432", "tcp6 [::]:22", "tcp6 [::ffff:127.0.0.1]:631"}; !reflect.DeepEqual(keys, want) {
 		t.Errorf("tcp keys = %v, want %v", keys, want)
 	}
+
 	if tcp.Additive || tcp.Scope != "tcp" {
 		t.Errorf("tcp set: additive=%v scope=%q", tcp.Additive, tcp.Scope)
 	}
+
 	if want := []any{"tcp", "tcp", "0.0.0.0", 5432, "postgres"}; !reflect.DeepEqual(tcp.Rows[0].Values, want) {
 		t.Errorf("tcp row = %#v", tcp.Rows[0].Values)
 	}
+
 	if len(notes) != 1 || !strings.Contains(notes[0], "dropped 2") {
 		t.Errorf("notes = %v", notes)
 	}
+
 	if udp := got["listeners:udp"]; !udp.Additive || len(udp.Rows) != 1 {
 		t.Errorf("udp set (truncated): %+v", udp)
 	}
+
 	if svc := got["services:systemd"]; len(svc.Rows) != 1 || svc.Rows[0].Key != "systemd/ssh.service" {
 		t.Errorf("services = %+v", svc.Rows)
 	}
+
 	users := got["users:local"]
 	if len(users.Rows) != 2 || users.Rows[0].Key != "alice" {
 		t.Fatalf("users = %+v", users.Rows)
@@ -100,13 +110,16 @@ func TestPlanFacts(t *testing.T) {
 	if up := uptimeSeconds(p); up == nil || *up != 3600 {
 		t.Errorf("uptime = %v", up)
 	}
+
 	if a := hostArch(p); a != "amd64" {
 		t.Errorf("arch = %q", a)
 	}
+
 	b, err := linuxFacts(p, "linux")
 	if err != nil || strings.Contains(string(b), "unattended") || !strings.Contains(string(b), `"pid":812`) {
 		t.Errorf("facts = %s, %v (unattended collector errored: must be dropped)", b, err)
 	}
+
 	if b, _ := linuxFacts(p, "windows"); string(b) != "{}" {
 		t.Errorf("non-linux facts = %s", b)
 	}
@@ -122,13 +135,16 @@ func TestPlanFactsAuthority(t *testing.T) {
 		"uptime": {"status": "error"}, "arch": {"status": "skipped"}},
 		"uptime_seconds": 5, "listening_sockets": [{"proto": "tcp", "local_addr": "0.0.0.0", "port": 22}]}`)
 	sets, _ := planFacts(p)
+
 	got := kinds(sets)
 	if len(got) != 1 {
 		t.Fatalf("kinds = %v, want only listeners:udp", got)
 	}
+
 	if udp := got["listeners:udp"]; len(udp.Rows) != 0 || udp.Additive {
 		t.Errorf("ok-and-empty udp = %+v", udp)
 	}
+
 	if uptimeSeconds(p) != nil || hostArch(p) != "" {
 		t.Error("uptime/arch trusted without an ok collector")
 	}
@@ -136,10 +152,12 @@ func TestPlanFactsAuthority(t *testing.T) {
 	// Legacy (pre-collectors) agents: TCP listeners are authoritative, nothing else.
 	legacy := decode(t, `{"schema_version": 1, `+jammy+`, "uptime_seconds": 5,
 		"listening_sockets": [{"proto": "tcp", "local_addr": "0.0.0.0", "port": 22}]}`)
+
 	sets, _ = planFacts(legacy)
 	if got := kinds(sets); len(got) != 1 || len(got["listeners:tcp"].Rows) != 1 {
 		t.Errorf("legacy kinds = %v", got)
 	}
+
 	if uptimeSeconds(legacy) != nil {
 		t.Error("legacy uptime trusted")
 	}
@@ -156,10 +174,12 @@ func TestHostArchValidation(t *testing.T) {
 
 func TestBuildSnapshotInputFacts(t *testing.T) {
 	p := decode(t, fullPayload)
+
 	in := buildSnapshotInput(p, "agent", time.Now(), time.Now(), "203.0.113.1")
 	if len(in.FactSets) != 4 || in.UptimeSeconds == nil || len(in.Facts) < 3 {
 		t.Errorf("fact sets=%d uptime=%v facts=%s", len(in.FactSets), in.UptimeSeconds, in.Facts)
 	}
+
 	if len(in.ListeningSockets) != 6 {
 		t.Errorf("listening_sockets rows = %d, want all 6 (per-snapshot table keeps what was sent)", len(in.ListeningSockets))
 	}

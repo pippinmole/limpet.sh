@@ -27,6 +27,7 @@ const DOT_TONE: Record<NavBadgeTone, string> = { critical: "bg-danger", warning:
 export function NavGroup({ title, items, navUrls }: NavGroup & { navUrls: string[] }) {
   const { setOpenMobile } = useSidebar();
   const pathname = usePathname();
+
   return (
     <SidebarGroup>
       {title && <SidebarGroupLabel>{title}</SidebarGroupLabel>}
@@ -83,11 +84,13 @@ export function NavGroup({ title, items, navUrls }: NavGroup & { navUrls: string
 export function checkIsActive(href: string, item: Pick<NavItem, "url">, navUrls?: string[]) {
   const currentPath = normalizePath(href);
   const itemPath = normalizePath(item.url);
+
   if (currentPath === itemPath) {
     return true;
   }
 
   const prefix = `${itemPath}/`;
+
   return (
     !!navUrls &&
     itemPath !== "/" &&
@@ -98,5 +101,6 @@ export function checkIsActive(href: string, item: Pick<NavItem, "url">, navUrls?
 
 function normalizePath(url: string): string {
   const [path] = url.split("?");
+
   return path.replace(/\/$/, "") || "/";
 }

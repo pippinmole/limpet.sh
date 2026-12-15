@@ -46,6 +46,7 @@ export async function PackagesTab({
     page: state.pagination.pageIndex + 1,
     pageSize: state.pagination.pageSize,
   });
+
   return <ImagePackagesTable rows={rows} total={total} state={state} ecosystems={ecosystems} />;
 }
 
@@ -83,5 +84,6 @@ export async function VulnsTab({
       : notAssessed > 0
         ? `No known vulnerabilities in the assessed packages (${notAssessed} not assessed).`
         : "No known vulnerabilities.";
+
   return <ImageVulnsTable rows={rows} total={total} state={state} emptyMessage={empty} />;
 }

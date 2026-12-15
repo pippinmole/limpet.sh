@@ -19,9 +19,11 @@ func Open(ctx context.Context, dsn string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	if err := pool.Ping(ctx); err != nil {
 		return nil, err
 	}
+
 	return &Store{Pool: pool}, nil
 }
 
@@ -37,5 +39,6 @@ func (s *Store) CreateHost(ctx context.Context, workspaceID, hostname string) (h
 	err = s.Pool.QueryRow(ctx, `
 		INSERT INTO hosts (workspace_id, hostname) VALUES ($1, $2) RETURNING id
 	`, workspaceID, hostname).Scan(&hostID)
+
 	return hostID, err
 }

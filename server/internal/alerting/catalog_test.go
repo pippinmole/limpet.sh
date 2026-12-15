@@ -28,10 +28,12 @@ func CatalogJSON() []byte {
 		Comment:    "Generated from server/internal/alerting/catalog.go: go test ./internal/alerting -update. Do not edit.",
 		Properties: Catalog,
 	}
+
 	b, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		panic(err)
 	}
+
 	return append(b, '\n')
 }
 
@@ -41,12 +43,15 @@ func TestCatalogFileIsCurrent(t *testing.T) {
 		if err := os.WriteFile(catalogFile, want, 0o644); err != nil { //nolint:gosec // committed file, stays world-readable
 			t.Fatal(err)
 		}
+
 		return
 	}
+
 	got, err := os.ReadFile(catalogFile)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if !bytes.Equal(got, want) {
 		t.Fatalf("%s is stale: run `go test ./internal/alerting -update`", catalogFile)
 	}
@@ -58,13 +63,17 @@ func TestCatalogIsWellFormed(t *testing.T) {
 		if p.Key == "" || p.Label == "" || p.Description == "" || len(p.Operators) == 0 || seen[p.Key] {
 			t.Errorf("bad or duplicate property %q", p.Key)
 		}
+
 		seen[p.Key] = true
+
 		ops := map[string]bool{}
 		for _, o := range p.Operators {
 			if o.Key == "" || o.Label == "" || ops[o.Key] {
 				t.Errorf("%s: bad or duplicate operator %q", p.Key, o.Key)
 			}
+
 			ops[o.Key] = true
+
 			v := o.Value
 			switch v.Kind {
 			case ValueNone:
@@ -76,6 +85,7 @@ func TestCatalogIsWellFormed(t *testing.T) {
 				if v.MaxItems == 0 || v.MaxLength == 0 || v.Label == "" {
 					t.Errorf("%s.%s: string lists need limits and a label", p.Key, o.Key)
 				}
+
 				if v.Pattern != "" {
 					regexp.MustCompile(v.Pattern)
 				}
@@ -87,16 +97,19 @@ func TestCatalogIsWellFormed(t *testing.T) {
 				t.Errorf("%s.%s: unknown value kind %q", p.Key, o.Key, v.Kind)
 			}
 		}
+
 		for _, o := range p.Options {
 			ok := false
 			for _, c := range o.Choices {
 				ok = ok || c.Value == o.Default
 			}
+
 			if !ok {
 				t.Errorf("%s.%s: default %q is not a choice", p.Key, o.Key, o.Default)
 			}
 		}
 	}
+
 	if len(SeverityRanks) != 4 {
 		t.Error("severity ranks")
 	}
@@ -115,15 +128,18 @@ func TestConditionVectors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	var doc struct {
 		Vectors []vector `json:"vectors"`
 	}
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		t.Fatal(err)
 	}
+
 	if len(doc.Vectors) < 20 {
 		t.Fatalf("only %d vectors", len(doc.Vectors))
 	}
+
 	for _, v := range doc.Vectors {
 		c, err := ParseCondition(v.Input)
 		if !v.OK {
@@ -131,12 +147,15 @@ func TestConditionVectors(t *testing.T) {
 			if !errors.As(err, &ce) || ce.Field != v.Field {
 				t.Errorf("%s: want an error on %q, got %v", v.Name, v.Field, err)
 			}
+
 			continue
 		}
+
 		if err != nil {
 			t.Errorf("%s: %v", v.Name, err)
 			continue
 		}
+
 		if !SameCondition(c.JSON(), v.Normalized) {
 			t.Errorf("%s: normalised to %s, want %s", v.Name, c.JSON(), v.Normalized)
 		}
@@ -154,16 +173,19 @@ func TestDefaultRulesValidate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	m := regexp.MustCompile(`'(\{"property".*?\})'`).FindAllSubmatch(sql, -1)
 	if len(m) == 0 {
 		t.Fatal("no seeded conditions found")
 	}
+
 	for _, s := range m {
 		c, err := ParseCondition(s[1])
 		if err != nil {
 			t.Errorf("seeded condition %s: %v", s[1], err)
 			continue
 		}
+
 		if !SameCondition(c.JSON(), s[1]) {
 			t.Errorf("seeded condition %s is not normalised (%s)", s[1], c.JSON())
 		}
@@ -175,21 +197,26 @@ func TestAccessors(t *testing.T) {
 	if err != nil || c.Int() != 45 {
 		t.Fatalf("int: %v %v", c, err)
 	}
+
 	c, _ = ParseCondition([]byte(`{"property":"vulnerability","operator":"severity_at_least","value":"critical"}`))
 	if c.Enum() != "critical" || c.Options["source"] != "any" {
 		t.Fatalf("enum: %+v", c)
 	}
+
 	c, _ = ParseCondition([]byte(`{"property":"listening_port","operator":"in","value":[3389,22]}`))
 	if got := c.Ints(); len(got) != 2 || got[0] != 22 {
 		t.Fatalf("ints: %v", got)
 	}
+
 	c, _ = ParseCondition([]byte(`{"property":"os","operator":"in","value":["Alpine"]}`))
 	if got := c.Strings(); len(got) != 1 || got[0] != "alpine" {
 		t.Fatalf("strings: %v", got)
 	}
+
 	if _, err := ParseCondition([]byte(`{"property":"os","operator":"in","value":["x"],"extra":1}`)); err == nil {
 		t.Fatal("unknown top-level field accepted")
 	}
+
 	if _, err := ParseCondition([]byte(`not json`)); err == nil {
 		t.Fatal("garbage accepted")
 	}

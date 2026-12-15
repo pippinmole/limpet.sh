@@ -19,6 +19,7 @@ func TestNormalizeNpmGHSA(t *testing.T) {
 	if a.VulnKey != "GHSA-35jh-r3h4-6jhm" || strings.Join(a.CVEIDs, ",") != "CVE-2021-23337,CVE-2026-4800" {
 		t.Errorf("vuln_key/cve_ids = %s/%v", a.VulnKey, a.CVEIDs)
 	}
+
 	if IsPerCVE(a.ID) {
 		t.Error("a GHSA is not a per-CVE record")
 	}
@@ -26,11 +27,13 @@ func TestNormalizeNpmGHSA(t *testing.T) {
 	if a.CVSSv3Vector != "" {
 		t.Errorf("cvss = %q, want none for a multi-CVE record", a.CVSSv3Vector)
 	}
+
 	rows := rowsByKey(t, a)
 	// lodash-rails is a RubyGems package: not imported.
 	if len(rows) != 4 {
 		t.Fatalf("rows = %+v, want the 4 npm packages", a.Affected)
 	}
+
 	for name, want := range map[string][2]string{
 		"lodash": {"4.17.21", ""}, "lodash-es": {"4.17.21", ""},
 		"lodash.template": {"", "4.5.0"}, "lodash-template": {"", "1.0.0"},
@@ -39,16 +42,20 @@ func TestNormalizeNpmGHSA(t *testing.T) {
 		if !ok {
 			t.Fatalf("missing %s", name)
 		}
+
 		fixed, last := strOrEmpty(r.FixedVersion), strOrEmpty(r.LastAffected)
+
 		status := "unfixed"
 		if want[0] != "" {
 			status = "fixed"
 		}
+
 		if r.Distro != "" || r.Release != "npm" || r.Introduced != "0" || fixed != want[0] || last != want[1] ||
 			r.Status != status || str(r.DistroSeverity) != "high" || r.Ecosystem != "npm" {
 			t.Errorf("%s row = %+v", name, r)
 		}
 	}
+
 	if k := rows["npm/lodash/standard"].Key(); k != (Key{"", "npm", "lodash"}) {
 		t.Errorf("key = %+v", k)
 	}
@@ -63,6 +70,7 @@ func TestNormalizeNpmVersionsOnly(t *testing.T) {
 	if a.VulnKey != a.ID || len(a.CVEIDs) != 0 {
 		t.Errorf("vuln_key/cve_ids = %s/%v", a.VulnKey, a.CVEIDs)
 	}
+
 	if !strings.HasPrefix(a.CVSSv3Vector, "CVSS:3.1/") || a.CVSSIfMissing {
 		t.Errorf("cvss = %q (if missing %v), want authoritative", a.CVSSv3Vector, a.CVSSIfMissing)
 	}
@@ -71,6 +79,7 @@ func TestNormalizeNpmVersionsOnly(t *testing.T) {
 	if len(a.Affected) != 4 {
 		t.Fatalf("rows = %+v", a.Affected)
 	}
+
 	for _, r := range a.Affected {
 		if r.SourcePackage != "@opensearch-project/opensearch" || r.LastAffected == nil ||
 			*r.LastAffected != r.Introduced || r.FixedVersion != nil || str(r.DistroSeverity) != "critical" {
@@ -98,6 +107,7 @@ func TestNormalizeLanguageOnlyImported(t *testing.T) {
 	if a.VulnKey != "CVE-2024-47529" {
 		t.Errorf("vuln_key = %s", a.VulnKey)
 	}
+
 	if a.CVSSv3Vector != "" && !a.CVSSIfMissing {
 		t.Error("a GHSA's CVE score must not override a distro's")
 	}
@@ -108,9 +118,11 @@ func TestNormalizeLanguageOnlyImported(t *testing.T) {
 	for _, r := range a.Affected {
 		got = append(got, r.Release+"/"+r.SourcePackage)
 	}
+
 	if strings.Join(got, ",") != "npm/@openc3/tool-common,pypi/openc3" {
 		t.Errorf("rows = %v", got)
 	}
+
 	if str(a.Affected[0].DistroSeverity) != "moderate" || str(a.Affected[1].DistroSeverity) != "moderate" {
 		t.Errorf("severity = %s", str(a.Affected[0].DistroSeverity))
 	}
@@ -124,6 +136,7 @@ func TestNormalizePyPIGHSAAndPYSEC(t *testing.T) {
 	if !ok {
 		t.Fatal("GHSA must be relevant")
 	}
+
 	p, ok := load(t, "pypi_pysec_jinja2.json", "osv-pypi")
 	if !ok {
 		t.Fatal("PYSEC must be relevant")
@@ -132,10 +145,12 @@ func TestNormalizePyPIGHSAAndPYSEC(t *testing.T) {
 	if g.VulnKey != "CVE-2025-27516" || p.VulnKey != "CVE-2025-27516" {
 		t.Errorf("vuln_keys = %s / %s", g.VulnKey, p.VulnKey)
 	}
+
 	for _, a := range []Advisory{g, p} {
 		if len(a.Affected) != 1 {
 			t.Fatalf("%s rows = %+v", a.ID, a.Affected)
 		}
+
 		r := a.Affected[0]
 		if r.Distro != "" || r.Release != "pypi" || r.SourcePackage != "jinja2" || r.Introduced != "0" ||
 			str(r.FixedVersion) != "3.1.6" || r.Ecosystem != "PyPI" {
@@ -160,6 +175,7 @@ func TestNormalizeGo(t *testing.T) {
 	if !ok {
 		t.Fatal("stdlib record must be relevant")
 	}
+
 	if s.VulnKey != "CVE-2025-22873" || len(s.Affected) != 2 {
 		t.Fatalf("stdlib: key %s rows %+v", s.VulnKey, s.Affected)
 	}
@@ -183,9 +199,11 @@ func TestNormalizeGo(t *testing.T) {
 	if g.CVSSv3Vector != "" || h.Affected[0].DistroSeverity == nil || *h.Affected[0].DistroSeverity != "high" {
 		t.Errorf("GO cvss %q, GHSA severity %s", g.CVSSv3Vector, str(h.Affected[0].DistroSeverity))
 	}
+
 	if h.CVSSv3Vector != "" && h.CVSSIfMissing {
 		t.Error("the GHSA's own key: its CVSS is authoritative")
 	}
+
 	if r := g.Affected[0]; r.SourcePackage != "github.com/komari-monitor/komari" ||
 		str(r.FixedVersion) != "0.0.0-20260609084633-98122fa4d110" {
 		t.Errorf("GO row = %+v", r)
@@ -204,10 +222,12 @@ func TestNormalizeLanguageSameIntroduced(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	a, ok, err := Normalize(rec, "osv-go", testReleases)
 	if err != nil || !ok {
 		t.Fatalf("ok=%v err=%v", ok, err)
 	}
+
 	if len(a.Affected) != 2 || a.Affected[0].Seq != 0 || a.Affected[1].Seq != 1 ||
 		str(a.Affected[0].FixedVersion) != "2.0.6" || str(a.Affected[1].FixedVersion) != "2.1.5" {
 		t.Errorf("rows = %+v", a.Affected)
@@ -223,6 +243,7 @@ func TestLanguageNamePyPI(t *testing.T) {
 			t.Errorf("languageName(%q) = %q, want %q", in, got, want)
 		}
 	}
+
 	if languageName("npm", "@Scope/Name") != "@Scope/Name" {
 		t.Error("npm names are kept")
 	}
@@ -234,6 +255,7 @@ func TestNormalizeMalicious(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if _, ok, err := Normalize(rec, "osv-npm", testReleases); ok || err != nil {
 		t.Errorf("MAL record: relevant=%v err=%v", ok, err)
 	}
@@ -262,6 +284,7 @@ func TestFeedFingerprint(t *testing.T) {
 	if FeedFingerprint("npm", testReleases) == FeedFingerprint("Debian", testReleases) {
 		t.Error("language fingerprint must differ from a distro's")
 	}
+
 	if DistroFor("npm") != "" || DistroFor("Alpine") != "alpine" {
 		t.Error("DistroFor")
 	}
@@ -271,5 +294,6 @@ func strOrEmpty(p *string) string {
 	if p == nil {
 		return ""
 	}
+
 	return *p
 }

@@ -84,6 +84,7 @@ func CollectSystemdServices(fsys fs.FS, units map[int]string) ([]Service, bool, 
 	if err != nil {
 		return nil, false, err
 	}
+
 	if !found {
 		return nil, false, ErrNoSystemd
 	}
@@ -94,11 +95,13 @@ func CollectSystemdServices(fsys fs.FS, units map[int]string) ([]Service, bool, 
 	}
 
 	names := map[string]bool{}
+
 	for name := range idx.units {
 		if strings.HasSuffix(name, ".service") && !isTemplate(name) {
 			names[name] = true
 		}
 	}
+
 	addInstance := func(name string) {
 		if tmpl, ok := templateOf(name); ok && !isTemplate(name) {
 			if _, ok := idx.units[tmpl]; ok {
@@ -109,6 +112,7 @@ func CollectSystemdServices(fsys fs.FS, units map[int]string) ([]Service, bool, 
 	for name := range idx.wanted {
 		addInstance(name)
 	}
+
 	for name := range running {
 		addInstance(name)
 	}
@@ -117,7 +121,9 @@ func CollectSystemdServices(fsys fs.FS, units map[int]string) ([]Service, bool, 
 	for n := range names {
 		sorted = append(sorted, n)
 	}
+
 	slices.Sort(sorted)
+
 	truncated := idx.unreadableDirs > 0
 	if len(sorted) > MaxServices {
 		sorted, truncated = sorted[:MaxServices], true
@@ -129,14 +135,17 @@ func CollectSystemdServices(fsys fs.FS, units map[int]string) ([]Service, bool, 
 		if err != nil {
 			return nil, false, err
 		}
+
 		if units != nil {
 			svc.State = "stopped"
 			if running[name] {
 				svc.State = "running"
 			}
 		}
+
 		out = append(out, svc)
 	}
+
 	return out, truncated, nil
 }
 
@@ -145,10 +154,12 @@ func isTemplate(name string) bool { return strings.Contains(name, "@.") }
 // templateOf returns "foo@.service" for "foo@bar.service".
 func templateOf(name string) (string, bool) {
 	at := strings.IndexByte(name, '@')
+
 	dot := strings.LastIndexByte(name, '.')
 	if at < 0 || dot < at {
 		return "", false
 	}
+
 	return name[:at+1] + name[dot:], true
 }
 
@@ -158,6 +169,7 @@ func hasIndexedSuffix(name string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -169,7 +181,9 @@ func indexUnits(fsys fs.FS) (*unitIndex, bool, error) {
 		dropins: map[string]map[string]string{},
 	}
 	found := false
+
 	var permErr error
+
 	for _, dir := range systemdUnitDirs {
 		entries, err := fs.ReadDir(fsys, dir)
 		switch {
@@ -178,13 +192,17 @@ func indexUnits(fsys fs.FS) (*unitIndex, bool, error) {
 		case errors.Is(err, fs.ErrPermission):
 			idx.unreadableDirs++
 			permErr = err
+
 			continue
 		case err != nil:
 			return nil, false, err
 		}
+
 		found = true
+
 		for _, e := range entries {
 			name := e.Name()
+
 			p := path.Join(dir, name)
 			switch {
 			case e.IsDir() && (strings.HasSuffix(name, ".wants") || strings.HasSuffix(name, ".requires") || strings.HasSuffix(name, ".upholds")):
@@ -192,6 +210,7 @@ func indexUnits(fsys fs.FS) (*unitIndex, bool, error) {
 				if err != nil {
 					continue
 				}
+
 				for _, d := range deps {
 					if hasIndexedSuffix(d.Name()) {
 						idx.wanted[d.Name()] = true
@@ -202,17 +221,21 @@ func indexUnits(fsys fs.FS) (*unitIndex, bool, error) {
 				if !hasIndexedSuffix(unit) {
 					continue
 				}
+
 				confs, err := fs.ReadDir(fsys, p)
 				if err != nil {
 					continue
 				}
+
 				for _, c := range confs {
 					if !strings.HasSuffix(c.Name(), ".conf") {
 						continue
 					}
+
 					if idx.dropins[unit] == nil {
 						idx.dropins[unit] = map[string]string{}
 					}
+
 					if _, ok := idx.dropins[unit][c.Name()]; !ok {
 						idx.dropins[unit][c.Name()] = path.Join(p, c.Name())
 					}
@@ -221,18 +244,22 @@ func indexUnits(fsys fs.FS) (*unitIndex, bool, error) {
 				if _, seen := idx.units[name]; seen {
 					continue
 				}
+
 				if _, seen := idx.aliases[name]; seen {
 					continue
 				}
+
 				entry, alias := resolveUnitFile(fsys, dir, name, e)
 				if alias != "" {
 					idx.aliases[name] = alias
 					continue
 				}
+
 				idx.units[name] = entry
 			}
 		}
 	}
+
 	if !found && permErr != nil {
 		// Unit directories exist but none could be read: nothing to report.
 		return nil, false, permErr
@@ -243,6 +270,7 @@ func indexUnits(fsys fs.FS) (*unitIndex, bool, error) {
 			idx.wanted[resolved] = true
 		}
 	}
+
 	return idx, found, nil
 }
 
@@ -253,25 +281,32 @@ func indexUnits(fsys fs.FS) (*unitIndex, bool, error) {
 // different name (an alias, returned as alias).
 func resolveUnitFile(fsys fs.FS, dir, name string, e fs.DirEntry) (entry unitEntry, alias string) {
 	p := path.Join(dir, name)
+
 	if e.Type()&fs.ModeSymlink == 0 {
 		if info, err := e.Info(); err == nil && info.Size() == 0 {
 			return unitEntry{masked: true}, ""
 		}
+
 		return unitEntry{file: p}, ""
 	}
+
 	target, err := fs.ReadLink(fsys, p)
 	if err != nil {
 		return unitEntry{file: p}, ""
 	}
+
 	if target == "/dev/null" {
 		return unitEntry{masked: true}, ""
 	}
+
 	if base := path.Base(target); base != name {
 		return unitEntry{}, base
 	}
+
 	if path.IsAbs(target) {
 		return unitEntry{file: strings.TrimPrefix(path.Clean(target), "/")}, ""
 	}
+
 	return unitEntry{file: path.Clean(path.Join(dir, target))}, ""
 }
 
@@ -279,10 +314,12 @@ func resolveUnitFile(fsys fs.FS, dir, name string, e fs.DirEntry) (entry unitEnt
 func (idx *unitIndex) service(fsys fs.FS, name string) (Service, error) {
 	svc := Service{Manager: "systemd", Name: name}
 	entry, ok := idx.units[name]
+
 	tmpl, isInstance := templateOf(name)
 	if !ok && isInstance {
 		entry = idx.units[tmpl]
 	}
+
 	if entry.masked || (isInstance && idx.units[tmpl].masked) {
 		svc.StartMode = "masked"
 		return svc, nil
@@ -291,32 +328,40 @@ func (idx *unitIndex) service(fsys fs.FS, name string) (Service, error) {
 	// Unreadable (permission denied) files are skipped and listed in
 	// attrs.unreadable; any other read error fails the collector.
 	var unreadable []string
+
 	readConf := func(conf *unitConf, file string) (bool, error) {
 		err := conf.read(fsys, file)
 		if errors.Is(err, fs.ErrPermission) {
 			unreadable = append(unreadable, "/"+file)
 			return false, nil
 		}
+
 		return err == nil, err
 	}
 
 	var conf unitConf
+
 	mainRead, err := readConf(&conf, entry.file)
 	if err != nil {
 		return svc, err
 	}
+
 	hasInstall := conf.hasInstall
 	// Drop-ins: the template's first, then the instance's, each in file-name order.
 	for _, unit := range []string{tmpl, name} {
 		if unit == "" {
 			continue
 		}
+
 		files := idx.dropins[unit]
+
 		keys := make([]string, 0, len(files))
 		for k := range files {
 			keys = append(keys, k)
 		}
+
 		slices.Sort(keys)
+
 		for _, k := range keys {
 			if _, err := readConf(&conf, files[k]); err != nil {
 				return svc, err
@@ -328,10 +373,12 @@ func (idx *unitIndex) service(fsys fs.FS, name string) (Service, error) {
 	if len(conf.execStart) > 0 {
 		svc.BinaryPath = execBinary(conf.execStart[0])
 	}
+
 	attrs := map[string]any{"unit_path": "/" + entry.file}
 	if len(unreadable) > 0 {
 		attrs["unreadable"] = unreadable
 	}
+
 	switch {
 	case conf.user != "":
 		svc.RunAs = conf.user
@@ -349,6 +396,7 @@ func (idx *unitIndex) service(fsys fs.FS, name string) (Service, error) {
 	if isInstance {
 		base = strings.TrimSuffix(tmpl, "@.service")
 	}
+
 	switch {
 	case idx.wanted[name]:
 		svc.StartMode = "auto"
@@ -358,9 +406,11 @@ func (idx *unitIndex) service(fsys fs.FS, name string) (Service, error) {
 			if idx.wanted[trigger] && !idx.units[trigger].masked {
 				svc.StartMode = "manual"
 				attrs["activated_by"] = trigger
+
 				break
 			}
 		}
+
 		if svc.StartMode == "" && mainRead {
 			// Without the unit file, disabled vs static is unknown.
 			if hasInstall {
@@ -370,7 +420,9 @@ func (idx *unitIndex) service(fsys fs.FS, name string) (Service, error) {
 			}
 		}
 	}
+
 	svc.Attrs = attrs
+
 	return svc, nil
 }
 
@@ -392,39 +444,49 @@ func (c *unitConf) read(fsys fs.FS, file string) error {
 		return err
 	}
 	defer f.Close()
+
 	isDropin := strings.HasSuffix(file, ".conf")
 
 	section := ""
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 64*1024), 1024*1024)
+
 	var cont strings.Builder
+
 	for sc.Scan() {
 		line := sc.Text()
 		if strings.HasSuffix(line, "\\") {
 			cont.WriteString(strings.TrimSuffix(line, "\\"))
 			cont.WriteByte(' ')
+
 			continue
 		}
+
 		if cont.Len() > 0 {
 			cont.WriteString(line)
 			line = cont.String()
 			cont.Reset()
 		}
+
 		line = strings.TrimSpace(line)
 		if line == "" || line[0] == '#' || line[0] == ';' {
 			continue
 		}
+
 		if line[0] == '[' && strings.HasSuffix(line, "]") {
 			section = line[1 : len(line)-1]
 			if section == "Install" && !isDropin {
 				c.hasInstall = true
 			}
+
 			continue
 		}
+
 		key, val, ok := strings.Cut(line, "=")
 		if !ok {
 			continue
 		}
+
 		key, val = strings.TrimSpace(key), strings.TrimSpace(val)
 		switch section + "." + key {
 		case "Unit.Description":
@@ -441,6 +503,7 @@ func (c *unitConf) read(fsys fs.FS, file string) error {
 			c.dynamicUser = parseBool(val)
 		}
 	}
+
 	return sc.Err()
 }
 
@@ -449,6 +512,7 @@ func parseBool(v string) bool {
 	case "1", "yes", "true", "on":
 		return true
 	}
+
 	return false
 }
 
@@ -456,18 +520,23 @@ func parseBool(v string) bool {
 // first word, after systemd's special prefixes (@ - : + !) and quotes.
 func execBinary(cmd string) string {
 	cmd = strings.TrimLeft(cmd, "@-:+!")
+
 	cmd = strings.TrimSpace(cmd)
 	if cmd == "" {
 		return ""
 	}
+
 	if q := cmd[0]; q == '"' || q == '\'' {
 		if end := strings.IndexByte(cmd[1:], q); end >= 0 {
 			return cmd[1 : end+1]
 		}
+
 		return strings.Trim(cmd, `"'`)
 	}
+
 	if sp := strings.IndexAny(cmd, " \t"); sp >= 0 {
 		return cmd[:sp]
 	}
+
 	return cmd
 }

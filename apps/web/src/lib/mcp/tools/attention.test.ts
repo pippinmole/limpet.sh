@@ -31,11 +31,13 @@ function tool(items: AttentionItem[]) {
   return attentionTool({
     getEstateHealth: async (ws) => {
       expect(ws).toBe(WORKSPACE);
+
       return estate;
     },
     getAttentionItems: async (ws, e) => {
       expect(ws).toBe(WORKSPACE);
       expect(e).toBe(estate); // the same estate, as on the Overview
+
       return items;
     },
   });
@@ -48,6 +50,7 @@ describe("list_attention_items", () => {
       item("kev", { severity: "critical", subject: "web-01, web-02" }),
       item("stale", { severity: "medium", count: null }),
     ]).call({}, testCtx, deps);
+
     expect(res.structuredContent).toEqual({
       items: [
         {
@@ -81,15 +84,18 @@ describe("list_attention_items", () => {
     const { deps } = testDeps();
     const items = Array.from({ length: 4 }, (_, i) => item(`k${i}`));
     const res = await tool(items).call({ limit: 3 }, testCtx, deps);
+
     expect(res.structuredContent).toMatchObject({ total: 4, truncated: true });
     expect((res.structuredContent as { items: unknown[] }).items).toHaveLength(3);
     const bad = await tool(items).call({ limit: 101 }, testCtx, deps);
+
     expect(bad.isError).toBe(true);
   });
 
   test("nothing to do", async () => {
     const { deps } = testDeps();
     const res = await tool([]).call({}, testCtx, deps);
+
     expect(resultText(res)).toStartWith("Nothing needs attention");
   });
 });

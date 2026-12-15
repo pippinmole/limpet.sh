@@ -41,6 +41,7 @@ func defaultPackage(p Package) (ecosystem string, it inventory.Item) {
 	if ecosystem == "" {
 		ecosystem = DefaultEcosystem
 	}
+
 	it = inventory.Item{
 		Name: p.Name, Version: p.Version, Arch: p.Arch,
 		Source: p.Source, SourceVersion: p.SourceVersion,
@@ -50,6 +51,7 @@ func defaultPackage(p Package) (ecosystem string, it inventory.Item) {
 	} else if it.SourceVersion == "" {
 		it.SourceVersion = p.Version
 	}
+
 	return ecosystem, it
 }
 
@@ -57,11 +59,13 @@ func validItem(it inventory.Item) bool {
 	if it.Name == "" || it.Version == "" {
 		return false
 	}
+
 	for _, f := range []string{it.Name, it.Version, it.Arch, it.Source, it.SourceVersion} {
 		if strings.IndexByte(f, 0) >= 0 { // Postgres text can't hold NUL
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -91,23 +95,28 @@ func planInventory(p SnapshotPayload) (sets []inventory.Set, skipped []SkippedEc
 		for _, eco := range okPackageEcosystems(p.Collectors) {
 			skipped = append(skipped, SkippedEcosystem{eco, "collector ok but packages is null"})
 		}
+
 		return nil, skipped
 	}
 
 	byEco := map[string][]inventory.Item{}
+
 	for _, pkg := range p.Packages {
 		eco, it := defaultPackage(pkg)
 		if !validItem(it) {
 			continue
 		}
+
 		byEco[eco] = append(byEco[eco], it)
 	}
 
 	var authoritative []string
+
 	if p.Collectors == nil {
 		if len(p.Packages) == 0 {
 			return nil, []SkippedEcosystem{{DefaultEcosystem, "legacy payload with empty packages"}}
 		}
+
 		for eco := range byEco {
 			authoritative = append(authoritative, eco)
 		}
@@ -120,24 +129,31 @@ func planInventory(p SnapshotPayload) (sets []inventory.Set, skipped []SkippedEc
 			}
 		}
 	}
+
 	slices.Sort(authoritative)
 
 	osOK := p.OS.ID != ""
 	if p.Collectors != nil && p.Collectors[CollectorOS].Status != CollectorStatusOK {
 		osOK = false
 	}
+
 	for _, eco := range authoritative {
 		var distro, release string
+
 		if distroScoped[eco] {
 			if !osOK {
 				skipped = append(skipped, SkippedEcosystem{eco, "os unknown (os collector not ok or os.id empty)"})
 				continue
 			}
+
 			distro, release = p.OS.ID, p.OS.Codename
 		}
+
 		sets = append(sets, inventory.NewSet(eco, distro, release, byEco[eco]))
 	}
+
 	slices.SortFunc(skipped, func(a, b SkippedEcosystem) int { return strings.Compare(a.Ecosystem, b.Ecosystem) })
+
 	return sets, skipped
 }
 
@@ -145,12 +161,15 @@ func planInventory(p SnapshotPayload) (sets []inventory.Set, skipped []SkippedEc
 // collector reported status ok.
 func okPackageEcosystems(collectors map[string]CollectorStatus) []string {
 	var out []string
+
 	for name, st := range collectors {
 		eco, ok := strings.CutSuffix(name, "_packages")
 		if ok && eco != "" && st.Status == CollectorStatusOK {
 			out = append(out, eco)
 		}
 	}
+
 	slices.Sort(out)
+
 	return out
 }

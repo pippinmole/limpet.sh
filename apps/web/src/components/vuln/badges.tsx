@@ -19,6 +19,7 @@ const SEVERITY_CLASS: Record<Severity, string> = {
 // Solid severity colour for charts and bars.
 export function severityColorVar(severity: string | null): string {
   const s: Severity = isSeverity(severity) ? severity : "unknown";
+
   return s === "negligible" ? "var(--muted-foreground)" : `var(--sev-${s})`;
 }
 
@@ -33,6 +34,7 @@ export function SeverityBadge({
   count?: number;
 }) {
   const s: Severity = isSeverity(severity) ? severity : "unknown";
+
   return (
     <Badge
       variant="outline"
@@ -102,7 +104,9 @@ export function ScoreLine({
     cvss !== null && `CVSS ${cvss.toFixed(1)}`,
     distroSeverity && `distro: ${distroSeverity}`,
   ].filter(Boolean);
+
   if (parts.length === 0) return null;
+
   return (
     <span className="text-chatcn-fg-muted text-xs whitespace-nowrap">{parts.join(" · ")}</span>
   );
@@ -117,6 +121,7 @@ export function FixCell({
   fixChannel: string | null;
 }) {
   if (!fixedVersion) return <NoFixBadge />;
+
   return (
     <div className="flex flex-col items-start gap-1">
       <span className="font-mono text-xs">{fixedVersion}</span>

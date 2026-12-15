@@ -47,6 +47,7 @@ describe("imageScoreState", () => {
       }),
       ctx,
     );
+
     expect(st).toEqual({
       kind: "release_not_assessed",
       why: "out_of_support",
@@ -59,6 +60,7 @@ describe("imageScoreState", () => {
 
   test("a release not in distro_releases is not recognised", () => {
     const st = imageScoreState(score({ release: "sid", releaseSupported: null }), ctx);
+
     expect(st).toMatchObject({ kind: "release_not_assessed", why: "unknown_release", eol: null });
   });
 
@@ -67,16 +69,19 @@ describe("imageScoreState", () => {
       score({ distro: "rhel", release: "9", distroName: "RHEL 9", releaseSupported: null }),
       ctx,
     );
+
     expect(st).toMatchObject({ why: "distro_not_assessed", label: "RHEL 9" });
   });
 
   test("no distro (distroless): packages count on their own", () => {
     const st = imageScoreState(score({ distro: null, release: null, notAssessed: 3 }), ctx);
+
     expect(st).toEqual({ kind: "no_known", partial: true });
   });
 
   test("vulnerabilities still show on an out-of-support release", () => {
     const st = imageScoreState(score({ releaseSupported: false, vulns: 2, worst: "high" }), ctx);
+
     expect(st.kind).toBe("vulnerable");
   });
 });

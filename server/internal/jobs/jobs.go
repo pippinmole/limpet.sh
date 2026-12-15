@@ -103,15 +103,19 @@ func (w *OSVSyncWorker) Timeout(*river.Job[OSVSyncArgs]) time.Duration { return 
 
 func (w *OSVSyncWorker) Work(ctx context.Context, job *river.Job[OSVSyncArgs]) error {
 	start := time.Now()
+
 	st, err := w.Syncer.SyncOSV(ctx, job.Args.Ecosystem, job.Args.Full)
 	if err != nil {
 		return err
 	}
+
 	if st.Written > 0 { // may have changed CVSS vectors on cves
 		enqueueRerank(ctx, start)
 	}
+
 	log.Printf("osv sync %s: %s in %.1fs: %d records, %d relevant, %d written, %d unchanged, %d rows, %d dirty, %d deleted, %d bad",
 		st.Ecosystem, st.Mode, st.Seconds, st.Records, st.Relevant, st.Written, st.Unchanged, st.AffectedRows, st.Dirty, st.Deleted, st.BadRecords)
+
 	return nil
 }
 
@@ -124,14 +128,18 @@ func (w *KEVSyncWorker) Timeout(*river.Job[KEVSyncArgs]) time.Duration { return 
 
 func (w *KEVSyncWorker) Work(ctx context.Context, _ *river.Job[KEVSyncArgs]) error {
 	start := time.Now()
+
 	st, err := w.Syncer.SyncKEV(ctx)
 	if err != nil {
 		return err
 	}
+
 	if st.Flagged+st.Unflagged > 0 {
 		enqueueRerank(ctx, start)
 	}
+
 	log.Printf("kev sync: %s %s: %d entries, %d flagged, %d unflagged", st.Mode, st.Catalog, st.Entries, st.Flagged, st.Unflagged)
+
 	return nil
 }
 
@@ -144,14 +152,18 @@ func (w *EPSSSyncWorker) Timeout(*river.Job[EPSSSyncArgs]) time.Duration { retur
 
 func (w *EPSSSyncWorker) Work(ctx context.Context, _ *river.Job[EPSSSyncArgs]) error {
 	start := time.Now()
+
 	st, err := w.Syncer.SyncEPSS(ctx)
 	if err != nil {
 		return err
 	}
+
 	if st.Updated > 0 {
 		enqueueRerank(ctx, start)
 	}
+
 	log.Printf("epss sync: %s %s: %d rows, %d updated", st.Mode, st.ScoreDate, st.Rows, st.Updated)
+
 	return nil
 }
 
@@ -217,6 +229,7 @@ func NewClient(pool *pgxpool.Pool, st *store.Store, syncer *feeds.Syncer, cfg Co
 	if acfg.Notifiers == nil {
 		acfg.Notifiers = notifiers.Registry(netguard.FromEnv(), nil)
 	}
+
 	river.AddWorker(workers, &AlertEvaluateWorker{Store: st, Cfg: acfg})
 	river.AddWorker(workers, &AlertDigestWorker{Store: st, Cfg: acfg})
 	river.AddWorker(workers, &AlertRulesEvaluateWorker{Store: st, Cfg: acfg})
@@ -233,6 +246,7 @@ func NewClient(pool *pgxpool.Pool, st *store.Store, syncer *feeds.Syncer, cfg Co
 	if matcherEvery <= 0 {
 		matcherEvery = 5 * time.Minute
 	}
+
 	periodic := []*river.PeriodicJob{
 		river.NewPeriodicJob(river.PeriodicInterval(matcherEvery),
 			func() (river.JobArgs, *river.InsertOpts) { return MatcherSweepArgs{}, nil },
@@ -245,11 +259,13 @@ func NewClient(pool *pgxpool.Pool, st *store.Store, syncer *feeds.Syncer, cfg Co
 	if cfg.DisableMatcherSchedule {
 		periodic = nil
 	}
+
 	if !cfg.DisableAlertSchedule {
 		alertEvery := cfg.AlertInterval
 		if alertEvery <= 0 {
 			alertEvery = time.Minute
 		}
+
 		periodic = append(periodic,
 			river.NewPeriodicJob(river.PeriodicInterval(alertEvery),
 				func() (river.JobArgs, *river.InsertOpts) { return AlertRulesEvaluateArgs{}, nil },
@@ -270,8 +286,10 @@ func NewClient(pool *pgxpool.Pool, st *store.Store, syncer *feeds.Syncer, cfg Co
 				&river.PeriodicJobOpts{ID: "report_due", RunOnStart: true}),
 		)
 	}
+
 	periodic = append(periodic, maintenanceJobs(cfg)...)
 	periodic = append(periodic, imagePeriodic...)
+
 	if cfg.PeriodicSyncs {
 		for _, eco := range cfg.OSVEcosystems {
 			periodic = append(periodic, river.NewPeriodicJob(
@@ -280,6 +298,7 @@ func NewClient(pool *pgxpool.Pool, st *store.Store, syncer *feeds.Syncer, cfg Co
 				&river.PeriodicJobOpts{ID: "osv_sync_" + eco, RunOnStart: true},
 			))
 		}
+
 		periodic = append(periodic,
 			river.NewPeriodicJob(river.PeriodicInterval(cfg.CVEFeedsInterval),
 				func() (river.JobArgs, *river.InsertOpts) { return KEVSyncArgs{}, nil },
@@ -315,7 +334,9 @@ func NewClient(pool *pgxpool.Pool, st *store.Store, syncer *feeds.Syncer, cfg Co
 		if _, err := client.Insert(ctx, AdvisoryRematchArgs{}, nil); err != nil {
 			log.Printf("%s: enqueue advisory_rematch: %v", feed, err)
 		}
+
 		return nil
 	}
+
 	return client, nil
 }

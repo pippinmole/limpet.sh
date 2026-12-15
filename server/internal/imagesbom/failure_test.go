@@ -19,12 +19,15 @@ func TestClassifyAndWorst(t *testing.T) {
 	if denied.status != store.SBOMStatusUnavailable || denied.reason != store.SBOMReasonPrivate {
 		t.Errorf("denied = %+v", denied)
 	}
+
 	if none.reason != store.SBOMReasonNoAttestation {
 		t.Errorf("none = %+v", none)
 	}
+
 	if limited.status != store.SBOMStatusError || !limited.retryAt.Equal(at) {
 		t.Errorf("limited = %+v", limited)
 	}
+
 	if down.reason != "registry ghcr.io returned HTTP 502, will retry" {
 		t.Errorf("down = %q", down.reason)
 	}
@@ -32,6 +35,7 @@ func TestClassifyAndWorst(t *testing.T) {
 	if w := worst([]failure{denied, none, limited}); w.status != store.SBOMStatusError {
 		t.Errorf("worst = %+v", w)
 	}
+
 	if w := worst([]failure{denied, none}); w.reason != store.SBOMReasonNoAttestation {
 		t.Errorf("worst = %+v", w)
 	}

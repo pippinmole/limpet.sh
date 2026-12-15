@@ -58,6 +58,7 @@ const columns = col.columns([
     sortFn: (a, b) => BINDING_RANK[binding(a.original)] - BINDING_RANK[binding(b.original)],
     cell: ({ row }) => {
       const b = binding(row.original);
+
       return b === "all" ? (
         <Badge
           variant="warning"
@@ -99,8 +100,11 @@ const search: FilterFn<DataTableFeatures, HostListenerRow> = (row, _id, value) =
   const q = String(value ?? "")
     .trim()
     .toLowerCase();
+
   if (!q) return true;
+
   const l = row.original;
+
   return (
     String(l.port) === q || l.localAddr.includes(q) || !!l.processName?.toLowerCase().includes(q)
   );

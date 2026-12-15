@@ -69,9 +69,13 @@ export function releaseNotAssessed(
   supported: boolean | null,
 ): ReleaseNotAssessed | null {
   if (!distro) return null;
+
   if (!isAssessedDistro(distro)) return "distro_not_assessed";
+
   const st = releaseStatusOf(supported);
+
   if (st === "supported") return null;
+
   return st === "out_of_support" ? "out_of_support" : "unknown_release";
 }
 
@@ -93,6 +97,7 @@ export function releaseName(
   const name =
     prettyName ||
     [distro.charAt(0).toUpperCase() + distro.slice(1), version].filter(Boolean).join(" ");
+
   return release && !name.includes(release) ? `${name} (${release})` : name;
 }
 
@@ -118,6 +123,7 @@ export function imageScoreState(
   ctx: { inspected: boolean; hasRepoDigest: boolean },
 ): ImageScoreState {
   if (!ctx.inspected || !s) return { kind: "not_inspected" };
+
   switch (s.listStatus) {
     case "none":
       return { kind: "none", local: !ctx.hasRepoDigest };
@@ -130,9 +136,13 @@ export function imageScoreState(
     case "error":
       return { kind: "error", reason: s.listReason ?? "error" };
   }
+
   if (!s.scored) return { kind: "scoring" };
+
   if ((s.vulns ?? 0) > 0) return { kind: "vulnerable" };
+
   const why = releaseNotAssessed(s.distro, s.releaseSupported);
+
   if (why && s.distro) {
     return {
       kind: "release_not_assessed",
@@ -143,5 +153,6 @@ export function imageScoreState(
       eol: why === "out_of_support" ? s.releaseEol : null,
     };
   }
+
   return { kind: "no_known", partial: (s.notAssessed ?? 0) > 0 };
 }

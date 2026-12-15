@@ -99,15 +99,18 @@ const HostOK HostStatus = ""
 // since it last matched), unless its host is unknown to the evaluator.
 func Diff(firing []Firing, res Result, hosts map[string]HostStatus, cond []byte) Plan {
 	var p Plan
+
 	want := make(map[[2]string]Match, len(res.Matches))
 	for _, m := range res.Matches {
 		if st, ok := hosts[m.HostID]; ok && st == HostOK {
 			want[m.Key()] = m
 		}
 	}
+
 	have := make(map[[2]string]bool, len(firing))
 	for _, f := range firing {
 		have[f.Key()] = true
+
 		st, known := hosts[f.HostID]
 		switch {
 		case !known:
@@ -137,6 +140,7 @@ func Diff(firing []Firing, res Result, hosts map[string]HostStatus, cond []byte)
 			have[m.Key()] = true // a duplicate match fires once
 		}
 	}
+
 	return p
 }
 
@@ -144,8 +148,10 @@ func sameJSON(a, b json.RawMessage) bool {
 	if len(bytes.TrimSpace(a)) == 0 {
 		a = json.RawMessage("{}")
 	}
+
 	if len(bytes.TrimSpace(b)) == 0 {
 		b = json.RawMessage("{}")
 	}
+
 	return SameCondition(a, b)
 }

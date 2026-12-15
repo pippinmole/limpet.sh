@@ -34,10 +34,12 @@ func TestCollectDockerNetworks(t *testing.T) {
 			IPAM: network.IPAM{Config: []network.IPAMConfig{{Subnet: netip.MustParsePrefix("10.0.1.0/24")}}},
 		}),
 	}}
+
 	got, truncated, err := CollectDockerNetworks(context.Background(), f)
 	if err != nil || truncated {
 		t.Fatalf("truncated %v, err %v", truncated, err)
 	}
+
 	want := []DockerNetwork{
 		{ID: "n1", Name: "none", Driver: "null", Scope: "local"},
 		{ID: "n2", Name: "myapp_default", Driver: "bridge", Scope: "local", Subnets: []string{"172.18.0.0/16", "fd00:1::/64"}},
@@ -58,6 +60,7 @@ func TestCollectDockerNetworksCaps(t *testing.T) {
 	for i := MaxDockerNetworks; i >= 0; i-- {
 		f.Networks = append(f.Networks, netSummary(network.Network{ID: fmt.Sprintf("n%04d", i)}))
 	}
+
 	got, truncated, err := CollectDockerNetworks(context.Background(), f)
 	if err != nil || !truncated || len(got) != MaxDockerNetworks || got[0].ID != "n0000" {
 		t.Errorf("%d networks, truncated %v, err %v", len(got), truncated, err)
@@ -67,6 +70,7 @@ func TestCollectDockerNetworksCaps(t *testing.T) {
 	for i := range MaxDockerSubnetsPerNetwork + 1 {
 		cfg = append(cfg, network.IPAMConfig{Subnet: netip.MustParsePrefix(fmt.Sprintf("10.%d.0.0/16", 100+i))})
 	}
+
 	nw, cut := dockerNetwork(netSummary(network.Network{ID: "x", IPAM: network.IPAM{Config: cfg}}))
 	if !cut || len(nw.Subnets) != MaxDockerSubnetsPerNetwork || nw.Subnets[0] != "10.100.0.0/16" {
 		t.Errorf("subnets = %v, cut %v", nw.Subnets, cut)

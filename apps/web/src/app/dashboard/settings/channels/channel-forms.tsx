@@ -36,6 +36,7 @@ const CUSTOM_FORMS: Partial<Record<string, ComponentType<ChannelFieldsProps>>> =
 
 export function ChannelFields(props: ChannelFieldsProps) {
   const Form = CUSTOM_FORMS[props.spec.type] ?? SchemaFields;
+
   return <Form {...props} />;
 }
 
@@ -144,6 +145,7 @@ export function SchemaFields({
               : f.type === "url"
                 ? "url"
                 : "text";
+
         return (
           <div key={f.key} className="flex flex-col gap-1.5">
             <Label htmlFor={id}>

@@ -49,32 +49,41 @@ func Parse(s string) (Version, error) {
 	if len(s) > maxLength {
 		return v, fmt.Errorf("npmversion: version longer than %d", maxLength)
 	}
+
 	in := strings.TrimSpace(s)
 	in = strings.TrimLeft(in, "v= \t\n\r\f\v")
 	// MAJOR.MINOR.PATCH
 	var nums [3]uint64
+
 	for i := range 3 {
 		j := 0
 		for j < len(in) && in[j] >= '0' && in[j] <= '9' {
 			j++
 		}
+
 		if j == 0 {
 			return v, fmt.Errorf("npmversion: invalid version %q", s)
 		}
+
 		n, err := strconv.ParseUint(in[:j], 10, 64)
 		if err != nil || n > maxSafeInteger {
 			return v, fmt.Errorf("npmversion: number too big in %q", s)
 		}
+
 		nums[i] = n
+
 		in = in[j:]
 		if i < 2 {
 			if in == "" || in[0] != '.' {
 				return v, fmt.Errorf("npmversion: invalid version %q", s)
 			}
+
 			in = in[1:]
 		}
 	}
+
 	v.Major, v.Minor, v.Patch = nums[0], nums[1], nums[2]
+
 	rest, build, hasBuild := strings.Cut(in, "+")
 	if hasBuild {
 		v.Build = strings.Split(build, ".")
@@ -84,8 +93,10 @@ func Parse(s string) (Version, error) {
 			}
 		}
 	}
+
 	if rest != "" {
 		rest = strings.TrimPrefix(rest, "-") // optional in loose mode
+
 		v.Pre = strings.Split(rest, ".")
 		for _, id := range v.Pre {
 			if id == "" || !alnumHyphen(id) {
@@ -93,6 +104,7 @@ func Parse(s string) (Version, error) {
 			}
 		}
 	}
+
 	return v, nil
 }
 
@@ -108,10 +120,12 @@ func CompareStrings(a, b string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+
 	vb, err := Parse(b)
 	if err != nil {
 		return 0, err
 	}
+
 	return Compare(va, vb), nil
 }
 
@@ -121,12 +135,15 @@ func Compare(a, b Version) int {
 	if c := cmpUint(a.Major, b.Major); c != 0 {
 		return c
 	}
+
 	if c := cmpUint(a.Minor, b.Minor); c != 0 {
 		return c
 	}
+
 	if c := cmpUint(a.Patch, b.Patch); c != 0 {
 		return c
 	}
+
 	switch {
 	case len(a.Pre) == 0 && len(b.Pre) == 0:
 		return 0
@@ -135,6 +152,7 @@ func Compare(a, b Version) int {
 	case len(b.Pre) == 0:
 		return -1
 	}
+
 	for i := 0; ; i++ {
 		switch {
 		case i == len(a.Pre) && i == len(b.Pre):
@@ -144,6 +162,7 @@ func Compare(a, b Version) int {
 		case i == len(b.Pre):
 			return 1
 		}
+
 		if c := compareIdentifiers(a.Pre[i], b.Pre[i]); c != 0 {
 			return c
 		}
@@ -163,12 +182,14 @@ func compareIdentifiers(a, b string) int {
 		if len(a) != len(b) {
 			return cmpInt(len(a), len(b))
 		}
+
 		return strings.Compare(a, b)
 	case an:
 		return -1
 	case bn:
 		return 1
 	}
+
 	return strings.Compare(a, b)
 }
 
@@ -176,11 +197,13 @@ func numeric(s string) bool {
 	if s == "" {
 		return false
 	}
+
 	for i := 0; i < len(s); i++ {
 		if s[i] < '0' || s[i] > '9' {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -191,6 +214,7 @@ func alnumHyphen(s string) bool {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -201,6 +225,7 @@ func cmpUint(a, b uint64) int {
 	case a > b:
 		return 1
 	}
+
 	return 0
 }
 

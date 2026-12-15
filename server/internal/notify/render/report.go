@@ -45,6 +45,7 @@ func headlineValue(h reports.Headline, key string) int {
 	case "stale_agents":
 		return h.StaleAgents
 	}
+
 	return 0
 }
 
@@ -57,15 +58,19 @@ func ReportHeadline(s reports.Snapshot) string {
 	fmt.Fprintf(&b, "Estate: %s, %s, %s\n",
 		plural(s.Estate.Hosts, "host", "hosts"), plural(s.Estate.Containers, "container", "containers"),
 		plural(s.Estate.Images, "image", "images"))
+
 	for _, l := range reportLines {
 		fmt.Fprintf(&b, "%s: %d", l.label, headlineValue(s.Headline, l.key))
+
 		if s.Changes != nil {
 			if m, ok := s.Changes.Metrics[l.key]; ok {
 				b.WriteString(" (" + delta(m) + ")")
 			}
 		}
+
 		b.WriteByte('\n')
 	}
+
 	switch {
 	case s.Changes == nil:
 		b.WriteString("\nFirst report of this schedule: no comparison yet.")
@@ -74,6 +79,7 @@ func ReportHeadline(s reports.Snapshot) string {
 	default:
 		b.WriteString("\nChanges since the previous report of " + s.Changes.PreviousGeneratedAt.UTC().Format("2006-01-02") + ".")
 	}
+
 	return b.String()
 }
 
@@ -82,10 +88,12 @@ func delta(m reports.MetricChange) string {
 	if m.Delta == 0 {
 		return "no change"
 	}
+
 	s := fmt.Sprintf("%+d", m.Delta)
 	if m.Percent != nil {
 		s += ", " + strings.TrimSuffix(strings.TrimSuffix(fmt.Sprintf("%+.1f", *m.Percent), "0"), ".") + "%"
 	}
+
 	return s
 }
 
@@ -93,5 +101,6 @@ func plural(n int, one, many string) string {
 	if n == 1 {
 		return fmt.Sprintf("%d %s", n, one)
 	}
+
 	return fmt.Sprintf("%d %s", n, many)
 }

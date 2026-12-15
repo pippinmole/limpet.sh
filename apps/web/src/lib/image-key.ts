@@ -53,8 +53,11 @@ export function platformParam(k: Pick<ImageKey, "os" | "arch" | "variant">): str
 
 export function parsePlatform(raw: string | null): Omit<ImageKey, "imageId"> | null {
   if (raw === null) return null;
+
   const parts = raw.split("/");
+
   if (parts.length < 2 || parts.length > 3 || !parts.every((p) => PART_RE.test(p))) return null;
+
   return { os: parts[0], arch: parts[1], variant: parts[2] ?? "" };
 }
 
@@ -74,11 +77,17 @@ export function imageHref(
   } = {},
 ): string {
   const qs = new URLSearchParams();
+
   if (opts.platform) qs.set("platform", platformParam(opts.platform));
+
   if (opts.tab && opts.tab !== "packages") qs.set("tab", opts.tab);
+
   if (opts.host) qs.set("host", opts.host);
+
   if (opts.q) qs.set("q", opts.q);
+
   const s = qs.toString();
+
   return `${IMAGE_PAGE_BASE}/${encodeURIComponent(imageId)}${s ? `?${s}` : ""}`;
 }
 
@@ -95,10 +104,16 @@ export function shortImageId(id: string): string {
 // repo.
 export function registryOf(repo: string): string {
   const r = repo.trim();
+
   if (!r) return "";
+
   const slash = r.indexOf("/");
+
   if (slash === -1) return "docker.io";
+
   const first = r.slice(0, slash).toLowerCase();
+
   if (!first.includes(".") && !first.includes(":") && first !== "localhost") return "docker.io";
+
   return first === "index.docker.io" || first === "registry-1.docker.io" ? "docker.io" : first;
 }

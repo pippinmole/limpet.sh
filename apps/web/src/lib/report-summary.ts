@@ -22,27 +22,35 @@ export type ReportSummaryInput = Pick<ReportSnapshot, "headline"> & {
 // one host, and a host can in principle appear under two agents).
 export function staleHostCount(snapshot: ReportSummaryInput): number {
   const ids = new Set<string>();
+
   for (const agent of snapshot.coverage.stale_agents) {
     for (const host of agent.hosts) ids.add(host.id);
   }
+
   return ids.size;
 }
 
 export function reportSummary(snapshot: ReportSummaryInput): string {
   const h = snapshot.headline;
   const parts: string[] = [];
+
   if (h.patch_now > 0) parts.push(count(h.patch_now, "urgent action", "urgent actions"));
+
   if (h.patch_this_week > 0) parts.push(`${h.patch_this_week} to patch this week`);
+
   if (h.images_to_update > 0) {
     parts.push(count(h.images_to_update, "image to update", "images to update"));
   }
+
   const staleHosts = staleHostCount(snapshot);
+
   if (staleHosts > 0) {
     parts.push(count(staleHosts, "host not reporting", "hosts not reporting"));
   } else if (h.stale_agents > 0) {
     // Agents that never enrolled a host still leave the estate unwatched.
     parts.push(count(h.stale_agents, "agent not reporting", "agents not reporting"));
   }
+
   return parts.length > 0 ? parts.join(", ") : "all clear";
 }
 

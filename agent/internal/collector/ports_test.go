@@ -39,10 +39,12 @@ func TestCollectListeners(t *testing.T) {
 	p.file("30/comm", "sshd\n")
 
 	res := CollectListeners(p.root)
+
 	tcp, udp := res[TransportTCP], res[TransportUDP]
 	if tcp.Err != nil || udp.Err != nil {
 		t.Fatalf("errors: tcp=%v udp=%v", tcp.Err, udp.Err)
 	}
+
 	wantTCP := []Socket{
 		{Proto: "tcp", LocalAddr: "127.0.0.1", Port: 53},
 		{Proto: "tcp", LocalAddr: "0.0.0.0", Port: 5432, PID: 10, ProcessName: "postgres"},
@@ -52,12 +54,15 @@ func TestCollectListeners(t *testing.T) {
 		{Proto: "udp", LocalAddr: "127.0.0.53", Port: 53},
 		{Proto: "udp", LocalAddr: "0.0.0.0", Port: 68, PID: 20, ProcessName: "dhclient"},
 	}
+
 	if got := stripInodes(tcp.Sockets); !reflect.DeepEqual(got, wantTCP) {
 		t.Errorf("tcp = %+v\nwant %+v", got, wantTCP)
 	}
+
 	if got := stripInodes(udp.Sockets); !reflect.DeepEqual(got, wantUDP) {
 		t.Errorf("udp = %+v\nwant %+v", got, wantUDP)
 	}
+
 	if tcp.Truncated || udp.Truncated {
 		t.Error("unexpected truncation")
 	}
@@ -65,11 +70,14 @@ func TestCollectListeners(t *testing.T) {
 
 func TestCollectListenersCapAndErrors(t *testing.T) {
 	p := newFakeProc(t)
+
 	var b strings.Builder
 	b.WriteString(procNetHeader)
+
 	for i := 0; i < MaxListenersPerTransport+5; i++ {
 		b.WriteString(procNetRow(i, fmt.Sprintf("00000000:%04X", 1000+i), "00000000:0000", "0A", 1000+i))
 	}
+
 	p.file("net/tcp", b.String())
 	// udp is a directory: unreadable as a file, so only UDP fails.
 	p.file("net/udp/x", "")
@@ -78,6 +86,7 @@ func TestCollectListenersCapAndErrors(t *testing.T) {
 	if tcp := res[TransportTCP]; tcp.Err != nil || !tcp.Truncated || len(tcp.Sockets) != MaxListenersPerTransport || tcp.Sockets[0].Port != 1000 {
 		t.Errorf("tcp: err=%v truncated=%v n=%d", tcp.Err, tcp.Truncated, len(tcp.Sockets))
 	}
+
 	if udp := res[TransportUDP]; udp.Err == nil || udp.Sockets != nil {
 		t.Errorf("udp: want error and no sockets, got %+v", udp)
 	}
@@ -104,5 +113,6 @@ func stripInodes(s []Socket) []Socket {
 		x.inode = 0
 		out[i] = x
 	}
+
 	return out
 }

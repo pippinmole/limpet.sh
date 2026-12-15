@@ -21,13 +21,16 @@ async function freshness(workspaceId: string, hostId: string, kinds: string[]) {
     [workspaceId, hostId, kinds],
   );
   const out: Record<string, FactFreshness> = {};
+
   for (const k of kinds) out[k] = null;
+
   for (const r of rows) {
     out[r.kind] = {
       confirmedAt: r.confirmed_at.toISOString(),
       changedAt: r.changed_at.toISOString(),
     };
   }
+
   return out;
 }
 
@@ -51,6 +54,7 @@ export type HostServiceRow = {
 
 export async function getHostServices(workspaceId: string, hostId: string) {
   if (!isUuid(hostId)) return { rows: [] as HostServiceRow[], freshness: null };
+
   const { rows } = await pool.query<{
     row_key: string;
     manager: string;
@@ -72,6 +76,7 @@ export async function getHostServices(workspaceId: string, hostId: string) {
     [workspaceId, hostId],
   );
   const f = await freshness(workspaceId, hostId, ["services:systemd"]);
+
   return {
     rows: rows.map((r): HostServiceRow => ({
       key: r.row_key,
@@ -113,6 +118,7 @@ const isLoopback = (a: string) =>
 export async function getHostListeners(workspaceId: string, hostId: string) {
   if (!isUuid(hostId))
     return { rows: [] as HostListenerRow[], freshness: { tcp: null, udp: null } };
+
   const { rows } = await pool.query<{
     row_key: string;
     transport: "tcp" | "udp";
@@ -130,6 +136,7 @@ export async function getHostListeners(workspaceId: string, hostId: string) {
     [workspaceId, hostId],
   );
   const f = await freshness(workspaceId, hostId, ["listeners:tcp", "listeners:udp"]);
+
   return {
     rows: rows.map((r): HostListenerRow => ({
       key: r.row_key,
@@ -164,6 +171,7 @@ export type HostUserRow = {
 
 export async function getHostUsers(workspaceId: string, hostId: string) {
   if (!isUuid(hostId)) return { rows: [] as HostUserRow[], freshness: null };
+
   const { rows } = await pool.query<{
     name: string;
     uid: string;
@@ -183,6 +191,7 @@ export async function getHostUsers(workspaceId: string, hostId: string) {
     [workspaceId, hostId],
   );
   const f = await freshness(workspaceId, hostId, ["users:local"]);
+
   return {
     rows: rows.map((r): HostUserRow => ({
       name: r.name,
@@ -236,6 +245,7 @@ export const getHostSystem = cache(async function getHostSystem(
   hostId: string,
 ): Promise<HostSystem | null> {
   if (!isUuid(hostId)) return null;
+
   const { rows } = await pool.query<{
     arch: string | null;
     collected_at: Date | null;
@@ -254,8 +264,11 @@ export const getHostSystem = cache(async function getHostSystem(
     [workspaceId, hostId],
   );
   const r = rows[0];
+
   if (!r) return null;
+
   const uptime = r.uptime_seconds === null ? null : Number(r.uptime_seconds);
+
   return {
     arch: r.arch,
     collectedAt: r.collected_at?.toISOString() ?? null,
@@ -273,7 +286,10 @@ export function formatUptime(seconds: number): string {
   const d = Math.floor(seconds / 86400);
   const h = Math.floor((seconds % 86400) / 3600);
   const m = Math.floor((seconds % 3600) / 60);
+
   if (d > 0) return `${d}d ${h}h`;
+
   if (h > 0) return `${h}h ${m}m`;
+
   return `${m}m`;
 }

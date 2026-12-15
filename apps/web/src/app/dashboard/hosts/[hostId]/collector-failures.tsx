@@ -10,6 +10,7 @@ import { CollectorFailureMessage } from "./collector-failure-message";
 // latest snapshot: one row per collector, its label over its message.
 export function CollectorFailures({ errors }: { errors: [string, CollectorStatus][] }) {
   if (errors.length === 0) return null;
+
   // A failed package source makes the inventory tabs stale, so that one is
   // red; other collector failures are a softer warning.
   const packagesFailed = errors.some(([name]) => name.endsWith("_packages"));
@@ -40,6 +41,7 @@ export function CollectorFailures({ errors }: { errors: [string, CollectorStatus
 
 function CollectorFailureRow({ name, error }: { name: string; error?: string }) {
   const label = collectorLabel(name);
+
   return (
     <li className="flex flex-col gap-1 py-2.5 last:pb-0">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">

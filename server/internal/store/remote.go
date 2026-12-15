@@ -51,23 +51,30 @@ func (s *Store) AgentConfig(ctx context.Context, agentID string) (AgentConfig, e
 		return AgentConfig{}, err
 	}
 	defer rows.Close()
+
 	cfg := AgentConfig{Targets: []RemoteTarget{}}
+
 	for rows.Next() {
 		var t RemoteTarget
 		if err := rows.Scan(&t.Ref, &t.Mode, &t.Address, &t.Port, &t.Username, &t.HostKey); err != nil {
 			return AgentConfig{}, err
 		}
+
 		cfg.Targets = append(cfg.Targets, t)
 	}
+
 	if err := rows.Err(); err != nil {
 		return AgentConfig{}, err
 	}
+
 	b, err := json.Marshal(cfg.Targets)
 	if err != nil {
 		return AgentConfig{}, err
 	}
+
 	sum := sha256.Sum256(b)
 	cfg.Version = hex.EncodeToString(sum[:12])
+
 	return cfg, nil
 }
 
@@ -127,6 +134,7 @@ func (s *Store) RecordAgentStatus(ctx context.Context, agentID string, rep Statu
 			return fmt.Errorf("store ssh key: %w", err)
 		}
 	}
+
 	for _, t := range rep.Targets {
 		if _, err := tx.Exec(ctx, `
 			UPDATE agent_hosts SET
@@ -146,6 +154,7 @@ func (s *Store) RecordAgentStatus(ctx context.Context, agentID string, rep Statu
 			return fmt.Errorf("record target %s: %w", t.Ref, err)
 		}
 	}
+
 	return tx.Commit(ctx)
 }
 
@@ -153,5 +162,6 @@ func clipString(s string, n int) string {
 	if len(s) > n {
 		s = s[:n] // may split a rune; dropped below
 	}
+
 	return strings.ToValidUTF8(s, "")
 }

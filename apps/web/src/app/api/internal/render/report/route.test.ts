@@ -11,6 +11,7 @@ const saved: Record<string, string | undefined> = {};
 
 beforeEach(() => {
   for (const k of ENV_KEYS) saved[k] = process.env[k];
+
   process.env.SW_INTERNAL_RENDER_SECRET = SECRET;
   process.env.SW_WEB_INTERNAL_URL = INTERNAL;
   process.env.BETTER_AUTH_URL = "https://upkeep.example.com";
@@ -32,9 +33,12 @@ function req(
   } = {},
 ): Request {
   const headers = new Headers(opts.headers);
+
   headers.set("host", opts.host ?? "web:3000");
   const auth = opts.auth === undefined ? `Bearer ${SECRET}` : opts.auth;
+
   if (auth !== null) headers.set("authorization", auth);
+
   headers.set("content-type", "application/json");
   const body =
     typeof opts.body === "string"
@@ -45,6 +49,7 @@ function req(
             report_url: "https://upkeep.example.com/dashboard/reports/1",
           },
         );
+
   return new Request(`http://${opts.host ?? "web:3000"}/api/internal/render/report`, {
     method: "POST",
     headers,
@@ -71,6 +76,7 @@ describe("POST /api/internal/render/report", () => {
     expect((await POST(req({ host: "upkeep.example.com" }))).status).toBe(404);
     // Through the public proxy with a forged Host.
     const forwarded = req({ headers: { "x-forwarded-host": "upkeep.example.com" } });
+
     expect((await POST(forwarded)).status).toBe(404);
   });
 
@@ -86,22 +92,27 @@ describe("POST /api/internal/render/report", () => {
     expect((await POST(req({ body: [] }))).status).toBe(400);
     expect((await POST(req({ body: { report_url: null } }))).status).toBe(400);
     const v2 = { snapshot: { ...example, schema_version: 2 }, report_url: null };
+
     expect((await POST(req({ body: v2 }))).status).toBe(400);
     expect((await POST(req({ body: { snapshot: example } }))).status).toBe(400);
     expect((await POST(req({ body: { snapshot: example, report_url: 3 } }))).status).toBe(400);
     const js = { snapshot: example, report_url: "javascript:alert(1)" };
+
     expect((await POST(req({ body: js }))).status).toBe(400);
   });
 
   test("500 when the snapshot can't be rendered", async () => {
     const res = await POST(req({ body: { snapshot: { schema_version: 1 }, report_url: null } }));
+
     expect(res.status).toBe(500);
   });
 
   test("200 with subject, html and text", async () => {
     const res = await POST(req());
+
     expect(res.status).toBe(200);
     const out = (await res.json()) as { subject: string; html: string; text: string };
+
     expect(out.subject).toBe(
       "[upkeep.sh] Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting",
     );
@@ -112,6 +123,7 @@ describe("POST /api/internal/render/report", () => {
 
   test("200 with a null report URL", async () => {
     const res = await POST(req({ body: { snapshot: example, report_url: null } }));
+
     expect(res.status).toBe(200);
   });
 });

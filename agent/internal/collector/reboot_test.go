@@ -34,6 +34,7 @@ func TestKernelRebootRequired(t *testing.T) {
 		deb("linux-image-6.1.0-21-cloud-amd64", "6.1.90-1"),
 		deb("linux-image-amd64", "6.1.90-1"),
 	}
+
 	tests := []struct {
 		name    string
 		running string
@@ -58,6 +59,7 @@ func TestKernelRebootRequired(t *testing.T) {
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
 			}
+
 			if got != tt.want || !reflect.DeepEqual(pkgs, tt.wantPkg) {
 				t.Errorf("= %v %v, want %v %v", got, pkgs, tt.want, tt.wantPkg)
 			}
@@ -87,6 +89,7 @@ func TestCollectRebootRequired(t *testing.T) {
 		for k, v := range files {
 			m[k] = &fstest.MapFile{Data: []byte(v)}
 		}
+
 		return m
 	}
 	hiddenRun := fstest.MapFS{"run": &fstest.MapFile{Mode: fs.ModeDir | 0o755}} // empty mountpoint dir
@@ -160,11 +163,14 @@ func TestCollectRebootRequired(t *testing.T) {
 				if !errors.Is(err, ErrRebootUnknown) {
 					t.Fatalf("err = %v, want ErrRebootUnknown", err)
 				}
+
 				return
 			}
+
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("got %+v, want %+v", got, tt.want)
 			}

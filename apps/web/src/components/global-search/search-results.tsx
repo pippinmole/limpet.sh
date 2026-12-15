@@ -31,10 +31,13 @@ export function hasResults(data: SearchResponse | null): boolean {
 // (otherwise the selection stays on whatever was first while loading).
 export function firstResultValue(data: SearchResponse | null): string | null {
   if (!data) return null;
+
   for (const { key } of GROUPS) {
     const r = data.groups[key][0];
+
     if (r) return itemValue(key, r);
   }
+
   return null;
 }
 

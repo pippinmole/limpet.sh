@@ -8,12 +8,15 @@ import (
 func TestNextRun(t *testing.T) {
 	utc := func(s string) time.Time {
 		t.Helper()
+
 		v, err := time.Parse(time.RFC3339, s)
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		return v
 	}
+
 	day := func(n int) *int { return &n }
 	for _, c := range []struct {
 		name, cadence string
@@ -60,9 +63,11 @@ func TestNextRun(t *testing.T) {
 			t.Errorf("%s: %v", c.name, err)
 			continue
 		}
+
 		if !got.Equal(utc(c.want)) {
 			t.Errorf("%s: NextRun(after %s) = %s, want %s", c.name, c.after, got.UTC().Format(time.RFC3339), c.want)
 		}
+
 		if !got.After(utc(c.after)) {
 			t.Errorf("%s: %s is not after %s", c.name, got, c.after)
 		}
@@ -92,8 +97,10 @@ func TestNextRun(t *testing.T) {
 // after a gap), strictly after the previous run, about a week apart.
 func TestNextRunChain(t *testing.T) {
 	weekday := 0
+
 	for _, tz := range []string{"Europe/London", "America/New_York", "Australia/Sydney", "UTC"} {
 		loc, _ := time.LoadLocation(tz)
+
 		for _, hour := range []int{0, 1, 2, 3, 12, 23} {
 			prev := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 			for range 60 {
@@ -101,13 +108,16 @@ func TestNextRunChain(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+
 				l := next.In(loc)
 				if l.Weekday() != time.Sunday || (l.Hour() != hour && l.Hour() != hour+1) {
 					t.Fatalf("%s %02d:00: next run %s", tz, hour, l)
 				}
+
 				if d := next.Sub(prev); prev.Year() == 2026 && prev.Month() > 1 && (d < 6*24*time.Hour || d > 8*24*time.Hour) {
 					t.Fatalf("%s %02d:00: %s after %s", tz, hour, next, prev)
 				}
+
 				prev = next
 			}
 		}

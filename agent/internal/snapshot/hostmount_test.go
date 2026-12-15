@@ -25,32 +25,41 @@ Version: 6.8.0-45.45
 // nested directories the collectors read under /host-extra.
 func nonRecursiveHost(t *testing.T, extraStatus string) (host, extra string) {
 	t.Helper()
+
 	host, extra = t.TempDir(), t.TempDir()
 	if err := os.CopyFS(host, os.DirFS("testdata/ubuntu")); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.CopyFS(filepath.Join(extra, "var"), os.DirFS("testdata/ubuntu/var")); err != nil {
 		t.Fatal(err)
 	}
+
 	for _, d := range []string{"run", "var"} {
 		if err := os.RemoveAll(filepath.Join(host, d)); err != nil {
 			t.Fatal(err)
 		}
+
 		if err := os.Mkdir(filepath.Join(host, d), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
+
 	if err := os.MkdirAll(filepath.Join(extra, "run/systemd/system"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+
 	status := filepath.Join(extra, "var/lib/dpkg/status")
+
 	b, err := os.ReadFile(status)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.WriteFile(status, append(b, (kernelRecords+extraStatus)...), 0o600); err != nil { //nolint:gosec // path is under t.TempDir
 		t.Fatal(err)
 	}
+
 	return host, extra
 }
 
@@ -61,6 +70,7 @@ Status: install ok installed
 Architecture: amd64
 Version: 6.11.0-19.19~24.04.1
 `)
+
 	snap := testCollector().Collect(context.Background(), target.NewLocalWithExtra(host, extra, "testdata/proc"))
 	for _, name := range []string{
 		"deb_packages", collector.CollectorSystemdServices, collector.CollectorLocalUsers,
@@ -79,6 +89,7 @@ Version: 6.11.0-19.19~24.04.1
 
 func TestCollectNonRecursiveRunningNewest(t *testing.T) {
 	host, extra := nonRecursiveHost(t, "")
+
 	snap := testCollector().Collect(context.Background(), target.NewLocalWithExtra(host, extra, "testdata/proc"))
 	if st := snap.Collectors[collector.CollectorRebootRequired]; st.Status != collector.StatusOK ||
 		snap.RebootRequired || snap.RebootSource != collector.RebootSourceKernel {
@@ -91,6 +102,7 @@ func TestCollectNonRecursiveRunningNewest(t *testing.T) {
 // say what isn't visible instead of reporting empty data.
 func TestCollectMissingMounts(t *testing.T) {
 	host, _ := nonRecursiveHost(t, "")
+
 	snap := testCollector().Collect(context.Background(), target.NewLocalWithExtra(host, "", "testdata/proc"))
 	for name, want := range map[string]string{
 		"deb_packages":                        "var/lib/dpkg/status not visible under " + host + "; check the agent's mounts",
@@ -117,6 +129,7 @@ func TestCollectReportsReachableSockets(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(host, "run/docker.sock"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	snap := testCollector().Collect(context.Background(), target.NewLocal(host, "testdata/proc"))
 	if st := snap.Collectors[collector.CollectorHostMount]; st.Status != collector.StatusOK {
 		t.Errorf("host_mount = %+v", st)

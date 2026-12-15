@@ -236,6 +236,7 @@ function RenameDialog({
 
   function change(next: boolean) {
     if (pending) return;
+
     onOpenChange(next);
     setLabel(host.label ?? "");
     setError(null);
@@ -246,6 +247,7 @@ function RenameDialog({
     setError(null);
     startTransition(async () => {
       const res = await renameHost(host.id, label);
+
       if (res.ok) change(false);
       else setError(res.error);
     });

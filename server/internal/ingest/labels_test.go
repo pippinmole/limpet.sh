@@ -24,20 +24,26 @@ func TestDockerLabelAllowlistMatchesFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	var f labelAllowlistFixture
 	if err := json.Unmarshal(b, &f); err != nil {
 		t.Fatal(err)
 	}
+
 	var keys []string
 	for k := range dockerLabelKeys {
 		keys = append(keys, k)
 	}
+
 	slices.Sort(keys)
+
 	want := slices.Clone(f.ExactKeys)
 	slices.Sort(want)
+
 	if !reflect.DeepEqual(keys, want) {
 		t.Errorf("server exact keys differ from docs/docker-label-allowlist.json:\n got %v\nwant %v", keys, want)
 	}
+
 	if !reflect.DeepEqual(f.Prefixes, []string{ociLabelPrefix}) || f.MaxLabels != maxDockerLabelsPerItem {
 		t.Errorf("prefixes %v / max %d, server has %q / %d", f.Prefixes, f.MaxLabels, ociLabelPrefix, maxDockerLabelsPerItem)
 	}
@@ -52,6 +58,7 @@ func TestDockerLabelsFilter(t *testing.T) {
 		"org.opencontainers.image.":                     "bare prefix",
 		"com.docker.swarm.task.id":                      "t1",
 	}
+
 	want := map[string]string{
 		"com.docker.compose.project":       "myapp",
 		"org.opencontainers.image.version": "1.0",
@@ -60,6 +67,7 @@ func TestDockerLabelsFilter(t *testing.T) {
 	if got := dockerLabels(in); !reflect.DeepEqual(got, want) {
 		t.Errorf("dockerLabels = %v, want %v", got, want)
 	}
+
 	if got := dockerLabels(nil); got == nil || len(got) != 0 {
 		t.Errorf("dockerLabels(nil) = %#v, want empty non-nil", got)
 	}
@@ -69,6 +77,7 @@ func TestDockerLabelsFilter(t *testing.T) {
 	for i := 0; i < 100; i++ {
 		many[fmt.Sprintf("org.opencontainers.image.k%03d", i)] = "v"
 	}
+
 	got := dockerLabels(many)
 	if len(got) != maxDockerLabelsPerItem || got["org.opencontainers.image.k000"] == "" || got["org.opencontainers.image.k064"] != "" {
 		t.Errorf("cap: %d labels", len(got))
@@ -88,16 +97,20 @@ func TestPlanDockerFiltersLabels(t *testing.T) {
 	plan := planDocker(p)
 	want := map[string]string{"com.docker.compose.project": "p"}
 	sets := kinds(plan.sets)
+
 	ctr := sets[KindDockerContainers].Rows[0]
 	if !reflect.DeepEqual(ctr.Values[11], want) || ctr.Values[5] != "p" || ctr.Values[7] != nil {
 		t.Errorf("container labels %v, compose_project %v, swarm_stack %v", ctr.Values[11], ctr.Values[5], ctr.Values[7])
 	}
+
 	if len(plan.images) != 1 || !reflect.DeepEqual(plan.images[0].Labels, want) {
 		t.Errorf("image labels = %+v", plan.images)
 	}
+
 	if plan.swarm == nil || !reflect.DeepEqual(plan.swarm.Set.Rows[0].Values[6], want) || plan.swarm.Set.Rows[0].Values[5] != nil {
 		t.Errorf("swarm labels = %+v", plan.swarm)
 	}
+
 	for _, v := range []any{ctr.Values[11], plan.images[0].Labels, plan.swarm.Set.Rows[0].Values[6]} {
 		if strings.Contains(fmt.Sprint(v), "hash") {
 			t.Errorf("secret label survived: %v", v)

@@ -50,6 +50,7 @@ export async function DockerCollectionState({
     what === "containers" ? "docker_containers" : "docker_images",
     onlyRemote,
   );
+
   if (state.kind === "ok" && hasRows) {
     return state.truncated ? (
       <p className="text-chatcn-fg-muted text-xs">
@@ -86,6 +87,7 @@ export async function DockerCollectionState({
 
   // Server URL for the agent install command, as on the Agents page.
   const serverUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
+
   return (
     <EmptyState
       icon={content.icon}
@@ -108,6 +110,7 @@ export async function DockerCollectionState({
 
 function agentNames(agents: HostCollector[], remote: boolean) {
   const names = agents.filter((a) => (a.mode !== "local") === remote).map((a) => a.name);
+
   return names.length ? names.join(", ") : null;
 }
 
@@ -121,6 +124,7 @@ function describe(
     case "remote": {
       const by = agentNames(agents, true) ?? "another agent";
       const mode = agents.find((a) => a.mode !== "local")?.mode ?? "ssh";
+
       return {
         icon: NetworkIcon,
         title: "Docker data needs an agent on this host",
@@ -134,8 +138,10 @@ function describe(
         ),
       };
     }
+
     case "not_enabled": {
       const by = agentNames(agents, false);
+
       if (hostInstall) {
         return {
           icon: PlugZap,
@@ -149,6 +155,7 @@ function describe(
           ),
         };
       }
+
       return {
         icon: PlugZap,
         title: "Docker collection isn't enabled on this agent",
@@ -177,6 +184,7 @@ function describe(
         ),
       };
     }
+
     case "engine_unavailable":
       return {
         icon: TriangleAlertIcon,

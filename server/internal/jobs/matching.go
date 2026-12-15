@@ -98,15 +98,19 @@ func EnqueueAfterIngest(ctx context.Context, client *river.Client[pgx.Tx], tx pg
 	// Every push: the host's alert rules read its listeners, packages, OS,
 	// reboot and collector state, and when it was last seen.
 	params = append(params, river.InsertManyParams{Args: AlertRulesEvaluateArgs{HostID: hostID}})
+
 	images, err := imageSBOMParams(ctx, tx, hostID, res) // image_sbom for newly seen image keys
 	if err != nil {
 		return err
 	}
+
 	params = append(params, images...)
 	if len(params) == 0 {
 		return nil
 	}
+
 	_, err = client.InsertManyTx(ctx, tx, params)
+
 	return err
 }
 
@@ -121,7 +125,9 @@ func EnqueueAfterImageSBOM(ctx context.Context, client *river.Client[pgx.Tx], tx
 	if ids := res.RematchSoftwareIDs(); len(ids) > 0 {
 		params = append(params, river.InsertManyParams{Args: MatchVersionsArgs{IDs: ids}})
 	}
+
 	_, err := client.InsertManyTx(ctx, tx, params)
+
 	return err
 }
 
@@ -141,14 +147,17 @@ func (w *MatchVersionsWorker) Work(ctx context.Context, job *river.Job[MatchVers
 	if err != nil {
 		return err
 	}
+
 	n, err := reconcileHostsOf(ctx, w.Store, res.Changed)
 	if err != nil {
 		return err
 	}
+
 	if len(res.Changed) > 0 {
 		log.Printf("match_versions: %d evaluated, %d changed, %d matches; %d host reconciles queued",
 			res.Evaluated, len(res.Changed), res.Matches, n)
 	}
+
 	return nil
 }
 
@@ -164,14 +173,17 @@ func (w *MatcherSweepWorker) Work(ctx context.Context, _ *river.Job[MatcherSweep
 	if err != nil {
 		return err
 	}
+
 	n, err := reconcileHostsOf(ctx, w.Store, res.Changed)
 	if err != nil {
 		return err
 	}
+
 	if res.Evaluated > 0 {
 		log.Printf("matcher_sweep: %d versions evaluated in %.2fs, %d changed, %d matches, %d bad versions; %d host reconciles queued",
 			res.Evaluated, res.Seconds, len(res.Changed), res.Matches, res.BadVersions, n)
 	}
+
 	return nil
 }
 
@@ -190,14 +202,17 @@ func (w *AdvisoryRematchWorker) Work(ctx context.Context, _ *river.Job[AdvisoryR
 	if err != nil {
 		return err
 	}
+
 	n, err := reconcileHostsOf(ctx, w.Store, res.Changed)
 	if err != nil {
 		return err
 	}
+
 	if res.Keys > 0 {
 		log.Printf("advisory_rematch: %d keys drained in %.2fs (%d with versions, %d re-dirtied and kept); %d versions evaluated, %d changed, %d matches; %d host reconciles queued",
 			res.Keys, res.Seconds, res.KeysWithSW, res.Kept, res.Evaluated, len(res.Changed), res.Matches, n)
 	}
+
 	return nil
 }
 
@@ -215,17 +230,21 @@ func (w *ReconcileHostWorker) Work(ctx context.Context, job *river.Job[Reconcile
 		// as the snapshot) hasn't run yet; matcher_sweep is the backstop.
 		return river.JobSnooze(3 * time.Second)
 	}
+
 	if err != nil {
 		return err
 	}
+
 	if res.Opened+res.Reopened+res.Resolved > 0 {
 		kernel := res.RunningKernel
 		if kernel == "" {
 			kernel = "unknown"
 		}
+
 		log.Printf("reconcile_host %s: %d opened, %d reopened, %d resolved, %d unchanged (running kernel %s)",
 			job.Args.HostID, res.Opened, res.Reopened, res.Resolved, res.Kept, kernel)
 	}
+
 	return nil
 }
 
@@ -239,12 +258,15 @@ func (w *FindingsRerankWorker) Work(ctx context.Context, job *river.Job[Findings
 	if err != nil {
 		return err
 	}
+
 	lists, err := rescoreForCVEs(ctx, w.Store, job.Args.Since)
 	if err != nil {
 		return err
 	}
+
 	log.Printf("findings_rerank since %s: %d open findings checked, %d re-ranked; %d image lists re-scored",
 		job.Args.Since.Format(time.RFC3339), res.Checked, res.Updated, lists)
+
 	return nil
 }
 
@@ -256,10 +278,13 @@ func reconcileHostsOf(ctx context.Context, st *store.Store, changed []int64) (in
 	if err != nil {
 		return 0, err
 	}
+
 	if err := insertReconcileHosts(ctx, hosts); err != nil {
 		return 0, err
 	}
+
 	n, err := imageWorkOf(ctx, st, changed, hosts)
+
 	return len(hosts) + n, err
 }
 

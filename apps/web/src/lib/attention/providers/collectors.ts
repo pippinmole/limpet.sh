@@ -48,6 +48,7 @@ export const collectors: AttentionProvider<CollectorHost[]> = {
   map: (hosts) => {
     const items: AttentionItem[] = [];
     const exposed = hosts.filter((h) => h.socketsExposed);
+
     if (exposed.length > 0) {
       items.push({
         key: "host-sockets",
@@ -61,7 +62,9 @@ export const collectors: AttentionProvider<CollectorHost[]> = {
         href: hostHref(exposed.length, exposed[0].id, "/dashboard/hosts"),
       });
     }
+
     const failing = hosts.filter((h) => h.failed.length > 0);
+
     if (failing.length > 0) {
       items.push({
         key: "collectors",
@@ -76,6 +79,7 @@ export const collectors: AttentionProvider<CollectorHost[]> = {
         href: hostHref(failing.length, failing[0].id, "/dashboard/hosts"),
       });
     }
+
     return items;
   },
 };

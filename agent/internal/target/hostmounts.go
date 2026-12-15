@@ -52,15 +52,18 @@ func newHostFS(hostRoot, extraRoot string) fs.FS {
 	if extraRoot == "" {
 		return base
 	}
+
 	h := &hostFS{base: base, extra: os.DirFS(extraRoot)}
 	for _, p := range ExtraPaths {
 		if fi, err := os.Stat(path.Join(extraRoot, p)); err == nil && fi.IsDir() {
 			h.prefixes = append(h.prefixes, p)
 		}
 	}
+
 	if len(h.prefixes) == 0 {
 		return base
 	}
+
 	return h
 }
 
@@ -70,6 +73,7 @@ func (h *hostFS) pick(name string) fs.FS {
 			return h.extra
 		}
 	}
+
 	return h.base
 }
 
@@ -77,6 +81,7 @@ func (h *hostFS) Open(name string) (fs.File, error) {
 	if !fs.ValidPath(name) {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
 	}
+
 	return h.pick(name).Open(name)
 }
 
@@ -84,6 +89,7 @@ func (h *hostFS) ReadDir(name string) ([]fs.DirEntry, error) {
 	if !fs.ValidPath(name) {
 		return nil, &fs.PathError{Op: "readdir", Path: name, Err: fs.ErrInvalid}
 	}
+
 	return fs.ReadDir(h.pick(name), name)
 }
 
@@ -91,6 +97,7 @@ func (h *hostFS) Stat(name string) (fs.FileInfo, error) {
 	if !fs.ValidPath(name) {
 		return nil, &fs.PathError{Op: "stat", Path: name, Err: fs.ErrInvalid}
 	}
+
 	return fs.Stat(h.pick(name), name)
 }
 
@@ -98,6 +105,7 @@ func (h *hostFS) ReadLink(name string) (string, error) {
 	if !fs.ValidPath(name) {
 		return "", &fs.PathError{Op: "readlink", Path: name, Err: fs.ErrInvalid}
 	}
+
 	return fs.ReadLink(h.pick(name), name)
 }
 
@@ -105,6 +113,7 @@ func (h *hostFS) Lstat(name string) (fs.FileInfo, error) {
 	if !fs.ValidPath(name) {
 		return nil, &fs.PathError{Op: "lstat", Path: name, Err: fs.ErrInvalid}
 	}
+
 	return fs.Lstat(h.pick(name), name)
 }
 
@@ -130,13 +139,16 @@ func NotVisible(t Target, err error) error {
 	if err == nil || !errors.Is(err, fs.ErrNotExist) || !errors.As(err, &pe) {
 		return err
 	}
+
 	h, ok := t.(MissingHinter)
 	if !ok {
 		return err
 	}
+
 	if hint := h.MissingHint(pe.Path); hint != "" {
 		return &notVisibleError{msg: hint, err: err}
 	}
+
 	return err
 }
 

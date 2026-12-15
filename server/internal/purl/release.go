@@ -29,12 +29,15 @@ func (ix ReleaseIndex) Codename(distro, version string) (string, bool) {
 		if c, ok := ix[ReleaseKey{distro, v}]; ok {
 			return c, true
 		}
+
 		i := strings.LastIndexByte(v, '.')
 		if i < 0 {
 			break
 		}
+
 		v = v[:i]
 	}
+
 	return "", false
 }
 
@@ -65,7 +68,9 @@ func ReleaseFor(osr OSRelease, ix ReleaseIndex) string {
 		if osr.VersionCodename != "" {
 			return strings.ToLower(osr.VersionCodename)
 		}
+
 		c, _ := ix.Codename(id, osr.VersionID)
+
 		return c
 	case id == "alpine":
 		return majorMinor.FindString(osr.VersionID)
@@ -93,12 +98,15 @@ func OSFromQualifier(p PURL) (OSRelease, bool) {
 	if q == "" {
 		return OSRelease{}, false
 	}
+
 	ns := strings.ToLower(p.Namespace)
 	if m := distroQualifier.FindStringSubmatch(q); m != nil {
 		return OSRelease{ID: strings.ToLower(m[1]), VersionID: m[2]}, true
 	}
+
 	if q[0] >= '0' && q[0] <= '9' {
 		return OSRelease{ID: ns, VersionID: q}, ns != ""
 	}
+
 	return OSRelease{ID: ns, VersionCodename: q}, ns != ""
 }

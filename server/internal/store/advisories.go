@@ -19,9 +19,12 @@ func (s *Store) DistroReleases(ctx context.Context) ([]osv.Release, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (osv.Release, error) {
 		var rel osv.Release
+
 		err := r.Scan(&rel.Distro, &rel.Codename, &rel.Version, &rel.Supported)
+
 		return rel, err
 	})
 }
@@ -53,12 +56,15 @@ func (s *Store) UpsertAdvisories(ctx context.Context, advs []osv.Advisory) (Advi
 	if len(advs) == 0 {
 		return res, nil
 	}
+
 	byID := make(map[string]*osv.Advisory, len(advs))
+
 	ids := make([]string, 0, len(advs))
 	for i := range advs {
 		if _, dup := byID[advs[i].ID]; !dup {
 			ids = append(ids, advs[i].ID)
 		}
+
 		byID[advs[i].ID] = &advs[i]
 	}
 
@@ -72,27 +78,34 @@ func (s *Store) UpsertAdvisories(ctx context.Context, advs []osv.Advisory) (Advi
 	if err != nil {
 		return res, err
 	}
+
 	stored := map[string]string{}
+
 	for rows.Next() {
 		var id, h string
 		if err := rows.Scan(&id, &h); err != nil {
 			rows.Close()
 			return res, err
 		}
+
 		stored[id] = h
 	}
+
 	if err := rows.Err(); err != nil {
 		return res, err
 	}
 
 	var changed []string
+
 	for _, id := range ids {
 		if h, ok := stored[id]; ok && h == byID[id].ContentHash {
 			res.Unchanged++
 			continue
 		}
+
 		changed = append(changed, id)
 	}
+
 	if len(changed) == 0 {
 		return res, tx.Commit(ctx)
 	}
@@ -103,6 +116,7 @@ func (s *Store) UpsertAdvisories(ctx context.Context, advs []osv.Advisory) (Advi
 	}
 
 	batch := &pgx.Batch{}
+
 	for _, id := range changed {
 		a := byID[id]
 		batch.Queue(`
@@ -120,19 +134,25 @@ func (s *Store) UpsertAdvisories(ctx context.Context, advs []osv.Advisory) (Advi
 		`, a.ID, a.Source, a.VulnKey, a.CVEIDs, a.Aliases, a.Upstream, a.Related, a.Summary, a.Details,
 			a.Severity, a.Published, a.Modified, a.Withdrawn, string(a.Raw), a.ContentHash)
 	}
+
 	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
 		return res, fmt.Errorf("upsert advisories: %w", err)
 	}
+
 	res.Written = len(changed)
 
 	if _, err := tx.Exec(ctx, `DELETE FROM advisory_affected WHERE advisory_id = ANY($1)`, changed); err != nil {
 		return res, err
 	}
+
 	var copyRows [][]any
+
 	dirty := map[osv.Key]bool{}
+
 	for _, id := range changed {
 		a := byID[id]
 		newSigs := map[osv.Key][]string{}
+
 		for _, r := range a.Affected {
 			copyRows = append(copyRows, []any{
 				a.ID, r.Distro, r.Release, r.SourcePackage, r.Channel,
@@ -140,10 +160,12 @@ func (s *Store) UpsertAdvisories(ctx context.Context, advs []osv.Advisory) (Advi
 			})
 			newSigs[r.Key()] = append(newSigs[r.Key()], rowSig(r.Channel, r.Introduced, r.FixedVersion, r.LastAffected, r.DistroSeverity, r.Status))
 		}
+
 		for k := range diffKeys(old[id], newSigs) {
 			dirty[k] = true
 		}
 	}
+
 	if len(copyRows) > 0 {
 		n, err := tx.CopyFrom(ctx, pgx.Identifier{"advisory_affected"},
 			[]string{
@@ -154,16 +176,20 @@ func (s *Store) UpsertAdvisories(ctx context.Context, advs []osv.Advisory) (Advi
 		if err != nil {
 			return res, fmt.Errorf("copy advisory_affected: %w", err)
 		}
+
 		res.Rows = int(n)
 	}
+
 	if err := markDirty(ctx, tx, dirty); err != nil {
 		return res, err
 	}
+
 	res.Dirty = len(dirty)
 
 	if err := upsertCVSS(ctx, tx, changed, byID); err != nil {
 		return res, err
 	}
+
 	return res, tx.Commit(ctx)
 }
 
@@ -172,27 +198,34 @@ func rowSig(channel, introduced string, fixed, last, sev *string, status string)
 		if s == nil {
 			return "\x01"
 		}
+
 		return *s
 	}
+
 	return strings.Join([]string{channel, introduced, p(fixed), p(last), p(sev), status}, "\x00")
 }
 
 // diffKeys returns the keys whose row signatures differ between old and fresh.
 func diffKeys(old, fresh map[osv.Key][]string) map[osv.Key]bool {
 	out := map[osv.Key]bool{}
+
 	for k, o := range old {
 		n := fresh[k]
+
 		slices.Sort(o)
 		slices.Sort(n)
+
 		if !slices.Equal(o, n) {
 			out[k] = true
 		}
 	}
+
 	for k := range fresh {
 		if _, ok := old[k]; !ok {
 			out[k] = true
 		}
 	}
+
 	return out
 }
 
@@ -206,7 +239,9 @@ func loadAffected(ctx context.Context, tx pgx.Tx, ids []string) (map[string]map[
 		return nil, err
 	}
 	defer rows.Close()
+
 	out := map[string]map[osv.Key][]string{}
+
 	for rows.Next() {
 		var (
 			id, channel, introduced, status string
@@ -216,11 +251,14 @@ func loadAffected(ctx context.Context, tx pgx.Tx, ids []string) (map[string]map[
 		if err := rows.Scan(&id, &k.Distro, &k.Release, &k.SourcePackage, &channel, &introduced, &fixed, &last, &sev, &status); err != nil {
 			return nil, err
 		}
+
 		if out[id] == nil {
 			out[id] = map[osv.Key][]string{}
 		}
+
 		out[id][k] = append(out[id][k], rowSig(channel, introduced, fixed, last, sev, status))
 	}
+
 	return out, rows.Err()
 }
 
@@ -228,15 +266,18 @@ func markDirty(ctx context.Context, tx pgx.Tx, keys map[osv.Key]bool) error {
 	if len(keys) == 0 {
 		return nil
 	}
+
 	var d, r, p []string
 	for k := range keys {
 		d, r, p = append(d, k.Distro), append(r, k.Release), append(p, k.SourcePackage)
 	}
+
 	_, err := tx.Exec(ctx, `
 		INSERT INTO advisory_changes (distro, release, source_package, changed_at)
 		SELECT d, r, p, now() FROM unnest($1::text[], $2::text[], $3::text[]) AS t(d, r, p)
 		ON CONFLICT (distro, release, source_package) DO UPDATE SET changed_at = now()
 	`, d, r, p)
+
 	return err
 }
 
@@ -249,30 +290,40 @@ func markDirty(ctx context.Context, tx pgx.Tx, keys map[osv.Key]bool) error {
 // the CVSS of every vuln_key, which ranking reads (KEV/EPSS never match
 // those ids).
 func upsertCVSS(ctx context.Context, tx pgx.Tx, ids []string, byID map[string]*osv.Advisory) error {
-	var cveIDs, vectors, descs []string
-	var scores []*string
-	var ifMissing []bool
+	var (
+		cveIDs, vectors, descs []string
+		scores                 []*string
+		ifMissing              []bool
+	)
+
 	seen := map[string]bool{}
+
 	for _, id := range ids {
 		a := byID[id]
 		if a.CVSSv3Vector == "" || seen[a.VulnKey] {
 			continue
 		}
+
 		seen[a.VulnKey] = true
 		ifMissing = append(ifMissing, a.CVSSIfMissing)
+
 		var score *string
+
 		if f, err := cvss.V3BaseScore(a.CVSSv3Vector); err == nil {
 			s := fmt.Sprintf("%.1f", f)
 			score = &s
 		}
+
 		cveIDs = append(cveIDs, a.VulnKey)
 		vectors = append(vectors, a.CVSSv3Vector)
 		scores = append(scores, score)
 		descs = append(descs, a.Details)
 	}
+
 	if len(cveIDs) == 0 {
 		return nil
 	}
+
 	_, err := tx.Exec(ctx, `
 		INSERT INTO cves (id, cvss_v3_vector, cvss_v3_score, description)
 		SELECT id, vec, score::numeric, NULLIF(descr, '')
@@ -286,6 +337,7 @@ func upsertCVSS(ctx context.Context, tx pgx.Tx, ids []string, byID map[string]*o
 		WHERE cves.cvss_v3_vector IS DISTINCT FROM EXCLUDED.cvss_v3_vector
 		   OR cves.description IS NULL AND EXCLUDED.description IS NOT NULL
 	`, cveIDs, vectors, scores, descs, ifMissing)
+
 	return err
 }
 
@@ -296,6 +348,7 @@ func (s *Store) DeleteAdvisories(ctx context.Context, source string, ids []strin
 	if len(ids) == 0 {
 		return 0, nil
 	}
+
 	return s.deleteAdvisoriesWhere(ctx, `source = $1 AND id = ANY($2::text[])`, source, ids)
 }
 
@@ -311,6 +364,7 @@ func (s *Store) deleteAdvisoriesWhere(ctx context.Context, where, source string,
 		return 0, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO advisory_changes (distro, release, source_package, changed_at)
 		SELECT DISTINCT aa.distro, aa.release, aa.source_package, now()
@@ -320,10 +374,12 @@ func (s *Store) deleteAdvisoriesWhere(ctx context.Context, where, source string,
 	`, source, ids); err != nil {
 		return 0, err
 	}
+
 	tag, err := tx.Exec(ctx, `DELETE FROM advisories WHERE `+where, source, ids)
 	if err != nil {
 		return 0, err
 	}
+
 	return int(tag.RowsAffected()), tx.Commit(ctx)
 }
 
@@ -335,15 +391,21 @@ func (s *Store) AdvisoryModifiedAt(ctx context.Context, ids []string) (map[strin
 		return nil, err
 	}
 	defer rows.Close()
+
 	out := map[string]time.Time{}
+
 	for rows.Next() {
-		var id string
-		var t time.Time
+		var (
+			id string
+			t  time.Time
+		)
 		if err := rows.Scan(&id, &t); err != nil {
 			return nil, err
 		}
+
 		out[id] = t
 	}
+
 	return out, rows.Err()
 }
 
@@ -351,6 +413,8 @@ func (s *Store) AdvisoryModifiedAt(ctx context.Context, ids []string) (map[strin
 // the matcher.
 func (s *Store) PendingAdvisoryChanges(ctx context.Context) (int64, error) {
 	var n int64
+
 	err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM advisory_changes`).Scan(&n)
+
 	return n, err
 }

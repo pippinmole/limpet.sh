@@ -32,10 +32,13 @@ import (
 // and example.com) and a pool trusting it.
 func testCert(t *testing.T) (tls.Certificate, *x509.CertPool) {
 	t.Helper()
+
 	srv := httptest.NewTLSServer(http.NotFoundHandler())
 	defer srv.Close()
+
 	pool := x509.NewCertPool()
 	pool.AddCert(srv.Certificate())
+
 	return srv.TLS.Certificates[0], pool
 }
 
@@ -70,25 +73,32 @@ type fakeSMTP struct {
 func newFake(t *testing.T, opts func(*fakeSMTP)) *fakeSMTP {
 	t.Helper()
 	cert, pool := testCert(t)
+
 	f := &fakeSMTP{t: t, cert: cert, pool: pool, replies: map[string]string{}}
 	if opts != nil {
 		opts(f)
 	}
+
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	f.ln = ln
+
 	t.Cleanup(func() { ln.Close() })
+
 	go func() {
 		for {
 			c, err := ln.Accept()
 			if err != nil {
 				return
 			}
+
 			go f.serve(c)
 		}
 	}()
+
 	return f
 }
 
@@ -102,80 +112,100 @@ func (f *fakeSMTP) guard() *netguard.Guard {
 func (f *fakeSMTP) last() session {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
 	if len(f.sessions) == 0 {
 		f.t.Fatal("no SMTP session")
 	}
+
 	return *f.sessions[len(f.sessions)-1]
 }
 
 func (f *fakeSMTP) count() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
 	return len(f.sessions)
 }
 
 func (f *fakeSMTP) serve(c net.Conn) {
 	defer func() { c.Close() }()
+
 	_ = c.SetDeadline(time.Now().Add(5 * time.Second))
 	srvTLS := &tls.Config{Certificates: []tls.Certificate{f.cert}}
 	sess := &session{}
+
 	f.mu.Lock()
 	f.sessions = append(f.sessions, sess)
 	f.mu.Unlock()
+
 	set := func(fn func()) { f.mu.Lock(); fn(); f.mu.Unlock() }
 	isTLS := false
+
 	if f.implicitTLS {
 		tc := tls.Server(c, srvTLS)
 		if tc.Handshake() != nil {
 			return
 		}
+
 		c, isTLS = tc, true
 	}
+
 	if f.silent {
 		_, _ = io.Copy(io.Discard, c)
 		return
 	}
+
 	tp := textproto.NewConn(c)
 	reply := func(key, def string) string {
 		if r, ok := f.replies[key]; ok {
 			return r
 		}
+
 		return def
 	}
 	greet := reply("GREET", "220 fake.test ESMTP")
+
 	_ = tp.PrintfLine("%s", greet)
 	if !strings.HasPrefix(greet, "2") {
 		return
 	}
+
 	for {
 		line, err := tp.ReadLine()
 		if err != nil {
 			return
 		}
+
 		verb, arg, _ := strings.Cut(line, " ")
 		switch strings.ToUpper(verb) {
 		case "EHLO", "HELO":
 			set(func() { sess.helo = arg })
+
 			ext := []string{"fake.test", "8BITMIME"}
 			if f.starttls && !isTLS {
 				ext = append(ext, "STARTTLS")
 			}
+
 			if f.auth != "" {
 				ext = append(ext, "AUTH "+f.auth)
 			}
+
 			for i, e := range ext {
 				sep := "-"
 				if i == len(ext)-1 {
 					sep = " "
 				}
+
 				_ = tp.PrintfLine("250%s%s", sep, e)
 			}
 		case "STARTTLS":
 			_ = tp.PrintfLine("220 2.0.0 ready")
+
 			tc := tls.Server(c, srvTLS)
 			if tc.Handshake() != nil {
 				return
 			}
+
 			c, isTLS = tc, true
 			tp = textproto.NewConn(c)
 		case "AUTH":
@@ -183,8 +213,11 @@ func (f *fakeSMTP) serve(c net.Conn) {
 				_ = tp.PrintfLine("%s", r)
 				continue
 			}
+
 			mech, ir, _ := strings.Cut(arg, " ")
+
 			var user, pass string
+
 			switch strings.ToUpper(mech) {
 			case "PLAIN":
 				if ir == "" {
@@ -193,7 +226,9 @@ func (f *fakeSMTP) serve(c net.Conn) {
 						return
 					}
 				}
+
 				b, _ := base64.StdEncoding.DecodeString(ir)
+
 				parts := strings.Split(string(b), "\x00")
 				if len(parts) == 3 {
 					user, pass = parts[1], parts[2]
@@ -210,7 +245,9 @@ func (f *fakeSMTP) serve(c net.Conn) {
 				_ = tp.PrintfLine("504 5.5.4 unrecognized mechanism")
 				continue
 			}
+
 			set(func() { sess.authMech, sess.authUser, sess.authPass, sess.authTLS = mech, user, pass, isTLS })
+
 			if user == f.user && pass == f.pass {
 				_ = tp.PrintfLine("235 2.7.0 authenticated")
 			} else {
@@ -218,21 +255,27 @@ func (f *fakeSMTP) serve(c net.Conn) {
 			}
 		case "MAIL":
 			set(func() { sess.from = arg })
+
 			_ = tp.PrintfLine("%s", reply("MAIL", "250 2.1.0 ok"))
 		case "RCPT":
 			set(func() { sess.rcpt = append(sess.rcpt, arg) })
+
 			_ = tp.PrintfLine("%s", reply("RCPT", "250 2.1.5 ok"))
 		case "DATA":
 			r := reply("DATA", "354 end with <CRLF>.<CRLF>")
+
 			_ = tp.PrintfLine("%s", r)
 			if !strings.HasPrefix(r, "354") {
 				continue
 			}
+
 			b, err := tp.ReadDotBytes()
 			if err != nil {
 				return
 			}
+
 			set(func() { sess.data, sess.tls = string(b), isTLS })
+
 			_ = tp.PrintfLine("%s", reply("END", "250 2.0.0 queued as 42"))
 		case "RSET", "NOOP":
 			_ = tp.PrintfLine("250 ok")
@@ -258,6 +301,7 @@ func withState(e notify.Event) notify.Event {
 		at := fired.Add(time.Hour)
 		e.Alert.State, e.Alert.ResolvedAt = "resolved", &at
 	}
+
 	return e
 }
 
@@ -268,6 +312,7 @@ func finding(typ, sev string, kev bool) notify.Event {
 	if kev {
 		prefix = "KEV "
 	}
+
 	return withState(notify.Event{
 		ID: 7, Type: typ, URL: "https://app.example/dashboard/hosts/h1/vulnerabilities?v=CVE-2024-3094",
 		Alert: &notify.Alert{
@@ -311,6 +356,7 @@ func (f *fakeSMTP) cfg(security string, kv ...string) notify.Config {
 	for i := 0; i+1 < len(kv); i += 2 {
 		c[kv[i]] = kv[i+1]
 	}
+
 	return c
 }
 
@@ -319,20 +365,24 @@ var fixedNow = time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
 func newNotifier(g *netguard.Guard) *Notifier {
 	n := New(g)
 	n.Now = func() time.Time { return fixedNow }
+
 	return n
 }
 
 // parse reads a received message: headers and the decoded body.
 func parse(t *testing.T, data string) (*mail.Message, string) {
 	t.Helper()
+
 	m, err := mail.ReadMessage(strings.NewReader(data))
 	if err != nil {
 		t.Fatalf("unparseable message: %v\n%s", err, data)
 	}
+
 	b, err := io.ReadAll(quotedprintable.NewReader(m.Body))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return m, string(b)
 }
 
@@ -341,21 +391,25 @@ func parse(t *testing.T, data string) (*mail.Message, string) {
 func TestSendSTARTTLSWithAuth(t *testing.T) {
 	f := newFake(t, func(f *fakeSMTP) { f.starttls, f.auth, f.user, f.pass = true, "PLAIN LOGIN", "alerts", "s3cret" })
 	n := newNotifier(f.guard())
+
 	_, err := n.Send(context.Background(), f.cfg(SecurityStartTLS, "username", "alerts", "password", "s3cret"),
 		alert(finding(notify.EventAlertFiring, "high", true)))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	s := f.last()
 	if !s.tls || !s.authTLS || s.authMech != "PLAIN" || s.authUser != "alerts" || s.authPass != "s3cret" {
 		t.Fatalf("session %+v", s)
 	}
+
 	if s.helo != "example.com" || s.from != "FROM:<alerts@example.com> BODY=8BITMIME" ||
 		strings.Join(s.rcpt, "|") != "TO:<ops@example.com>|TO:<oncall@example.org>" {
 		t.Fatalf("envelope helo=%q from=%q rcpt=%q", s.helo, s.from, s.rcpt)
 	}
 
 	m, body := parse(t, s.data)
+
 	h := m.Header
 	for k, want := range map[string]string{
 		"From":                      `"upkeep.sh" <alerts@example.com>`,
@@ -374,6 +428,7 @@ func TestSendSTARTTLSWithAuth(t *testing.T) {
 			t.Errorf("%s: %q, want %q", k, got, want)
 		}
 	}
+
 	for _, want := range []string{
 		"KEV CVE-2024-3094 in xz-utils on web-1", "Package: xz-utils 5.6.0-1 (liblzma5)",
 		"Fix: upgrade to 5.6.1-1", "Severity: high, known exploited (CISA KEV), EPSS 85.3%",
@@ -388,11 +443,13 @@ func TestSendSTARTTLSWithAuth(t *testing.T) {
 // LOGIN is used when PLAIN isn't offered.
 func TestSendAuthLogin(t *testing.T) {
 	f := newFake(t, func(f *fakeSMTP) { f.starttls, f.auth, f.user, f.pass = true, "LOGIN", "u", "p w" })
+
 	_, err := newNotifier(f.guard()).Send(context.Background(),
 		f.cfg("", "username", "u", "password", "p w"), alert(notSeen(notify.EventAlertFiring)))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if s := f.last(); s.authMech != "LOGIN" || s.authUser != "u" || s.authPass != "p w" || !s.authTLS {
 		t.Fatalf("session %+v", s)
 	}
@@ -400,15 +457,18 @@ func TestSendAuthLogin(t *testing.T) {
 
 func TestSendImplicitTLS(t *testing.T) {
 	f := newFake(t, func(f *fakeSMTP) { f.implicitTLS, f.auth, f.user, f.pass = true, "PLAIN", "u", "p" })
+
 	_, err := newNotifier(f.guard()).Send(context.Background(),
 		f.cfg(SecurityTLS, "username", "u", "password", "p"), alert(finding(notify.EventAlertResolved, "low", false)))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	s := f.last()
 	if !s.tls || !s.authTLS || s.authUser != "u" {
 		t.Fatalf("session %+v", s)
 	}
+
 	if m, _ := parse(t, s.data); m.Header.Get("Subject") != "[upkeep.sh] Resolved: Low CVE-2024-3094 in xz-utils on web-1" {
 		t.Fatalf("subject %q", m.Header.Get("Subject"))
 	}
@@ -417,11 +477,13 @@ func TestSendImplicitTLS(t *testing.T) {
 // Security None without credentials: plain SMTP, no TLS, no AUTH.
 func TestSendNoneWithoutAuth(t *testing.T) {
 	f := newFake(t, func(f *fakeSMTP) { f.starttls = true }) // offered but not used
+
 	_, err := newNotifier(f.guard()).Send(context.Background(), f.cfg(SecurityNone),
 		alert(notSeen(notify.EventAlertResolved)))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if s := f.last(); s.tls || s.authMech != "" || s.data == "" {
 		t.Fatalf("session %+v", s)
 	}
@@ -437,10 +499,12 @@ func TestInsecureAuth(t *testing.T) {
 	if err := n.Validate(off); err == nil || !strings.Contains(err.Error(), "Allow insecure authentication") {
 		t.Fatalf("validate: %v", err)
 	}
+
 	_, err := n.Send(context.Background(), off, alert(finding(notify.EventAlertFiring, "high", false)))
 	if !notify.IsPermanent(err) || !strings.Contains(err.Error(), "unencrypted") {
 		t.Fatalf("send with insecure auth off: %v", err)
 	}
+
 	if f.count() != 0 {
 		t.Fatal("connected to the server although the config is invalid")
 	}
@@ -454,6 +518,7 @@ func TestInsecureAuth(t *testing.T) {
 	if _, err := n.Send(context.Background(), on, alert(finding(notify.EventAlertFiring, "high", false))); err != nil {
 		t.Fatal(err)
 	}
+
 	if s := f.last(); s.authTLS || s.tls || s.authUser != "u" || s.authPass != "p" || s.data == "" {
 		t.Fatalf("session %+v", s)
 	}
@@ -469,10 +534,12 @@ func TestInsecureAuthRefusedOnLiveConnection(t *testing.T) {
 		host: "127.0.0.1", port: port, security: SecurityNone, username: "u", password: "p",
 		from: "a@example.com", to: []string{"b@example.com"},
 	}
+
 	err := n.deliver(context.Background(), s, []byte("Subject: x\r\n\r\nx\r\n"))
 	if !notify.IsPermanent(err) || !errors.Is(err, ErrInsecureAuth) {
 		t.Fatalf("err %v", err)
 	}
+
 	if got := f.last(); got.authMech != "" || got.from != "" {
 		t.Fatalf("credentials or mail sent: %+v", got)
 	}
@@ -485,6 +552,7 @@ func TestInsecureAuthRefusedOnLiveConnection(t *testing.T) {
 		alert(notSeen(notify.EventAlertFiring))); err != nil {
 		t.Fatal(err)
 	}
+
 	if !f2.last().authTLS {
 		t.Fatal("auth before TLS")
 	}
@@ -492,11 +560,13 @@ func TestInsecureAuthRefusedOnLiveConnection(t *testing.T) {
 
 func TestSendRequiresSTARTTLS(t *testing.T) {
 	f := newFake(t, func(f *fakeSMTP) { f.auth, f.user, f.pass = "PLAIN", "u", "p" }) // no STARTTLS
+
 	_, err := newNotifier(f.guard()).Send(context.Background(),
 		f.cfg(SecurityStartTLS, "username", "u", "password", "p"), alert(notSeen(notify.EventAlertFiring)))
 	if !notify.IsPermanent(err) || !strings.Contains(err.Error(), "does not offer STARTTLS") {
 		t.Fatalf("err %v", err)
 	}
+
 	if s := f.last(); s.authMech != "" || s.from != "" {
 		t.Fatalf("went on without TLS: %+v", s)
 	}
@@ -507,6 +577,7 @@ func TestSendRequiresSTARTTLS(t *testing.T) {
 func TestSendVerifiesCertificates(t *testing.T) {
 	for _, mode := range []string{SecurityStartTLS, SecurityTLS} {
 		f := newFake(t, func(f *fakeSMTP) { f.starttls, f.implicitTLS = true, mode == SecurityTLS })
+
 		_, err := newNotifier(&netguard.Guard{AllowPrivate: true}).Send(context.Background(), f.cfg(mode),
 			alert(notSeen(notify.EventAlertFiring)))
 		if !notify.IsPermanent(err) || !strings.Contains(err.Error(), "certificate") {
@@ -522,15 +593,19 @@ func TestHeaderInjection(t *testing.T) {
 	n := newNotifier(f.guard())
 	// Host labels go into the subject verbatim.
 	evil := finding(notify.EventAlertFiring, "high", false)
+
 	evil.Host.Label = ptr("web\r\nBcc: victim@example.net\r\n\r\nspoofed body")
 	if _, err := n.Send(context.Background(), f.cfg(SecurityNone), alert(evil)); err != nil {
 		t.Fatal(err)
 	}
+
 	s := f.last()
+
 	m, _ := parse(t, s.data)
 	if m.Header.Get("Bcc") != "" || len(s.rcpt) != 2 {
 		t.Fatalf("injected header: %v rcpt %v", m.Header, s.rcpt)
 	}
+
 	subj, _ := (&mime.WordDecoder{}).DecodeHeader(m.Header.Get("Subject"))
 	if subj != "[upkeep.sh] High CVE-2024-3094 in xz-utils on web Bcc: victim@example.net spoofed body" {
 		t.Fatalf("subject %q", subj)
@@ -556,18 +631,23 @@ func TestHeaderInjection(t *testing.T) {
 
 	// Non-ASCII subject: encoded, decodes back.
 	e := finding(notify.EventAlertFiring, "high", false)
+
 	e.Host.Hostname = "serveur-été"
 	if _, err := n.Send(context.Background(), f.cfg(SecurityNone), alert(e)); err != nil {
 		t.Fatal(err)
 	}
+
 	m, body := parse(t, f.last().data)
+
 	raw := m.Header.Get("Subject")
 	if !strings.HasPrefix(raw, "=?utf-8?q?") {
 		t.Fatalf("subject not encoded: %q", raw)
 	}
+
 	if got, _ := (&mime.WordDecoder{}).DecodeHeader(raw); got != "[upkeep.sh] High CVE-2024-3094 in xz-utils on serveur-été" {
 		t.Fatalf("decoded subject %q", got)
 	}
+
 	if !strings.Contains(body, "serveur-été") {
 		t.Fatalf("body %q", body)
 	}
@@ -580,14 +660,17 @@ func TestMessageIDFallback(t *testing.T) {
 	s := settings{from: "a@example.com", to: []string{"b@example.com"}}
 	note := alert(finding(notify.EventAlertFiring, "low", false))
 	note.DeliveryID, note.Kind = "x\r\nBcc: y", "alert\r\nBcc: y"
+
 	msg, err := n.buildMessage(s, note, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	m, _ := parse(t, string(msg))
 	if id := m.Header.Get("Message-Id"); !strings.HasSuffix(id, "@example.com>") || len(id) != len("<>@example.com")+32 {
 		t.Fatalf("message id %q", id)
 	}
+
 	if m.Header.Get("Bcc") != "" || m.Header.Get("X-Upkeep-Kind") != "" || m.Header.Get("X-Upkeep-Delivery") != "" {
 		t.Fatalf("headers %v", m.Header)
 	}
@@ -599,14 +682,17 @@ func TestRender(t *testing.T) {
 		strings.Contains(test.Body, "Open in upkeep.sh") {
 		t.Fatalf("test: %+v", test)
 	}
+
 	stale := Render(alert(notSeen(notify.EventAlertFiring)))
 	if stale.Subject != "Not seen for more than 30 minutes on database" || !strings.Contains(stale.Body, "Last seen: 2026-09-27 10:30 UTC") ||
 		!strings.Contains(stale.Body, "Open in upkeep.sh: https://app.example/dashboard/alerts?host=h2") {
 		t.Fatalf("stale: %+v", stale)
 	}
+
 	if r := Render(alert(notSeen(notify.EventAlertResolved))); r.Subject != "Resolved: Not seen for more than 30 minutes on database" {
 		t.Fatalf("recovered: %q", r.Subject)
 	}
+
 	if r := Render(alert(finding(notify.EventAlertFiring, "critical", false))); r.Subject != "Critical CVE-2024-3094 in xz-utils on web-1" {
 		t.Fatalf("critical: %q", r.Subject)
 	}
@@ -615,25 +701,33 @@ func TestRender(t *testing.T) {
 	for range 55 {
 		evs = append(evs, finding(notify.EventAlertFiring, "high", false))
 	}
+
 	evs = append(evs, notSeen(notify.EventAlertFiring))
 	d := alert(evs...)
 	d.Kind, d.Summary = notify.KindDigest, "Digest: 56 firing alerts across 2 hosts"
+
 	dm := Render(d)
 	if dm.Subject != d.Summary || strings.Count(dm.Body, "• ") != maxListed || !strings.Contains(dm.Body, "…and 6 more") ||
 		!strings.Contains(dm.Body, "Open in upkeep.sh: https://app.example/dashboard\n") {
 		t.Fatalf("digest: %+v", dm)
 	}
+
 	one := alert(finding(notify.EventAlertFiring, "high", false))
+
 	one.Kind = notify.KindDigest
 	if got := Render(one).Subject; got != "Digest: High CVE-2024-3094 in xz-utils on web-1" {
 		t.Fatalf("single digest subject %q", got)
 	}
+
 	noURL := finding(notify.EventAlertFiring, "low", false)
+
 	noURL.URL = ""
 	if b := Render(alert(noURL, noURL)).Body; strings.Contains(b, "Open in upkeep.sh") {
 		t.Fatalf("link without URL: %s", b)
 	}
+
 	long := finding(notify.EventAlertFiring, "low", false)
+
 	long.Host.Hostname = strings.Repeat("é", 300)
 	if s := Render(alert(long)).Subject; len(s) > maxSubject || !strings.HasSuffix(s, "…") {
 		t.Fatalf("subject len %d", len(s))
@@ -674,17 +768,21 @@ func TestSendClassifiesReplies(t *testing.T) {
 					tc.opts(f)
 				}
 			})
+
 			_, err := newNotifier(f.guard()).Send(context.Background(), f.cfg(SecurityStartTLS, tc.cfg...),
 				alert(notSeen(notify.EventAlertFiring)))
 			if err == nil {
 				t.Fatal("no error")
 			}
+
 			if notify.IsPermanent(err) != tc.permanent {
 				t.Errorf("permanent = %v, want %v (%v)", notify.IsPermanent(err), tc.permanent, err)
 			}
+
 			if !strings.Contains(err.Error(), tc.want) {
 				t.Errorf("error %q lacks %q", err, tc.want)
 			}
+
 			if len(err.Error()) > maxReply+120 {
 				t.Errorf("error too long (%d)", len(err.Error()))
 			}
@@ -698,10 +796,13 @@ func TestSendTransportErrorsAreRetried(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	port := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
 	ln.Close()
+
 	n := newNotifier(&netguard.Guard{AllowPrivate: true})
 	cfg := notify.Config{"host": "127.0.0.1", "port": port, "security": SecurityNone, "from": "a@example.com", "to": "b@example.com"}
+
 	_, err = n.Send(context.Background(), cfg, alert(notSeen(notify.EventAlertFiring)))
 	if err == nil || notify.IsPermanent(err) {
 		t.Fatalf("connection refused: %v", err)
@@ -709,9 +810,12 @@ func TestSendTransportErrorsAreRetried(t *testing.T) {
 
 	// Server that never greets: timeout.
 	f := newFake(t, func(f *fakeSMTP) { f.silent = true })
+
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
+
 	_, err = newNotifier(f.guard()).Send(ctx, f.cfg(SecurityStartTLS), alert(notSeen(notify.EventAlertFiring)))
+
 	var ne net.Error
 	if err == nil || notify.IsPermanent(err) || !errors.As(err, &ne) || !ne.Timeout() {
 		t.Fatalf("silent server: %v", err)
@@ -719,6 +823,7 @@ func TestSendTransportErrorsAreRetried(t *testing.T) {
 
 	// TLS mode against a plaintext server: a configuration mistake, permanent.
 	plain := newFake(t, nil)
+
 	_, err = newNotifier(plain.guard()).Send(context.Background(), plain.cfg(SecurityTLS),
 		alert(notSeen(notify.EventAlertFiring)))
 	if !notify.IsPermanent(err) || !strings.Contains(err.Error(), "did not answer with TLS") {
@@ -733,6 +838,7 @@ func TestSendBlocksPrivateDestinations(t *testing.T) {
 	g := f.guard()
 	g.AllowPrivate = false
 	n := newNotifier(g)
+
 	for _, hp := range [][2]string{
 		{"127.0.0.1", f.port()},
 		{"127.0.0.1", "587"},
@@ -743,6 +849,7 @@ func TestSendBlocksPrivateDestinations(t *testing.T) {
 		{"smtp.example.com", "443"},
 	} {
 		cfg := notify.Config{"host": hp[0], "port": hp[1], "from": "a@example.com", "to": "b@example.com"}
+
 		_, err := n.Send(context.Background(), cfg, alert(notSeen(notify.EventAlertFiring)))
 		if !notify.IsPermanent(err) || !errors.Is(err, netguard.ErrBlocked) {
 			t.Errorf("%s:%s: want permanent ErrBlocked, got %v", hp[0], hp[1], err)
@@ -752,11 +859,13 @@ func TestSendBlocksPrivateDestinations(t *testing.T) {
 	g.Lookup = func(context.Context, string) ([]netip.Addr, error) {
 		return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
 	}
+
 	_, err := n.Send(context.Background(), notify.Config{"host": "smtp.rebind.test", "from": "a@example.com", "to": "b@example.com"},
 		alert(notSeen(notify.EventAlertFiring)))
 	if !notify.IsPermanent(err) || !errors.Is(err, netguard.ErrBlocked) {
 		t.Errorf("rebinding name: %v", err)
 	}
+
 	if f.count() != 0 {
 		t.Fatal("the loopback server was reached")
 	}
@@ -766,11 +875,13 @@ func TestSendBlocksPrivateDestinations(t *testing.T) {
 
 func TestValidate(t *testing.T) {
 	n := New(&netguard.Guard{})
+
 	base := func(kv ...string) notify.Config {
 		c := notify.Config{"host": "smtp.example.com", "from": "alerts@example.com", "to": "ops@example.com"}
 		for i := 0; i+1 < len(kv); i += 2 {
 			c[kv[i]] = kv[i+1]
 		}
+
 		return c
 	}
 	for name, cfg := range map[string]notify.Config{
@@ -793,10 +904,12 @@ func TestValidate(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+
 	tooMany := make([]string, MaxRecipients+1)
 	for i := range tooMany {
 		tooMany[i] = "u" + strconv.Itoa(i) + "@example.com"
 	}
+
 	for name, cfg := range map[string]notify.Config{
 		"no host":               base("host", ""),
 		"no from":               base("from", ""),
@@ -843,9 +956,11 @@ func TestDefaultPorts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if s.port != want {
 			t.Errorf("%q: port %d, want %d", mode, s.port, want)
 		}
+
 		if mode == "" && s.security != SecurityStartTLS {
 			t.Errorf("default security %q", s.security)
 		}

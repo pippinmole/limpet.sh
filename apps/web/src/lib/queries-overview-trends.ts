@@ -39,7 +39,9 @@ export async function getVulnTrends(
      WHERE h.workspace_id = $1 AND h.archived_at IS NULL AND p.kind = $2`,
     [workspaceId, kind],
   );
+
   if (bounds.rows[0].first === null) return null;
+
   const now = Number(bounds.rows[0].now);
   const start = Math.max(rangeStart(range, now), Number(bounds.rows[0].first));
   const points = trendPoints(start, now);
@@ -120,6 +122,7 @@ export async function getServersToFix(
      LIMIT $3`,
     [workspaceId, FINDING_KIND[source], limit],
   );
+
   return rows.map((r) => ({
     id: r.id,
     name: r.name,

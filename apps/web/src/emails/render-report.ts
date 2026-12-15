@@ -16,6 +16,7 @@ export async function renderReportEmail(
   reportUrl: string | null,
 ): Promise<RenderedEmail> {
   const html = await render(createElement(ReportEmail, { snapshot, reportUrl }));
+
   return {
     subject: reportEmailSubject(snapshot),
     html,

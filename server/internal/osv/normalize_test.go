@@ -28,18 +28,22 @@ var testReleases = NewReleases([]Release{
 
 func load(t *testing.T, name, source string) (Advisory, bool) {
 	t.Helper()
+
 	b, err := os.ReadFile(filepath.Join("testdata", name))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	rec, err := Parse(b)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	adv, ok, err := Normalize(rec, source, testReleases)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return adv, ok
 }
 
@@ -47,20 +51,25 @@ func str(p *string) string {
 	if p == nil {
 		return "<nil>"
 	}
+
 	return *p
 }
 
 // rowsByKey indexes rows as "release/package/channel" for assertions.
 func rowsByKey(t *testing.T, a Advisory) map[string]AffectedRow {
 	t.Helper()
+
 	m := map[string]AffectedRow{}
+
 	for _, r := range a.Affected {
 		k := r.Release + "/" + r.SourcePackage + "/" + r.Channel
 		if _, dup := m[k]; dup {
 			t.Fatalf("duplicate row %s", k)
 		}
+
 		m[k] = r
 	}
+
 	return m
 }
 
@@ -69,6 +78,7 @@ func TestNormalizeDSAWithFix(t *testing.T) {
 	if !ok {
 		t.Fatal("DSA affecting bookworm/trixie must be relevant")
 	}
+
 	if a.ID != "DSA-6189-1" || a.Source != "osv-debian" {
 		t.Fatalf("id/source = %s/%s", a.ID, a.Source)
 	}
@@ -76,24 +86,30 @@ func TestNormalizeDSAWithFix(t *testing.T) {
 	if a.VulnKey != "DSA-6189-1" {
 		t.Errorf("vuln_key = %s, want DSA-6189-1", a.VulnKey)
 	}
+
 	if strings.Join(a.CVEIDs, ",") != "CVE-2026-33416,CVE-2026-33636" {
 		t.Errorf("cve_ids = %v", a.CVEIDs)
 	}
+
 	if a.CVSSv3Vector != "" {
 		t.Errorf("multi-CVE advisory must not carry a per-CVE CVSS vector")
 	}
+
 	rows := rowsByKey(t, a)
 	if len(rows) != 2 {
 		t.Fatalf("rows = %d, want 2: %+v", len(rows), a.Affected)
 	}
+
 	b := rows["bookworm/libpng1.6/standard"]
 	if b.Distro != "debian" || str(b.FixedVersion) != "1.6.39-2+deb12u4" || b.Status != "fixed" ||
 		b.Introduced != "0" || b.Ecosystem != "Debian:12" || b.DistroSeverity != nil {
 		t.Errorf("bookworm row = %+v", b)
 	}
+
 	if str(rows["trixie/libpng1.6/standard"].FixedVersion) != "1.6.48-1+deb13u4" {
 		t.Errorf("trixie row = %+v", rows["trixie/libpng1.6/standard"])
 	}
+
 	if a.Modified != time.Date(2026, 3, 31, 22, 31, 29, 677499000, time.UTC) {
 		t.Errorf("modified = %v", a.Modified)
 	}
@@ -104,17 +120,21 @@ func TestNormalizeDebianCVEUnfixed(t *testing.T) {
 	if !ok {
 		t.Fatal("not relevant")
 	}
+
 	if a.VulnKey != "CVE-2026-48933" || strings.Join(a.CVEIDs, ",") != "CVE-2026-48933" {
 		t.Errorf("vuln_key/cve_ids = %s %v", a.VulnKey, a.CVEIDs)
 	}
+
 	if a.CVSSv3Vector != "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H" {
 		t.Errorf("cvss = %q", a.CVSSv3Vector)
 	}
+
 	rows := rowsByKey(t, a)
 	// forky (Debian:14) is unsupported in testReleases and must be dropped.
 	if len(rows) != 2 {
 		t.Fatalf("rows = %+v", a.Affected)
 	}
+
 	bw := rows["bookworm/nodejs/standard"]
 	if bw.FixedVersion != nil || bw.Status != "unfixed" || bw.Introduced != "0" {
 		t.Errorf("bookworm must be unfixed: %+v", bw)
@@ -123,6 +143,7 @@ func TestNormalizeDebianCVEUnfixed(t *testing.T) {
 	if bw.DistroSeverity != nil {
 		t.Errorf("severity = %s, want nil", str(bw.DistroSeverity))
 	}
+
 	tx := rows["trixie/nodejs/standard"]
 	if tx.Status != "fixed" || str(tx.FixedVersion) != "20.19.2+dfsg-1+deb13u3" {
 		t.Errorf("trixie = %+v", tx)
@@ -134,9 +155,11 @@ func TestNormalizeDebianCVEUnfixed(t *testing.T) {
 	if err := json.Unmarshal(a.Raw, &raw); err != nil {
 		t.Fatal(err)
 	}
+
 	if len(raw.Affected) != 2 {
 		t.Errorf("raw affected = %d, want 2", len(raw.Affected))
 	}
+
 	for _, e := range raw.Affected {
 		if _, has := e["versions"]; has {
 			t.Error("raw still has versions")
@@ -149,14 +172,17 @@ func TestNormalizeUSN(t *testing.T) {
 	if !ok {
 		t.Fatal("not relevant")
 	}
+
 	if a.VulnKey != "USN-8643-4" || len(a.CVEIDs) != 4 {
 		t.Errorf("vuln_key/cve_ids = %s %v", a.VulnKey, a.CVEIDs)
 	}
+
 	rows := rowsByKey(t, a)
 	// The FIPS-updates variant ecosystem is not imported.
 	if len(rows) != 4 {
 		t.Fatalf("rows = %d: %+v", len(rows), a.Affected)
 	}
+
 	r := rows["jammy/linux-aws-6.8/standard"]
 	if r.Distro != "ubuntu" || str(r.FixedVersion) != "6.8.0-1063.66~22.04.1" || r.Status != "fixed" {
 		t.Errorf("jammy row = %+v", r)
@@ -165,9 +191,11 @@ func TestNormalizeUSN(t *testing.T) {
 	if str(r.DistroSeverity) != "high" {
 		t.Errorf("severity = %s, want high", str(r.DistroSeverity))
 	}
+
 	if _, ok := rows["noble/linux-nvidia-tegra/standard"]; !ok {
 		t.Error("missing noble row")
 	}
+
 	var raw struct {
 		Affected []struct {
 			EcosystemSpecific map[string]json.RawMessage `json:"ecosystem_specific"`
@@ -176,13 +204,16 @@ func TestNormalizeUSN(t *testing.T) {
 	if err := json.Unmarshal(a.Raw, &raw); err != nil {
 		t.Fatal(err)
 	}
+
 	if len(raw.Affected) != 4 {
 		t.Errorf("raw affected = %d, want 4", len(raw.Affected))
 	}
+
 	for _, e := range raw.Affected {
 		if _, has := e.EcosystemSpecific["binaries"]; has {
 			t.Error("raw still has binaries")
 		}
+
 		if _, has := e.EcosystemSpecific["availability"]; !has {
 			t.Error("raw lost availability")
 		}
@@ -194,18 +225,22 @@ func TestNormalizeUbuntuESM(t *testing.T) {
 	if !ok {
 		t.Fatal("not relevant")
 	}
+
 	if a.VulnKey != "CVE-2025-10256" || str(a.Severity) != "medium" {
 		t.Errorf("vuln_key/severity = %s %s", a.VulnKey, str(a.Severity))
 	}
+
 	if a.CVSSv3Vector != "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L" {
 		t.Errorf("cvss = %q (want the first CVSS_V3)", a.CVSSv3Vector)
 	}
+
 	rows := rowsByKey(t, a)
 	// Pro 18.04/20.04 and 25.10 are unsupported; Pro 22.04 and Pro 24.04 map
 	// onto jammy/noble in the ubuntu-pro channel.
 	if len(rows) != 2 {
 		t.Fatalf("rows = %+v", a.Affected)
 	}
+
 	j := rows["jammy/ffmpeg/ubuntu-pro"]
 	if j.Channel != ChannelUbuntuPro || j.Ecosystem != "Ubuntu:Pro:22.04:LTS" ||
 		str(j.FixedVersion) != "7:4.4.2-0ubuntu0.22.04.1+esm10" || j.Status != "fixed" {
@@ -215,6 +250,7 @@ func TestNormalizeUbuntuESM(t *testing.T) {
 	if str(j.DistroSeverity) != "medium" {
 		t.Errorf("severity = %s", str(j.DistroSeverity))
 	}
+
 	if _, ok := rows["noble/ffmpeg/ubuntu-pro"]; !ok {
 		t.Error("missing noble ESM row")
 	}
@@ -232,6 +268,7 @@ func TestNormalizeWithdrawn(t *testing.T) {
 	if !ok {
 		t.Fatal("withdrawn record in a supported release is still stored")
 	}
+
 	if a.Withdrawn == nil || len(a.Affected) != 0 {
 		t.Errorf("withdrawn = %v, rows = %v; want set, none", a.Withdrawn, a.Affected)
 	}
@@ -239,6 +276,7 @@ func TestNormalizeWithdrawn(t *testing.T) {
 
 func TestContentHashStable(t *testing.T) {
 	a1, _ := load(t, "usn.json", "osv-ubuntu")
+
 	a2, _ := load(t, "usn.json", "osv-ubuntu")
 	if a1.ContentHash == "" || a1.ContentHash != a2.ContentHash {
 		t.Fatalf("hash not stable: %s vs %s", a1.ContentHash, a2.ContentHash)
@@ -247,6 +285,7 @@ func TestContentHashStable(t *testing.T) {
 	b, _ := os.ReadFile(filepath.Join("testdata", "ubuntu_cve_esm.json"))
 	rec, _ := Parse(b)
 	x, _, _ := Normalize(rec, "osv-ubuntu", testReleases)
+
 	y, _, _ := Normalize(rec, "osv-ubuntu", NewReleases([]Release{{"ubuntu", "jammy", "22.04", true}}))
 	if x.ContentHash == y.ContentHash {
 		t.Error("hash ignores the supported release set")
@@ -286,6 +325,7 @@ func TestParseEcosystem(t *testing.T) {
 
 func TestRangeRows(t *testing.T) {
 	s := func(v string) *string { return &v }
+
 	rows := rangeRows([]Event{
 		{Introduced: s("0")},
 		{Fixed: s("1.0-1")},
@@ -306,10 +346,12 @@ func TestParseModifiedCSV(t *testing.T) {
 		"2026-09-26T16:00:00Z,DSA-1-1\n" +
 		"2026-09-26T15:00:00Z,DSA-2-1\n" +
 		"2026-09-26T14:00:00Z,DSA-3-1\n"
+
 	got, err := ParseModifiedCSV(strings.NewReader(in), time.Date(2026, 9, 26, 15, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if len(got) != 2 || got[0].ID != "DEBIAN-CVE-2026-48933" || got[1].ID != "DSA-1-1" {
 		t.Errorf("got %+v", got)
 	}

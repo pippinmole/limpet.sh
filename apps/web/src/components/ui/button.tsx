@@ -38,6 +38,7 @@ type ButtonVariantProps = {
 
 function buttonVariants({ variant, size, className }: ButtonVariantProps = {}) {
   const v = VARIANTS[variant ?? "default"];
+
   return cn(
     chatcnButtonVariants({ variant: v.variant, size: SIZES[size ?? "default"] }),
     "className" in v && v.className,
@@ -53,6 +54,7 @@ export interface ButtonProps
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, asChild = false, ...props }, ref) => {
     const Comp = asChild ? SlotPrimitive.Slot : "button";
+
     return (
       <Comp
         data-slot="button"
@@ -63,6 +65,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     );
   },
 );
+
 Button.displayName = "Button";
 
 export { Button, buttonVariants };

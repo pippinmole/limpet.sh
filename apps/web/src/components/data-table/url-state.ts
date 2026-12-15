@@ -16,11 +16,13 @@ export function useServerTable(
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
+
   return {
     rowCount,
     state,
     onStateChange: (next) => {
       const qs = toParams(next, opts, new URLSearchParams(search.toString())).toString();
+
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
     },
   };

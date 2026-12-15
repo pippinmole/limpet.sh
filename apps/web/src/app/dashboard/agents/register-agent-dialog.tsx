@@ -49,6 +49,7 @@ export function dockerRunCommand(
 ): string {
   const socket = withDocker ? `\n  ${DOCKER_SOCKET_MOUNT} \\` : "";
   const hostMounts = HOST_MOUNTS.map((m) => `  ${m} \\`).join("\n");
+
   return `docker run -d --restart unless-stopped \\
   --pid host --network host --read-only \\
   --cap-drop ALL --security-opt no-new-privileges:true \\
@@ -220,12 +221,17 @@ function EnrollmentProgress({ token, issuedAt }: { token: string; issuedAt: stri
 
   useEffect(() => {
     if (done) return;
+
     let cancelled = false;
+
     const load = async () => {
       const s = await getEnrollmentStatus(token, issuedAt).catch(() => undefined);
+
       if (!cancelled && s !== undefined) setStatus(s);
     };
+
     const id = setInterval(load, POLL_MS);
+
     return () => {
       cancelled = true;
       clearInterval(id);
@@ -253,6 +259,7 @@ function EnrollmentProgress({ token, issuedAt }: { token: string; issuedAt: stri
       </div>
     );
   }
+
   if (status.state === "expired") {
     return (
       <p role="status" className="text-chatcn-fg-muted text-sm">
@@ -260,6 +267,7 @@ function EnrollmentProgress({ token, issuedAt }: { token: string; issuedAt: stri
       </p>
     );
   }
+
   return (
     <div
       role="status"
