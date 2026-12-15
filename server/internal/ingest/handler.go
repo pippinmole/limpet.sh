@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net"
@@ -175,7 +176,14 @@ func (h *Handler) Snapshot(w http.ResponseWriter, r *http.Request) {
 	}
 
 	res, err := h.Store.InsertSnapshot(ctx, in)
+	var limit store.HostLimitError
 	switch {
+	case errors.As(err, &limit):
+		http.Error(w, fmt.Sprintf("server limit reached: this organization can have %d servers. Archive or delete one and this server will appear on its own.", limit.Limit), http.StatusForbidden)
+		return
+	case errors.Is(err, store.ErrHostArchived):
+		http.Error(w, "this server is archived. Unarchive it in the dashboard to collect from it again.", http.StatusForbidden)
+		return
 	case errors.Is(err, store.ErrUnknownHostRef):
 		http.Error(w, "unknown host ref", http.StatusUnprocessableEntity)
 		return
