@@ -2,9 +2,10 @@
 
 import type { PoolClient } from "pg";
 
-import { type Db, pool } from "@/lib/db";
+import { type Db, pool, withConnection } from "@/lib/db";
 import * as accounts from "@/lib/organizations/accounts";
 import { validateNewMember, validatePassword } from "@/lib/organizations/member-input";
+import * as invitations from "@/lib/organizations/invitations";
 import * as membership from "@/lib/organizations/membership";
 import { refreshOrganization } from "@/lib/organizations/refresh";
 import type { Role } from "@/lib/roles";
@@ -114,4 +115,23 @@ export async function setMemberDisabled(
 
 export async function deleteMemberAccount(org: string, id: string): Promise<MemberActionResult> {
   return asAdmin(org, (db, actor) => accounts.deleteAccount(db, actor, id));
+}
+
+export async function inviteMember(
+  org: string,
+  input: { email: string; role: Role },
+): Promise<MemberActionResult> {
+  const actor = await orRefusal(requireAdmin(org));
+  if ("ok" in actor) return actor;
+  const result = await withConnection((db) => invitations.inviteMember(db, actor, input));
+  if (result.ok) refreshOrganization();
+  return result;
+}
+
+export async function cancelInvitation(org: string, id: string): Promise<MemberActionResult> {
+  return asAdmin(org, (db, actor) => invitations.cancelInvitation(db, actor, id));
+}
+
+export async function resendInvitation(org: string, id: string): Promise<MemberActionResult> {
+  return asAdmin(org, (db, actor) => invitations.resendInvitation(db, actor, id));
 }

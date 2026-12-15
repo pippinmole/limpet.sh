@@ -146,6 +146,12 @@ export const ACTION_CASES: Record<string, Case> = {
   },
   revokeApiToken: { run: (o, a) => integrations.revokeApiToken(o, a.ids.token) },
   revokeConnectedApp: { run: (o, a) => integrations.revokeConnectedApp(o, a.ids.consent) },
+  inviteMember: {
+    run: (o) => members.inviteMember(o, { email: "invalid", role: "member" }),
+    missing: { ok: false, error: "Enter a valid email address." },
+  },
+  cancelInvitation: { run: (o, a) => members.cancelInvitation(o, a.ids.invitation) },
+  resendInvitation: { run: (o, a) => members.resendInvitation(o, a.ids.invitation) },
   createMember: {
     local: true,
     run: (o, _a, b) =>

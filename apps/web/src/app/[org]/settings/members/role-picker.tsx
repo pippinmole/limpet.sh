@@ -3,18 +3,20 @@
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, type Role } from "@/lib/roles";
 
-// Least privileged (and the default) first. No owner: that's a change of
-// its own in the row menu (role-change.ts), with a confirmation.
+// Only an owner inviting by email can offer ownership here.
 const ORDER: Role[] = ["member", "admin"];
+const INVITE_ROLES: Role[] = [...ORDER, "owner"];
 
-// The two roles as selectable cards, each with what it allows.
+// Roles as selectable cards, each with what it allows.
 export function RolePicker({
   id,
   value,
   onChange,
+  allowOwner = false,
 }: {
   id: string;
   value: Role;
+  allowOwner?: boolean;
   onChange: (r: Role) => void;
 }) {
   return (
@@ -29,7 +31,7 @@ export function RolePicker({
         aria-labelledby={`${id}-label`}
         className="grid-cols-1 gap-2 sm:grid-cols-2"
       >
-        {ORDER.map((r) => (
+        {(allowOwner ? INVITE_ROLES : ORDER).map((r) => (
           <label
             key={r}
             htmlFor={`${id}-${r}`}

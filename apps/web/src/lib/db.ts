@@ -1,4 +1,4 @@
-import { Pool, type QueryResultRow } from "pg";
+import { Pool, type PoolClient, type QueryResultRow } from "pg";
 
 // The dashboard reads Postgres directly rather than proxying through the
 // Go ingest API — the API's job is the agent protocol and background
@@ -29,7 +29,7 @@ export type Db = {
 };
 
 // Run a transaction-owning operation on one connection.
-export async function withConnection<T>(change: (db: Db) => Promise<T>): Promise<T> {
+export async function withConnection<T>(change: (db: PoolClient) => Promise<T>): Promise<T> {
   const db = await pool.connect();
   try {
     return await change(db);
