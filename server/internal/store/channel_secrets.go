@@ -15,6 +15,12 @@ import (
 // Lock and re-read one channel at a time so startup cannot overwrite edits
 // or race another worker rotating the same key.
 func (s *Store) ConfigureChannelSecrets(ctx context.Context, keys *sealed.Sealer, specs []notify.Spec) error {
+	return s.configureChannelSecrets(ctx, keys, specs, nil)
+}
+
+// configureChannelSecrets rotates every channel, or only one workspace's:
+// tests share a database, and must not seal other tests' channels.
+func (s *Store) configureChannelSecrets(ctx context.Context, keys *sealed.Sealer, specs []notify.Spec, workspaceID *string) error {
 	s.channelKeys = keys
 
 	s.sealedFields = make(map[string]map[string]bool)
@@ -37,7 +43,8 @@ func (s *Store) ConfigureChannelSecrets(ctx context.Context, keys *sealed.Sealer
 	var after *string
 	for {
 		rows, err := s.Pool.Query(ctx, `SELECT id::text FROM notification_channels
- WHERE ($1::uuid IS NULL OR id > $1) ORDER BY notification_channels.id LIMIT 256`, after)
+ WHERE ($1::uuid IS NULL OR id > $1) AND ($2::uuid IS NULL OR workspace_id = $2)
+ ORDER BY notification_channels.id LIMIT 256`, after, workspaceID)
 		if err != nil {
 			return err
 		}

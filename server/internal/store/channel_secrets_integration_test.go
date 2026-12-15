@@ -35,7 +35,7 @@ func TestChannelSecretRotation(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if err := f.s.ConfigureChannelSecrets(ctx, keys, specs); err != nil {
+		if err := f.s.configureChannelSecrets(ctx, keys, specs, &f.workspaceID); err != nil {
 			t.Fatal(err)
 		}
 
