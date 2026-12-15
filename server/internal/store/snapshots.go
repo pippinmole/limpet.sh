@@ -156,6 +156,18 @@ func (s *Store) InsertSnapshot(ctx context.Context, in SnapshotInput) (res Snaps
 			return res, errors.New("SnapshotInput: AgentID and HostID are mutually exclusive")
 		}
 		if res.Host, err = resolveHost(ctx, tx, in.AgentID, in.Host, in.Agent); err != nil {
+			var limit HostLimitError
+			if errors.As(err, &limit) || errors.Is(err, ErrHostArchived) {
+				// Release the connection first, even if the pool has only one.
+				_ = tx.Rollback(ctx)
+				reason := "host_limit"
+				if errors.Is(err, ErrHostArchived) {
+					reason = "host_archived"
+				}
+				if recordErr := s.RecordRefusal(ctx, in.AgentID, in.Host.Ref, reason, in.Host.Hostname); recordErr != nil {
+					return res, fmt.Errorf("record refusal: %w", recordErr)
+				}
+			}
 			return res, err
 		}
 		in.HostID = res.Host.HostID
