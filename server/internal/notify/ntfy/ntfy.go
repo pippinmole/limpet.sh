@@ -94,7 +94,7 @@ func (n *Notifier) Spec() notify.Spec {
 					"on port 443 or 8443; private and internal addresses are refused.",
 			},
 			{
-				Key: "topic", Label: "Topic", Type: notify.FieldText, Required: true, MaxLength: 64,
+				Key: "topic", Sealed: true, Label: "Topic", Type: notify.FieldText, Required: true, MaxLength: 64,
 				Placeholder: "upkeep-alerts-7f3k9q",
 				Help: "Letters, digits, - and _ only. Topics on ntfy.sh are public to anyone who " +
 					"knows the name, so pick a hard-to-guess one or use an access token.",

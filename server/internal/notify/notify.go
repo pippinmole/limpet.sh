@@ -30,7 +30,7 @@
 //     `go test ./internal/notify/notifiers -update` (writes
 //     apps/web/src/lib/notifier-types.json). The dashboard renders the channel
 //     form from it; for a type that needs a custom form, register a
-//     component in apps/web/src/app/[org]/settings/channels/channel-forms.tsx.
+//     component in apps/web/src/app/dashboard/[org]/settings/channels/channel-forms.tsx.
 //
 // That's all: rules, evaluation, dedup, digests, retries and the delivery
 // log are shared.
@@ -77,6 +77,8 @@ type Field struct {
 	// Secret values are stored apart from the rest of the config and never
 	// shown again after they are saved.
 	Secret bool `json:"secret,omitempty"`
+	// Sealed config fields remain editable by admins but are encrypted at rest.
+	Sealed bool `json:"sealed,omitempty"`
 	// Generated secrets are created by the server (never typed by the
 	// user) and shown once, at creation or rotation.
 	Generated bool     `json:"generated,omitempty"`

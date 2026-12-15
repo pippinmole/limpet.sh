@@ -59,7 +59,7 @@ func (w *Notifier) Spec() notify.Spec {
 		Description: "HTTPS POST of a JSON payload, signed with HMAC-SHA256.",
 		Fields: []notify.Field{
 			{
-				Key: "url", Label: "URL", Type: notify.FieldURL, Required: true, MaxLength: 2048,
+				Key: "url", Sealed: true, Label: "URL", Type: notify.FieldURL, Required: true, MaxLength: 2048,
 				Placeholder: "https://example.com/hooks/upkeep",
 				Help:        "Public https endpoint (port 443 or 8443). Private and internal addresses are refused.",
 			},

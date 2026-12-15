@@ -8,10 +8,14 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/pippinmole/upkeep.sh/server/internal/sealed"
 )
 
 type Store struct {
-	Pool *pgxpool.Pool
+	Pool         *pgxpool.Pool
+	channelKeys  *sealed.Sealer
+	sealedFields map[string]map[string]bool
 }
 
 func Open(ctx context.Context, dsn string) (*Store, error) {

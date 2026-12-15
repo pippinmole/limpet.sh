@@ -1,3 +1,4 @@
+import { channelConfig } from "./sealed";
 import { pool } from "./db";
 
 // Dashboard reads for Notifications (migration 0009). Every query is
@@ -17,7 +18,7 @@ export type ChannelRow = {
   lastDeliveryAt: string | null;
 };
 
-export async function getChannels(workspaceId: string): Promise<ChannelRow[]> {
+export async function getChannels(workspaceId: string, forAdmin = false): Promise<ChannelRow[]> {
   const { rows } = await pool.query<{
     id: string;
     name: string;
@@ -48,7 +49,7 @@ export async function getChannels(workspaceId: string): Promise<ChannelRow[]> {
     id: r.id,
     name: r.name,
     type: r.type,
-    config: r.config ?? {},
+    config: channelConfig(r.type, workspaceId, r.config ?? {}, forAdmin ? "open" : "hide"),
     secretKeys: r.secret_keys ?? [],
     enabled: r.enabled,
     createdAt: r.created_at.toISOString(),

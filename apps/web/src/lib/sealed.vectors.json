@@ -1,0 +1,14 @@
+[
+  {
+    "workspace": "075273bd-a5c2-425f-a9cb-899f45c009ad",
+    "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+    "plain": "",
+    "sealed": "sealed:v1:AAAAAAAAAAAAAAAAaiU2bomoznK7YpdQIJWAmg=="
+  },
+  {
+    "workspace": "075273bd-a5c2-425f-a9cb-899f45c009ad",
+    "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+    "plain": "https://example.com/宛先",
+    "sealed": "sealed:v1:AQEBAQEBAQEBAQEB9MZF7vwJcG1829VwNRhY9K5hzerpLSa7ut1TEU+2Yds9Ay7lJ1hqAmcE"
+  }
+]
