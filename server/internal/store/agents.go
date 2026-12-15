@@ -148,6 +148,15 @@ type HostClaim struct {
 	Hostname  string // "" = unknown
 }
 
+// HostLimitError reports the configured limit when a server needs a new slot.
+type HostLimitError struct{ Limit int }
+
+func (e HostLimitError) Error() string {
+	return fmt.Sprintf("server limit reached (%d)", e.Limit)
+}
+
+var ErrHostArchived = errors.New("server archived")
+
 // HostResolution reports how a push was mapped to a host.
 type HostResolution struct {
 	HostID string
@@ -163,11 +172,24 @@ type HostResolution struct {
 
 // resolveHost maps a push from agentID onto a host, creating the host
 // and/or the assignment as needed (rules in the file comment), and records
-// the agent as seen. Runs inside the snapshot transaction; the agent row
-// is locked first, so one agent's pushes resolve one at a time.
+// the agent as seen. Lock in workspace, agent, host order, matching the
+// dashboard management functions. Unlimited installs can push in parallel.
 func resolveHost(ctx context.Context, tx pgx.Tx, agentID string, claim HostClaim, rep AgentReport) (res HostResolution, err error) {
 	var workspaceID, agentName string
-	err = tx.QueryRow(ctx, `SELECT workspace_id, name FROM agents WHERE id = $1 FOR UPDATE`, agentID).Scan(&workspaceID, &agentName)
+	var limit *int
+	err = tx.QueryRow(ctx, `
+		SELECT id FROM workspaces
+		WHERE id = (SELECT workspace_id FROM agents WHERE id = $1) AND host_limit IS NULL
+		FOR SHARE`, agentID).Scan(&workspaceID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = tx.QueryRow(ctx, `
+			SELECT id, host_limit FROM workspaces
+			WHERE id = (SELECT workspace_id FROM agents WHERE id = $1)
+			FOR NO KEY UPDATE`, agentID).Scan(&workspaceID, &limit)
+	}
+	if err == nil {
+		err = tx.QueryRow(ctx, `SELECT name FROM agents WHERE id = $1 AND workspace_id=$2 FOR UPDATE`, agentID, workspaceID).Scan(&agentName)
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return res, ErrAgentNotFound
 	} else if err != nil {
@@ -179,7 +201,7 @@ func resolveHost(ctx context.Context, tx pgx.Tx, agentID string, claim HostClaim
 		ref = LocalRef
 	}
 	if ref == LocalRef {
-		res, err = resolveLocalHost(ctx, tx, workspaceID, agentID, agentName, claim)
+		res, err = resolveLocalHost(ctx, tx, workspaceID, agentID, agentName, claim, limit)
 	} else {
 		res, err = resolveRemoteHost(ctx, tx, workspaceID, agentID, ref, claim)
 	}
@@ -187,6 +209,18 @@ func resolveHost(ctx context.Context, tx pgx.Tx, agentID string, claim HostClaim
 		return res, err
 	}
 
+	if limit != nil && !res.Created && !res.Reattached {
+		var archived bool
+		if err := tx.QueryRow(ctx, `
+			SELECT archived_at IS NOT NULL FROM hosts
+			WHERE workspace_id = $1 AND id = $2 FOR NO KEY UPDATE
+		`, workspaceID, res.HostID).Scan(&archived); err != nil {
+			return res, err
+		}
+		if archived {
+			return res, ErrHostArchived
+		}
+	}
 	if _, err := tx.Exec(ctx, `DELETE FROM agent_refusals WHERE agent_id=$1 AND target_ref=$2`, agentID, ref); err != nil {
 		return res, err
 	}
@@ -212,7 +246,26 @@ func resolveHost(ctx context.Context, tx pgx.Tx, agentID string, claim HostClaim
 	return res, nil
 }
 
-func resolveLocalHost(ctx context.Context, tx pgx.Tx, workspaceID, agentID, agentName string, claim HostClaim) (res HostResolution, err error) {
+// A reinstallation on an active server needs no new slot, even after
+// an operator has lowered the limit below the current server count.
+func checkHostSlot(ctx context.Context, tx pgx.Tx, workspaceID, reattach string, limit *int) error {
+	if limit == nil {
+		return nil
+	}
+	var ok bool
+	if err := tx.QueryRow(ctx, `
+		SELECT workspace_has_host_slot($1) OR EXISTS (
+			SELECT FROM hosts WHERE workspace_id = $1 AND id = NULLIF($2, '')::uuid AND archived_at IS NULL
+		)`, workspaceID, reattach).Scan(&ok); err != nil {
+		return err
+	}
+	if !ok {
+		return HostLimitError{Limit: *limit}
+	}
+	return nil
+}
+
+func resolveLocalHost(ctx context.Context, tx pgx.Tx, workspaceID, agentID, agentName string, claim HostClaim, limit *int) (res HostResolution, err error) {
 	// The identity is serialized per (user, kind, value) so two agents
 	// claiming the same machine-id at once resolve one after the other.
 	if claim.MachineID != "" {
@@ -265,6 +318,9 @@ func resolveLocalHost(ctx context.Context, tx pgx.Tx, workspaceID, agentID, agen
 			return res, err
 		}
 		if !taken {
+			if err := checkHostSlot(ctx, tx, workspaceID, owner, limit); err != nil {
+				return res, err
+			}
 			if err := assignLocal(ctx, tx, agentID, owner); err != nil {
 				return res, err
 			}
@@ -279,6 +335,9 @@ func resolveLocalHost(ctx context.Context, tx pgx.Tx, workspaceID, agentID, agen
 		}
 	}
 
+	if err := checkHostSlot(ctx, tx, workspaceID, "", limit); err != nil {
+		return res, err
+	}
 	hostname := claim.Hostname
 	if hostname == "" {
 		hostname = agentName
