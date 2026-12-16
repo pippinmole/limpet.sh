@@ -500,9 +500,10 @@ export type GetHostDataStatus = typeof getHostDataStatus;
 // the size limit, out of date, failed or not collected any more. A "no", 0 or
 // false from that source says nothing then; give null or "unknown". Use this
 // for a per-host answer, and neverRead only when the last known data still
-// counts.
-export const hasGap = (missing: MissingData, ...sources: DataSource[]) =>
-  missing.some((m) => sources.includes(m.source));
+// counts. Not for services:swarm: a cluster's gaps have no host, so they are
+// not in a host's missing data; check data_status for those.
+export const hasGap = (missing: MissingData, ...sources: HostSource[]) =>
+  missing.some((m) => (sources as DataSource[]).includes(m.source));
 
 // True when the data was never read, so a count of 0 or a "no" says nothing.
 export const neverRead = (missing: MissingData, source: DataSource) =>

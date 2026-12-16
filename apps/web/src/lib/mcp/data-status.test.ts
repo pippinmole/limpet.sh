@@ -8,6 +8,7 @@ import {
   dataStatusField,
   GAPS_LISTED,
   gapsByHost,
+  hasGap,
   hostSourceFacts,
   hostVulnsUnknown,
   listGaps,
@@ -304,6 +305,19 @@ describe("Swarm services, per cluster", () => {
       host: { id: "a" },
       reason: "not_enabled",
     });
+  });
+});
+
+describe("hasGap", () => {
+  test("a host's source gap counts; Swarm gaps have no host, so it takes no Swarm source", () => {
+    const missing = [
+      { source: "containers:docker" as const, reason: "stale" as const, last_confirmed_at: "x" },
+    ];
+
+    expect(hasGap(missing, "containers:docker")).toBe(true);
+    expect(hasGap(missing, "listeners:tcp")).toBe(false);
+    // @ts-expect-error cluster gaps are not in a host's missing data
+    hasGap(missing, "services:swarm");
   });
 });
 

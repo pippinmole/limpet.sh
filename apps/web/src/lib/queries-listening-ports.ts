@@ -35,7 +35,7 @@ export type ListeningPortRow = {
   dockerProxy: boolean;
   // Owned by dockerd: Swarm's ingress, or dockerd's own (2377, 7946...).
   dockerd: boolean;
-  // The host is in a Swarm (it reports a cluster, or runs one's tasks), so a
+  // The host is in a Swarm (an active or locked member, or running its tasks), so a
   // port whose process wasn't named can be an ingress port.
   swarmNode: boolean;
   // A running container on the host has no port data (never inspected), so a
@@ -168,7 +168,14 @@ export async function getListeningPorts(workspaceId: string, q: ListeningPortsQu
               sv.service_id, sv.name AS service_name, sv.swarm_stack AS service_stack,
               coalesce(l.process_name = 'docker-proxy', false) AS docker_proxy,
               coalesce(l.process_name = 'dockerd', false) AS dockerd,
-              EXISTS (SELECT 1 FROM hc WHERE hc.host_id = l.host_id) AS swarm_node
+              -- In a Swarm: an active or locked member (NULL outside one), or running
+              -- a task, whether or not its service or cluster is known.
+              (EXISTS (SELECT 1 FROM hc WHERE hc.host_id = l.host_id)
+               OR EXISTS (SELECT 1 FROM host_docker d
+                          WHERE d.host_id = l.host_id AND d.swarm_state IN ('active', 'locked'))
+               OR EXISTS (SELECT 1 FROM host_containers c
+                          WHERE c.host_id = l.host_id AND c.removed_at IS NULL
+                            AND c.swarm_service_id IS NOT NULL)) AS swarm_node
        FROM l
        -- Only a service of a cluster the host is in, and only when exactly
        -- one is (the same port in two of its clusters names none).

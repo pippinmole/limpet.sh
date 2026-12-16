@@ -272,6 +272,24 @@ beforeAll(async () => {
   await task(both, `sb-${tag}`);
   await listener(both, "::", 443, "dockerd");
 
+  // A worker with no tasks and no cluster id, and a Docker host outside any
+  // Swarm: both with a port whose process the agent couldn't name.
+  const idle = await host(ws.id, "wrk-idle");
+
+  await readFully(ws.id, idle);
+  await testPool.query(
+    `INSERT INTO host_docker (host_id, swarm_state, swarm_node_id, swarm_role)
+     VALUES ($1, 'active', 'node-1', 'worker')`,
+    [idle],
+  );
+  await listener(idle, "0.0.0.0", 7000, null);
+
+  const plain = await host(ws.id, "docker-plain");
+
+  await readFully(ws.id, plain);
+  await testPool.query(`INSERT INTO host_docker (host_id) VALUES ($1)`, [plain]);
+  await listener(plain, "0.0.0.0", 7000, null);
+
   // A container never inspected: a port it publishes may be missing.
   const blind = await host(ws.id, "blind-01");
 
@@ -490,4 +508,11 @@ test("a port published on IPv6 only keeps its address", async () => {
 
   expect(rows).toHaveLength(1);
   expect(rows[0]).toMatchObject({ local_address: "::", published_by_docker: "yes" });
+});
+
+test("an unnamed port on a Swarm worker without tasks is unknown, outside a Swarm it is no", async () => {
+  const out = await read({ port: 7000 });
+
+  expect(find(out, "wrk-idle", 7000)[0].published_by_docker).toBe("unknown");
+  expect(find(out, "docker-plain", 7000)[0].published_by_docker).toBe("no");
 });
