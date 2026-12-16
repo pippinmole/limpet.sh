@@ -54,11 +54,11 @@ curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/p
 <Steps>
 <Step>
 
-Open a root shell with `sudo -i`, then download the Compose file for version 0.2.0:
+Open a root shell with `sudo -i`, then download the Compose file for version 0.3.0:
 
 ```sh
 mkdir -p /opt/limpet && cd /opt/limpet
-curl -fsSLO https://raw.githubusercontent.com/pippinmole/limpet.sh/v0.2.0/deploy/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/pippinmole/limpet.sh/v0.3.0/deploy/docker-compose.yml
 ```
 
 </Step>
@@ -69,7 +69,7 @@ Create `.env` with your own URLs in the last two settings. Each `openssl` comman
 ```sh
 umask 077
 cat > .env <<EOF
-LIMPET_VERSION=0.2.0
+LIMPET_VERSION=0.3.0
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 BETTER_AUTH_SECRET=$(openssl rand -base64 32)
 LIMPET_INTERNAL_RENDER_SECRET=$(openssl rand -base64 32)

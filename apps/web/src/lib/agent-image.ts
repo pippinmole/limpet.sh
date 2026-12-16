@@ -4,7 +4,7 @@
 // release.yml refuses a `vX.Y.Z` tag that doesn't match both
 // (docs/RELEASING.md). Always an exact version, never `:latest`, so a bad
 // release doesn't reach hosts that didn't choose it.
-export const DEFAULT_AGENT_IMAGE = "ghcr.io/pippinmole/limpet-agent:0.2.0";
+export const DEFAULT_AGENT_IMAGE = "ghcr.io/pippinmole/limpet-agent:0.3.0";
 
 // The release this dashboard belongs to; the host install command pins it.
 export const AGENT_VERSION = DEFAULT_AGENT_IMAGE.slice(DEFAULT_AGENT_IMAGE.lastIndexOf(":") + 1);

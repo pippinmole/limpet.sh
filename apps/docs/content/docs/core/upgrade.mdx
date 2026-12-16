@@ -22,7 +22,7 @@ curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/p
 It keeps your data, and changes only `LIMPET_VERSION` in an existing `.env`. If the new images can't be downloaded, it
 stops before changing anything.
 
-To choose the version, replace `sudo sh` with `sudo LIMPET_VERSION=0.2.0 sh`, using the version you want. If you
+To choose the version, replace `sudo sh` with `sudo LIMPET_VERSION=0.3.0 sh`, using the version you want. If you
 installed outside `/opt/limpet`, set `LIMPET_DIR` the same way.
 
 </Tab>
@@ -32,7 +32,7 @@ Open a root shell with `sudo -i`. Set `version` to the one you want, then downlo
 
 ```sh
 cd /opt/limpet
-version=0.2.0
+version=0.3.0
 curl -fsSLO "https://raw.githubusercontent.com/pippinmole/limpet.sh/v$version/deploy/docker-compose.yml" \
   && sed -i "s/^LIMPET_VERSION=.*/LIMPET_VERSION=$version/" .env \
   && docker compose pull
