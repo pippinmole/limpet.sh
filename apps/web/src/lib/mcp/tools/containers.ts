@@ -124,17 +124,20 @@ const output = z.object({
       privileged: z
         .number()
         .describe(
-          "With the privileged filter: containers matching the other filters whose privileged " +
-            "value is unknown, so they may match; 0 without it",
+          "With the privileged filter: containers that may match the other filters, with a " +
+            "privileged value that is unknown; 0 without it",
         ),
       state: z
         .number()
         .describe(
-          "With the state filter: containers matching the other filters whose state is unknown; " +
-            "0 without it",
+          "With the state filter: containers that may match the other filters, with a state that " +
+            "is unknown; 0 without it",
         ),
     })
-    .describe("Containers left out of total because a filter can't be applied to them"),
+    .describe(
+      "Containers left out of total because a filter can't be applied to them. Each is counted " +
+        "once, under the first unknown filter of privileged, state",
+    ),
   next_cursor: nextCursor,
   dashboard_url: z.string(),
 });
@@ -322,12 +325,13 @@ function renderUnknown(u: Result["unknown_matches"], more: boolean): string[] {
   const n = (c: number) => `${c} ${more ? "more " : ""}${c === 1 ? "container" : "containers"}`;
 
   return [
+    // "may match": a container unknown on one filter may match the others too.
     u.privileged > 0 &&
-      `${n(u.privileged)} match the other filters, but whether ${u.privileged === 1 ? "it is" : "they are"} ` +
-        "privileged is unknown, so they are not counted.",
+      `${n(u.privileged)} may match the other filters: whether ${u.privileged === 1 ? "it is" : "they are"} ` +
+        `privileged is unknown (other filtered values may be too), so ${u.privileged === 1 ? "it is" : "they are"} not counted.`,
     u.state > 0 &&
-      `${n(u.state)} match the other filters, but ${u.state === 1 ? "its" : "their"} state is ` +
-        "unknown, so they are not counted.",
+      `${n(u.state)} may match the other filters: ${u.state === 1 ? "its" : "their"} state is ` +
+        `unknown (other filtered values may be too), so ${u.state === 1 ? "it is" : "they are"} not counted.`,
   ].filter((l): l is string => l !== false);
 }
 

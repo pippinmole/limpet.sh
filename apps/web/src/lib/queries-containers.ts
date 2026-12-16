@@ -158,8 +158,9 @@ export async function getContainers(workspaceId: string, q: ContainersQuery) {
       firstSeenAt: r.first_seen_at.toISOString(),
     })),
     total: rows.length ? Number(rows[0].total) : 0,
-    // Containers that match the other filters but whose privileged value or
-    // state isn't known, so they can't be said to match or not.
+    // Containers that may match the other filters but whose privileged value or
+    // state isn't known, so they can't be said to match or not. Each is counted
+    // once: under privileged if that is unknown, else under state.
     unknownPrivileged: Number(counts.rows[0].unknown_privileged),
     unknownState: Number(counts.rows[0].unknown_state),
   };

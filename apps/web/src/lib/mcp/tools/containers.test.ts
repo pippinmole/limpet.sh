@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 
 import { describe, expect, test } from "bun:test";
+import * as z from "zod";
 
 import type { ContainerListRow, ContainersQuery } from "@/lib/queries-containers";
 
@@ -164,9 +165,14 @@ describe("list_containers", () => {
 
     expect(out!.unknown_matches).toEqual({ privileged: 2, state: 1 });
     expect(resultText(res)).toContain("No containers are known to match");
-    expect(resultText(res)).toContain("2 containers");
-    expect(resultText(res)).toContain("privileged");
-    expect(resultText(res)).toContain("1 container");
+    expect(resultText(res)).toContain(
+      "2 containers may match the other filters: whether they are privileged is unknown " +
+        "(other filtered values may be too), so they are not counted.",
+    );
+    expect(resultText(res)).toContain(
+      "1 container may match the other filters: its state is unknown " +
+        "(other filtered values may be too), so it is not counted.",
+    );
     expect(resultText(res)).not.toMatch(/^No containers match/);
   });
 
@@ -416,5 +422,18 @@ describe("list_containers", () => {
 
     expect(tool.questions.length).toBeGreaterThanOrEqual(2);
     expect(tool.questions.length).toBeLessThanOrEqual(4);
+  });
+});
+
+describe("list_containers: unknown counts say 'may match' and count once", () => {
+  test("the schema says each unknown container is counted once, under the first unknown filter", () => {
+    const tool = containersTool();
+    const output = z.toJSONSchema(tool.output) as any;
+    const counts = output.properties.unknown_matches;
+
+    expect(counts.description).toContain("counted once");
+    expect(counts.description).toContain("privileged, state");
+    expect(counts.properties.privileged.description).toContain("may match");
+    expect(counts.properties.state.description).toContain("may match");
   });
 });
