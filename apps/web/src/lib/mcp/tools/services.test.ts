@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 
 import { describe, expect, test } from "bun:test";
+import * as z from "zod";
 
 import type { ServiceListRow, ServicesQuery } from "@/lib/queries-services";
 
@@ -212,13 +213,13 @@ describe("list_services", () => {
     expect(out!.unknown_matches).toEqual({ state: 2, start_mode: 1, run_as: 3 });
     expect(resultText(res)).toContain("No services are known to match");
     expect(resultText(res)).toContain(
-      "2 services match the other filters, but their state is unknown",
+      "2 services may match the other filters: their state is unknown (other filtered values may be too), so they are not counted.",
     );
     expect(resultText(res)).toContain(
-      "1 service matches the other filters, but its start mode is unknown",
+      "1 service may match the other filters: its start mode is unknown (other filtered values may be too), so it is not counted.",
     );
     expect(resultText(res)).toContain(
-      "3 services match the other filters, but their user is unknown",
+      "3 services may match the other filters: their user is unknown (other filtered values may be too), so they are not counted.",
     );
     expect(resultText(res)).not.toMatch(/^No services match/m);
   });
@@ -307,5 +308,42 @@ describe("list_services: triggers, masked units and the footer", () => {
 
     expect(text).toContain("the last ones read");
     expect(text).not.toContain("out of date or incomplete becomes");
+  });
+});
+
+describe("list_services: wording of masked units and unknown counts", () => {
+  test("a masked service has no program, and says so: none, not unknown", async () => {
+    const { res } = await call(
+      {},
+      fakes([row({ startMode: "masked", binaryPath: null, runAs: null })]),
+    );
+    const text = resultText(res);
+
+    expect(text).toContain("program: none (masked)");
+    expect(text).not.toContain("program: unknown");
+  });
+
+  test("a service unknown on two filters is said to 'may match', with the other values unknown too", async () => {
+    const f = fakes([], { unknown: { startMode: 1 } });
+    const { res } = await call({ start_mode: "disabled", run_as: "root" }, f);
+
+    expect(resultText(res)).toContain(
+      "1 service may match the other filters: its start mode is unknown (other filtered values may be too), so it is not counted.",
+    );
+    expect(resultText(res)).not.toMatch(/match the other filters, but/);
+  });
+
+  test("the schema says masked units have no user or program, and each unknown service is counted once", () => {
+    const tool = servicesTool();
+    const input = z.toJSONSchema(tool.input) as any;
+    const output = z.toJSONSchema(tool.output) as any;
+    const counts = output.properties.unknown_matches;
+
+    expect(input.properties.run_as.description).toContain("masked");
+    expect(counts.description).toContain("counted once");
+    expect(counts.description).toContain("state, start mode, user");
+    expect(counts.properties.run_as.description).toContain("masked");
+    expect(counts.properties.state.description).toContain("may match");
+    expect(output.properties.services.items.properties.binary_path.description).toContain("masked");
   });
 });

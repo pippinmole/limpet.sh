@@ -65,7 +65,10 @@ const service = z.object({
     ),
   binary_path: untrustedText
     .nullable()
-    .describe("The program it runs (the first ExecStart=), without its arguments"),
+    .describe(
+      "The program it runs (the first ExecStart=), without its arguments. null for a masked unit, " +
+        "which the agent doesn't read, so none",
+    ),
   activated_by: untrustedText
     .nullable()
     .describe(
@@ -97,21 +100,24 @@ const output = z.object({
       state: z
         .number()
         .describe(
-          "With the state filter: services matching the other filters whose state is unknown; 0 without it",
+          "With the state filter: services that may match the other filters, with a state that is unknown; 0 without it",
         ),
       start_mode: z
         .number()
         .describe(
-          "With the start_mode filter: services matching the other filters whose start mode is unknown; 0 without it",
+          "With the start_mode filter: services that may match the other filters, with a start mode that is unknown; 0 without it",
         ),
       run_as: z
         .number()
         .describe(
-          "With the run_as filter: services matching the other filters whose user is unknown " +
-            "(not a DynamicUser one, which has none); 0 without it",
+          "With the run_as filter: services that may match the other filters, with a user that is unknown " +
+            "(not a DynamicUser or masked one, which has none); 0 without it",
         ),
     })
-    .describe("Services left out of total because a filter can't be applied to them"),
+    .describe(
+      "Services left out of total because a filter can't be applied to them. Each is counted " +
+        "once, under the first unknown filter of state, start mode, user",
+    ),
   next_cursor: nextCursor,
   dashboard_url: z.string(),
 });
@@ -143,7 +149,7 @@ const input = z.object({
     .optional()
     .describe(
       "Only services that run as this user, such as root. A service whose user is unknown is " +
-        "counted in unknown_matches, and one with DynamicUser matches none",
+        "counted in unknown_matches, and one with DynamicUser or masked (no user) matches none",
     ),
   limit: limitArg,
   cursor: cursorArg,
@@ -212,7 +218,7 @@ function renderItem(it: Item): string[] {
   if (it.description) lines.push(`    description: ${q(it.description)}`);
 
   lines.push(
-    `    program: ${it.binary_path ? q(it.binary_path) : "unknown"}; ` +
+    `    program: ${it.binary_path ? q(it.binary_path) : it.start_mode === "masked" ? "none (masked)" : "unknown"}; ` +
       `activated by: ${triggerText(it)}`,
   );
 
@@ -229,10 +235,12 @@ function renderItem(it: Item): string[] {
 
 function renderUnknown(u: Result["unknown_matches"], more: boolean): string[] {
   // "1 service matches", "2 services match": the verb follows the count.
+  // "may match": a service unknown on one filter may match the others too, but
+  // the value it is unknown on is what it is left out for.
   const line = (c: number, field: string) =>
-    `${c} ${more ? "more " : ""}${c === 1 ? "service matches" : "services match"} the other ` +
-    `filters, but ${c === 1 ? "its" : "their"} ${field} is unknown, so ` +
-    `${c === 1 ? "it is" : "they are"} not counted.`;
+    `${c} ${more ? "more " : ""}${c === 1 ? "service may match" : "services may match"} the other ` +
+    `filters: ${c === 1 ? "its" : "their"} ${field} is unknown (other filtered values may be too), ` +
+    `so ${c === 1 ? "it is" : "they are"} not counted.`;
 
   return [
     u.state > 0 && line(u.state, "state"),
