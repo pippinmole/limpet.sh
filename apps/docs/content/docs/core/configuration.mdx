@@ -93,7 +93,7 @@ services:
       LIMPET_DOCKERHUB_TOKEN: ${LIMPET_DOCKERHUB_TOKEN:?}
   web:
     environment:
-      LIMPET_AGENT_IMAGE: "registry.example.com/limpet-agent:0.2.0"
+      LIMPET_AGENT_IMAGE: "registry.example.com/limpet-agent:0.3.0"
 ```
 
 Put the token itself in `.env` as `LIMPET_DOCKERHUB_TOKEN=<token>`, then run `sudo docker compose up -d` in `/opt/limpet`.

@@ -201,7 +201,7 @@ docker run -d --restart unless-stopped \
   -v limpet-agent-data:/var/lib/limpet \
   -e LIMPET_SERVER_URL=https://api.limpet.example.com \
   -e LIMPET_ENROLLMENT_TOKEN=<one-time-token-from-the-dashboard> \
-  ghcr.io/pippinmole/limpet-agent:0.2.0
+  ghcr.io/pippinmole/limpet-agent:0.3.0
 ```
 
 To also inventory the host's Docker containers and images, add
