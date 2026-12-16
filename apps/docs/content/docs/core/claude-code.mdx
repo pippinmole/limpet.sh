@@ -81,16 +81,18 @@ Claude Code saves the token in `~/.claude.json`. Anyone who has it can read the 
 
 ## What it can look up
 
-Hosts, container images, packages and vulnerabilities, what needs attention, and whether a fix has landed. Claude Code
+Hosts, listening ports, container images, packages and vulnerabilities, what needs attention, and whether a fix has
+landed. Claude Code
 picks the right tool for your question. [MCP tools](/docs/core/mcp-tools) lists each one, with example questions, its
 arguments and what it returns.
 
 ## What gets shared
 
 Whatever a tool returns goes to Claude Code, and from there to the AI provider it uses. That includes hostnames, OS and
-kernel versions, package names and versions, image and container names, and your open vulnerabilities.
+kernel versions, package names and versions, image and container names, your open vulnerabilities, and the ports
+listening on each host with the process name, the address it is bound to and whether Docker publishes it.
 
-No tool returns passwords, API tokens, environment variables or open ports.
+No tool returns passwords, API tokens or environment variables.
 
 A connection reads data from the organization selected during authorization. Your role there does not change the data
 that the read-only tools return. Connect again and choose a different organization for a separate connection.

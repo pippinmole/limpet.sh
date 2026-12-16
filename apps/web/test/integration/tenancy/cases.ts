@@ -249,4 +249,5 @@ export const TOOL_CASES: Record<
     { image: ids.image, package: "openssl" },
   ],
   list_resolved: ({ ids }) => [{}, { host: ids.host }],
+  list_listening_ports: ({ ids }) => [{}, { host: ids.host }, { binding: "all_interfaces" }],
 };

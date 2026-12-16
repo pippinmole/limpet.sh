@@ -100,6 +100,15 @@ export const IMAGE_USE_SOURCES = [
   "containers:docker",
 ] as const satisfies readonly DataSource[];
 
+// What the listening ports and which of them Docker publishes depend on:
+// listening sockets, published ports of containers, and Swarm's ingress ports.
+export const LISTENING_PORT_SOURCES = [
+  "listeners:tcp",
+  "listeners:udp",
+  "containers:docker",
+  SWARM,
+] as const satisfies readonly DataSource[];
+
 export const GAP_REASONS = [
   "remote_host",
   "not_enabled",
@@ -477,7 +486,7 @@ export function gapsByHost(facts: SourceFacts[]): Map<string, MissingData> {
 // data_status together with every host's own gaps.
 export async function getHostDataStatus(
   ctx: ToolContext,
-  sources: readonly HostSource[],
+  sources: readonly DataSource[],
   hostIds: string[] | null = null,
 ) {
   const facts = await getSourceFacts(ctx, sources, hostIds);
