@@ -68,6 +68,82 @@ async function container(
   );
 }
 
+// A local agent that read the listeners and containers of the host, so "no"
+// can be said about its ports.
+async function readFully(workspaceId: string, hostId: string) {
+  const agentId = await one(
+    `INSERT INTO agents (workspace_id, name, push_interval_seconds, last_seen_at)
+     VALUES ($1, 'a', 900, now()) RETURNING id`,
+    workspaceId,
+  );
+
+  await testPool.query(
+    `INSERT INTO agent_hosts (agent_id, host_id, mode, target_ref) VALUES ($1, $2, 'local', 'local')`,
+    [agentId, hostId],
+  );
+
+  const snap = await one(
+    `INSERT INTO snapshots (host_id, agent_id, schema_version, collected_at, os_id, os_version_id,
+                            os_codename, collector_status)
+     VALUES ($1, $2, 1, now(), 'ubuntu', '24.04', 'noble', $3) RETURNING id`,
+    hostId,
+    agentId,
+    JSON.stringify({
+      tcp_listeners: { status: "ok" },
+      udp_listeners: { status: "ok" },
+      docker_containers: { status: "ok" },
+    }),
+  );
+
+  for (const kind of ["listeners:tcp", "listeners:udp", "containers:docker"]) {
+    await testPool.query(
+      `INSERT INTO host_fact_state (host_id, kind, set_hash, confirmed_at, confirmed_snapshot_id, changed_at)
+       VALUES ($1, $2, 'h', now(), $3, now())`,
+      [hostId, kind, snap],
+    );
+  }
+}
+
+async function swarmCluster(workspaceId: string, cluster: string, manager: string | null) {
+  await testPool.query(
+    `INSERT INTO swarm_clusters (workspace_id, cluster_id, last_manager_host_id, confirmed_at,
+                                 changed_at, first_seen_at)
+     VALUES ($1, $2, $3, now(), now(), now())`,
+    [workspaceId, cluster, manager],
+  );
+}
+
+async function swarmService(
+  workspaceId: string,
+  cluster: string,
+  id: string,
+  name: string,
+  published: number,
+) {
+  await testPool.query(
+    `INSERT INTO swarm_services (workspace_id, cluster_id, service_id, name, swarm_stack, ports,
+                                 row_key, row_hash, live_hash, first_seen_at)
+     VALUES ($1, $2, $3, $4, 'stk', $5, $3, 'h', 'h', now())`,
+    [
+      workspaceId,
+      cluster,
+      id,
+      name,
+      JSON.stringify([{ published, target: 80, proto: "tcp", publish_mode: "ingress" }]),
+    ],
+  );
+}
+
+// A Swarm task of the service running on the host.
+async function task(hostId: string, serviceId: string) {
+  await testPool.query(
+    `INSERT INTO host_containers (host_id, container_id, name, state, ports, swarm_service_id,
+                                  row_key, row_hash, detail_hash, live_hash, first_seen_at)
+     VALUES ($1, $2, $2, 'running', '[]', $3, $2, $2, $2, $2, now())`,
+    [hostId, `task-${serviceId}-${hostId}`, serviceId],
+  );
+}
+
 beforeAll(async () => {
   const ws = await createWorkspace();
   const ws2 = await createWorkspace();
@@ -87,37 +163,7 @@ beforeAll(async () => {
   const web = await host(ws.id, "web-01");
 
   // Read in full by a local agent, so "no" can be said about its ports.
-  const agentId = await one(
-    `INSERT INTO agents (workspace_id, name, push_interval_seconds, last_seen_at)
-     VALUES ($1, 'a', 900, now()) RETURNING id`,
-    ws.id,
-  );
-
-  await testPool.query(
-    `INSERT INTO agent_hosts (agent_id, host_id, mode, target_ref) VALUES ($1, $2, 'local', 'local')`,
-    [agentId, web],
-  );
-
-  const snap = await one(
-    `INSERT INTO snapshots (host_id, agent_id, schema_version, collected_at, os_id, os_version_id,
-                            os_codename, collector_status)
-     VALUES ($1, $2, 1, now(), 'ubuntu', '24.04', 'noble', $3) RETURNING id`,
-    web,
-    agentId,
-    JSON.stringify({
-      tcp_listeners: { status: "ok" },
-      udp_listeners: { status: "ok" },
-      docker_containers: { status: "ok" },
-    }),
-  );
-
-  for (const kind of ["listeners:tcp", "listeners:udp", "containers:docker"]) {
-    await testPool.query(
-      `INSERT INTO host_fact_state (host_id, kind, set_hash, confirmed_at, confirmed_snapshot_id, changed_at)
-       VALUES ($1, $2, 'h', now(), $3, now())`,
-      [web, kind, snap],
-    );
-  }
+  await readFully(ws.id, web);
 
   await listener(web, "0.0.0.0", 22, "sshd");
   await listener(web, "127.0.0.1", 631, "cupsd");
@@ -167,6 +213,64 @@ beforeAll(async () => {
   );
   await listener(swarm, "::", 8080, "dockerd");
   await listener(swarm, "0.0.0.0", 2377, "dockerd");
+
+  // Paused containers keep their ports; one published on IPv6 only.
+  await container(web, "paused", "paused", [
+    { host_ip: "0.0.0.0", host_port: 7778, container_port: 7778, proto: "tcp" },
+  ]);
+  await container(web, "v6", "running", [
+    { host_ip: "::", host_port: 7779, container_port: 7779, proto: "tcp" },
+  ]);
+  await listener(web, "::", 7779, "docker-proxy");
+
+  // Two Swarms publishing 443: A's service sorts first by name.
+  const clA = `ca-${tag}`;
+  const clB = `cb-${tag}`;
+  const clC = `cc-${tag}`;
+  const mgrB = await host(ws.id, "mgr-b");
+  const mgrC = await host(ws.id, "mgr-c");
+
+  await swarmCluster(ws.id, clA, null);
+  await swarmCluster(ws.id, clB, mgrB);
+  await swarmCluster(ws.id, clC, mgrC);
+  await swarmService(ws.id, clA, `sa-${tag}`, "aaa_api", 443);
+  await swarmService(ws.id, clB, `sb-${tag}`, "zzz_api", 443);
+
+  for (const [h, c] of [
+    [mgrB, clB],
+    [mgrC, clC],
+  ]) {
+    await testPool.query(
+      `INSERT INTO host_docker (host_id, swarm_cluster_id, swarm_role, swarm_state)
+       VALUES ($1, $2, 'manager', 'active')`,
+      [h, c],
+    );
+    await readFully(ws.id, h);
+    await listener(h, "::", 443, "dockerd");
+  }
+
+  // A worker never knows its cluster: it is the one its tasks belong to.
+  const worker = await host(ws.id, "wrk-b");
+
+  await readFully(ws.id, worker);
+  await task(worker, `sb-${tag}`);
+  await listener(worker, "::", 443, "dockerd");
+  // The agent couldn't name the process: still the ingress port.
+  await listener(worker, "0.0.0.0", 9999, null);
+
+  const worker2 = await host(ws.id, "wrk-null");
+
+  await readFully(ws.id, worker2);
+  await task(worker2, `sb-${tag}`);
+  await listener(worker2, "0.0.0.0", 443, null);
+
+  // Tasks of both clusters: which one owns the port is not known.
+  const both = await host(ws.id, "wrk-both");
+
+  await readFully(ws.id, both);
+  await task(both, `sa-${tag}`);
+  await task(both, `sb-${tag}`);
+  await listener(both, "::", 443, "dockerd");
 
   // A container never inspected: a port it publishes may be missing.
   const blind = await host(ws.id, "blind-01");
@@ -347,4 +451,43 @@ test("hosts that were never read are named in data_status", async () => {
 
   expect(resultText(res)).toStartWith("Missing or out-of-date data");
   expect(resultText(res)).toContain("listeners:tcp");
+});
+
+const svc = (out: Out, host: string, port = 443) => {
+  const [p] = find(out, host, port);
+
+  return { service: p.swarm_service?.name.text ?? null, docker: p.published_by_docker };
+};
+
+test("a Swarm port names the service of the host's own cluster", async () => {
+  const out = await read({ port: 443 });
+
+  expect(svc(out, "mgr-b")).toEqual({ service: "zzz_api", docker: "yes" });
+  // A worker's cluster comes from its tasks.
+  expect(svc(out, "wrk-b")).toEqual({ service: "zzz_api", docker: "yes" });
+  // A cluster with no such service: no other cluster's.
+  expect(svc(out, "mgr-c")).toEqual({ service: null, docker: "unknown" });
+  // Tasks of two clusters: ambiguous, so no service.
+  expect(svc(out, "wrk-both")).toEqual({ service: null, docker: "unknown" });
+});
+
+test("an ingress port whose process the agent couldn't name is matched too", async () => {
+  const out = await read();
+
+  expect(svc(out, "wrk-null")).toEqual({ service: "zzz_api", docker: "yes" });
+  // On a Swarm node with no service naming it, not "no".
+  expect(find(out, "wrk-b", 9999)[0].published_by_docker).toBe("unknown");
+});
+
+test("a paused container's published port is listed", async () => {
+  const [p] = find(await read(), "web-01", 7778);
+
+  expect(p).toMatchObject({ published_by_docker: "yes", container: { name: { text: "paused" } } });
+});
+
+test("a port published on IPv6 only keeps its address", async () => {
+  const rows = find(await read(), "web-01", 7779);
+
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ local_address: "::", published_by_docker: "yes" });
 });

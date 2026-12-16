@@ -35,6 +35,9 @@ export type ListeningPortRow = {
   dockerProxy: boolean;
   // Owned by dockerd: Swarm's ingress, or dockerd's own (2377, 7946...).
   dockerd: boolean;
+  // The host is in a Swarm (it reports a cluster, or runs one's tasks), so a
+  // port whose process wasn't named can be an ingress port.
+  swarmNode: boolean;
   // A running container on the host has no port data (never inspected), so a
   // port it publishes can be missing.
   containerPortsUnknown: boolean;
@@ -79,6 +82,7 @@ export async function getListeningPorts(workspaceId: string, q: ListeningPortsQu
     service_stack: string | null;
     docker_proxy: boolean;
     dockerd: boolean;
+    swarm_node: boolean;
     ports_unknown: boolean;
     total: string;
   }>(
@@ -92,19 +96,21 @@ export async function getListeningPorts(workspaceId: string, q: ListeningPortsQu
               l.first_seen_at, ${bindingSql("l.local_addr")} AS binding
        FROM h JOIN host_listeners l ON l.host_id = h.id AND l.removed_at IS NULL
      ),
-     -- Ports of running containers, once per container, protocol, port and
-     -- address (the IPv4 and IPv6 wildcard are one).
-     p AS (
+     -- Ports of running and paused containers (a paused one keeps its ports),
+     -- once per container, protocol, port and address. A port published on
+     -- both wildcards is one, on 0.0.0.0; on :: alone it stays ::.
+     p0 AS (
        SELECT host_id, container_id, container_name, transport, port, addr, binding,
               min(container_port) AS container_port, min(first_seen_at) AS first_seen_at
        FROM (
          SELECT h.id AS host_id, c.container_id, c.name AS container_name,
                 lower(e->>'proto') AS transport, (e->>'host_port')::int AS port,
-                CASE WHEN host_ip IN ('0.0.0.0', '::') THEN '0.0.0.0' ELSE host_ip END AS addr,
+                host_ip AS addr,
                 ${bindingSql("host_ip")} AS binding,
                 (e->>'container_port')::int AS container_port, c.first_seen_at
          FROM h
-         JOIN host_containers c ON c.host_id = h.id AND c.removed_at IS NULL AND c.state = 'running'
+         JOIN host_containers c ON c.host_id = h.id AND c.removed_at IS NULL
+           AND c.state IN ('running', 'paused')
          CROSS JOIN LATERAL jsonb_array_elements(
            CASE WHEN jsonb_typeof(c.ports) = 'array' THEN c.ports ELSE '[]'::jsonb END
          ) e
@@ -112,6 +118,13 @@ export async function getListeningPorts(workspaceId: string, q: ListeningPortsQu
          WHERE e->>'host_port' IS NOT NULL AND lower(e->>'proto') IN ('tcp', 'udp')
        ) x
        GROUP BY host_id, container_id, container_name, transport, port, addr, binding
+     ),
+     p AS (
+       SELECT * FROM p0 a
+       WHERE NOT (a.addr = '::' AND EXISTS (
+         SELECT 1 FROM p0 b
+         WHERE b.host_id = a.host_id AND b.container_id = a.container_id
+           AND b.transport = a.transport AND b.port = a.port AND b.addr = '0.0.0.0'))
      ),
      -- A docker-proxy listener, or one whose process the agent couldn't
      -- read, is the proxy of a published port with the same address.
@@ -129,28 +142,49 @@ export async function getListeningPorts(workspaceId: string, q: ListeningPortsQu
        SELECT h.id AS host_id FROM h
        WHERE EXISTS (
          SELECT 1 FROM host_containers c
-         WHERE c.host_id = h.id AND c.removed_at IS NULL AND c.state = 'running'
-           AND c.ports IS NULL
+         WHERE c.host_id = h.id AND c.removed_at IS NULL
+           AND c.state IN ('running', 'paused') AND c.ports IS NULL
        )
+     ),
+     -- The Swarms a host is in: the cluster it reports as a manager, and the
+     -- clusters of the services its tasks belong to (a worker never knows
+     -- its cluster id).
+     hc AS (
+       SELECT hd.host_id, hd.swarm_cluster_id AS cluster_id
+       FROM host_docker hd JOIN h ON h.id = hd.host_id
+       WHERE hd.swarm_cluster_id IS NOT NULL
+       UNION
+       SELECT c.host_id, ss.cluster_id
+       FROM h
+       JOIN host_containers c ON c.host_id = h.id AND c.removed_at IS NULL
+         AND c.swarm_service_id IS NOT NULL
+       JOIN swarm_services ss ON ss.service_id = c.swarm_service_id AND ss.workspace_id = $1
+         AND ss.removed_at IS NULL
      ),
      r AS (
        SELECT l.host_id, 'L:' || l.row_key AS uid, l.transport, l.port, l.local_addr, l.binding,
               l.process_name, l.first_seen_at, true AS listener_seen,
               NULL::text AS container_id, NULL::text AS container_name, NULL::int AS container_port,
               sv.service_id, sv.name AS service_name, sv.swarm_stack AS service_stack,
-              l.process_name = 'docker-proxy' AS docker_proxy, l.process_name = 'dockerd' AS dockerd
+              coalesce(l.process_name = 'docker-proxy', false) AS docker_proxy,
+              coalesce(l.process_name = 'dockerd', false) AS dockerd,
+              EXISTS (SELECT 1 FROM hc WHERE hc.host_id = l.host_id) AS swarm_node
        FROM l
-       LEFT JOIN host_docker hd ON hd.host_id = l.host_id
+       -- Only a service of a cluster the host is in, and only when exactly
+       -- one is (the same port in two of its clusters names none).
        LEFT JOIN LATERAL (
-         SELECT ss.service_id, ss.name, ss.swarm_stack
-         FROM swarm_services ss
-         CROSS JOIN LATERAL jsonb_array_elements(ss.ports) sp
-         WHERE l.process_name = 'dockerd'
-           AND ss.workspace_id = $1 AND ss.removed_at IS NULL
-           AND sp->>'published' = l.port::text AND lower(sp->>'proto') = l.transport
-           AND coalesce(sp->>'publish_mode', 'ingress') = 'ingress'
-         ORDER BY (ss.cluster_id = hd.swarm_cluster_id) DESC NULLS LAST, ss.name, ss.service_id
-         LIMIT 1
+         SELECT min(m.service_id) AS service_id, min(m.name) AS name, min(m.swarm_stack) AS swarm_stack
+         FROM (
+           SELECT DISTINCT ss.service_id, ss.name, ss.swarm_stack
+           FROM swarm_services ss
+           CROSS JOIN LATERAL jsonb_array_elements(ss.ports) sp
+           WHERE (l.process_name = 'dockerd' OR l.process_name IS NULL)
+             AND ss.workspace_id = $1 AND ss.removed_at IS NULL
+             AND ss.cluster_id IN (SELECT hc.cluster_id FROM hc WHERE hc.host_id = l.host_id)
+             AND sp->>'published' = l.port::text AND lower(sp->>'proto') = l.transport
+             AND coalesce(sp->>'publish_mode', 'ingress') = 'ingress'
+         ) m
+         HAVING count(*) = 1
        ) sv ON true
        WHERE NOT EXISTS (
          SELECT 1 FROM absorbed a WHERE a.host_id = l.host_id AND a.row_key = l.row_key
@@ -161,7 +195,7 @@ export async function getListeningPorts(workspaceId: string, q: ListeningPortsQu
               p.transport, p.port, p.addr, p.binding, s.process_name,
               coalesce(s.first_seen_at, p.first_seen_at), s.seen,
               p.container_id, p.container_name, p.container_port,
-              NULL, NULL, NULL, false, false
+              NULL, NULL, NULL, false, false, false
        FROM p
        CROSS JOIN LATERAL (
          SELECT min(l.process_name) AS process_name, min(l.first_seen_at) AS first_seen_at,
@@ -207,6 +241,7 @@ export async function getListeningPorts(workspaceId: string, q: ListeningPortsQu
         : null,
       dockerProxy: r.docker_proxy,
       dockerd: r.dockerd,
+      swarmNode: r.swarm_node,
       containerPortsUnknown: r.ports_unknown,
     })),
     total: rows.length ? Number(rows[0].total) : 0,

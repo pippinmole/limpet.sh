@@ -34,6 +34,7 @@ function row(over: Partial<ListeningPortRow> = {}): ListeningPortRow {
     swarmService: null,
     dockerProxy: false,
     dockerd: false,
+    swarmNode: false,
     containerPortsUnknown: false,
     ...over,
   };
@@ -41,10 +42,14 @@ function row(over: Partial<ListeningPortRow> = {}): ListeningPortRow {
 
 function fakes(
   rows: ListeningPortRow[] = [],
-  { gap, gapHost = "h1" }: { gap?: GapReason; gapHost?: string } = {},
+  {
+    gap,
+    gapHost = "h1",
+    confirmed,
+  }: { gap?: GapReason; gapHost?: string; confirmed?: string } = {},
 ) {
   const calls: ListeningPortsQuery[] = [];
-  const status = fakeDataStatus(gap, gapHost);
+  const status = fakeDataStatus(gap, gapHost, confirmed ?? null);
 
   return {
     calls,
@@ -193,6 +198,26 @@ describe("list_listening_ports", () => {
 
     expect(out!.ports.map((p) => p.published_by_docker)).toEqual(["unknown", "no"]);
     expect(resultText(res)).toContain("whether Docker publishes it is unknown");
+  });
+
+  test.each(["incomplete", "stale", "failed", "unavailable"] as const)(
+    "a %s source that was read before still isn't a no",
+    async (gap) => {
+      const f = fakes([row(), row({ listenerSeen: false, processName: null })], {
+        gap,
+        confirmed: "2026-10-01T00:00:00.000Z",
+      });
+      const { out } = await call({}, f);
+
+      expect(out!.ports.map((p) => p.published_by_docker)).toEqual(["unknown", "unknown"]);
+      expect(out!.ports.map((p) => p.listener_reported)).toEqual([true, null]);
+    },
+  );
+
+  test("an unnamed process on a Swarm node without a service is unknown", async () => {
+    const { out } = await call({}, fakes([row({ processName: null, swarmNode: true })]));
+
+    expect(out!.ports[0].published_by_docker).toBe("unknown");
   });
 
   test("containers that were never inspected make it unknown too", async () => {

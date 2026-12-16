@@ -7,7 +7,7 @@ import {
   dataStatusField,
   getHostDataStatus,
   LISTENING_PORT_SOURCES,
-  neverRead,
+  hasGap,
   renderDataStatus,
   type GetHostDataStatus,
   type MissingData,
@@ -50,14 +50,15 @@ const port = z.object({
     .describe(
       "Whether the agent reported a listening socket. False for a port that only a container's " +
         "published ports say (Docker without its userland proxy); null when the host's listeners " +
-        "were never read",
+        "were never read, or are cut, out of date or failed",
     ),
   published_by_docker: z
     .enum(DOCKER_STATES)
     .describe(
-      "yes: a running container publishes it, docker-proxy owns it, or a Swarm service publishes " +
+      "yes: a running or paused container publishes it, docker-proxy owns it, or a Swarm service publishes " +
         "it through the ingress network; no: Docker data was read and doesn't publish it; " +
-        "unknown: there is no Docker data for the host (or not all of it), or dockerd owns the " +
+        "unknown: Docker data for the host is missing, cut or out of date, or dockerd (or a process the " +
+        "agent couldn't name, on a Swarm node) owns the " +
         "port and no Swarm service names it, so it can be Docker's own",
     ),
   container: z
@@ -117,12 +118,15 @@ function dockerState(r: ListeningPortRow, missing: MissingData): Item["published
   // dockerd owns Swarm's ingress ports and its own, which look alike.
   if (r.dockerd) return "unknown";
 
-  return neverRead(missing, "containers:docker") || r.containerPortsUnknown ? "unknown" : "no";
+  // A Swarm node's port nobody could name may be an ingress port.
+  if (r.swarmNode && r.processName === null) return "unknown";
+
+  return hasGap(missing, "containers:docker") || r.containerPortsUnknown ? "unknown" : "no";
 }
 
 function itemOf(r: ListeningPortRow, missing: MissingData, ctx: ToolContext): z.input<typeof port> {
   const host = { id: r.hostId, hostname: r.hostname, label: r.label };
-  const listeners = neverRead(missing, r.transport === "tcp" ? "listeners:tcp" : "listeners:udp");
+  const listeners = hasGap(missing, r.transport === "tcp" ? "listeners:tcp" : "listeners:udp");
 
   return {
     host: hostRefOf(host, ctx),
@@ -131,7 +135,7 @@ function itemOf(r: ListeningPortRow, missing: MissingData, ctx: ToolContext): z.
     local_address: r.localAddr,
     binding: r.binding,
     process: untrusted(r.processName, PROCESS_SOURCE),
-    // Nothing to say about a socket from a list that was never read.
+    // Nothing to say about a socket from a list that is cut, stale or unread.
     listener_reported: r.listenerSeen ? true : listeners ? null : false,
     published_by_docker: dockerState(r, missing),
     container: r.container && {

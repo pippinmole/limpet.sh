@@ -496,6 +496,14 @@ export async function getHostDataStatus(
 
 export type GetHostDataStatus = typeof getHostDataStatus;
 
+// True when the source has any gap on the host: never read, but also cut at
+// the size limit, out of date, failed or not collected any more. A "no", 0 or
+// false from that source says nothing then; give null or "unknown". Use this
+// for a per-host answer, and neverRead only when the last known data still
+// counts.
+export const hasGap = (missing: MissingData, ...sources: DataSource[]) =>
+  missing.some((m) => sources.includes(m.source));
+
 // True when the data was never read, so a count of 0 or a "no" says nothing.
 export const neverRead = (missing: MissingData, source: DataSource) =>
   missing.some((m) => m.source === source && m.last_confirmed_at === null);
