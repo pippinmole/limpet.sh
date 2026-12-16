@@ -38,7 +38,7 @@ async function readDir(dir: string) {
 
 const undescribed = (tool: Parameters<typeof argumentsOf>[0]) =>
   argumentsOf(tool)
-    .filter((a) => !a.description)
+    .filter((a) => !a.described)
     .map((a) => `${tool.name}: ${a.path}`);
 
 const ref = z.object({ id: z.string().describe("Its id") });
@@ -52,20 +52,37 @@ const sample = defineTool({
     query: z.string().describe("Part of the name"),
     kind: z.enum(["a", "b"]).default("a").describe("Which kind"),
     since: z.iso.date().optional(),
+    target: z
+      .discriminatedUnion("type", [
+        z.object({ type: z.literal("host").describe("A host"), host: z.string() }),
+        z.object({
+          type: z.literal("image").describe("An image"),
+          image: z.string().describe("Its tag"),
+        }),
+      ])
+      .optional()
+      .describe("Where to look"),
   }),
   output: z.object({
     things: z
       .array(
         z.discriminatedUnion("kind", [
           z.object({ kind: z.literal("a"), ref, size: z.number().describe("In bytes") }),
-          z.object({ kind: z.literal("b"), ref, owner: ref.nullable() }),
+          z.object({
+            kind: z.literal("b"),
+            ref,
+            owner: ref.nullable(),
+            note: z.string().optional(),
+          }),
         ]),
       )
       .describe("Newest first"),
     tags: z.array(z.string().nullable()),
     counts: z.record(z.enum(["open", "closed"]), z.number()),
+    labels: z.record(z.string(), z.string()),
+    reason: z.string().optional().describe("Why it is empty"),
   }),
-  run: async () => ({ things: [], tags: [], counts: { open: 0, closed: 0 } }),
+  run: async () => ({ things: [], tags: [], counts: { open: 0, closed: 0 }, labels: {} }),
   render: () => "",
 });
 
@@ -107,7 +124,7 @@ describe("generating", () => {
   afterAll(() => rm(dir, { recursive: true }));
 
   test("an argument without a description is found", () => {
-    expect(undescribed(sample)).toEqual(["list_things: since"]);
+    expect(undescribed(sample)).toEqual(["list_things: since", "list_things: target.host"]);
   });
 
   test("arguments: type, default and whether they are required", () => {
@@ -115,6 +132,10 @@ describe("generating", () => {
       { path: "query", type: "string", required: true, default: undefined },
       { path: "kind", type: '"a" | "b"', required: false, default: "a" },
       { path: "since", type: "date", required: false, default: undefined },
+      { path: "target", type: "object", required: false },
+      { path: "target.type", type: '"host" | "image"', required: true },
+      { path: "target.host", required: true, description: 'Only when type is "host"' },
+      { path: "target.image", required: true, description: 'Only when type is "image". Its tag' },
     ]);
   });
 
@@ -127,11 +148,26 @@ describe("generating", () => {
       ["things[].size", "number", 'Only when kind is "a". In bytes'],
       ["things[].owner", "object | null", 'Only when kind is "b"'],
       ["things[].owner.id", "string", "Its id"],
+      ["things[].note", "string", 'Only when kind is "b"'],
       ["tags", "(string | null)[]", ""],
       ["counts", "object", ""],
       ["counts.open", "number", ""],
       ["counts.closed", "number", ""],
+      ["labels", "object", ""],
+      ["labels.[key]", "string", ""],
+      ["reason", "string", "Why it is empty"],
     ]);
+  });
+
+  test("a result field that can be left out is marked optional", async () => {
+    const optional = resultFieldsOf(sample).filter((f) => !f.required);
+
+    expect(optional.map((f) => f.path)).toEqual(["things[].note", "reason"]);
+
+    const page = (await generateToolDocs([sample])).get("list-things.mdx");
+
+    expect(page).toMatch(/`reason` +\| `string`, optional +\| Why it is empty/);
+    expect(page).toMatch(/`things\[\]\.size` +\| `number` +\|/);
   });
 
   test("text that MDX or a table would read as syntax is escaped", async () => {

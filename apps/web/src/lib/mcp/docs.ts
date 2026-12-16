@@ -25,9 +25,14 @@ type JsonSchema = z.core.JSONSchema.JSONSchema;
 export type Field = {
   path: string;
   type: string;
+  // Always present; for a field that only some variants of a union have,
+  // always present in those.
   required: boolean;
   default?: unknown;
+  // What the page shows, which can include the variant the field belongs to.
   description: string;
+  // Every schema the field comes from has a description of its own.
+  described: boolean;
 };
 
 const asSchema = (s: z.core.JSONSchema._JSONSchema): JsonSchema =>
@@ -70,6 +75,8 @@ function typeOf(schema: JsonSchema): string {
   return String(s.type ?? "any");
 }
 
+const ANY_KEY = "[key]";
+
 // The properties of an object. A record is listed by its keys, or as [key]
 // when they can be anything.
 function propertiesOf(s: JsonSchema): [string, JsonSchema][] {
@@ -81,7 +88,7 @@ function propertiesOf(s: JsonSchema): [string, JsonSchema][] {
   if (typeof s.additionalProperties !== "object") return props;
 
   const value = s.additionalProperties;
-  const keys = asSchema(s.propertyNames ?? {}).enum ?? ["[key]"];
+  const keys = asSchema(s.propertyNames ?? {}).enum ?? [ANY_KEY];
 
   return [...props, ...keys.map((key): [string, JsonSchema] => [String(key), value])];
 }
@@ -107,7 +114,12 @@ function collect(s: JsonSchema, prefix = ""): Field[] {
     const uses = objects.flatMap((o) => {
       const schema = o.properties.get(name);
 
-      return schema ? [{ ...o, schema, required: o.schema.required?.includes(name) ?? false }] : [];
+      if (!schema) return [];
+
+      // A record with open keys has no key that could be missing.
+      const required = name === ANY_KEY || (o.schema.required?.includes(name) ?? false);
+
+      return [{ ...o, schema, required }];
     });
     const merged: JsonSchema = { anyOf: uses.map((u) => u.schema) };
     const everywhere = uses.length === objects.length;
@@ -126,9 +138,10 @@ function collect(s: JsonSchema, prefix = ""): Field[] {
     fields.push({
       path,
       type: typeOf(merged),
-      required: everywhere && uses.every((u) => u.required),
+      required: uses.every((u) => u.required && (everywhere || u.condition !== null)),
       default: uses[0].schema.default,
       description: descriptions.filter(Boolean).join(". "),
+      described: uses.every((u) => Boolean(u.schema.description)),
     });
     fields.push(...collect(merged, path));
   }
@@ -207,7 +220,7 @@ function toolPage(tool: McpTool): string {
       ["Field", "Type", "Meaning"],
       resultFieldsOf(tool).map((f) => [
         codeCell(f.path),
-        codeCell(f.type),
+        f.required ? codeCell(f.type) : `${codeCell(f.type)}, optional`,
         escapeMdx(f.description),
       ]),
     ),
