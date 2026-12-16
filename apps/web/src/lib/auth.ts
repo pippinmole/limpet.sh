@@ -437,6 +437,10 @@ export const authServer = betterAuth({
   database: authPool,
   advanced: {
     database: { generateId: "uuid" },
+    // Cookies ignore the port, so dev stacks side by side on localhost each
+    // need their own names (set by the start-dev skill's up.sh). Unset
+    // elsewhere, which keeps Better Auth's default.
+    cookiePrefix: process.env.LIMPET_COOKIE_PREFIX,
   },
   emailVerification: {
     get sendOnSignUp() {

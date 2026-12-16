@@ -15,22 +15,22 @@ set -euo pipefail
 
 DISTRO="${1:-Ubuntu}"
 INTERVAL="${2:-30s}"
-REPO_ROOT="$(git rev-parse --show-toplevel)"
-cd "$REPO_ROOT"
 
-echo "==> Checking the dev API is reachable on :8080 (start it first if not — see up.sh)..."
-if ! curl -s -o /dev/null http://localhost:8080/ 2>/dev/null; then
-  echo "    WARNING: nothing answered on localhost:8080. Run up.sh first." >&2
-fi
+# shellcheck source=lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+# Per stack: this folder holds the agent's credentials.
+WSL_DIR="limpet-agent-test/$PROJECT"
+
+curl -sf -o /dev/null "$API_URL/healthz" || die "the dev API doesn't answer on $API_URL. Run up.sh first."
 
 echo "==> Building the agent image (picks up any local source changes)..."
-docker build -t limpet-agent ./agent
+docker build -t "$PROJECT-agent-test" ./agent
 
 echo "==> Extracting the static Linux binary from the image..."
 rm -f .agent-test-binary
-docker create --name limpet-agent-extract limpet-agent >/dev/null
-docker cp limpet-agent-extract:/agent ./.agent-test-binary
-docker rm limpet-agent-extract >/dev/null
+CONTAINER="$(docker create "$PROJECT-agent-test")"
+docker cp "$CONTAINER:/agent" ./.agent-test-binary
+docker rm "$CONTAINER" >/dev/null
 
 echo "==> Copying the binary into WSL ($DISTRO)..."
 # git rev-parse can hand back either MSYS-style (/c/projects/...) or
@@ -38,7 +38,7 @@ echo "==> Copying the binary into WSL ($DISTRO)..."
 # the exact bash/git combination — WSL2 needs /mnt/c/projects/... either
 # way, so normalize backslashes first, then convert whichever drive-letter
 # form we got instead of assuming one.
-REPO_ROOT_NORM="$(echo "$REPO_ROOT" | tr '\\' '/')"
+REPO_ROOT_NORM="$(echo "$ROOT" | tr '\\' '/')"
 case "$REPO_ROOT_NORM" in
   /[A-Za-z]/*)
     WSL_REPO_ROOT="/mnt/$(echo "$REPO_ROOT_NORM" | sed -E 's#^/([A-Za-z])/#\L\1/#')"
@@ -47,11 +47,11 @@ case "$REPO_ROOT_NORM" in
     WSL_REPO_ROOT="/mnt/$(echo "$REPO_ROOT_NORM" | sed -E 's#^([A-Za-z]):/#\L\1/#')"
     ;;
   *)
-    echo "Couldn't translate '$REPO_ROOT' to a WSL path — expected a drive-letter path." >&2
+    echo "Couldn't translate '$ROOT' to a WSL path — expected a drive-letter path." >&2
     exit 1
     ;;
 esac
-wsl -d "$DISTRO" -- bash -lc "mkdir -p ~/limpet-agent-test/data && cp '$WSL_REPO_ROOT/.agent-test-binary' ~/limpet-agent-test/agent && chmod +x ~/limpet-agent-test/agent"
+wsl -d "$DISTRO" -- bash -lc "mkdir -p ~/$WSL_DIR/data && cp '$WSL_REPO_ROOT/.agent-test-binary' ~/$WSL_DIR/agent && chmod +x ~/$WSL_DIR/agent"
 
 echo "==> Ensuring /host -> / symlink exists in WSL (the agent's collectors hardcode"
 echo "    /host/... paths matching its production Docker bind-mount layout; this makes"
@@ -65,4 +65,4 @@ echo "==> Generating a fresh one-time enrollment token..."
 TOKEN="$(bash .claude/skills/start-dev/scripts/enroll-token.sh)"
 
 echo "==> Running the agent in WSL (Ctrl-C to stop; it will keep pushing every $INTERVAL)..."
-wsl -d "$DISTRO" -- bash -lc "cd ~/limpet-agent-test && LIMPET_SERVER_URL=http://localhost:8080 LIMPET_ENROLLMENT_TOKEN=$TOKEN LIMPET_DATA_DIR=\$HOME/limpet-agent-test/data LIMPET_INTERVAL=$INTERVAL ./agent"
+wsl -d "$DISTRO" -- bash -lc "cd ~/$WSL_DIR && LIMPET_SERVER_URL=$API_URL LIMPET_ENROLLMENT_TOKEN=$TOKEN LIMPET_DATA_DIR=\$HOME/$WSL_DIR/data LIMPET_INTERVAL=$INTERVAL ./agent"

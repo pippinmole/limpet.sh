@@ -24,16 +24,14 @@
 set -euo pipefail
 
 INTERVAL="${1:-30s}"
-REPO_ROOT="$(git rev-parse --show-toplevel)"
-cd "$REPO_ROOT"
 
-echo "==> Checking the dev API is reachable on :8080 (start it first if not — see up.sh)..."
-if ! curl -s -o /dev/null http://localhost:8080/ 2>/dev/null; then
-  echo "    WARNING: nothing answered on localhost:8080. Run up.sh first." >&2
-fi
+# shellcheck source=lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+curl -sf -o /dev/null "$API_URL/healthz" || die "the dev API doesn't answer on $API_URL. Run up.sh first."
 
 echo "==> Building the test agent image (real ubuntu base, not the scratch production image)..."
-docker build -f .claude/skills/start-dev/scripts/test-agent.Dockerfile -t limpet-agent-test ./agent
+docker build -f .claude/skills/start-dev/scripts/test-agent.Dockerfile -t "$PROJECT-agent-test" ./agent
 
 echo "==> Generating a fresh one-time enrollment token..."
 TOKEN="$(bash .claude/skills/start-dev/scripts/enroll-token.sh)"
@@ -50,8 +48,8 @@ echo "    container's own hostname, which Docker assigns from the container ID. 
 echo "    fine for verifying the pipeline; it's just not a meaningful name."
 docker run --rm \
   --add-host=host.docker.internal:host-gateway \
-  -e LIMPET_SERVER_URL=http://host.docker.internal:8080 \
+  -e LIMPET_SERVER_URL="http://host.docker.internal:$LIMPET_DEV_API_PORT" \
   -e LIMPET_ENROLLMENT_TOKEN="$TOKEN" \
   -e LIMPET_INTERVAL="$INTERVAL" \
   ${DOCKER_ARGS[@]+"${DOCKER_ARGS[@]}"} \
-  limpet-agent-test
+  "$PROJECT-agent-test"

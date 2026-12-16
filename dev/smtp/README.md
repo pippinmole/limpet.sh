@@ -33,7 +33,7 @@ With the dev stack (`docker-compose.dev.yml`), add this line to the repo-root
 LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS=true
 ```
 
-Then recreate the worker: `docker compose -f docker-compose.dev.yml up -d worker`.
+Then recreate the worker: `bash .claude/skills/start-dev/scripts/compose.sh up -d worker`.
 Never set it in production.
 
 ## Channel settings
@@ -71,11 +71,11 @@ settings → Reports**, add a schedule that sends to this channel and click
 HTML and Text tabs show the two parts.
 
 The worker has the HTML rendered by the Next.js dev server
-(`http://host.docker.internal:3000`, see `docker-compose.dev.yml`), so
-`bun run dev` must be running, and `apps/web/.env.local` needs the
+(`http://host.docker.internal:3000`, or this worktree's web port, see
+`docker-compose.dev.yml`), so the dev server must be running, and `apps/web/.env.local` needs the
 `LIMPET_INTERNAL_RENDER_SECRET` and `LIMPET_WEB_INTERNAL_URL` lines from
 `apps/web/.env.example` (the start-dev skill's `up.sh` adds them; restart
-`bun run dev` after adding them by hand). Otherwise no report email
+the dev server after adding them by hand). Otherwise no report email
 arrives and the delivery log shows the render error. To iterate on the template itself, `bun run email` in `apps/web/`
 previews it without sending anything.
 

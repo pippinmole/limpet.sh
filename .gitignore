@@ -5,6 +5,8 @@
 *.test
 # Local test-agent build (start-dev skill)
 /.agent-test-binary
+# This worktree's dev ports, logs and PID (start-dev skill)
+/.dev/
 
 # JS workspace (apps/web has its own .gitignore for .next, .env*)
 node_modules/

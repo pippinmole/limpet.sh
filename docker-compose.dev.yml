@@ -1,3 +1,6 @@
+# The defaults below are the main checkout's stack. In any other worktree the
+# start-dev skill's scripts pass their own project name (-p) and
+# LIMPET_DEV_*_PORT, so run compose through its compose.sh there.
 name: limpet-sh-dev
 
 services:
@@ -8,7 +11,7 @@ services:
       POSTGRES_PASSWORD: limpet
       POSTGRES_DB: limpet
     ports:
-      - "5432:5432"
+      - "${LIMPET_DEV_DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
@@ -40,7 +43,7 @@ services:
       DATABASE_URL: postgres://limpet:limpet@postgres:5432/limpet?sslmode=disable
       LIMPET_LISTEN_ADDR: ":8080"
     ports:
-      - "8080:8080"
+      - "${LIMPET_DEV_API_PORT:-8080}:8080"
 
   # Background jobs (River): OSV Debian/Ubuntu advisory sync, CISA KEV and
   # FIRST EPSS. Same image as api, different entrypoint. The first start
@@ -58,7 +61,7 @@ services:
     environment:
       DATABASE_URL: postgres://limpet:limpet@postgres:5432/limpet?sslmode=disable
       LIMPET_FEED_SYNC_ENABLED: ${LIMPET_FEED_SYNC_ENABLED:-true}
-      LIMPET_DASHBOARD_URL: http://localhost:3000
+      LIMPET_DASHBOARD_URL: http://localhost:${LIMPET_DEV_WEB_PORT:-3000}
       # Dev only: lets notification channels reach http:// and private /
       # loopback receivers (docs/WEBHOOKS.md). Set it in apps/web/.env.local too.
       LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS: ${LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS:-false}
@@ -67,7 +70,7 @@ services:
       # host.docker.internal. apps/web/.env.example (and start-dev's up.sh, for an
       # existing apps/web/.env.local) sets the same two values on the web side.
       # A throwaway secret, like the DB credentials above.
-      LIMPET_WEB_INTERNAL_URL: http://host.docker.internal:3000
+      LIMPET_WEB_INTERNAL_URL: http://host.docker.internal:${LIMPET_DEV_WEB_PORT:-3000}
       LIMPET_INTERNAL_RENDER_SECRET: dev-only-render-secret-not-for-production
     # Docker Desktop resolves host.docker.internal by itself; native Linux
     # Docker needs this.
