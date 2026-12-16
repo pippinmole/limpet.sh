@@ -126,6 +126,16 @@ beforeAll(async () => {
                   ('tcp', '127.0.0.1', 631)) v(t, a, p)`,
     [hosts],
   );
+  // The same container name on every host, sorting first, in each real state:
+  // equal on the name and different on the rest.
+  await testPool.query(
+    `INSERT INTO host_containers (host_id, container_id, name, state, row_key, row_hash,
+                                  detail_hash, live_hash, first_seen_at)
+     SELECT h, 'aaa-' || s || '-' || h, 'aaa', s, 'aaa-' || s || '-' || h, 'x', 'x', 'x', now()
+     FROM unnest($1::uuid[]) h,
+          unnest(ARRAY['created', 'running', 'paused', 'restarting', 'exited', 'dead']) s`,
+    [hosts],
+  );
 }, 30_000);
 
 afterAll(async () => {
@@ -178,6 +188,8 @@ const CASES: Case[] = [
   { tool: "list_resolved", args: {}, lists: ["items"], images: true },
   { tool: "list_listening_ports", args: {}, lists: ["ports"] },
   { tool: "list_listening_ports", args: { port: 1 }, lists: ["ports"] },
+  { tool: "list_containers", args: {}, lists: ["containers"] },
+  { tool: "list_containers", args: { state: "exited" }, lists: ["containers"] },
 ];
 
 // find_package puts its two lists in one array, hosts first.
