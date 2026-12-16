@@ -144,8 +144,8 @@ type Result = z.output<typeof output>;
 
 const input = z
   .object({
-    host: hostArg.optional(),
-    image: imageArg.optional(),
+    host: hostArg.optional().describe("A host's id or hostname. Pass host or image, not both"),
+    image: imageArg.optional().describe(`${imageArg.description}. Pass host or image, not both`),
     platform: platformArg,
     package: z
       .string()
@@ -153,14 +153,16 @@ const input = z
       .min(1)
       .max(200)
       .optional()
-      .describe("Source or binary package name (case-insensitive)"),
+      .describe(
+        "Source or binary package name (case-insensitive). Pass package, vulnerability or both",
+      ),
     vulnerability: z
       .string()
       .trim()
       .min(1)
       .max(100)
       .optional()
-      .describe("CVE or advisory id (case-insensitive)"),
+      .describe("CVE or advisory id (case-insensitive). Pass package, vulnerability or both"),
     limit: limitArg,
   })
   .refine((a) => (a.host === undefined) !== (a.image === undefined), {
@@ -479,6 +481,11 @@ export function findingStatusTool(
       "re-scanned yet'. For an image (address it by tag, so it follows a rebuild): whether the " +
       "image still has it and how current its scan is. Call it after upgrading a host or " +
       "rebuilding an image.",
+    questions: [
+      "Did upgrading openssl on web-01 clear its findings?",
+      "Is CVE-2024-3094 still open on db-01?",
+      "Does the rebuilt ghcr.io/acme/api:latest image still have the zlib vulnerability?",
+    ],
     input,
     output,
     run: (args, ctx) =>

@@ -60,6 +60,7 @@ const listHosts = defineTool({
   name: "list_things",
   title: "Things",
   description: "Lists things",
+  questions: ["Which things are there?", "How many things are there?"],
   input: z.object({ limit: z.number().int().min(1).max(100).default(15) }),
   output: z.object({
     items: z.array(z.object({ name: z.string(), dashboard_url: z.string() })),

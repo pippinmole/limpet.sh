@@ -256,6 +256,11 @@ export function hostRemediationTool(deps: RemediationDeps = { getHostRemediation
       "it clears (severity, KEV), whether it is a kernel package (reboot needed) and whether the fix " +
       "needs Ubuntu Pro. Packages with no fix yet are listed separately. Data only, no commands: " +
       "work out the upgrade for the host's package manager yourself.",
+    questions: [
+      "What should I upgrade on web-01?",
+      "Which packages on db-01 have a fix for a known exploited vulnerability?",
+      "Will patching web-01 need a reboot?",
+    ],
     input,
     output,
     async run(args, ctx) {

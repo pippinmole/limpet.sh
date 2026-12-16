@@ -4,38 +4,12 @@ import { appBaseUrl } from "@/lib/auth";
 import { orgPath } from "@/lib/organizations/path";
 import type { McpViewer } from "@/lib/viewer";
 
-import { registerTools, type McpTool, type ToolContext } from "./tool";
-import { listAttentionItems } from "./tools/attention";
-import { findPackage } from "./tools/find-package";
-import { getFindingStatusTool } from "./tools/finding-status";
-import { getHostTool } from "./tools/host";
-import { getHostRemediationTool } from "./tools/host-remediation";
-import { getImageVulnerabilities } from "./tools/image-vulnerabilities";
-import { listImages } from "./tools/images";
-import { listHosts } from "./tools/hosts";
-import { listResolved } from "./tools/resolved";
-import { listTopVulnerabilities } from "./tools/top-vulnerabilities";
-import { getVulnerability } from "./tools/vulnerability";
-import { getWorkspaceSummary } from "./tools/workspace-summary";
+import { MCP_TOOLS } from "./registry";
+import { registerTools, type ToolContext } from "./tool";
 
 // The MCP server behind /api/mcp (docs/MCP.md). Stateless: a fresh server
 // per request, bound to the viewer the request's bearer credential resolved
 // to, so every tool reads that viewer's workspace.
-
-export const MCP_TOOLS: McpTool[] = [
-  getWorkspaceSummary,
-  listAttentionItems,
-  listTopVulnerabilities,
-  getVulnerability,
-  listHosts,
-  getHostTool,
-  getHostRemediationTool,
-  listImages,
-  getImageVulnerabilities,
-  findPackage,
-  getFindingStatusTool,
-  listResolved,
-];
 
 const INSTRUCTIONS =
   "limpet.sh is a read-only view of a vulnerability and patch-state dashboard for Linux hosts and " +

@@ -169,6 +169,11 @@ export const getWorkspaceSummary = defineTool({
     "Summary of the limpet.sh workspace: hosts by health state (KEV, critical, reboot, stale, waiting, ok), " +
     "open host package and container image findings by severity, KEV counts, hosts needing a reboot, " +
     "image scan states, the top 'Needs attention' items and the latest report. Start here.",
+  questions: [
+    "How are my servers doing overall?",
+    "How many critical vulnerabilities are open?",
+    "How many hosts need a reboot?",
+  ],
   input: z.object({}),
   output,
   async run(_args, { viewer, dashboardUrl }) {

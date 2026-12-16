@@ -106,6 +106,10 @@ export function resolvedTool(
       "Findings resolved since a time (default the last 7 days), newest first, across the fleet or " +
       "for one host: host package and container image findings, with the version each was raised " +
       "against and when it was resolved.",
+    questions: [
+      "What did we fix this week?",
+      "Which vulnerabilities were resolved on web-01 since 1 October?",
+    ],
     input,
     output,
     async run(args, ctx) {

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { MCP_TOOLS } from "@/lib/mcp/server";
+import { MCP_TOOLS } from "@/lib/mcp/registry";
 
 const src = join(import.meta.dir, "../../../src");
 const app = join(src, "app");

@@ -32,6 +32,9 @@ Write Markdown here.
   `content/docs/core/meta.json` before the `"..."` entry. A subfolder becomes a sidebar group, and can have its
   own `meta.json`.
 
+`content/docs/core/mcp-tools/` is generated from the MCP tool definitions in `apps/web`. Don't edit it: run
+`bun run mcp:docs` in `apps/web`, which rewrites the whole folder, and commit the result.
+
 These components work in any page without an import: `Callout`, `Card`/`Cards`, `Steps`/`Step`, `Tabs`/`Tab`,
 `Accordions`/`Accordion`, `Files`/`Folder`/`File`, `TypeTable` and `ImageZoom`. Add more in `mdx-components.tsx`.
 
