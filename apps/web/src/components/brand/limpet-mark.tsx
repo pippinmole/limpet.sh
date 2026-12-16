@@ -1,7 +1,7 @@
 import type { SVGProps } from "react";
 
-/** The upkeep.sh mark: two pills, short then tall, cut out of a rounded tile. Same shape as public/brand/. */
-export function UpkeepMark(props: SVGProps<SVGSVGElement>) {
+/** The limpet.sh mark: two pills, short then tall, cut out of a rounded tile. Same shape as public/brand/. */
+export function LimpetMark(props: SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true" {...props}>
       <path

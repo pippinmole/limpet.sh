@@ -52,7 +52,7 @@ export function attentionTool(deps: AttentionDeps = { getEstateHealth, getAttent
     name: "list_attention_items",
     title: "Needs attention",
     description:
-      "The upkeep.sh Overview's 'Needs attention' list, most urgent first: KEV and critical " +
+      "The limpet.sh Overview's 'Needs attention' list, most urgent first: KEV and critical " +
       "vulnerabilities with a fix, stale or never-seen hosts, pending reboots, failing collectors, " +
       "end-of-life releases, firing alerts and similar actions to take, each with a dashboard link.",
     input: z.object({ limit: limitArg }),

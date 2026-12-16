@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/transport"
+	"github.com/pippinmole/limpet.sh/agent/internal/transport"
 )
 
 func TestRetryAfterOnce(t *testing.T) {

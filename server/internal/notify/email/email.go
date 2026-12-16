@@ -39,10 +39,10 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/netguard"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify/render"
-	"github.com/pippinmole/upkeep.sh/server/internal/reports"
+	"github.com/pippinmole/limpet.sh/server/internal/netguard"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/notify/render"
+	"github.com/pippinmole/limpet.sh/server/internal/reports"
 )
 
 const (
@@ -59,9 +59,9 @@ const (
 	MaxRecipients = 20
 
 	// FromName is the display name on the From header.
-	FromName = "upkeep.sh"
+	FromName = "limpet.sh"
 	// SubjectPrefix starts every subject, for mail filters.
-	SubjectPrefix = "[upkeep.sh] "
+	SubjectPrefix = "[limpet.sh] "
 
 	maxSubject = 200 // bytes, before the prefix and RFC 2047 encoding
 	maxListed  = 50  // events listed in a multi-event message
@@ -340,10 +340,10 @@ func Render(n notify.Notification) Message {
 	case n.Kind == notify.KindTest:
 		subject = n.Summary
 		if subject == "" {
-			subject = "Test notification from upkeep.sh"
+			subject = "Test notification from limpet.sh"
 		}
 
-		b.WriteString("This is a test email from upkeep.sh.\n\n" +
+		b.WriteString("This is a test email from limpet.sh.\n\n" +
 			"Your email channel works: alerts matching your rules will be delivered to this address.")
 	case n.Kind == notify.KindReport:
 		// The plain-text report, used only when the worker has no
@@ -376,7 +376,7 @@ func Render(n notify.Notification) Message {
 	}
 
 	if link != "" {
-		b.WriteString("\n\nOpen in upkeep.sh: " + link)
+		b.WriteString("\n\nOpen in limpet.sh: " + link)
 	}
 
 	if n.Rule != nil && n.Rule.Name != "" {
@@ -384,9 +384,9 @@ func Render(n notify.Notification) Message {
 	}
 
 	if n.Kind == notify.KindReport {
-		b.WriteString("\n\n-- \nSent by upkeep.sh. Change your reports under Reports in the dashboard.\n")
+		b.WriteString("\n\n-- \nSent by limpet.sh. Change your reports under Reports in the dashboard.\n")
 	} else {
-		b.WriteString("\n\n-- \nSent by upkeep.sh. Change what you're alerted about under Settings > Alert rules in the dashboard.\n")
+		b.WriteString("\n\n-- \nSent by limpet.sh. Change what you're alerted about under Settings > Alert rules in the dashboard.\n")
 	}
 
 	return Message{Subject: render.Truncate(sanitizeHeader(subject), maxSubject), Body: b.String()}
@@ -482,11 +482,11 @@ func (n *Notifier) buildMessage(s settings, note notify.Notification, rep *Rende
 
 	_ = header(&h, "Auto-Submitted", "auto-generated")
 	if tokenRE.MatchString(note.Kind) {
-		_ = header(&h, "X-Upkeep-Kind", note.Kind)
+		_ = header(&h, "X-Limpet-Kind", note.Kind)
 	}
 
 	if tokenRE.MatchString(note.DeliveryID) {
-		_ = header(&h, "X-Upkeep-Delivery", note.DeliveryID)
+		_ = header(&h, "X-Limpet-Delivery", note.DeliveryID)
 	}
 
 	h.WriteString("\r\n")
@@ -530,7 +530,7 @@ func multipartBody(text, html string) (body, boundary string, err error) {
 		}
 	}
 
-	boundary = "=_upkeep_" + randomHex(16)
+	boundary = "=_limpet_" + randomHex(16)
 	if strings.Contains(parts[0], boundary) || strings.Contains(parts[1], boundary) {
 		return "", "", errors.New("email: MIME boundary collision") // practically impossible
 	}

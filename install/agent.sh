@@ -1,21 +1,21 @@
 #!/bin/sh
-# Installs or upgrades the upkeep.sh agent on this host as a hardened systemd
+# Installs or upgrades the limpet.sh agent on this host as a hardened systemd
 # service. Re-running upgrades in place and keeps the host's enrollment.
 #
-#   curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/agent.sh | sudo UPKEEP_SERVER=URL UPKEEP_TOKEN=TOKEN sh
+#   curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/agent.sh | sudo LIMPET_SERVER=URL LIMPET_TOKEN=TOKEN sh
 #
-# Settings, as variables or flags (a flag wins): UPKEEP_SERVER / --server URL, UPKEEP_TOKEN / --token TOKEN (first
-# install only), UPKEEP_NO_DOCKER=1 / --no-docker, UPKEEP_VERSION / --version X.Y.Z. Also --uninstall, --help. What the agent can access, and why: the
+# Settings, as variables or flags (a flag wins): LIMPET_SERVER / --server URL, LIMPET_TOKEN / --token TOKEN (first
+# install only), LIMPET_NO_DOCKER=1 / --no-docker, LIMPET_VERSION / --version X.Y.Z. Also --uninstall, --help. What the agent can access, and why: the
 # README's "Agent security model".
 set -eu
 
 DEFAULT_VERSION="0.2.0"
-RELEASE_URL=${UPKEEP_RELEASE_URL:-https://github.com/pippinmole/upkeep.sh/releases/download}
-BIN=/usr/local/bin/upkeep-agent
-ETC=/etc/upkeep-agent
+RELEASE_URL=${LIMPET_RELEASE_URL:-https://github.com/pippinmole/limpet.sh/releases/download}
+BIN=/usr/local/bin/limpet-agent
+ETC=/etc/limpet-agent
 ENV_FILE=$ETC/agent.env
-UNIT=/etc/systemd/system/upkeep-agent.service
-STATE=/var/lib/upkeep
+UNIT=/etc/systemd/system/limpet-agent.service
+STATE=/var/lib/limpet
 CREDENTIALS=$STATE/credentials.json
 
 version=$DEFAULT_VERSION
@@ -67,18 +67,18 @@ undo() {
     systemctl daemon-reload
     drop_token
     if [ -z "$was_active" ]; then
-      systemctl stop upkeep-agent 2>/dev/null
-      [ -n "$was_enabled" ] || systemctl disable --quiet upkeep-agent 2>/dev/null
+      systemctl stop limpet-agent 2>/dev/null
+      [ -n "$was_enabled" ] || systemctl disable --quiet limpet-agent 2>/dev/null
       echo "The previous version is back. It wasn't running before this, so it stays stopped." >&2
       return
     fi
-    systemctl restart upkeep-agent
+    systemctl restart limpet-agent
     if healthy; then
       echo "The previous version is back and running." >&2
       return
     fi
   fi
-  systemctl disable --now --quiet upkeep-agent 2>/dev/null
+  systemctl disable --now --quiet limpet-agent 2>/dev/null
   drop_token
   echo "The agent's service is stopped. Fix the cause, then run this command again." >&2
   [ -s "$CREDENTIALS" ] || echo "You may need a new --token from the dashboard: each works once, and this one may be spent." >&2
@@ -89,13 +89,13 @@ usage() {
 Usage: install/agent.sh --server URL --token TOKEN [--no-docker] [--version X.Y.Z]
        install/agent.sh --uninstall
 
-  --server URL     UPKEEP_SERVER       public URL of the upkeep.sh API (kept on later runs)
-  --token TOKEN    UPKEEP_TOKEN        one-time enrollment token from the dashboard (first install only)
-  --no-docker      UPKEEP_NO_DOCKER=1  don't collect Docker data, and don't join the docker group (kept on later runs)
-  --version X.Y.Z  UPKEEP_VERSION      release to install (default: $DEFAULT_VERSION)
+  --server URL     LIMPET_SERVER       public URL of the limpet.sh API (kept on later runs)
+  --token TOKEN    LIMPET_TOKEN        one-time enrollment token from the dashboard (first install only)
+  --no-docker      LIMPET_NO_DOCKER=1  don't collect Docker data, and don't join the docker group (kept on later runs)
+  --version X.Y.Z  LIMPET_VERSION      release to install (default: $DEFAULT_VERSION)
   --uninstall                          remove the agent; keeps its credentials in $STATE
 
-Each setting can be a variable instead: curl ... | sudo UPKEEP_SERVER=https://... UPKEEP_TOKEN=... sh.
+Each setting can be a variable instead: curl ... | sudo LIMPET_SERVER=https://... LIMPET_TOKEN=... sh.
 A flag wins over its variable.
 USAGE
 }
@@ -110,12 +110,12 @@ check_server() {
 }
 
 parse_flags() {
-  server=${UPKEEP_SERVER:-}
+  server=${LIMPET_SERVER:-}
   server=${server%/}
-  token=${UPKEEP_TOKEN:-}
-  version=${UPKEEP_VERSION:-$version}
+  token=${LIMPET_TOKEN:-}
+  version=${LIMPET_VERSION:-$version}
   version=${version#v}
-  case ${UPKEEP_NO_DOCKER:-} in
+  case ${LIMPET_NO_DOCKER:-} in
     '' | 0 | false | no) ;;
     *) no_docker=1 ;;
   esac
@@ -150,8 +150,8 @@ check_host() {
 
 check_support() {
   case $(uname -m) in
-    x86_64) asset=upkeep-agent_linux_amd64 ;;
-    aarch64 | arm64) asset=upkeep-agent_linux_arm64 ;;
+    x86_64) asset=limpet-agent_linux_amd64 ;;
+    aarch64 | arm64) asset=limpet-agent_linux_arm64 ;;
     *) die "unsupported CPU architecture: $(uname -m) (amd64 and arm64 only)" ;;
   esac
   for _c in curl sha256sum useradd; do
@@ -164,9 +164,9 @@ check_support() {
 # resolve_settings: what the flags leave open comes from the existing install.
 resolve_settings() {
   if [ -z "$server" ] && [ -f "$ENV_FILE" ]; then
-    server=$(sed -n 's/^SW_SERVER_URL=//p' "$ENV_FILE" | tail -n 1)
+    server=$(sed -n 's/^LIMPET_SERVER_URL=//p' "$ENV_FILE" | tail -n 1)
   fi
-  [ -n "$server" ] || die "--server or UPKEEP_SERVER is required (the public URL of your upkeep.sh API)"
+  [ -n "$server" ] || die "--server or LIMPET_SERVER is required (the public URL of your limpet.sh API)"
   check_server "$server" || die "--server must look like https://host[:port], got: $server"
   if [ -s "$CREDENTIALS" ]; then
     if [ -n "$token" ]; then
@@ -176,18 +176,18 @@ resolve_settings() {
       echo "      rm $CREDENTIALS, then run this command again." >&2
     fi
   elif [ -z "$token" ]; then
-    die "--token or UPKEEP_TOKEN is required to enroll this host. Create one in the dashboard under Agents > Install an agent."
+    die "--token or LIMPET_TOKEN is required to enroll this host. Create one in the dashboard under Agents > Install an agent."
   fi
   ! opted_out || no_docker=1
 }
 
-opted_out() { grep -qx 'SW_DOCKER_SOCKET=/nonexistent' "$ENV_FILE" 2>/dev/null; }
+opted_out() { grep -qx 'LIMPET_DOCKER_SOCKET=/nonexistent' "$ENV_FILE" 2>/dev/null; }
 
 # The timeout is for a docker CLI whose daemon doesn't answer.
 warn_container_agent() {
   timeout 10 docker ps --format '{{.Names}} {{.Image}}' 2>/dev/null | while read -r _name _image; do
     case $_image in
-      *upkeep-agent*)
+      *limpet-agent*)
         echo "warning: the agent also runs here as container $_name. This host reports twice until you remove it:" >&2
         echo "         docker rm -f $_name" >&2
         ;;
@@ -197,12 +197,12 @@ warn_container_agent() {
 
 fetch() { # fetch NAME: a release asset into $tmp_dir
   curl -fsSL "$RELEASE_URL/v$version/$1" -o "$tmp_dir/$1" ||
-    die "could not download $1 of upkeep.sh $version. If it was just released, try again in a few minutes, or pass --version."
+    die "could not download $1 of limpet.sh $version. If it was just released, try again in a few minutes, or pass --version."
 }
 
 download() {
   tmp_dir=$(mktemp -d)
-  echo "Downloading the upkeep.sh agent $version..."
+  echo "Downloading the limpet.sh agent $version..."
   fetch SHA256SUMS
   fetch "$asset"
   _want=$(awk -v f="$asset" '$2 == f { print $1 }' "$tmp_dir/SHA256SUMS")
@@ -221,23 +221,23 @@ download() {
   fi
   fetch SHA256SUMS.sigstore.json
   (cd "$tmp_dir" && cosign verify-blob --bundle SHA256SUMS.sigstore.json \
-    --certificate-identity "https://github.com/pippinmole/upkeep.sh/.github/workflows/release.yml@refs/tags/v$version" \
+    --certificate-identity "https://github.com/pippinmole/limpet.sh/.github/workflows/release.yml@refs/tags/v$version" \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS) ||
-    die "the signature of upkeep.sh $version could not be verified (see above); nothing was installed"
+    die "the signature of limpet.sh $version could not be verified (see above); nothing was installed"
   echo "Signature: ok."
 }
 
 write_env() {
   mkdir -p "$ETC"
   tmp_env=$(mktemp "$ETC/.agent.env.XXXXXX")
-  _ours='SW_HOST_ROOT|SW_SERVER_URL|SW_ENROLLMENT_TOKEN'
-  [ -z "$no_docker" ] || _ours="$_ours|SW_DOCKER_SOCKET"
+  _ours='LIMPET_HOST_ROOT|LIMPET_SERVER_URL|LIMPET_ENROLLMENT_TOKEN'
+  [ -z "$no_docker" ] || _ours="$_ours|LIMPET_DOCKER_SOCKET"
   {
-    echo "SW_HOST_ROOT=/"
-    echo "SW_SERVER_URL=$server"
-    [ -z "$token" ] || echo "SW_ENROLLMENT_TOKEN=$token"
+    echo "LIMPET_HOST_ROOT=/"
+    echo "LIMPET_SERVER_URL=$server"
+    [ -z "$token" ] || echo "LIMPET_ENROLLMENT_TOKEN=$token"
     # Also the saved opt-out: see opted_out.
-    [ -z "$no_docker" ] || echo "SW_DOCKER_SOCKET=/nonexistent"
+    [ -z "$no_docker" ] || echo "LIMPET_DOCKER_SOCKET=/nonexistent"
     if [ -f "$ENV_FILE" ]; then
       grep -Ev "^($_ours)=" "$ENV_FILE" || [ $? = 1 ] # 1: no other lines
     fi
@@ -246,32 +246,32 @@ write_env() {
   tmp_env=
 }
 
-drop_token() { sed -i '/^SW_ENROLLMENT_TOKEN=/d' "$ENV_FILE"; }
+drop_token() { sed -i '/^LIMPET_ENROLLMENT_TOKEN=/d' "$ENV_FILE"; }
 
 write_unit() {
   _groups=
   if [ -n "$no_docker" ]; then
-    echo "Docker collection: off. To turn it on, delete the SW_DOCKER_SOCKET line in $ENV_FILE and run this again."
+    echo "Docker collection: off. To turn it on, delete the LIMPET_DOCKER_SOCKET line in $ENV_FILE and run this again."
   elif getent group docker >/dev/null; then
     _groups="
 SupplementaryGroups=docker"
     echo "Docker collection: on. The agent gets the docker group, which is root-equivalent access to this host."
     echo "  It only makes read calls. To turn this off, run this again with --no-docker."
   fi
-  echo "Even without Docker, the agent can read any file and other processes' memory: https://github.com/pippinmole/upkeep.sh#on-the-host"
+  echo "Even without Docker, the agent can read any file and other processes' memory: https://github.com/pippinmole/limpet.sh#on-the-host"
   tmp_unit=$(mktemp "$UNIT.XXXXXX")
   cat >"$tmp_unit" <<UNIT
 [Unit]
-Description=upkeep.sh agent
-Documentation=https://github.com/pippinmole/upkeep.sh
+Description=limpet.sh agent
+Documentation=https://github.com/pippinmole/limpet.sh
 Wants=network-online.target
 After=network-online.target
 
 [Service]
 ExecStart=$BIN
 EnvironmentFile=$ENV_FILE
-User=upkeep-agent$_groups
-StateDirectory=upkeep
+User=limpet-agent$_groups
+StateDirectory=limpet
 StateDirectoryMode=0700
 Restart=always
 RestartSec=15
@@ -309,7 +309,7 @@ UNIT
 
 # service_log: the journal of the service's current run only, so lines from before a restart don't count.
 service_log() {
-  _inv=$(systemctl show -P InvocationID upkeep-agent)
+  _inv=$(systemctl show -P InvocationID limpet-agent)
   [ -z "$_inv" ] || journalctl -q -o cat --no-pager _SYSTEMD_INVOCATION_ID="$_inv" 2>/dev/null
 }
 
@@ -326,7 +326,7 @@ healthy() {
       report_error=$(service_log | grep -m 1 -e '\[local\] push failed' -e 'enrollment failed')
       [ -z "$report_error" ] || return 1
     fi
-    if [ -s "$CREDENTIALS" ] && systemctl is-active --quiet upkeep-agent &&
+    if [ -s "$CREDENTIALS" ] && systemctl is-active --quiet limpet-agent &&
       { [ -z "${1:-}" ] || service_log | grep -q '\[local\] pushed snapshot'; }; then
       [ "$_up" -lt 5 ] || return 0
       _up=$((_up + 1))
@@ -341,8 +341,8 @@ healthy() {
 
 # install_agent: everything that changes the running agent. From `changing` on, any exit goes through undo.
 install_agent() {
-  ! systemctl is-active --quiet upkeep-agent || was_active=1
-  ! systemctl is-enabled --quiet upkeep-agent 2>/dev/null || was_enabled=1
+  ! systemctl is-active --quiet limpet-agent || was_active=1
+  ! systemctl is-enabled --quiet limpet-agent 2>/dev/null || was_enabled=1
   # Copies of everything this run replaces, whatever state the service is in, for undo.
   if [ -f "$BIN" ]; then
     old_bin=$BIN.old
@@ -364,14 +364,14 @@ install_agent() {
   write_env
   write_unit
   systemctl daemon-reload
-  systemctl enable --quiet upkeep-agent
+  systemctl enable --quiet limpet-agent
   mv "$new_bin" "$BIN"
-  systemctl restart upkeep-agent || true # healthy decides
+  systemctl restart limpet-agent || true # healthy decides
   echo "Waiting for the agent's first report..."
   if ! healthy reporting; then
     [ -z "$report_error" ] || die "the agent $version can't reach $server:
   $report_error"
-    journalctl -u upkeep-agent -n 20 --no-pager >&2 || true
+    journalctl -u limpet-agent -n 20 --no-pager >&2 || true
     die "the agent $version did not start, or did not report to $server within a minute (log above)"
   fi
   drop_token
@@ -380,18 +380,18 @@ install_agent() {
 
 uninstall_agent() {
   if [ -f "$UNIT" ]; then
-    systemctl disable --now --quiet upkeep-agent
+    systemctl disable --now --quiet limpet-agent
     rm -f "$UNIT"
     systemctl daemon-reload
   fi
   _opted_out=
   ! opted_out || _opted_out=1
   rm -rf "$BIN" "$BIN.old" "$BIN.new" "$UNIT.old" "$ETC"
-  echo "The upkeep.sh agent is removed."
+  echo "The limpet.sh agent is removed."
   [ -z "$_opted_out" ] || echo "Its saved --no-docker choice is gone too: pass --no-docker again if you reinstall."
   if [ -d "$STATE" ]; then
     echo "Its credentials, and the SSH key your remote hosts trust, are still in $STATE. To delete them too:"
-    echo "  rm -rf $STATE && userdel upkeep-agent"
+    echo "  rm -rf $STATE && userdel limpet-agent"
   fi
 }
 
@@ -412,12 +412,12 @@ main() {
   download
 
   # Nothing on the host has changed up to here.
-  id upkeep-agent >/dev/null 2>&1 ||
-    useradd --system --no-create-home --home-dir "$STATE" --shell /usr/sbin/nologin upkeep-agent
+  id limpet-agent >/dev/null 2>&1 ||
+    useradd --system --no-create-home --home-dir "$STATE" --shell /usr/sbin/nologin limpet-agent
   install_agent
   echo
-  echo "The upkeep.sh agent $version is running. Server: $server"
-  echo "To see whether its reports arrive: journalctl -u upkeep-agent. Upgrade: run this script again. Remove: run it with --uninstall."
+  echo "The limpet.sh agent $version is running. Server: $server"
+  echo "To see whether its reports arrive: journalctl -u limpet-agent. Upgrade: run this script again. Remove: run it with --uninstall."
 }
 
 main "$@"

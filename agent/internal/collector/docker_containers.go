@@ -14,7 +14,7 @@ import (
 	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/api/types/network"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/dockerapi"
+	"github.com/pippinmole/limpet.sh/agent/internal/dockerapi"
 )
 
 // CollectDockerContainers lists every container, running or not (GET

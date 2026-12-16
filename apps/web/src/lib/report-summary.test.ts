@@ -43,7 +43,7 @@ describe("report summary", () => {
       "Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting",
     );
     expect(reportEmailSubject(fixture)).toBe(
-      "[upkeep.sh] Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting",
+      "[limpet.sh] Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting",
     );
   });
 

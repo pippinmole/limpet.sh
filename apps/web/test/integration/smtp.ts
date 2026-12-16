@@ -53,12 +53,12 @@ export async function startSmtp() {
 
   return {
     env: {
-      SW_SMTP_HOST: "127.0.0.1",
-      SW_SMTP_SECURITY: "none",
-      SW_SMTP_PORT: String(address.port),
-      SW_SMTP_USERNAME: "",
-      SW_SMTP_PASSWORD: "",
-      SW_SMTP_FROM: "test@example.com",
+      LIMPET_SMTP_HOST: "127.0.0.1",
+      LIMPET_SMTP_SECURITY: "none",
+      LIMPET_SMTP_PORT: String(address.port),
+      LIMPET_SMTP_USERNAME: "",
+      LIMPET_SMTP_PASSWORD: "",
+      LIMPET_SMTP_FROM: "test@example.com",
     },
     async nextMessage() {
       const deadline = Date.now() + 5000;

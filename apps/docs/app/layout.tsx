@@ -9,13 +9,13 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
-const title = "Documentation | Upkeep";
+const title = "Documentation | Limpet";
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.docsUrl),
   title: {
     default: title,
-    template: "%s | Upkeep",
+    template: "%s | Limpet",
   },
   description: site.description,
   applicationName: site.name,

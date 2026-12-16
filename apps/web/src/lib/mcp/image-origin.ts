@@ -1,5 +1,5 @@
 // Where an image package comes from, for the image tools
-// (docs/MCP.md#tools). upkeep.sh doesn't record which layer installed a
+// (docs/MCP.md#tools). limpet.sh doesn't record which layer installed a
 // package, so this is the ecosystem's answer, not the layer's: a distro
 // package (deb, apk, rpm) belongs to the image's OS, nearly always from
 // the base image, and is fixed by moving FROM to a newer base tag (or an

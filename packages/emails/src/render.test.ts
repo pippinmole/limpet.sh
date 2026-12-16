@@ -5,14 +5,14 @@ const url = "https://example.com/verify?token=" + "abcd".repeat(80) + "&next=%2F
 const newEmail = "new@example.com";
 const cases: [AccountEmail, string, string[]][] = [
   [{ kind: "verify-email", url }, "Verify your email address", [url]],
-  [{ kind: "reset-password", url }, "Reset your upkeep.sh password", [url]],
+  [{ kind: "reset-password", url }, "Reset your limpet.sh password", [url]],
   [
     { kind: "invitation", url, organization: "Acme", inviter: "Jo", role: "admin" },
-    "Join Acme on upkeep.sh",
+    "Join Acme on limpet.sh",
     [url, "Jo", "Acme", "admin"],
   ],
-  [{ kind: "password-changed", resetUrl: url }, "Your upkeep.sh password was changed", [url]],
-  [{ kind: "email-changed", newEmail }, "Your upkeep.sh email address was changed", [newEmail]],
+  [{ kind: "password-changed", resetUrl: url }, "Your limpet.sh password was changed", [url]],
+  [{ kind: "email-changed", newEmail }, "Your limpet.sh email address was changed", [newEmail]],
 ];
 
 for (const [message, subject, content] of cases) {

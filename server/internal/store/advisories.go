@@ -9,8 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/cvss"
-	"github.com/pippinmole/upkeep.sh/server/internal/osv"
+	"github.com/pippinmole/limpet.sh/server/internal/cvss"
+	"github.com/pippinmole/limpet.sh/server/internal/osv"
 )
 
 // DistroReleases returns every distro_releases row (supported or not).

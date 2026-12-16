@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, MenuContent, MenuItem } from "@upkeep/ui/components/chatcn/menu";
+import { Menu, MenuContent, MenuItem } from "@limpet/ui/components/chatcn/menu";
 import Link from "next/link";
 
 import { RowMenuTrigger } from "./row-menu-trigger";

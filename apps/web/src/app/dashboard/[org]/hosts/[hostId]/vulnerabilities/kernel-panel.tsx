@@ -1,4 +1,4 @@
-import { CpuIcon, InfoIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { CpuIcon, InfoIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { OrgLink } from "@/components/org-link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";

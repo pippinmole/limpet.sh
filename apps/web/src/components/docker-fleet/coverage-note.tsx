@@ -1,4 +1,4 @@
-import { InfoIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { InfoIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import type { DockerCoverage } from "@/lib/queries-docker-fleet";
 

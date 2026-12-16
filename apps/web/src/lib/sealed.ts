@@ -15,10 +15,10 @@ export function parseKey(value?: string): Buffer | null {
 }
 
 export function seal(plain: string, workspaceId: string): string {
-  const key = parseKey(process.env.SW_SECRETS_KEY);
+  const key = parseKey(process.env.LIMPET_SECRETS_KEY);
 
   if (!key) {
-    if (process.env.SW_SECRETS_KEY_PREVIOUS) throw new Error("SW_SECRETS_KEY is not set");
+    if (process.env.LIMPET_SECRETS_KEY_PREVIOUS) throw new Error("LIMPET_SECRETS_KEY is not set");
 
     return plain;
   }
@@ -39,14 +39,14 @@ export function seal(plain: string, workspaceId: string): string {
 export function open(value: string, workspaceId: string): string {
   if (!value.startsWith(prefix)) return value;
 
-  const key = parseKey(process.env.SW_SECRETS_KEY);
+  const key = parseKey(process.env.LIMPET_SECRETS_KEY);
 
-  if (!key) throw new Error("SW_SECRETS_KEY is not set");
+  if (!key) throw new Error("LIMPET_SECRETS_KEY is not set");
 
   const body = Buffer.from(value.slice(prefix.length), "base64");
 
   if (body.length >= 28) {
-    for (const candidate of [key, parseKey(process.env.SW_SECRETS_KEY_PREVIOUS)]) {
+    for (const candidate of [key, parseKey(process.env.LIMPET_SECRETS_KEY_PREVIOUS)]) {
       if (!candidate) continue;
 
       try {

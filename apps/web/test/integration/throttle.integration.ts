@@ -17,7 +17,7 @@ const { signInWithPassword } = await import("@/app/login/actions");
 afterAll(cleanup);
 
 test("one atomic counter across processes resets after its window", async () => {
-  const other = new Pool({ connectionString: process.env.SW_TEST_DATABASE_URL });
+  const other = new Pool({ connectionString: process.env.LIMPET_TEST_DATABASE_URL });
   const key = randomUUID();
 
   try {

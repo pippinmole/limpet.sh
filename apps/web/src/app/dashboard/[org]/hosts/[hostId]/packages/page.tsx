@@ -1,4 +1,4 @@
-import { HistoryIcon, InfoIcon, PackageIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { HistoryIcon, InfoIcon, PackageIcon } from "@limpet/ui/lib/chatcn-icons";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 

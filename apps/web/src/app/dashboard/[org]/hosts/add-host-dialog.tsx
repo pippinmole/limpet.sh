@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowLeftIcon, MinusIcon, NetworkIcon, ServerIcon } from "@upkeep/ui/lib/chatcn-icons";
-import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
+import { ArrowLeftIcon, MinusIcon, NetworkIcon, ServerIcon } from "@limpet/ui/lib/chatcn-icons";
+import { Spinner } from "@limpet/ui/components/chatcn/spinner";
 import { useId, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -36,7 +36,7 @@ type Step =
   | { kind: "setup"; agentId: string; hostId: string };
 
 const TITLES: Record<Step["kind"], [string, string]> = {
-  choose: ["Add a host", "How should upkeep reach the machine?"],
+  choose: ["Add a host", "How should limpet reach the machine?"],
   local: ["Install the agent", "Run the agent on the machine you want to monitor."],
   remote: [
     "Reach it from an agent",
@@ -222,7 +222,7 @@ function RemoteHostForm({
   const [agentId, setAgentId] = useState(online?.id ?? agents[0]?.id ?? "");
   const [address, setAddress] = useState("");
   const [port, setPort] = useState("22");
-  const [username, setUsername] = useState("upkeep");
+  const [username, setUsername] = useState("limpet");
   const [label, setLabel] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();

@@ -19,18 +19,18 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/netguard"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/netguard"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
 )
 
 const (
 	Type = "webhook"
 
-	HeaderSignature = "X-Upkeep-Signature"
-	HeaderTimestamp = "X-Upkeep-Timestamp"
-	HeaderDelivery  = "X-Upkeep-Delivery"
-	HeaderKind      = "X-Upkeep-Kind"
-	UserAgent       = "upkeep.sh-webhook/1"
+	HeaderSignature = "X-Limpet-Signature"
+	HeaderTimestamp = "X-Limpet-Timestamp"
+	HeaderDelivery  = "X-Limpet-Delivery"
+	HeaderKind      = "X-Limpet-Kind"
+	UserAgent       = "limpet.sh-webhook/1"
 
 	// Timeout bounds one attempt, including reading the response.
 	Timeout = 10 * time.Second
@@ -60,12 +60,12 @@ func (w *Notifier) Spec() notify.Spec {
 		Fields: []notify.Field{
 			{
 				Key: "url", Sealed: true, Label: "URL", Type: notify.FieldURL, Required: true, MaxLength: 2048,
-				Placeholder: "https://example.com/hooks/upkeep",
+				Placeholder: "https://example.com/hooks/limpet",
 				Help:        "Public https endpoint (port 443 or 8443). Private and internal addresses are refused.",
 			},
 			{
 				Key: "secret", Label: "Signing secret", Type: notify.FieldSecret, Secret: true, Generated: true,
-				Help: "Generated for you and shown once. Verify the X-Upkeep-Signature header with it (docs/WEBHOOKS.md).",
+				Help: "Generated for you and shown once. Verify the X-Limpet-Signature header with it (docs/WEBHOOKS.md).",
 			},
 		},
 	}
@@ -85,7 +85,7 @@ func (w *Notifier) Validate(cfg notify.Config) error {
 	return err
 }
 
-// Sign returns the X-Upkeep-Signature value for a body sent at timestamp
+// Sign returns the X-Limpet-Signature value for a body sent at timestamp
 // ts: "v1=" + hex(HMAC-SHA256(secret, "<ts>.<body>")).
 func Sign(secret string, ts int64, body []byte) string {
 	m := hmac.New(sha256.New, []byte(secret))

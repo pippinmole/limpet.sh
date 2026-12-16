@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/hostfacts"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/hostfacts"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 // Server-side caps for the Docker sections: above the agent's own

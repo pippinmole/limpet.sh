@@ -1,28 +1,28 @@
-# Self-hosted upkeep.sh from the published images: copy this file and
+# Self-hosted limpet.sh from the published images: copy this file and
 # .env.example (as .env) to a box, fill in .env, then
 #
 #   docker compose up -d
 #
 # No source checkout needed: the SQL migrations ship inside the server
 # image and the `migrate` service applies them before api and worker
-# start. To upgrade, set UPKEEP_VERSION and run `docker compose up -d`
+# start. To upgrade, set LIMPET_VERSION and run `docker compose up -d`
 # again. The repo-root docker-compose.yml builds the same stack from
 # source instead. Put a TLS-terminating reverse proxy in front of the two
 # published ports (PUBLIC_WEB_URL -> web, PUBLIC_API_URL -> api).
-name: upkeep-sh
-x-database-url: &database-url "postgres://${POSTGRES_USER:-swuser}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:-security_whatnot}?sslmode=disable"
+name: limpet-sh
+x-database-url: &database-url "postgres://${POSTGRES_USER:-limpet}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:-limpet}?sslmode=disable"
 services:
   postgres:
     image: postgres:19.0-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-swuser}
+      POSTGRES_USER: ${POSTGRES_USER:-limpet}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
-      POSTGRES_DB: ${POSTGRES_DB:-security_whatnot}
+      POSTGRES_DB: ${POSTGRES_DB:-limpet}
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-swuser}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-limpet}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -30,7 +30,7 @@ services:
   # no-op when the schema is already current. api and worker refuse to
   # start against a schema that is behind.
   migrate:
-    image: ghcr.io/pippinmole/upkeep-server:${UPKEEP_VERSION:-0.2.0}
+    image: ghcr.io/pippinmole/limpet-server:${LIMPET_VERSION:-0.2.0}
     entrypoint: ["/migrate"]
     restart: "no"
     depends_on:
@@ -39,69 +39,69 @@ services:
     environment:
       DATABASE_URL: *database-url
   api:
-    image: ghcr.io/pippinmole/upkeep-server:${UPKEEP_VERSION:-0.2.0}
+    image: ghcr.io/pippinmole/limpet-server:${LIMPET_VERSION:-0.2.0}
     restart: unless-stopped
     depends_on:
       migrate:
         condition: service_completed_successfully
     environment:
       DATABASE_URL: *database-url
-      SW_LISTEN_ADDR: ":8080"
-      SW_MIN_PUSH_INTERVAL: "${SW_MIN_PUSH_INTERVAL:-10s}"
+      LIMPET_LISTEN_ADDR: ":8080"
+      LIMPET_MIN_PUSH_INTERVAL: "${LIMPET_MIN_PUSH_INTERVAL:-10s}"
     ports:
-      - "${UPKEEP_API_PORT:-8080}:8080"
+      - "${LIMPET_API_PORT:-8080}:8080"
   # Background jobs on River: OSV advisory sync, CISA KEV + FIRST EPSS,
   # matching, alerts and reports. Same image as api; no ports. Needs ~1 GB
   # of free disk in /tmp during a full Ubuntu sync, and up to 8 GiB of
   # disk and 2 GiB of memory while it scans a container image.
   worker:
-    image: ghcr.io/pippinmole/upkeep-server:${UPKEEP_VERSION:-0.2.0}
+    image: ghcr.io/pippinmole/limpet-server:${LIMPET_VERSION:-0.2.0}
     entrypoint: ["/worker"]
     restart: unless-stopped
     depends_on:
       migrate:
         condition: service_completed_successfully
     environment:
-      SW_HOSTED: "${SW_HOSTED:-false}"
-      SW_NOTIFY_ALLOW_PRIVATE_NETWORKS: "${SW_NOTIFY_ALLOW_PRIVATE_NETWORKS:-false}"
+      LIMPET_HOSTED: "${LIMPET_HOSTED:-false}"
+      LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS: "${LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS:-false}"
       DATABASE_URL: *database-url
-      SW_SECRETS_KEY: "${SW_SECRETS_KEY:-}"
-      SW_SECRETS_KEY_PREVIOUS: "${SW_SECRETS_KEY_PREVIOUS:-}"
-      SW_FEED_SYNC_ENABLED: ${SW_FEED_SYNC_ENABLED:-true}
-      SW_IMAGE_FETCH_ENABLED: ${SW_IMAGE_FETCH_ENABLED:-true}
-      SW_IMAGE_SCAN_ENABLED: ${SW_IMAGE_SCAN_ENABLED:-true}
+      LIMPET_SECRETS_KEY: "${LIMPET_SECRETS_KEY:-}"
+      LIMPET_SECRETS_KEY_PREVIOUS: "${LIMPET_SECRETS_KEY_PREVIOUS:-}"
+      LIMPET_FEED_SYNC_ENABLED: ${LIMPET_FEED_SYNC_ENABLED:-true}
+      LIMPET_IMAGE_FETCH_ENABLED: ${LIMPET_IMAGE_FETCH_ENABLED:-true}
+      LIMPET_IMAGE_SCAN_ENABLED: ${LIMPET_IMAGE_SCAN_ENABLED:-true}
       # Dashboard links in alert and report notifications.
-      SW_DASHBOARD_URL: ${PUBLIC_WEB_URL:?}
+      LIMPET_DASHBOARD_URL: ${PUBLIC_WEB_URL:?}
       # Report emails: the worker POSTs each report to web's internal
       # render route over the compose network, never the public URL.
-      SW_WEB_INTERNAL_URL: http://web:3000
-      SW_INTERNAL_RENDER_SECRET: ${SW_INTERNAL_RENDER_SECRET:?}
+      LIMPET_WEB_INTERNAL_URL: http://web:3000
+      LIMPET_INTERNAL_RENDER_SECRET: ${LIMPET_INTERNAL_RENDER_SECRET:?}
   web:
-    image: ghcr.io/pippinmole/upkeep-web:${UPKEEP_VERSION:-0.2.0}
+    image: ghcr.io/pippinmole/limpet-web:${LIMPET_VERSION:-0.2.0}
     restart: unless-stopped
     depends_on:
       - api
     environment:
-      SW_HOSTED: "${SW_HOSTED:-false}"
-      SW_NOTIFY_ALLOW_PRIVATE_NETWORKS: "${SW_NOTIFY_ALLOW_PRIVATE_NETWORKS:-false}"
+      LIMPET_HOSTED: "${LIMPET_HOSTED:-false}"
+      LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS: "${LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS:-false}"
       DATABASE_URL: *database-url
       NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:?}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
       BETTER_AUTH_URL: ${PUBLIC_WEB_URL:?}
       # Other origins serving the dashboard, comma-separated.
       BETTER_AUTH_TRUSTED_ORIGINS: ${BETTER_AUTH_TRUSTED_ORIGINS:-}
-      SW_SMTP_HOST: "${SW_SMTP_HOST:-}"
-      SW_SMTP_PORT: "${SW_SMTP_PORT:-}"
-      SW_SMTP_SECURITY: "${SW_SMTP_SECURITY:-}"
-      SW_SMTP_USERNAME: "${SW_SMTP_USERNAME:-}"
-      SW_SMTP_PASSWORD: "${SW_SMTP_PASSWORD:-}"
-      SW_SMTP_FROM: "${SW_SMTP_FROM:-}"
-      SW_SECRETS_KEY: "${SW_SECRETS_KEY:-}"
-      SW_SECRETS_KEY_PREVIOUS: "${SW_SECRETS_KEY_PREVIOUS:-}"
-      SW_TRUSTED_PROXIES: "${SW_TRUSTED_PROXIES:-}"
-      SW_WEB_INTERNAL_URL: http://web:3000
-      SW_INTERNAL_RENDER_SECRET: ${SW_INTERNAL_RENDER_SECRET:?}
+      LIMPET_SMTP_HOST: "${LIMPET_SMTP_HOST:-}"
+      LIMPET_SMTP_PORT: "${LIMPET_SMTP_PORT:-}"
+      LIMPET_SMTP_SECURITY: "${LIMPET_SMTP_SECURITY:-}"
+      LIMPET_SMTP_USERNAME: "${LIMPET_SMTP_USERNAME:-}"
+      LIMPET_SMTP_PASSWORD: "${LIMPET_SMTP_PASSWORD:-}"
+      LIMPET_SMTP_FROM: "${LIMPET_SMTP_FROM:-}"
+      LIMPET_SECRETS_KEY: "${LIMPET_SECRETS_KEY:-}"
+      LIMPET_SECRETS_KEY_PREVIOUS: "${LIMPET_SECRETS_KEY_PREVIOUS:-}"
+      LIMPET_TRUSTED_PROXIES: "${LIMPET_TRUSTED_PROXIES:-}"
+      LIMPET_WEB_INTERNAL_URL: http://web:3000
+      LIMPET_INTERNAL_RENDER_SECRET: ${LIMPET_INTERNAL_RENDER_SECRET:?}
     ports:
-      - "${UPKEEP_WEB_PORT:-3000}:3000"
+      - "${LIMPET_WEB_PORT:-3000}:3000"
 volumes:
   pgdata:

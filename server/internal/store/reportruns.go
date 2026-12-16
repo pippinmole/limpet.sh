@@ -14,8 +14,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
-	"github.com/pippinmole/upkeep.sh/server/internal/reports"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/reports"
 )
 
 // reportsLock serializes report_due passes (pg_advisory_xact_lock key;
@@ -340,7 +340,7 @@ func (s *Store) StoreReport(ctx context.Context, r NewReport, enqueue EnqueueDel
 
 // ReportURL is the dashboard page of a stored report
 // (web: /dashboard/<organization slug>/reports/<id>); "" when base
-// (SW_DASHBOARD_URL) is unset.
+// (LIMPET_DASHBOARD_URL) is unset.
 func ReportURL(base, slug, reportID string) string {
 	org := OrgURL(base, slug)
 	if org == "" {

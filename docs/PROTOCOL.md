@@ -7,7 +7,7 @@ server never connects to it. Everything below is initiated by the agent.
 
 The API accepts enrollment bodies up to 64 KiB and authenticated snapshots
 up to 16 MiB, including any trailing whitespace. Larger uploads get HTTP 413.
-Each push includes `X-Upkeep-Host-Ref` (local or the assigned SSH target ref)
+Each push includes `X-Limpet-Host-Ref` (local or the assigned SSH target ref)
 so the server can record a refusal without parsing an oversized body.
 A refusal leaves the last good snapshot intact. The next successful push
 for the same agent and target clears the refusal.
@@ -58,16 +58,14 @@ Before migration 0008 enrollment created a host and `agent_id` was its
 id, so existing `credentials.json` files keep working unchanged. `agent_secret` is generated with 32 bytes of `crypto/rand`
 (`server/internal/authn/secret.go`); only its SHA-256 hash is ever stored
 server-side. The agent persists both values to
-`SW_DATA_DIR/credentials.json` (mode `0600`, written atomically: temp file,
+`LIMPET_DATA_DIR/credentials.json` (mode `0600`, written atomically: temp file,
 fsync, rename) and re-enrolls only if that file is missing
 (`agent/cmd/agent/enroll.go`, `credentials.go`). The secret can later be
 replaced by rotation (section 3).
 
-`SW_DATA_DIR` (default `/var/lib/upkeep`; an agent whose credentials are
-still under the pre-rename `/var/lib/security-whatnot` keeps using that)
-is a directory, not a file: it also holds the agent's SSH key for remote
+`LIMPET_DATA_DIR` (default `/var/lib/limpet`) is a directory, not a file: it also holds the agent's SSH key for remote
 targets (`ssh/id_ed25519`, section 4). It must be a persistent, writable
-volume (`-v upkeep-agent-data:/var/lib/upkeep`). The agent checks it can
+volume (`-v limpet-agent-data:/var/lib/limpet`). The agent checks it can
 write there **before** spending the one-time token, so a read-only
 container without the volume fails with a clear error and the token stays
 usable.
@@ -80,15 +78,15 @@ post-rotation grace window (section 3). Unknown agent, wrong secret or a
 revoked agent (`agents.revoked_at`, set by "Revoke" in the dashboard):
 `401`.
 
-A `202` may carry `X-Upkeep-Rotate-Credentials: 1`: the server asks the
+A `202` may carry `X-Limpet-Rotate-Credentials: 1`: the server asks the
 agent to rotate its credential now (section 3). Agents that predate
 rotation ignore the header.
 
-Repeats on `SW_INTERVAL` (default 15m).
+Repeats on `LIMPET_INTERVAL` (default 15m).
 
 ```text
 POST /v1/snapshots
-X-Upkeep-Host-Ref: local
+X-Limpet-Host-Ref: local
 X-Agent-ID: <agent_id>
 Authorization: Bearer <agent_secret>
 Content-Type: application/json
@@ -144,7 +142,7 @@ Content-Type: application/json
 The agent build that collected the snapshot (not the host): `version`
 (`-X main.version` at build time, `dev` otherwise), `platform`
 (`GOOS/GOARCH` of the agent binary) and `interval_seconds` (its
-`SW_INTERVAL`). Stored on the `agents` row every push; empty fields leave
+`LIMPET_INTERVAL`). Stored on the `agents` row every push; empty fields leave
 the stored value alone. The interval decides when the agent stops counting
 as **active** (see "Host resolution"). Omitted by older agents.
 
@@ -238,9 +236,9 @@ Collector names and the sections they own:
 | `unattended_upgrades` | `facts.unattended_upgrades` | Debian-like Linux |
 | `host_mount` | nothing (a health check) | the agent in a container (`skipped` on bare metal and remote targets): `error` when any host unix socket is reachable under the host root, listing them and the fix |
 
-On bare metal (`SW_HOST_ROOT=/`, which is what the systemd install sets),
+On bare metal (`LIMPET_HOST_ROOT=/`, which is what the systemd install sets),
 `host_mount` is `skipped` with the exact reason `agent runs on the host
-(SW_HOST_ROOT=/)`. The dashboard uses that string to recognise a host
+(LIMPET_HOST_ROOT=/)`. The dashboard uses that string to recognise a host
 install, so don't reword it.
 
 A collector whose list hit the agent's size cap reports
@@ -451,7 +449,7 @@ agent sends these (agent/internal/collector/types_docker.go); the server
 stores them per migration 0013 (see "Server storage" at the end of this
 section). Additive within `schema_version: 1`, like the breadth sections.
 
-The agent reads the Docker Engine API over `SW_DOCKER_SOCKET` (default
+The agent reads the Docker Engine API over `LIMPET_DOCKER_SOCKET` (default
 `/var/run/docker.sock`): the socket mounted into its container (opt-in), or
 on a host install the real socket, reachable through the `docker` group,
 through Docker's Go SDK, calling only a fixed list of read endpoints.
@@ -524,7 +522,7 @@ Local targets only: on remote (SSH) targets every Docker collector is
   serialized) and `FilterDockerLabels`.
 - Status reasons are exact strings the dashboard keys on: `"remote host"`
   (all five, SSH targets; the socket is never touched), `"docker socket
-  not mounted"` (all five; nothing at `SW_DOCKER_SOCKET`; on a host install
+  not mounted"` (all five; nothing at `LIMPET_DOCKER_SOCKET`; on a host install
   this also means no Docker, or `--no-docker`, which points the variable at
   `/nonexistent`), and when
   something is there but unusable (refused, permission, API older than
@@ -712,18 +710,18 @@ Authorization: Bearer <agent_secret>
 
 `401` for a wrong or expired secret, an unknown agent, or a revoked agent.
 
-When the server asks (`X-Upkeep-Rotate-Credentials: 1` on a push):
+When the server asks (`X-Limpet-Rotate-Credentials: 1` on a push):
 
 - the dashboard's "Rotate credentials" set
   `agent_credentials.rotate_requested_at` (cleared by the rotation);
-- the secret is older than `SW_CREDENTIAL_MAX_AGE` (API env, default
+- the secret is older than `LIMPET_CREDENTIAL_MAX_AGE` (API env, default
   `2160h` = 90 days, `0` disables): periodic rotation;
 - the push authenticated with the **previous** secret (the agent lost the
   new one, see below).
 
 Server side (`ingest.Handler.Rotate`, `store.RotateAgentCredential`, row
 locked): if the caller used the current secret, it becomes the previous
-one, valid until `now + SW_CREDENTIAL_ROTATION_GRACE` (default `1h`); if
+one, valid until `now + LIMPET_CREDENTIAL_ROTATION_GRACE` (default `1h`); if
 the caller used the previous secret (still in its window), the previous
 secret and its original expiry are kept, so repeated rotations never
 extend it, and the lost secret is replaced. Only hashes are stored
@@ -772,7 +770,7 @@ If-None-Match: "<etag from the last 200>"      (optional)
   "version": "3f1c…",
   "targets": [
     { "ref": "<host uuid>", "mode": "ssh", "address": "10.0.0.12", "port": 22,
-      "username": "upkeep",
+      "username": "limpet",
       "host_key": "ssh-ed25519 AAAA…" }   // "" until the user confirmed one
   ]
 }
@@ -789,7 +787,7 @@ collects its own machine only.
 POST /v1/agent/status
 X-Agent-ID / Authorization as above
 
-{ "ssh_public_key": "ssh-ed25519 AAAA… upkeep-agent",
+{ "ssh_public_key": "ssh-ed25519 AAAA… limpet-agent",
   "targets": [ { "ref": "<host uuid>", "error_code": "host_key_unconfirmed",
                  "error": "…", "host_key": "ssh-ed25519 AAAA…" } ] }
 ```
@@ -829,9 +827,9 @@ the agent (`agent/cmd/agent/remote.go`, `agent/internal/target/ssh.go`):
   before authenticating, then reports `host_key_unconfirmed`. With one, it
   negotiates only that key's algorithm and refuses any other key
   (`host_key_mismatch`, reporting the presented key).
-- **The private key stays on the agent**: `SW_DATA_DIR/ssh/id_ed25519`
+- **The private key stays on the agent**: `LIMPET_DATA_DIR/ssh/id_ed25519`
   (generated on first start, 0600), or an operator-supplied file at
-  `SW_SSH_KEY_FILE` (never generated or overwritten). Only the public half
+  `LIMPET_SSH_KEY_FILE` (never generated or overwritten). Only the public half
   is sent.
 - **Facts.** The same collectors run against the SFTP filesystem:
   packages, OS, identity (machine-id, hostname), services, users,

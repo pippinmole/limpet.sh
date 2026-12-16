@@ -4,10 +4,10 @@ Releases publish three images to GitHub Container Registry, all from the
 same tagged commit, and a GitHub release carrying the static agent binaries
 (see [Verifying an agent binary](#verifying-an-agent-binary)):
 
-- `ghcr.io/pippinmole/upkeep-agent`
-- `ghcr.io/pippinmole/upkeep-server` (the `api`, `worker` and `migrate`
+- `ghcr.io/pippinmole/limpet-agent`
+- `ghcr.io/pippinmole/limpet-server` (the `api`, `worker` and `migrate`
   binaries; `migrate` embeds `server/migrations/`)
-- `ghcr.io/pippinmole/upkeep-web`
+- `ghcr.io/pippinmole/limpet-web`
 
 Why this is strict: with Docker access (the socket mounted, or the
 `docker` group on a host install), the agent is root on
@@ -41,7 +41,7 @@ The pipeline is [`.github/workflows/release.yml`](../.github/workflows/release.y
   must all agree: the agent image in `apps/web/src/lib/agent-image.ts`
   (the dashboard's install command), `agent/docker-compose.example.yml`
   and `README.md`; the server and web tag in `deploy/docker-compose.yml`
-  (four `${UPKEEP_VERSION:-X.Y.Z}` defaults) and `deploy/.env.example`;
+  (four `${LIMPET_VERSION:-X.Y.Z}` defaults) and `deploy/.env.example`;
   and `DEFAULT_VERSION` in `install/platform.sh` and `install/agent.sh`.
   `scripts/check-version-pins.sh` checks and bumps all of them, and the
   release refuses a stable tag that doesn't match. It also checks that
@@ -49,7 +49,7 @@ The pipeline is [`.github/workflows/release.yml`](../.github/workflows/release.y
   `deploy/docker-compose.yml` requires.
 
 Self-hosters who mirror the agent image into their own registry set
-`SW_AGENT_IMAGE` on the web container (`apps/web/.env.example`); it's read at
+`LIMPET_AGENT_IMAGE` on the web container (`apps/web/.env.example`); it's read at
 runtime, no rebuild needed.
 
 ## Cutting a release
@@ -132,12 +132,12 @@ Cheaper checks, without publishing anything:
   `docker-container` buildx builder for the attestations):
 
   ```sh
-  docker buildx create --name upkeep-release --driver docker-container
-  docker buildx build --builder upkeep-release \
+  docker buildx create --name limpet-release --driver docker-container
+  docker buildx build --builder limpet-release \
     --platform linux/amd64,linux/arm64 --build-arg VERSION=0.0.0-test \
     --sbom=true --provenance=mode=max \
-    --output type=oci,dest=/tmp/upkeep-agent-oci,tar=false agent
-  docker buildx rm upkeep-release
+    --output type=oci,dest=/tmp/limpet-agent-oci,tar=false agent
+  docker buildx rm limpet-release
   ```
 
 ## Verifying an image
@@ -155,27 +155,27 @@ What each release carries, per image:
 release workflow at a `v` tag of this repo:
 
 ```sh
-cosign verify ghcr.io/pippinmole/upkeep-agent:0.1.0 \
-  --certificate-identity-regexp '^https://github\.com/pippinmole/upkeep\.sh/\.github/workflows/release\.yml@refs/tags/v' \
+cosign verify ghcr.io/pippinmole/limpet-agent:0.1.0 \
+  --certificate-identity-regexp '^https://github\.com/pippinmole/limpet\.sh/\.github/workflows/release\.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
 For one exact tag, use `--certificate-identity
-https://github.com/pippinmole/upkeep.sh/.github/workflows/release.yml@refs/tags/v0.1.0`
-instead of the regexp. The same works for `upkeep-server` and
-`upkeep-web`.
+https://github.com/pippinmole/limpet.sh/.github/workflows/release.yml@refs/tags/v0.1.0`
+instead of the regexp. The same works for `limpet-server` and
+`limpet-web`.
 
 **GitHub attestation** (when available):
 
 ```sh
-gh attestation verify oci://ghcr.io/pippinmole/upkeep-agent:0.1.0 --owner pippinmole
+gh attestation verify oci://ghcr.io/pippinmole/limpet-agent:0.1.0 --owner pippinmole
 ```
 
 **SBOM and BuildKit provenance**:
 
 ```sh
-docker buildx imagetools inspect ghcr.io/pippinmole/upkeep-agent:0.1.0 --format '{{json .SBOM}}'
-docker buildx imagetools inspect ghcr.io/pippinmole/upkeep-agent:0.1.0 --format '{{json .Provenance}}'
+docker buildx imagetools inspect ghcr.io/pippinmole/limpet-agent:0.1.0 --format '{{json .SBOM}}'
+docker buildx imagetools inspect ghcr.io/pippinmole/limpet-agent:0.1.0 --format '{{json .Provenance}}'
 ```
 
 **Pin by digest.** A tag can be moved by whoever controls the registry
@@ -183,25 +183,25 @@ account; a digest can't. The strongest setup is to verify once, then run
 the digest:
 
 ```sh
-docker buildx imagetools inspect ghcr.io/pippinmole/upkeep-agent:0.1.0 --format '{{.Manifest.Digest}}'
-# image: ghcr.io/pippinmole/upkeep-agent:0.1.0@sha256:<digest>
+docker buildx imagetools inspect ghcr.io/pippinmole/limpet-agent:0.1.0 --format '{{.Manifest.Digest}}'
+# image: ghcr.io/pippinmole/limpet-agent:0.1.0@sha256:<digest>
 ```
 
 ## Verifying an agent binary
 
-Each GitHub release has `upkeep-agent_linux_amd64`,
-`upkeep-agent_linux_arm64`, `SHA256SUMS` and `SHA256SUMS.sigstore.json`
+Each GitHub release has `limpet-agent_linux_amd64`,
+`limpet-agent_linux_arm64`, `SHA256SUMS` and `SHA256SUMS.sigstore.json`
 (a cosign bundle). `install/agent.sh` downloads them and checks the
 checksum. To check by hand (cosign v3 or later), for tag `v0.1.0`:
 
 ```sh
 v=0.1.0
-gh release download "v$v" --repo pippinmole/upkeep.sh --dir agent-"$v" \
-  --pattern "upkeep-agent_linux_*" --pattern SHA256SUMS --pattern SHA256SUMS.sigstore.json
+gh release download "v$v" --repo pippinmole/limpet.sh --dir agent-"$v" \
+  --pattern "limpet-agent_linux_*" --pattern SHA256SUMS --pattern SHA256SUMS.sigstore.json
 cd agent-"$v"
 sha256sum -c SHA256SUMS
 cosign verify-blob --bundle SHA256SUMS.sigstore.json \
-  --certificate-identity "https://github.com/pippinmole/upkeep.sh/.github/workflows/release.yml@refs/tags/v$v" \
+  --certificate-identity "https://github.com/pippinmole/limpet.sh/.github/workflows/release.yml@refs/tags/v$v" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   SHA256SUMS
 ```
@@ -222,7 +222,7 @@ signatures, it is recorded in the public Rekor log.
   Until then, the cosign signature and BuildKit's SBOM and provenance are
   the guaranteed path, and `gh attestation verify` has nothing to find.
 - **Cosign keyless signing is public.** The signing certificate names
-  the repo (`pippinmole/upkeep.sh`), the workflow path, the tag and the
+  the repo (`pippinmole/limpet.sh`), the workflow path, the tag and the
   commit, and it's recorded in the public Rekor transparency log
   ([search.sigstore.dev](https://search.sigstore.dev)) even while the
   repo is private. Nothing else leaks, but the repo's existence and
@@ -263,21 +263,21 @@ gets the bad release.
    token that has `write:packages`):
 
    ```sh
-   good=$(docker buildx imagetools inspect ghcr.io/pippinmole/upkeep-agent:0.1.0 --format '{{.Manifest.Digest}}')
+   good=$(docker buildx imagetools inspect ghcr.io/pippinmole/limpet-agent:0.1.0 --format '{{.Manifest.Digest}}')
    docker buildx imagetools create \
-     -t ghcr.io/pippinmole/upkeep-agent:latest \
-     -t ghcr.io/pippinmole/upkeep-agent:0.1 \
-     ghcr.io/pippinmole/upkeep-agent@"$good"
-   # or: crane tag ghcr.io/pippinmole/upkeep-agent@"$good" latest
+     -t ghcr.io/pippinmole/limpet-agent:latest \
+     -t ghcr.io/pippinmole/limpet-agent:0.1 \
+     ghcr.io/pippinmole/limpet-agent@"$good"
+   # or: crane tag ghcr.io/pippinmole/limpet-agent@"$good" latest
    ```
 
    Re-tagging keeps the digest, so the old signature and attestations
    still apply.
 4. **Delete the bad version** in GHCR: the package's settings, "Manage
    versions", e.g.
-   [upkeep-agent versions](https://github.com/users/pippinmole/packages/container/upkeep-agent/versions),
-   or `gh api -X DELETE /user/packages/container/upkeep-agent/versions/<id>`
-   (`gh api /user/packages/container/upkeep-agent/versions` lists the
+   [limpet-agent versions](https://github.com/users/pippinmole/packages/container/limpet-agent/versions),
+   or `gh api -X DELETE /user/packages/container/limpet-agent/versions/<id>`
+   (`gh api /user/packages/container/limpet-agent/versions` lists the
    ids). Visibility is per package, not per version, so "make private"
    hides every version of that image; delete the version instead.
 5. **Say so** in the GitHub release notes and mark the release as bad.
@@ -304,7 +304,7 @@ before the first release, in this order.
       later owns the repo or packages), preferably a passkey or security
       key: [account security](https://github.com/settings/security).
 - [ ] **Protect `main`** with a branch ruleset
-      ([rules](https://github.com/pippinmole/upkeep.sh/settings/rules)):
+      ([rules](https://github.com/pippinmole/limpet.sh/settings/rules)):
       target the default branch; require a pull request before merging;
       require status checks to pass (list below); block force pushes;
       restrict deletions. On a private repo, rulesets and branch
@@ -327,12 +327,12 @@ before the first release, in this order.
   ```
 
 - [ ] **Protect release tags** with a tag ruleset
-      ([rules](https://github.com/pippinmole/upkeep.sh/settings/rules),
+      ([rules](https://github.com/pippinmole/limpet.sh/settings/rules),
       "New tag ruleset"): target `v*`; restrict creations, updates and
       deletions; bypass list: repository admin only. Then only you can
       create a `v*` tag, and nobody can move or delete one.
 - [ ] **Actions permissions**
-      ([Actions settings](https://github.com/pippinmole/upkeep.sh/settings/actions)):
+      ([Actions settings](https://github.com/pippinmole/limpet.sh/settings/actions)):
       "Workflow permissions" = read repository contents and packages
       (read-only default; the release jobs ask for their own writes); leave
       "Allow GitHub Actions to create and approve pull requests" off.
@@ -340,7 +340,7 @@ before the first release, in this order.
       GitHub and verified creators, or require actions pinned to a full
       commit SHA (every workflow here already is).
 - [ ] **`release` environment with a required reviewer** (recommended):
-      [environments](https://github.com/pippinmole/upkeep.sh/settings/environments).
+      [environments](https://github.com/pippinmole/limpet.sh/settings/environments).
       The `publish` and `binaries` jobs already run in `environment: release` (GitHub
       creates it, unprotected, on the first release). Add yourself as a
       required reviewer and limit deployment tags to `v*`, so nothing is
@@ -348,12 +348,12 @@ before the first release, in this order.
 - [ ] **After the first release (or rc): make the packages public and
       linked.** GHCR packages pushed from a private repo are private, so
       users can't pull them. For each of
-      [upkeep-agent](https://github.com/users/pippinmole/packages/container/upkeep-agent/settings),
-      [upkeep-server](https://github.com/users/pippinmole/packages/container/upkeep-server/settings)
+      [limpet-agent](https://github.com/users/pippinmole/packages/container/limpet-agent/settings),
+      [limpet-server](https://github.com/users/pippinmole/packages/container/limpet-server/settings)
       and
-      [upkeep-web](https://github.com/users/pippinmole/packages/container/upkeep-web/settings):
+      [limpet-web](https://github.com/users/pippinmole/packages/container/limpet-web/settings):
       set visibility to **public**; check the package is linked to
-      `pippinmole/upkeep.sh` (the `org.opencontainers.image.source` label
+      `pippinmole/limpet.sh` (the `org.opencontainers.image.source` label
       does this on first push); under "Manage Actions access", make sure
       the repo has **write** (only needed if a later push is denied).
 - [ ] **Optional: make the repo public.** Turns on GitHub artifact

@@ -11,7 +11,7 @@ import (
 	"github.com/moby/moby/api/types/system"
 	"github.com/moby/moby/client"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/dockerapi/dockerapitest"
+	"github.com/pippinmole/limpet.sh/agent/internal/dockerapi/dockerapitest"
 )
 
 // dockerVersion is a Docker Engine /version as moby reports it.

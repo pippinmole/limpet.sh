@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
-	"github.com/pippinmole/upkeep.sh/server/internal/reports"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/reports"
 )
 
 // The shared snapshot fixture (see internal/reports/snapshot_test.go).
@@ -30,7 +30,7 @@ func reportNotification(t *testing.T) (notify.Notification, *reports.Snapshot) {
 	return notify.Notification{
 		Version: notify.PayloadVersion, ID: "n-1", DeliveryID: "d-1", Kind: notify.KindReport,
 		Summary: reports.Title(s), Events: []notify.Event{},
-		Report: &notify.Report{ID: "r-1", URL: "https://upkeep.example/acme/reports/r-1", Snapshot: &s},
+		Report: &notify.Report{ID: "r-1", URL: "https://limpet.example/acme/reports/r-1", Snapshot: &s},
 	}, &s
 }
 
@@ -80,7 +80,7 @@ func TestRenderReport(t *testing.T) {
 	if m := Render("topic", "2", n); m.Priority != 2 {
 		t.Errorf("fixed priority: %d", m.Priority)
 	}
-	// First report: numbers without changes; no link without SW_DASHBOARD_URL.
+	// First report: numbers without changes; no link without LIMPET_DASHBOARD_URL.
 	snap.Changes = nil
 	n.Report.URL = ""
 

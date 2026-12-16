@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   /* config options here */
   reactCompiler: true,
   // Both workspace packages ship TypeScript source.
-  transpilePackages: ["@upkeep/ui", "@upkeep/emails"],
+  transpilePackages: ["@limpet/ui", "@limpet/emails"],
   // We self-host via Docker on Dokploy, not Vercel — standalone output
   // produces a minimal server bundle (only the deps actually used) so
   // the production image doesn't need the full node_modules tree.

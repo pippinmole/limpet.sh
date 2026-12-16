@@ -1,7 +1,7 @@
-import { InfoIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { InfoIcon } from "@limpet/ui/lib/chatcn-icons";
 import type { Metadata } from "next";
 
-import { CopyButton } from "@upkeep/ui/components/chatcn/copy-button";
+import { CopyButton } from "@limpet/ui/components/chatcn/copy-button";
 import { OrgLink } from "@/components/org-link";
 import { API_TOKEN_PREFIX, appBaseUrl } from "@/lib/auth";
 import { requireViewer } from "@/lib/viewer";
@@ -30,7 +30,7 @@ function Command({ command }: { command: string }) {
 export default async function ConnectPage({ params }: { params: Promise<{ org: string }> }) {
   await requireViewer((await params).org);
   const url = `${appBaseUrl()}/api/mcp`;
-  const command = `claude mcp add --transport http upkeep ${url}`;
+  const command = `claude mcp add --transport http limpet ${url}`;
   const headless = `${command} --header "Authorization: Bearer ${API_TOKEN_PREFIX}…"`;
 
   return (
@@ -44,15 +44,15 @@ export default async function ConnectPage({ params }: { params: Promise<{ org: s
           </li>
           <li className="pl-1">
             In Claude Code, run <code className="text-chatcn-fg">/mcp</code>, pick{" "}
-            <code className="text-chatcn-fg">upkeep</code> and choose{" "}
+            <code className="text-chatcn-fg">limpet</code> and choose{" "}
             <span className="text-chatcn-fg font-medium">Authenticate</span>.
           </li>
           <li className="pl-1">
-            Your browser opens on upkeep.sh. Sign in if asked, check what Claude Code will be able
+            Your browser opens on limpet.sh. Sign in if asked, check what Claude Code will be able
             to do, and choose <span className="text-chatcn-fg font-medium">Allow</span>.
           </li>
           <li className="pl-1">
-            Back in Claude Code, ask something like &ldquo;summarize my upkeep.sh workspace&rdquo;.
+            Back in Claude Code, ask something like &ldquo;summarize my limpet.sh workspace&rdquo;.
           </li>
         </ol>
         <p className="text-chatcn-fg-muted text-sm">

@@ -1,6 +1,6 @@
 # docs
 
-The documentation site for upkeep.sh, served at `docs.upkeep.sh`. Built with [Next.js](https://nextjs.org) and
+The documentation site for limpet.sh, served at `docs.limpet.sh`. Built with [Next.js](https://nextjs.org) and
 [Fumadocs](https://fumadocs.dev); the theme and layout started from the docs app in
 [another MIT-licensed project](./LICENSE.md).
 

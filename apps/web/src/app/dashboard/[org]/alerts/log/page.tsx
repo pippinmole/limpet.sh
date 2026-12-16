@@ -1,4 +1,4 @@
-import { ScrollTextIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { ScrollTextIcon } from "@limpet/ui/lib/chatcn-icons";
 import type { Metadata } from "next";
 
 import { EmptyState } from "@/components/empty-state";

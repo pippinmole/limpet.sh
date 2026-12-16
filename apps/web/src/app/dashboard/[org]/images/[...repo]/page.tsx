@@ -1,4 +1,4 @@
-import { XIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { XIcon } from "@limpet/ui/lib/chatcn-icons";
 import { Container } from "lucide-react";
 import type { Metadata } from "next";
 

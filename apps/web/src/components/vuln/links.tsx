@@ -1,4 +1,4 @@
-import { ExternalLinkIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { ExternalLinkIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { OrgLink } from "@/components/org-link";
 import { advisoryUrl } from "@/lib/severity";

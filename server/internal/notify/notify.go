@@ -45,7 +45,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/reports"
+	"github.com/pippinmole/limpet.sh/server/internal/reports"
 )
 
 // FieldType is how the dashboard renders and validates a config field.
@@ -225,9 +225,9 @@ type Notification struct {
 	Events  []Event `json:"events"`
 	// Report is set for KindReport only (events is then empty).
 	Report *Report `json:"report,omitempty"`
-	// OrgURL is the organization's root link (SW_DASHBOARD_URL +
+	// OrgURL is the organization's root link (LIMPET_DASHBOARD_URL +
 	// /dashboard/<slug>), set at send time for notifiers that link several events at
-	// once; "" when SW_DASHBOARD_URL is unset. It is not part of the
+	// once; "" when LIMPET_DASHBOARD_URL is unset. It is not part of the
 	// payload: webhook bodies and stored payloads never carry it.
 	OrgURL string `json:"-"`
 }
@@ -238,8 +238,8 @@ type Notification struct {
 // URL at send time, so every channel and retry sends the stored report.
 type Report struct {
 	ID string `json:"id"` // reports.id
-	// URL is the report page (SW_DASHBOARD_URL + /dashboard/<organization slug>/reports/<id>);
-	// omitted when SW_DASHBOARD_URL is unset.
+	// URL is the report page (LIMPET_DASHBOARD_URL + /dashboard/<organization slug>/reports/<id>);
+	// omitted when LIMPET_DASHBOARD_URL is unset.
 	URL      string            `json:"url,omitempty"`
 	Snapshot *reports.Snapshot `json:"snapshot,omitempty"`
 }
@@ -271,7 +271,7 @@ type Event struct {
 	Alert      *Alert    `json:"alert,omitempty"`
 	Host       *Host     `json:"host,omitempty"`
 	Finding    *Finding  `json:"finding,omitempty"`
-	URL        string    `json:"url,omitempty"` // dashboard link, when SW_DASHBOARD_URL is set
+	URL        string    `json:"url,omitempty"` // dashboard link, when LIMPET_DASHBOARD_URL is set
 }
 
 // Alert is the alert instance an event is about (alert_instances).

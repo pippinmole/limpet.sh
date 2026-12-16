@@ -1,4 +1,4 @@
-import { FileTextIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { FileTextIcon } from "@limpet/ui/lib/chatcn-icons";
 import { FileChartColumn } from "lucide-react";
 import type { Metadata } from "next";
 

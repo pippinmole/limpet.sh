@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/purl"
+	"github.com/pippinmole/limpet.sh/server/internal/purl"
 )
 
 // Formats (registry.FormatSPDX / FormatCycloneDX use the same strings).

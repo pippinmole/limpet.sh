@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@upkeep/ui/styles/chatcn.css";
+@import "@limpet/ui/styles/chatcn.css";
 @source "../../../../packages/ui/src";
 
 @custom-variant dark (&:is(.dark *));

@@ -10,7 +10,7 @@ import (
 
 	"github.com/moby/moby/api/types/swarm"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/dockerapi"
+	"github.com/pippinmole/limpet.sh/agent/internal/dockerapi"
 )
 
 // Swarm service modes (SwarmService.Mode).

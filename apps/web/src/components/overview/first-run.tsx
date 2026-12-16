@@ -1,5 +1,5 @@
-import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
-import { ShieldCheckIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { Spinner } from "@limpet/ui/components/chatcn/spinner";
+import { ShieldCheckIcon } from "@limpet/ui/lib/chatcn-icons";
 import { Container, Radar } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -75,7 +75,7 @@ export function ConnectFirstServer({
   return (
     <OverBlankTrends>
       <Intro title="Let's connect your first server">
-        upkeep watches your servers through a lightweight agent. Three steps and you&apos;re set.
+        limpet watches your servers through a lightweight agent. Three steps and you&apos;re set.
       </Intro>
       <ol className="flex flex-col gap-4">
         {STEPS.map((s, i) => (

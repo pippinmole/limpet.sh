@@ -1,7 +1,7 @@
 package jobs
 
 // Alerting integration tests against a real, fully migrated Postgres;
-// skipped unless SW_TEST_DATABASE_URL is set. Every test in this file
+// skipped unless LIMPET_TEST_DATABASE_URL is set. Every test in this file
 // drains the global alert_events outbox, so they are sequential (no
 // t.Parallel) and live in one package; other packages' tests write no
 // alert events (their workspaces' only rule is the seeded default, which has
@@ -32,14 +32,14 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/alerting"
-	"github.com/pippinmole/upkeep.sh/server/internal/feeds"
-	"github.com/pippinmole/upkeep.sh/server/internal/inventory"
-	"github.com/pippinmole/upkeep.sh/server/internal/netguard"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify/webhook"
-	"github.com/pippinmole/upkeep.sh/server/internal/osv"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/alerting"
+	"github.com/pippinmole/limpet.sh/server/internal/feeds"
+	"github.com/pippinmole/limpet.sh/server/internal/inventory"
+	"github.com/pippinmole/limpet.sh/server/internal/netguard"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/notify/webhook"
+	"github.com/pippinmole/limpet.sh/server/internal/osv"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 // fakeNotifier is a channel type the dispatcher has never heard of: it is
@@ -100,9 +100,9 @@ type alertFixture struct {
 func newAlertFixture(t *testing.T) *alertFixture {
 	t.Helper()
 
-	dsn := os.Getenv("SW_TEST_DATABASE_URL")
+	dsn := os.Getenv("LIMPET_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("SW_TEST_DATABASE_URL not set")
+		t.Skip("LIMPET_TEST_DATABASE_URL not set")
 	}
 
 	ctx := context.Background()
@@ -115,7 +115,7 @@ func newAlertFixture(t *testing.T) *alertFixture {
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
 
-	f := &alertFixture{t: t, s: s, tag: "swtest-" + hex.EncodeToString(b)}
+	f := &alertFixture{t: t, s: s, tag: "limpettest-" + hex.EncodeToString(b)}
 	if err := s.Pool.QueryRow(ctx, `INSERT INTO workspaces (name) VALUES ($1) RETURNING id`,
 		f.tag+"@test.invalid").Scan(&f.workspaceID); err != nil {
 		t.Fatal(err)
@@ -857,7 +857,7 @@ func TestAlertPipelineEndToEnd(t *testing.T) {
 
 	client, err := NewClient(f.s.Pool, f.s, &feeds.Syncer{Store: f.s, Cfg: feeds.DefaultConfig()}, Config{
 		DisableMatcherSchedule: true, DisableAlertSchedule: true,
-		Alerting: AlertingConfig{Notifiers: registry, DashboardURL: "https://upkeep.example"},
+		Alerting: AlertingConfig{Notifiers: registry, DashboardURL: "https://limpet.example"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -920,7 +920,7 @@ func TestAlertPipelineEndToEnd(t *testing.T) {
 		ev.Alert == nil || ev.Alert.Property != "vulnerability" || ev.Alert.State != "firing" ||
 		ev.Finding == nil || ev.Finding.VulnKey != cve || ev.Finding.Severity != "high" || ev.Finding.Status != "open" ||
 		ev.Host == nil || ev.Host.ID != f.hostID ||
-		ev.URL != "https://upkeep.example/dashboard/"+f.tag+"/hosts/"+f.hostID+"/vulnerabilities?v="+cve {
+		ev.URL != "https://limpet.example/dashboard/"+f.tag+"/hosts/"+f.hostID+"/vulnerabilities?v="+cve {
 		t.Fatalf("firing notification: %+v / %+v", n, ev)
 	}
 
@@ -1092,8 +1092,8 @@ func TestDeliveryUsesCurrentSlug(t *testing.T) {
 	ch := f.channel("fake", "fake", map[string]string{"room": "r"}, map[string]string{"token": "x"})
 	h2 := "00000000-0000-4000-8000-000000000002"
 	payload := `{"version":1,"kind":"alert","summary":"s","events":[` +
-		`{"id":1,"type":"alert.firing","url":"https://upkeep.example/dashboard/alerts?host=` + f.hostID + `","host":{"id":"` + f.hostID + `"}},` +
-		`{"id":2,"type":"alert.firing","url":"https://upkeep.example/dashboard/alerts?host=` + h2 + `","host":{"id":"` + h2 + `"}}]}`
+		`{"id":1,"type":"alert.firing","url":"https://limpet.example/dashboard/alerts?host=` + f.hostID + `","host":{"id":"` + f.hostID + `"}},` +
+		`{"id":2,"type":"alert.firing","url":"https://limpet.example/dashboard/alerts?host=` + h2 + `","host":{"id":"` + h2 + `"}}]}`
 	newDelivery := func() string {
 		var nid, did string
 		if err := f.s.Pool.QueryRow(ctx, `INSERT INTO notifications (workspace_id, kind, payload) VALUES ($1, 'alert', $2) RETURNING id`,
@@ -1129,9 +1129,9 @@ func TestDeliveryUsesCurrentSlug(t *testing.T) {
 	renamed := f.tag + "-renamed"
 	f.exec(`UPDATE workspaces SET slug = $1 WHERE id = $2`, renamed, f.workspaceID)
 
-	n := deliver("https://upkeep.example/", id)
+	n := deliver("https://limpet.example/", id)
 
-	root := "https://upkeep.example/dashboard/" + renamed
+	root := "https://limpet.example/dashboard/" + renamed
 	if n.Events[0].URL != root+"/alerts?host="+f.hostID || n.Events[1].URL != root+"/alerts?host="+h2 || n.OrgURL != root {
 		t.Fatalf("links after the rename: %+v / %q", n.Events, n.OrgURL)
 	}

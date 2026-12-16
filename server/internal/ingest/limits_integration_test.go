@@ -29,7 +29,7 @@ func TestUploadLimits(t *testing.T) {
 
 		req.Header.Set("X-Agent-ID", e.agent)
 		req.Header.Set("Authorization", "Bearer "+secret)
-		req.Header.Set("X-Upkeep-Host-Ref", ref)
+		req.Header.Set("X-Limpet-Host-Ref", ref)
 
 		rec := httptest.NewRecorder()
 		handler(rec, req)
@@ -66,7 +66,7 @@ func TestUploadLimits(t *testing.T) {
 	check(2, 0)
 
 	var target string
-	if err := e.s.Pool.QueryRow(t.Context(), `SELECT mgmt_add_remote_host($1,$2,'demo.example',22,'upkeep','')`, e.workspaceID, e.agent).Scan(&target); err != nil {
+	if err := e.s.Pool.QueryRow(t.Context(), `SELECT mgmt_add_remote_host($1,$2,'demo.example',22,'limpet','')`, e.workspaceID, e.agent).Scan(&target); err != nil {
 		t.Fatal(err)
 	}
 
@@ -144,7 +144,7 @@ func TestPushInterval(t *testing.T) {
 
 	for _, name := range []string{"one.example", "two.example"} {
 		var ref string
-		if err := e.s.Pool.QueryRow(t.Context(), `SELECT mgmt_add_remote_host($1,$2,$3,22,'upkeep','')`, e.workspaceID, e.agent, name).Scan(&ref); err != nil {
+		if err := e.s.Pool.QueryRow(t.Context(), `SELECT mgmt_add_remote_host($1,$2,$3,22,'limpet','')`, e.workspaceID, e.agent, name).Scan(&ref); err != nil {
 			t.Fatal(err)
 		}
 

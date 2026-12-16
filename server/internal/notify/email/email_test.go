@@ -22,8 +22,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/netguard"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/netguard"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
 )
 
 // ---- A small in-process SMTP server ----
@@ -412,17 +412,17 @@ func TestSendSTARTTLSWithAuth(t *testing.T) {
 
 	h := m.Header
 	for k, want := range map[string]string{
-		"From":                      `"upkeep.sh" <alerts@example.com>`,
+		"From":                      `"limpet.sh" <alerts@example.com>`,
 		"To":                        "ops@example.com, oncall@example.org",
-		"Subject":                   "[upkeep.sh] KEV CVE-2024-3094 in xz-utils on web-1",
+		"Subject":                   "[limpet.sh] KEV CVE-2024-3094 in xz-utils on web-1",
 		"Date":                      "Sun, 27 Sep 2026 12:00:00 +0000",
 		"Message-Id":                "<0b7c6c1e-2f0e-4d4e-9a39-5b6f1f0d7e11@example.com>",
 		"Mime-Version":              "1.0",
 		"Content-Type":              "text/plain; charset=utf-8",
 		"Content-Transfer-Encoding": "quoted-printable",
 		"Auto-Submitted":            "auto-generated",
-		"X-Upkeep-Kind":             "alert",
-		"X-Upkeep-Delivery":         "0b7c6c1e-2f0e-4d4e-9a39-5b6f1f0d7e11",
+		"X-Limpet-Kind":             "alert",
+		"X-Limpet-Delivery":         "0b7c6c1e-2f0e-4d4e-9a39-5b6f1f0d7e11",
 	} {
 		if got := h.Get(k); got != want {
 			t.Errorf("%s: %q, want %q", k, got, want)
@@ -432,7 +432,7 @@ func TestSendSTARTTLSWithAuth(t *testing.T) {
 	for _, want := range []string{
 		"KEV CVE-2024-3094 in xz-utils on web-1", "Package: xz-utils 5.6.0-1 (liblzma5)",
 		"Fix: upgrade to 5.6.1-1", "Severity: high, known exploited (CISA KEV), EPSS 85.3%",
-		"Open in upkeep.sh: https://app.example/acme/hosts/h1/vulnerabilities?v=CVE-2024-3094", "Rule: Critical",
+		"Open in limpet.sh: https://app.example/acme/hosts/h1/vulnerabilities?v=CVE-2024-3094", "Rule: Critical",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body lacks %q:\n%s", want, body)
@@ -469,7 +469,7 @@ func TestSendImplicitTLS(t *testing.T) {
 		t.Fatalf("session %+v", s)
 	}
 
-	if m, _ := parse(t, s.data); m.Header.Get("Subject") != "[upkeep.sh] Resolved: Low CVE-2024-3094 in xz-utils on web-1" {
+	if m, _ := parse(t, s.data); m.Header.Get("Subject") != "[limpet.sh] Resolved: Low CVE-2024-3094 in xz-utils on web-1" {
 		t.Fatalf("subject %q", m.Header.Get("Subject"))
 	}
 }
@@ -607,7 +607,7 @@ func TestHeaderInjection(t *testing.T) {
 	}
 
 	subj, _ := (&mime.WordDecoder{}).DecodeHeader(m.Header.Get("Subject"))
-	if subj != "[upkeep.sh] High CVE-2024-3094 in xz-utils on web Bcc: victim@example.net spoofed body" {
+	if subj != "[limpet.sh] High CVE-2024-3094 in xz-utils on web Bcc: victim@example.net spoofed body" {
 		t.Fatalf("subject %q", subj)
 	}
 
@@ -644,7 +644,7 @@ func TestHeaderInjection(t *testing.T) {
 		t.Fatalf("subject not encoded: %q", raw)
 	}
 
-	if got, _ := (&mime.WordDecoder{}).DecodeHeader(raw); got != "[upkeep.sh] High CVE-2024-3094 in xz-utils on serveur-été" {
+	if got, _ := (&mime.WordDecoder{}).DecodeHeader(raw); got != "[limpet.sh] High CVE-2024-3094 in xz-utils on serveur-été" {
 		t.Fatalf("decoded subject %q", got)
 	}
 
@@ -671,21 +671,21 @@ func TestMessageIDFallback(t *testing.T) {
 		t.Fatalf("message id %q", id)
 	}
 
-	if m.Header.Get("Bcc") != "" || m.Header.Get("X-Upkeep-Kind") != "" || m.Header.Get("X-Upkeep-Delivery") != "" {
+	if m.Header.Get("Bcc") != "" || m.Header.Get("X-Limpet-Kind") != "" || m.Header.Get("X-Limpet-Delivery") != "" {
 		t.Fatalf("headers %v", m.Header)
 	}
 }
 
 func TestRender(t *testing.T) {
-	test := Render(notify.Notification{Kind: notify.KindTest, Summary: "Test notification from upkeep.sh"})
-	if test.Subject != "Test notification from upkeep.sh" || !strings.Contains(test.Body, "Your email channel works") ||
-		strings.Contains(test.Body, "Open in upkeep.sh") {
+	test := Render(notify.Notification{Kind: notify.KindTest, Summary: "Test notification from limpet.sh"})
+	if test.Subject != "Test notification from limpet.sh" || !strings.Contains(test.Body, "Your email channel works") ||
+		strings.Contains(test.Body, "Open in limpet.sh") {
 		t.Fatalf("test: %+v", test)
 	}
 
 	stale := Render(alert(notSeen(notify.EventAlertFiring)))
 	if stale.Subject != "Not seen for more than 30 minutes on database" || !strings.Contains(stale.Body, "Last seen: 2026-09-27 10:30 UTC") ||
-		!strings.Contains(stale.Body, "Open in upkeep.sh: https://app.example/acme/alerts?host=h2") {
+		!strings.Contains(stale.Body, "Open in limpet.sh: https://app.example/acme/alerts?host=h2") {
 		t.Fatalf("stale: %+v", stale)
 	}
 
@@ -709,7 +709,7 @@ func TestRender(t *testing.T) {
 
 	dm := Render(d)
 	if dm.Subject != d.Summary || strings.Count(dm.Body, "• ") != maxListed || !strings.Contains(dm.Body, "…and 6 more") ||
-		!strings.Contains(dm.Body, "Open in upkeep.sh: https://app.example/acme\n") {
+		!strings.Contains(dm.Body, "Open in limpet.sh: https://app.example/acme\n") {
 		t.Fatalf("digest: %+v", dm)
 	}
 
@@ -723,7 +723,7 @@ func TestRender(t *testing.T) {
 	noURL := finding(notify.EventAlertFiring, "low", false)
 
 	noURL.URL = ""
-	if b := Render(alert(noURL, noURL)).Body; strings.Contains(b, "Open in upkeep.sh") {
+	if b := Render(alert(noURL, noURL)).Body; strings.Contains(b, "Open in limpet.sh") {
 		t.Fatalf("link without URL: %s", b)
 	}
 

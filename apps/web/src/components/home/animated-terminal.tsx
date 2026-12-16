@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Terminal } from "@upkeep/ui/components/chatcn/terminal";
+import { Terminal } from "@limpet/ui/components/chatcn/terminal";
 
 /** Lines to print, each with the delay in ms before it appears. */
 export type TerminalScript = [line: string, delayMs: number][];

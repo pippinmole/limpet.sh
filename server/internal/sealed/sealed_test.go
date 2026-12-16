@@ -28,7 +28,7 @@ func TestVectors(t *testing.T) {
 	}
 
 	for _, v := range vs {
-		if _, err := none.Open(v.Sealed, v.Workspace); err == nil || err.Error() != "SW_SECRETS_KEY is not set" {
+		if _, err := none.Open(v.Sealed, v.Workspace); err == nil || err.Error() != "LIMPET_SECRETS_KEY is not set" {
 			t.Fatal(err)
 		}
 

@@ -68,10 +68,10 @@ These limits hold whatever the agent's code does, but only while Docker collecti
 
 |           | On the host                                               | In a container                                                                                     |
 | --------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Runs as   | The `upkeep-agent` user                                   | Root in the container, with no Linux capabilities                                                  |
+| Runs as   | The `limpet-agent` user                                   | Root in the container, with no Linux capabilities                                                  |
 | Files     | Can read any file, including `/etc/shadow` and keys       | Can read files on the root filesystem that root owns or everyone can read, including `/etc/shadow` |
 | Processes | Can read any process's memory                             | Can list every process on the host                                                                 |
-| Writes    | Its data folder, `/var/lib/upkeep`, and temporary files   | Its data volume. The host's files are mounted read-only                                            |
+| Writes    | Its data folder, `/var/lib/limpet`, and temporary files   | Its data volume. The host's files are mounted read-only                                            |
 | Network   | Anything the host can reach                               | The same, because it uses the host's network                                                       |
 | Docker    | On if the server has a `docker` group, unless you opt out | Off unless you mount the socket                                                                    |
 
@@ -100,7 +100,7 @@ The example Compose file keeps the host's sockets out of the container. If you c
 folder:
 
 ```sh
-docker compose run --rm upkeep-agent check-mounts
+docker compose run --rm limpet-agent check-mounts
 ```
 
 It should print:

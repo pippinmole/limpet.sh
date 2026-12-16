@@ -22,7 +22,7 @@ test("a suspension redirects members only and refuses actions and MCP for that o
 
   for (const org of [first, second]) await addMember(org.id, u.id, "owner");
 
-  const claims = { sub: u.id, azp: u.username, upkeep_org: first.id };
+  const claims = { sub: u.id, azp: u.username, limpet_org: first.id };
 
   await testPool.query(
     "INSERT INTO oauth_clients(client_id,user_id,name,redirect_uris) VALUES ($1,$2,$1,'[]')",

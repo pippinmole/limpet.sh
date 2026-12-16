@@ -25,7 +25,7 @@ export default async function InvitePage({
   const invitation = await invitationLink(id, account?.email);
   const home = (
     <Link href="/" className="hover:underline">
-      Back to upkeep.sh
+      Back to limpet.sh
     </Link>
   );
 

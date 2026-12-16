@@ -166,7 +166,7 @@ export type McpViewer = Viewer & { credential: McpCredential };
 export type McpAccessTokenClaims = {
   sub?: string;
   azp?: unknown;
-  upkeep_org?: unknown;
+  limpet_org?: unknown;
   scope?: unknown;
 };
 
@@ -183,7 +183,7 @@ export async function getMcpViewer(claims: McpAccessTokenClaims): Promise<McpVie
 
   if (!userId || !isUuid(userId) || !clientId) return null;
 
-  const workspaceId = claims.upkeep_org;
+  const workspaceId = claims.limpet_org;
 
   if (typeof workspaceId !== "string" || !isUuid(workspaceId)) return null;
 

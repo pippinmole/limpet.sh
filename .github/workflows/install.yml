@@ -62,12 +62,12 @@ jobs:
         env:
           VERSION: ${{ steps.published.outputs.version }}
         run: |
-          before=$(sudo sha256sum /opt/upkeep/.env)
+          before=$(sudo sha256sum /opt/limpet/.env)
           sudo sh install/platform.sh --url http://localhost:3000 --version "$VERSION"
-          [ "$before" = "$(sudo sha256sum /opt/upkeep/.env)" ]
+          [ "$before" = "$(sudo sha256sum /opt/limpet/.env)" ]
       - name: 📜 Compose logs
         if: failure()
-        run: cd /opt/upkeep && sudo docker compose logs
+        run: cd /opt/limpet && sudo docker compose logs
 
   agent:
     name: 🧪 Agent install (systemd)
@@ -85,7 +85,7 @@ jobs:
           cache: false
       # env PATH: sudo's own PATH doesn't have setup-go's Go.
       - name: 🧪 Install, upgrade and uninstall the agent
-        run: sudo env "PATH=$PATH" UPKEEP_TEST_DISPOSABLE=1 install/test/agent.sh
+        run: sudo env "PATH=$PATH" LIMPET_TEST_DISPOSABLE=1 install/test/agent.sh
       - name: 📜 Agent journal
         if: failure()
-        run: sudo journalctl -u upkeep-agent --no-pager
+        run: sudo journalctl -u limpet-agent --no-pager

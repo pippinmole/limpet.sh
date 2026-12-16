@@ -16,8 +16,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/alerting"
-	"github.com/pippinmole/upkeep.sh/server/internal/findings"
+	"github.com/pippinmole/limpet.sh/server/internal/alerting"
+	"github.com/pippinmole/limpet.sh/server/internal/findings"
 )
 
 // propertyEvaluator evaluates a validated condition over hostIDs (the

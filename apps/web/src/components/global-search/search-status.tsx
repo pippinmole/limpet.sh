@@ -1,6 +1,6 @@
 "use client";
 
-import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
+import { Spinner } from "@limpet/ui/components/chatcn/spinner";
 
 import { MIN_QUERY_LENGTH } from "@/lib/search/query";
 

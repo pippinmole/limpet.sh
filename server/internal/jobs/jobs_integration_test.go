@@ -1,6 +1,6 @@
 package jobs
 
-// Skipped unless SW_TEST_DATABASE_URL is set (see
+// Skipped unless LIMPET_TEST_DATABASE_URL is set (see
 // store/inventory_integration_test.go). Inserts jobs for a made-up
 // ecosystem and deletes them afterwards; the client is never started.
 
@@ -11,14 +11,14 @@ import (
 	"os"
 	"testing"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/feeds"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/feeds"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 func TestOSVSyncIsUniquePerEcosystem(t *testing.T) {
-	dsn := os.Getenv("SW_TEST_DATABASE_URL")
+	dsn := os.Getenv("LIMPET_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("SW_TEST_DATABASE_URL not set")
+		t.Skip("LIMPET_TEST_DATABASE_URL not set")
 	}
 
 	ctx := context.Background()
@@ -32,7 +32,7 @@ func TestOSVSyncIsUniquePerEcosystem(t *testing.T) {
 
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
-	eco := "swtest-" + hex.EncodeToString(b)
+	eco := "limpettest-" + hex.EncodeToString(b)
 
 	t.Cleanup(func() {
 		_, _ = s.Pool.Exec(context.Background(), `DELETE FROM river_job WHERE args->>'ecosystem' = $1`, eco)

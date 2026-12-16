@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
 )
 
 // IsKEVOrCritical reports whether a finding is known exploited or critical.
@@ -212,7 +212,7 @@ func List(events []notify.Event, limit int) string {
 
 // CommonURL is the link for a multi-event message: the events' URL if they
 // all share one, else orgURL, the organization's root link
-// (SW_DASHBOARD_URL + "/dashboard/<slug>", "" when unset); "" when events carry no
+// (LIMPET_DASHBOARD_URL + "/dashboard/<slug>", "" when unset); "" when events carry no
 // links.
 func CommonURL(events []notify.Event, orgURL string) string {
 	var first string

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stub of the upkeep.sh agent API for install/test/agent.sh.
+"""Stub of the limpet.sh agent API for install/test/agent.sh.
 
 usage: stub-api.py PORT OUTDIR
 

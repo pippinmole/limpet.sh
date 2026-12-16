@@ -1,6 +1,6 @@
 "use client";
 
-import { BanIcon, KeyRoundIcon, EllipsisIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { BanIcon, KeyRoundIcon, EllipsisIcon } from "@limpet/ui/lib/chatcn-icons";
 import { useState } from "react";
 
 import { requestAgentRotation, revokeAgent } from "@/app/dashboard/[org]/manage-actions";
@@ -14,7 +14,7 @@ import {
   MenuLabel,
   MenuSeparator,
   MenuTrigger,
-} from "@upkeep/ui/components/chatcn/menu";
+} from "@limpet/ui/components/chatcn/menu";
 import type { AgentWithHosts } from "@/lib/queries";
 import { formatDate } from "@/lib/time";
 import { adminOnly, useViewer } from "@/components/viewer-context";

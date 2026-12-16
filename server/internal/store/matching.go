@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/matcher"
+	"github.com/pippinmole/limpet.sh/server/internal/matcher"
 )
 
 // matcherLock serializes every matcher write transaction (across worker

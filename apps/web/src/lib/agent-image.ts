@@ -4,15 +4,15 @@
 // release.yml refuses a `vX.Y.Z` tag that doesn't match both
 // (docs/RELEASING.md). Always an exact version, never `:latest`, so a bad
 // release doesn't reach hosts that didn't choose it.
-export const DEFAULT_AGENT_IMAGE = "ghcr.io/pippinmole/upkeep-agent:0.2.0";
+export const DEFAULT_AGENT_IMAGE = "ghcr.io/pippinmole/limpet-agent:0.2.0";
 
 // The release this dashboard belongs to; the host install command pins it.
 export const AGENT_VERSION = DEFAULT_AGENT_IMAGE.slice(DEFAULT_AGENT_IMAGE.lastIndexOf(":") + 1);
 
-// SW_AGENT_IMAGE overrides it for self-hosters who mirror images into
+// LIMPET_AGENT_IMAGE overrides it for self-hosters who mirror images into
 // their own registry. Read on the server at request time (the install
 // command comes from the issueEnrollmentToken server action), so it's a
 // runtime setting of the web container, not baked into the bundle.
 export function resolveAgentImage(env: Record<string, string | undefined> = process.env): string {
-  return env.SW_AGENT_IMAGE?.trim() || DEFAULT_AGENT_IMAGE;
+  return env.LIMPET_AGENT_IMAGE?.trim() || DEFAULT_AGENT_IMAGE;
 }

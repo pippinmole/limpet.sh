@@ -1,4 +1,4 @@
-import { PlusIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { PlusIcon } from "@limpet/ui/lib/chatcn-icons";
 import { Container } from "lucide-react";
 import type { Metadata } from "next";
 

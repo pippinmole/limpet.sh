@@ -1,4 +1,4 @@
-import { PackageIcon, ShieldCheckIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { PackageIcon, ShieldCheckIcon } from "@limpet/ui/lib/chatcn-icons";
 import { Container } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";

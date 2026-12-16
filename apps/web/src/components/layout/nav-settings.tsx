@@ -1,6 +1,6 @@
 "use client";
 
-import { SettingsIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { SettingsIcon } from "@limpet/ui/lib/chatcn-icons";
 import { usePathname } from "next/navigation";
 
 import { OrgLink, useOrgPath } from "@/components/org-link";

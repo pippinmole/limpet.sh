@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRoundIcon, RotateCwIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { KeyRoundIcon, RotateCwIcon } from "@limpet/ui/lib/chatcn-icons";
 import type { ComponentType } from "react";
 
 import { Button } from "@/components/ui/button";

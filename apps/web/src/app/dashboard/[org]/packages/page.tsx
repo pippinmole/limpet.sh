@@ -1,4 +1,4 @@
-import { PackageIcon, PlusIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { PackageIcon, PlusIcon } from "@limpet/ui/lib/chatcn-icons";
 import type { Metadata } from "next";
 
 import { EcosystemIcon } from "@/components/brand";

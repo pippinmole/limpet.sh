@@ -1,6 +1,6 @@
 "use client";
 
-import { MoonIcon, SunIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { MoonIcon, SunIcon } from "@limpet/ui/lib/chatcn-icons";
 import { useTheme } from "next-themes";
 import * as React from "react";
 
@@ -11,7 +11,7 @@ import {
   MenuRadioGroup,
   MenuRadioItem,
   MenuTrigger,
-} from "@upkeep/ui/components/chatcn/menu";
+} from "@limpet/ui/components/chatcn/menu";
 import { cn } from "@/lib/utils";
 
 interface ThemeSwitchProps {

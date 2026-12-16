@@ -26,11 +26,11 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 browser (OAuth, CIMD). Against the dev stack (`BETTER_AUTH_URL=http://localhost:3000`), in a scratch directory
 so your own config stays untouched:
 
-1. `claude mcp add --transport http --scope project upkeep http://localhost:3000/api/mcp`
-2. Start `claude` there, approve the project server, run `/mcp`, pick `upkeep`, choose **Authenticate**.
+1. `claude mcp add --transport http --scope project limpet http://localhost:3000/api/mcp`
+2. Start `claude` there, approve the project server, run `/mcp`, pick `limpet`, choose **Authenticate**.
 3. The browser opens on `/login` (or straight on the consent page if you're signed in). Sign in; the consent
    page names "Claude Code (claude.ai)" and the scopes. **Allow** returns you to Claude Code.
-4. Ask "summarize my upkeep.sh workspace": Claude calls `get_workspace_summary`. The call shows up in the
+4. Ask "summarize my limpet.sh workspace": Claude calls `get_workspace_summary`. The call shows up in the
    database: `SELECT tool, client_name, error FROM mcp_calls ORDER BY created_at DESC LIMIT 5;`
 5. Revoke it under **Settings → Integrations → Connected apps**: **Revoke…** on the Claude Code row deletes the
    consent and that user's access and refresh tokens for the client. Members see and revoke their own rows;
@@ -46,7 +46,7 @@ so your own config stays untouched:
    DELETE FROM oauth_consents       WHERE client_id = 'https://claude.ai/oauth/claude-code-client-metadata';
    ```
 
-6. Clean up: `claude mcp remove --scope project upkeep`.
+6. Clean up: `claude mcp remove --scope project limpet`.
 
 Also worth a look after step 3: `SELECT scopes FROM oauth_refresh_tokens;` should have a row with
 `offline_access`, which means Claude Code asked for a refresh token and stays connected past the one-hour access

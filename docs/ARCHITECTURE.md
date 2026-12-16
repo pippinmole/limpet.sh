@@ -73,7 +73,7 @@
   in `next.config.ts`). Hosted and self-hosted use the same image.
   Also serves one internal route to the worker: report emails are
   rendered by `POST /api/internal/render/report` (React Email), reached
-  at `SW_WEB_INTERNAL_URL` with a shared secret, never through the
+  at `LIMPET_WEB_INTERNAL_URL` with a shared secret, never through the
   public domain. It is the only runtime call from the worker to `web`
   (see "Web ↔ worker render dependency"). It also sends verification, recovery and invitation emails
   through install-wide SMTP and serves a
@@ -252,7 +252,7 @@ image_sbom: registry.FetchSBOM ─> sbom.Parse ─> purl.Map ─> WriteImageSBOM
   └─ newly interned versions ──> match_versions (same tx)
   └─ no attestation, scanning on: hand-over ──> image_scan{key}       [image_scan]
 image_scan: registry.ResolveImage ─> DownloadBlob per layer (temp file)
-  ─> extract into <SW_IMAGE_SCAN_DIR>/scan-*/rootfs ─> child `worker syft-catalog`
+  ─> extract into <LIMPET_IMAGE_SCAN_DIR>/scan-*/rootfs ─> child `worker syft-catalog`
   ─> sbom.FromEntries ─> purl.Map ─> WriteImageSBOM (source server-syft) ─> rm -r
 ```
 
@@ -265,18 +265,18 @@ image_scan: registry.ResolveImage ─> DownloadBlob per layer (temp file)
   redirect targets; the registry token is dropped on a cross-origin
   redirect). Only GETs by digest; every manifest and blob is verified
   against the digest asked for. Caps: 4 MiB per manifest, 64 MiB per SBOM
-  (`SW_IMAGE_MANIFEST_MAX_BYTES`, `SW_IMAGE_SBOM_MAX_BYTES`); 30 s per
+  (`LIMPET_IMAGE_MANIFEST_MAX_BYTES`, `LIMPET_IMAGE_SBOM_MAX_BYTES`); 30 s per
   request, 2 min per blob, 10 min per job. Concurrency is the `images`
-  queue's worker count (`SW_IMAGE_JOB_WORKERS`, default 2). A 429 backs
+  queue's worker count (`LIMPET_IMAGE_JOB_WORKERS`, default 2). A 429 backs
   that registry off for the whole process (Retry-After respected,
   default 10 min) and the image is recorded as `error` with a retry,
   never failed permanently.
 - Registry auth is anonymous (Bearer token flow, pull scope on the one
-  repository). `SW_DOCKERHUB_USERNAME` / `SW_DOCKERHUB_TOKEN` are
+  repository). `LIMPET_DOCKERHUB_USERNAME` / `LIMPET_DOCKERHUB_TOKEN` are
   optional platform-wide Docker Hub credentials, sent only to
   `auth.docker.io` for Docker Hub images, only to raise the rate limit
   (anonymous: 100 manifest GETs per hour per IP; an image costs 2 to 3).
-- **`SW_IMAGE_FETCH_ENABLED=false`** (default true) turns all outbound
+- **`LIMPET_IMAGE_FETCH_ENABLED=false`** (default true) turns all outbound
   image fetching off for air-gapped installs, image pulls included: jobs
   record `unavailable` "image fetching disabled on this server" and the
   sweep isn't scheduled. Re-enabling it retries those rows.
@@ -285,7 +285,7 @@ image_scan: registry.ResolveImage ─> DownloadBlob per layer (temp file)
 
 For public images whose registry has no SBOM attestation (`unavailable`
 "registry has no SBOM attestation for this image", the work list).
-`SW_IMAGE_SCAN_ENABLED=false` (default true) keeps those rows as they
+`LIMPET_IMAGE_SCAN_ENABLED=false` (default true) keeps those rows as they
 are.
 
 - **Hand-over.** `image_sbom` finding no attestation records that reason
@@ -313,7 +313,7 @@ are.
   directory source with the rootfs as its symlink base, with the
   catalogers Syft uses for images (installed packages, squashed view),
   file cataloging off. The child gets `GOMAXPROCS` and `GOMEMLIMIT`
-  (80 % of the memory limit), no `SW_*` or `DATABASE_URL`, and is
+  (80 % of the memory limit), no `LIMPET_*` or `DATABASE_URL`, and is
   SIGKILLed at the image's deadline; on Linux a watchdog kills it when
   its RSS passes the memory limit and it dies with the worker
   (Pdeathsig). Why a child: Syft has no CPU/memory knobs and a goroutine
@@ -323,14 +323,14 @@ are.
   `sbom.FromEntries` then applies the same purl parsing and path rules
   as SBOM documents, so lists map like attestation lists (Syft writes
   `distro=`, `upstream=` and epochs folded into deb versions).
-- **Bounds** (worker env, defaults): `SW_IMAGE_SCAN_WORKERS` (1: scans
-  at once per worker), `SW_IMAGE_SCAN_MAX_COMPRESSED_BYTES` (2 GiB of
+- **Bounds** (worker env, defaults): `LIMPET_IMAGE_SCAN_WORKERS` (1: scans
+  at once per worker), `LIMPET_IMAGE_SCAN_MAX_COMPRESSED_BYTES` (2 GiB of
   layer blobs, checked from the manifest before downloading and while
-  streaming), `SW_IMAGE_SCAN_MAX_UNCOMPRESSED_BYTES` (8 GiB extracted;
+  streaming), `LIMPET_IMAGE_SCAN_MAX_UNCOMPRESSED_BYTES` (8 GiB extracted;
   disk use is at most that plus one compressed layer per running scan),
-  `SW_IMAGE_SCAN_TIMEOUT` (20 min wall clock per image: pull, extract,
-  catalog), `SW_IMAGE_SCAN_CPUS` (1), `SW_IMAGE_SCAN_MEMORY_BYTES`
-  (2 GiB), `SW_IMAGE_SCAN_DIR` (`$TMPDIR/upkeep-image-scan`; one worker
+  `LIMPET_IMAGE_SCAN_TIMEOUT` (20 min wall clock per image: pull, extract,
+  catalog), `LIMPET_IMAGE_SCAN_CPUS` (1), `LIMPET_IMAGE_SCAN_MEMORY_BYTES`
+  (2 GiB), `LIMPET_IMAGE_SCAN_DIR` (`$TMPDIR/limpet-image-scan`; one worker
   process per directory).
 - **Cleanup.** Each scan's `scan-*` directory is removed when the scan
   returns, whatever happened (the job's panics are recovered by River,
@@ -405,7 +405,7 @@ alerts queue:
 - **Outbound requests** go through `server/internal/netguard` (SSRF guard:
   https, ports 443/8443, public addresses only, checked on the dialed IP,
   same-origin redirects; SMTP connections for the email channel have their
-  own port policy, same address checks). `SW_NOTIFY_ALLOW_PRIVATE_NETWORKS=true`
+  own port policy, same address checks). `LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS=true`
   is a dev-only escape hatch.
 
 ### ntfy channel
@@ -456,9 +456,9 @@ and a priority (Automatic, or a fixed 1–5 that overrides the mapping).
   recovered, `electric_plug` stale), plus `kev`, the severity and the
   host name. Reports: `clipboard`, plus `kev` when there is something to
   patch now.
-- **click**: the event's dashboard link (only when `SW_DASHBOARD_URL` is
+- **click**: the event's dashboard link (only when `LIMPET_DASHBOARD_URL` is
   set); for several events, their shared link, else the organization's root
-  (`<SW_DASHBOARD_URL>/dashboard/<slug>`). For a report, its page
+  (`<LIMPET_DASHBOARD_URL>/dashboard/<slug>`). For a report, its page
   (`/dashboard/<slug>/reports/<id>`).
 - **Errors**: non-2xx fails the attempt with ntfy's error text (its JSON
   `error`, else the truncated body) in the delivery log. 408/425/429/5xx
@@ -468,7 +468,7 @@ and a priority (Automatic, or a fixed 1–5 that overrides the mapping).
   server must be **public https on port 443 or 8443**. A self-hosted ntfy
   on its default `:80`/`:2586`, on plain http or on a LAN address is
   refused; put it behind a TLS reverse proxy on 443.
-  `SW_NOTIFY_ALLOW_PRIVATE_NETWORKS=true` lifts this for local development
+  `LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS=true` lifts this for local development
   only.
 
 ### Email (SMTP) channel
@@ -510,24 +510,24 @@ platform-wide SMTP config ([decisions/email-notifier-smtp.md](decisions/email-no
   address must be public and is checked on the dialed IP, like HTTP. The
   https rules (443/8443) are separate and unchanged. The stdlib `net/smtp`
   client runs over the guarded connection with a 30 s deadline.
-  `SW_NOTIFY_ALLOW_PRIVATE_NETWORKS=true` allows any port and private
+  `LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS=true` allows any port and private
   addresses for development only. A test SMTP server (Mailpit) and the
   exact channel settings for it are in `dev/smtp/README.md`.
-- **Message**: headers `From: "upkeep.sh" <from>`, `To`, `Subject`,
+- **Message**: headers `From: "limpet.sh" <from>`, `To`, `Subject`,
   `Date`, `Message-ID` (`<delivery id@from domain>`, stable across
   retries), `MIME-Version`, `Content-Type: text/plain; charset=utf-8`,
   `Content-Transfer-Encoding: quoted-printable`, `Auto-Submitted:
-  auto-generated`, `X-Upkeep-Kind`, `X-Upkeep-Delivery`. Subjects are
-  `[upkeep.sh]`, a space and the same titles as ntfy (`KEV CVE-2024-3094 opened on
+  auto-generated`, `X-Limpet-Kind`, `X-Limpet-Delivery`. Subjects are
+  `[limpet.sh]`, a space and the same titles as ntfy (`KEV CVE-2024-3094 opened on
   web-1`, `Agent "edge" stopped reporting`, a digest's `Digest: …`
   summary), RFC 2047 encoded when non-ASCII. The body reuses ntfy's text
   (`internal/notify/render`): event detail lines, or a bulleted list of up
-  to 50 events, then `Open in upkeep.sh: <link>` (when `SW_DASHBOARD_URL`
+  to 50 events, then `Open in limpet.sh: <link>` (when `LIMPET_DASHBOARD_URL`
   is set) and `Rule: <name>`. "Send test" sends a fixed test message.
 - **Report emails** are rendered by `web` ([decisions/report-email-html.md](decisions/report-email-html.md)):
   the worker POSTs `{"snapshot": <stored snapshot>, "report_url": <link
-  or null>}` to `{SW_WEB_INTERNAL_URL}/api/internal/render/report` with
-  `Authorization: Bearer {SW_INTERNAL_RENDER_SECRET}` and gets back
+  or null>}` to `{LIMPET_WEB_INTERNAL_URL}/api/internal/render/report` with
+  `Authorization: Bearer {LIMPET_INTERNAL_RENDER_SECRET}` and gets back
   `{subject, html, text}` (React Email). That request is plain HTTP to an
   operator-configured internal address (e.g. `http://web:3000`), so it
   does not go through `netguard`; 20 s timeout, 2 MB response cap,
@@ -535,7 +535,7 @@ platform-wide SMTP config ([decisions/email-notifier-smtp.md](decisions/email-no
   (boundary random per message, starting `=_`, which quoted-printable
   output can't contain): a `text/plain` part, then a `text/html` part,
   both UTF-8 quoted-printable; the other headers are as above. The
-  subject is web's (`[upkeep.sh]`, a space and the summary line, the same text as
+  subject is web's (`[limpet.sh]`, a space and the summary line, the same text as
   `reports.Title`), sanitized like event text, prefixed if web left the
   prefix off, and must not be empty. **A failed render is retried like a
   failed send, never permanent**, whatever web answered (unreachable,
@@ -545,10 +545,10 @@ platform-wide SMTP config ([decisions/email-notifier-smtp.md](decisions/email-no
   delivery log shows e.g. `email: render report email: web returned 503:
   …` (response text on one line, cut to 300 bytes). The channel config is
   validated first, so a broken channel still fails permanently without a
-  render. **Without `SW_WEB_INTERNAL_URL` and `SW_INTERNAL_RENDER_SECRET`
+  render. **Without `LIMPET_WEB_INTERNAL_URL` and `LIMPET_INTERNAL_RENDER_SECRET`
   on the worker** (both needed; web needs the same secret), report emails
   fall back to plain text: the same text as the ntfy push (subject
-  `[upkeep.sh]`, a space and the summary line, body the headline numbers and the
+  `[limpet.sh]`, a space and the summary line, body the headline numbers and the
   report link), single part as for alerts; the worker logs that once per
   process (and warns at startup if only one of the two is set).
 - **Header injection**: addresses, host, username and password with CR/LF
@@ -621,11 +621,11 @@ alerts queue (server/internal/jobs/reports.go):
                    one notification_deliveries row per enabled schedule
                    channel + alert_deliver (InsertTx)
   alert_deliver    loads the snapshot through notifications.report_id and
-                   builds the links (SW_DASHBOARD_URL + /dashboard/<slug>/reports/<id>,
+                   builds the links (LIMPET_DASHBOARD_URL + /dashboard/<slug>/reports/<id>,
                    the slug being the organization's now) at send time:
                      webhook  the snapshot JSON (WEBHOOKS.md)
                      ntfy     summary title, headline numbers, click -> link
-                     email    POST {SW_WEB_INTERNAL_URL}/api/internal/render/report
+                     email    POST {LIMPET_WEB_INTERNAL_URL}/api/internal/render/report
                               -> web: React Email -> {subject, html, text}
                               -> SMTP, multipart/alternative
   alert_prune      (1h) reports older than a year, except each schedule's latest
@@ -686,7 +686,7 @@ alerts queue (server/internal/jobs/reports.go):
   e.g. `Monday patch list: 1 urgent action, 2 to patch this week, 1 image
   to update, 1 host not reporting`, or `…: all clear`), stored as the
   notification's `summary`. It is the ntfy title and, prefixed with
-  `[upkeep.sh] `, the email subject (`apps/web/src/lib/report-summary.ts` must
+  `[limpet.sh] `, the email subject (`apps/web/src/lib/report-summary.ts` must
   produce the same text).
 - **Channels**: [WEBHOOKS.md](WEBHOOKS.md#report-notifications),
   "ntfy channel" and "Email (SMTP) channel" above. Only report emails
@@ -712,7 +712,7 @@ alerts queue (server/internal/jobs/reports.go):
 Report emails are the one place the worker calls `web` at runtime. The
 worker POSTs `{"snapshot": …, "report_url": … | null}` with
 `Authorization: Bearer <secret>` to
-`{SW_WEB_INTERNAL_URL}/api/internal/render/report`
+`{LIMPET_WEB_INTERNAL_URL}/api/internal/render/report`
 (`apps/web/src/app/api/internal/render/report/route.ts`), which renders the
 template in `apps/web/src/emails/` and returns `{subject, html, text}`. The
 request is a plain HTTP call to an operator-configured internal URL, not
@@ -722,14 +722,14 @@ forwarded).
 
 | Variable | Set on | Value |
 |---|---|---|
-| `SW_WEB_INTERNAL_URL` | worker and web | how the worker reaches web without the public domain: `http://web:3000` on the compose network (the default in `docker-compose.yml`), `http://host.docker.internal:3000` in the dev stack |
-| `SW_INTERNAL_RENDER_SECRET` | worker and web | the same random value on both (`openssl rand -base64 32`); required by `docker-compose.yml`, a fixed throwaway in the dev stack |
-| `SW_DASHBOARD_URL` | worker | the public dashboard URL, for report links (`PUBLIC_WEB_URL` in `docker-compose.yml`); unset = no links |
+| `LIMPET_WEB_INTERNAL_URL` | worker and web | how the worker reaches web without the public domain: `http://web:3000` on the compose network (the default in `docker-compose.yml`), `http://host.docker.internal:3000` in the dev stack |
+| `LIMPET_INTERNAL_RENDER_SECRET` | worker and web | the same random value on both (`openssl rand -base64 32`); required by `docker-compose.yml`, a fixed throwaway in the dev stack |
+| `LIMPET_DASHBOARD_URL` | worker | the public dashboard URL, for report links (`PUBLIC_WEB_URL` in `docker-compose.yml`); unset = no links |
 
 The route is not part of the public site: it answers 404 when the secret
 is unset on web, and when the request's `Host` (and any
 `X-Forwarded-Host`, which the public reverse proxy adds) isn't the host
-of `SW_WEB_INTERNAL_URL`. That URL must therefore not name the public
+of `LIMPET_WEB_INTERNAL_URL`. That URL must therefore not name the public
 host (`BETTER_AUTH_URL`); if it does, the route accepts
 nothing. A wrong secret gets 401 (compared in constant time), a
 malformed body 400.
@@ -737,8 +737,8 @@ malformed body 400.
 | Failure | Handling |
 |---|---|
 | web down, connection refused, timeout, 5xx render error | retryable, same backoff as a failed send (30 s .. 6 h, 8 attempts); the webhook and ntfy deliveries of the same report are unaffected |
-| 404, 401 or 400 (secret unset on web or different on the two sides, `SW_WEB_INTERNAL_URL` wrong or naming the public host) | a deployment mistake rather than a bad report, but still retryable like any render failure (never permanent), so fixing the config within the retry window delivers it; the delivery log shows web's status and reply |
-| `SW_WEB_INTERNAL_URL` or `SW_INTERNAL_RENDER_SECRET` unset on the worker | render is off: report emails go out as plain text (the headline numbers and the report link), with a warning logged once per worker process; the worker also warns at startup when only one of the two is set |
+| 404, 401 or 400 (secret unset on web or different on the two sides, `LIMPET_WEB_INTERNAL_URL` wrong or naming the public host) | a deployment mistake rather than a bad report, but still retryable like any render failure (never permanent), so fixing the config within the retry window delivers it; the delivery log shows web's status and reply |
+| `LIMPET_WEB_INTERNAL_URL` or `LIMPET_INTERNAL_RENDER_SECRET` unset on the worker | render is off: report emails go out as plain text (the headline numbers and the report link), with a warning logged once per worker process; the worker also warns at startup when only one of the two is set |
 | SMTP errors after rendering | as for any email (see "Email (SMTP) channel") |
 
 Every retry renders the stored snapshot again, so the content is the
@@ -759,24 +759,24 @@ versioning policy.
 - **Production (the platform itself)**: `docker-compose.yml`, deployed
   once on your own box via Dokploy, reading a root `.env`
   (`.env.example` is the template). `worker` and `web` share
-  `SW_INTERNAL_RENDER_SECRET` (required) and reach each other at
-  `SW_WEB_INTERNAL_URL` (default `http://web:3000`, the compose service)
-  for report emails; the worker's `SW_DASHBOARD_URL` comes from
+  `LIMPET_INTERNAL_RENDER_SECRET` (required) and reach each other at
+  `LIMPET_WEB_INTERNAL_URL` (default `http://web:3000`, the compose service)
+  for report emails; the worker's `LIMPET_DASHBOARD_URL` comes from
   `PUBLIC_WEB_URL`. It builds the images from source.
 - **Production from published images**: `deploy/docker-compose.yml` +
   `deploy/.env.example`, the same services on
-  `ghcr.io/pippinmole/upkeep-server` / `upkeep-web` at `UPKEEP_VERSION`,
+  `ghcr.io/pippinmole/limpet-server` / `limpet-web` at `LIMPET_VERSION`,
   with `web` and `api` published on host ports for a reverse proxy. No
   checkout: migrations run from the server image's `/migrate`.
 - **Platform install script**: `install/platform.sh` sets up the published-images
-  stack above in `/opt/upkeep` (or `--dir`): it asks for the dashboard and
+  stack above in `/opt/limpet` (or `--dir`): it asks for the dashboard and
   API URLs, generates the secrets, writes `.env` and `docker-compose.yml`
   and starts it. Re-running upgrades and keeps `.env`.
 - **Monitored hosts**, once per host, pointed at the platform's public API
   URL with a one-time enrollment token from the dashboard:
   - **Agent on the host** (default): `install/agent.sh` installs the
     release binary as a hardened systemd service running as the
-    `upkeep-agent` user, with `CAP_SYS_PTRACE` and `CAP_DAC_READ_SEARCH`,
+    `limpet-agent` user, with `CAP_SYS_PTRACE` and `CAP_DAC_READ_SEARCH`,
     plus the `docker` group when it exists (`--no-docker` opts out).
     Re-running upgrades; `--uninstall` removes it. What it can access:
     the README's agent security model.

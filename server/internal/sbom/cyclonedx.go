@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/purl"
+	"github.com/pippinmole/limpet.sh/server/internal/purl"
 )
 
 // CycloneDX JSON (1.4 to 1.6). Packages are components (nested ones

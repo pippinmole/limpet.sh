@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/hostfacts"
+	"github.com/pippinmole/limpet.sh/server/internal/hostfacts"
 )
 
 func svcSet(additive bool, svcs ...[2]string) hostfacts.Set {

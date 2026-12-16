@@ -1,6 +1,6 @@
 import { BlockList, isIP } from "node:net";
 
-export function trustedProxies(value = process.env.SW_TRUSTED_PROXIES): string[] {
+export function trustedProxies(value = process.env.LIMPET_TRUSTED_PROXIES): string[] {
   const trusted = (value ?? "")
     .split(",")
     .map((item) => item.trim())
@@ -26,7 +26,7 @@ function proxyList(trusted: string[]) {
       (prefix !== undefined &&
         (!/^\d+$/.test(prefix) || Number(prefix) > (version === 4 ? 32 : 128)))
     )
-      throw new Error("Invalid SW_TRUSTED_PROXIES address or range.");
+      throw new Error("Invalid LIMPET_TRUSTED_PROXIES address or range.");
 
     if (prefix === undefined) list.addAddress(host, family);
     else list.addSubnet(host, Number(prefix), family);

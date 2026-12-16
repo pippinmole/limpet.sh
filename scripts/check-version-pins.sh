@@ -17,15 +17,15 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 semver='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
 # "file|literal text right before the version" (no prefix contains "|").
-agent_prefix='ghcr.io/pippinmole/upkeep-agent:'
+agent_prefix='ghcr.io/pippinmole/limpet-agent:'
 # shellcheck disable=SC2016 # literal text, not an expansion
-compose_prefix='${UPKEEP_VERSION:-'
+compose_prefix='${LIMPET_VERSION:-'
 pins=(
   "apps/web/src/lib/agent-image.ts|$agent_prefix"
   "agent/docker-compose.example.yml|$agent_prefix"
   "README.md|$agent_prefix"
   "deploy/docker-compose.yml|$compose_prefix"
-  'deploy/.env.example|# UPKEEP_VERSION='
+  'deploy/.env.example|# LIMPET_VERSION='
   'install/platform.sh|DEFAULT_VERSION="'
   'install/agent.sh|DEFAULT_VERSION="'
 )

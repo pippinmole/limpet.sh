@@ -1,4 +1,4 @@
-import { ArrowRightIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { ArrowRightIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { AttentionList } from "@/components/attention/attention-list";
 import { OrgLink } from "@/components/org-link";

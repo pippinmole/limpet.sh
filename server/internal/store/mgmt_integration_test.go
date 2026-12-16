@@ -2,7 +2,7 @@ package store
 
 // Dashboard management functions (mgmt_*, migration 0011): ownership
 // scoping, merge correctness, duplicate dismissal, detach, archive.
-// Skipped unless SW_TEST_DATABASE_URL is set.
+// Skipped unless LIMPET_TEST_DATABASE_URL is set.
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/inventory"
+	"github.com/pippinmole/limpet.sh/server/internal/inventory"
 )
 
 // mgmt runs one mgmt_* function call and returns its status.
@@ -103,7 +103,7 @@ func TestMgmtCrossTenant(t *testing.T) {
 		{`SELECT mgmt_dismiss_duplicate($1, $2)`, []any{other, dup}},
 		{`SELECT mgmt_merge_host($1, $2, $3)`, []any{other, dup, h}},
 		{`SELECT mgmt_detach_host($1, $2, $3)`, []any{other, b, dup}},
-		{`SELECT mgmt_add_remote_host($1, $2, 'new.internal', 22, 'upkeep', '')`, []any{other, a}},
+		{`SELECT mgmt_add_remote_host($1, $2, 'new.internal', 22, 'limpet', '')`, []any{other, a}},
 		{`SELECT mgmt_confirm_host_key($1, $2, $3, $4)`, []any{other, a, remote, testHostKey}},
 		{`SELECT mgmt_remove_remote_target($1, $2, $3)`, []any{other, a, remote}},
 	}

@@ -11,16 +11,16 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/inventory"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/inventory"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 // Ingest enqueues match_versions + reconcile_host in the snapshot
 // transaction: committed together, rolled back together.
 func TestEnqueueAfterIngestIsTransactional(t *testing.T) {
-	dsn := os.Getenv("SW_TEST_DATABASE_URL")
+	dsn := os.Getenv("LIMPET_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("SW_TEST_DATABASE_URL not set")
+		t.Skip("LIMPET_TEST_DATABASE_URL not set")
 	}
 
 	ctx := context.Background()
@@ -34,7 +34,7 @@ func TestEnqueueAfterIngestIsTransactional(t *testing.T) {
 
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
-	tag := "swtest-" + hex.EncodeToString(b)
+	tag := "limpettest-" + hex.EncodeToString(b)
 
 	var workspaceID string
 	if err := s.Pool.QueryRow(ctx, `INSERT INTO workspaces (name) VALUES ($1) RETURNING id`,

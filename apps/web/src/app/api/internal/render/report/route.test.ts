@@ -6,15 +6,19 @@ import { POST } from "./route";
 
 const SECRET = "test-render-secret";
 const INTERNAL = "http://web:3000";
-const ENV_KEYS = ["SW_INTERNAL_RENDER_SECRET", "SW_WEB_INTERNAL_URL", "BETTER_AUTH_URL"] as const;
+const ENV_KEYS = [
+  "LIMPET_INTERNAL_RENDER_SECRET",
+  "LIMPET_WEB_INTERNAL_URL",
+  "BETTER_AUTH_URL",
+] as const;
 const saved: Record<string, string | undefined> = {};
 
 beforeEach(() => {
   for (const k of ENV_KEYS) saved[k] = process.env[k];
 
-  process.env.SW_INTERNAL_RENDER_SECRET = SECRET;
-  process.env.SW_WEB_INTERNAL_URL = INTERNAL;
-  process.env.BETTER_AUTH_URL = "https://upkeep.example.com";
+  process.env.LIMPET_INTERNAL_RENDER_SECRET = SECRET;
+  process.env.LIMPET_WEB_INTERNAL_URL = INTERNAL;
+  process.env.BETTER_AUTH_URL = "https://limpet.example.com";
 });
 
 afterEach(() => {
@@ -46,7 +50,7 @@ function req(
       : JSON.stringify(
           opts.body ?? {
             snapshot: example,
-            report_url: "https://upkeep.example.com/dashboard/reports/1",
+            report_url: "https://limpet.example.com/dashboard/reports/1",
           },
         );
 
@@ -59,9 +63,9 @@ function req(
 
 describe("POST /api/internal/render/report", () => {
   test("404 when the secret is unset", async () => {
-    delete process.env.SW_INTERNAL_RENDER_SECRET;
+    delete process.env.LIMPET_INTERNAL_RENDER_SECRET;
     expect((await POST(req())).status).toBe(404);
-    process.env.SW_INTERNAL_RENDER_SECRET = "";
+    process.env.LIMPET_INTERNAL_RENDER_SECRET = "";
     expect((await POST(req())).status).toBe(404);
   });
 
@@ -73,18 +77,18 @@ describe("POST /api/internal/render/report", () => {
   });
 
   test("404 on the public host, even with the secret", async () => {
-    expect((await POST(req({ host: "upkeep.example.com" }))).status).toBe(404);
+    expect((await POST(req({ host: "limpet.example.com" }))).status).toBe(404);
     // Through the public proxy with a forged Host.
-    const forwarded = req({ headers: { "x-forwarded-host": "upkeep.example.com" } });
+    const forwarded = req({ headers: { "x-forwarded-host": "limpet.example.com" } });
 
     expect((await POST(forwarded)).status).toBe(404);
   });
 
   test("404 without an internal URL, or when it is the public host", async () => {
-    delete process.env.SW_WEB_INTERNAL_URL;
+    delete process.env.LIMPET_WEB_INTERNAL_URL;
     expect((await POST(req())).status).toBe(404);
-    process.env.SW_WEB_INTERNAL_URL = "https://upkeep.example.com";
-    expect((await POST(req({ host: "upkeep.example.com" }))).status).toBe(404);
+    process.env.LIMPET_WEB_INTERNAL_URL = "https://limpet.example.com";
+    expect((await POST(req({ host: "limpet.example.com" }))).status).toBe(404);
   });
 
   test("400 on a bad body", async () => {
@@ -114,10 +118,10 @@ describe("POST /api/internal/render/report", () => {
     const out = (await res.json()) as { subject: string; html: string; text: string };
 
     expect(out.subject).toBe(
-      "[upkeep.sh] Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting",
+      "[limpet.sh] Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting",
     );
     expect(out.html).toContain("<html");
-    expect(out.html).toContain("https://upkeep.example.com/dashboard/reports/1");
+    expect(out.html).toContain("https://limpet.example.com/dashboard/reports/1");
     expect(out.text).toContain("Coverage gaps");
   });
 

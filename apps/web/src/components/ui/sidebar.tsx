@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Slot as SlotPrimitive } from "radix-ui";
 import { VariantProps, cva } from "class-variance-authority";
-import { PanelLeftIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { PanelLeftIcon } from "@limpet/ui/lib/chatcn-icons";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipProvider } from "@upkeep/ui/components/chatcn/tooltip";
+import { Tooltip, TooltipProvider } from "@limpet/ui/components/chatcn/tooltip";
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;

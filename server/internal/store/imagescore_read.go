@@ -6,7 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/matcher"
+	"github.com/pippinmole/limpet.sh/server/internal/matcher"
 )
 
 // Image score read model: image_scores(user) (migration 0015) per image

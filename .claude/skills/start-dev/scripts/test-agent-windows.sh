@@ -8,8 +8,8 @@
 #   wsl-distro-name defaults to "Ubuntu" (must be Debian/Ubuntu-family for
 #   the dpkg-based package collector to find anything; check with `wsl -l -v`)
 #   interval defaults to 30s — short, since this is for one-off testing,
-#   not a real deployment (real deployments use SW_INTERVAL=15m or so).
-# Env: SW_TEST_USER_EMAIL = the dashboard account to enroll into (required
+#   not a real deployment (real deployments use LIMPET_INTERVAL=15m or so).
+# Env: LIMPET_TEST_USER_EMAIL = the dashboard account to enroll into (required
 #   when the dev DB has more than one user; see enroll-token.sh).
 set -euo pipefail
 
@@ -24,13 +24,13 @@ if ! curl -s -o /dev/null http://localhost:8080/ 2>/dev/null; then
 fi
 
 echo "==> Building the agent image (picks up any local source changes)..."
-docker build -t security-whatnot-agent ./agent
+docker build -t limpet-agent ./agent
 
 echo "==> Extracting the static Linux binary from the image..."
 rm -f .agent-test-binary
-docker create --name sw-agent-extract security-whatnot-agent >/dev/null
-docker cp sw-agent-extract:/agent ./.agent-test-binary
-docker rm sw-agent-extract >/dev/null
+docker create --name limpet-agent-extract limpet-agent >/dev/null
+docker cp limpet-agent-extract:/agent ./.agent-test-binary
+docker rm limpet-agent-extract >/dev/null
 
 echo "==> Copying the binary into WSL ($DISTRO)..."
 # git rev-parse can hand back either MSYS-style (/c/projects/...) or
@@ -51,7 +51,7 @@ case "$REPO_ROOT_NORM" in
     exit 1
     ;;
 esac
-wsl -d "$DISTRO" -- bash -lc "mkdir -p ~/sw-agent-test/data && cp '$WSL_REPO_ROOT/.agent-test-binary' ~/sw-agent-test/agent && chmod +x ~/sw-agent-test/agent"
+wsl -d "$DISTRO" -- bash -lc "mkdir -p ~/limpet-agent-test/data && cp '$WSL_REPO_ROOT/.agent-test-binary' ~/limpet-agent-test/agent && chmod +x ~/limpet-agent-test/agent"
 
 echo "==> Ensuring /host -> / symlink exists in WSL (the agent's collectors hardcode"
 echo "    /host/... paths matching its production Docker bind-mount layout; this makes"
@@ -60,9 +60,9 @@ wsl -d "$DISTRO" -u root -- bash -lc 'test -L /host && [ "$(readlink /host)" = "
 
 echo "==> Generating a fresh one-time enrollment token..."
 # Same INSERT the dashboard's "Register agent" button runs; enroll-token.sh
-# picks the account (SW_TEST_USER_EMAIL, or the only user) so the host shows
+# picks the account (LIMPET_TEST_USER_EMAIL, or the only user) so the host shows
 # up for the user you sign in as.
 TOKEN="$(bash .claude/skills/start-dev/scripts/enroll-token.sh)"
 
 echo "==> Running the agent in WSL (Ctrl-C to stop; it will keep pushing every $INTERVAL)..."
-wsl -d "$DISTRO" -- bash -lc "cd ~/sw-agent-test && SW_SERVER_URL=http://localhost:8080 SW_ENROLLMENT_TOKEN=$TOKEN SW_DATA_DIR=\$HOME/sw-agent-test/data SW_INTERVAL=$INTERVAL ./agent"
+wsl -d "$DISTRO" -- bash -lc "cd ~/limpet-agent-test && LIMPET_SERVER_URL=http://localhost:8080 LIMPET_ENROLLMENT_TOKEN=$TOKEN LIMPET_DATA_DIR=\$HOME/limpet-agent-test/data LIMPET_INTERVAL=$INTERVAL ./agent"

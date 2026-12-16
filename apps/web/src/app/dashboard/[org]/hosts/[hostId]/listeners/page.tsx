@@ -1,4 +1,4 @@
-import { NetworkIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { NetworkIcon } from "@limpet/ui/lib/chatcn-icons";
 import type { Metadata } from "next";
 
 import { hostTitle, requireHost } from "@/lib/host-page";

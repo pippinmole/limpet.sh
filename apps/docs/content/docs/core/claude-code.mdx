@@ -5,7 +5,7 @@ icon: Terminal
 ---
 
 Claude Code can look things up in your dashboard and answer questions about your servers. It can only read: it can't
-change anything in upkeep.sh or run anything on a host.
+change anything in limpet.sh or run anything on a host.
 
 Your dashboard must be on HTTPS. If it isn't yet, [set up a reverse proxy](/docs/core/reverse-proxy) first. Claude Code
 is the only supported client.
@@ -20,7 +20,7 @@ is the only supported client.
 Run this on your own computer, with your dashboard's address:
 
 ```sh
-claude mcp add --transport http --scope user upkeep https://upkeep.example.com/api/mcp
+claude mcp add --transport http --scope user limpet https://limpet.example.com/api/mcp
 ```
 
 `--scope user` makes it available in all your projects. Without it, only the current folder gets it.
@@ -30,8 +30,8 @@ claude mcp add --transport http --scope user upkeep https://upkeep.example.com/a
 
 ### Sign in
 
-In Claude Code, run `/mcp`, pick `upkeep` and choose **Authenticate**. Your browser opens the dashboard. Sign in if it
-asks, choose the organization this connection should read, then click **Allow**. If you belong to just one organization, upkeep.sh selects it for you.
+In Claude Code, run `/mcp`, pick `limpet` and choose **Authenticate**. Your browser opens the dashboard. Sign in if it
+asks, choose the organization this connection should read, then click **Allow**. If you belong to just one organization, limpet.sh selects it for you.
 
 {/* IMAGE: the "Connect Claude Code?" consent page with the two permissions and the Allow and Deny buttons */}
 
@@ -50,7 +50,7 @@ asks, choose the organization this connection should read, then click **Allow**.
 You stay connected until you revoke access. If you don't use it for about a month, you may have to sign in again.
 
 <Callout title="Sign-in fails?">
-  Your upkeep.sh server needs outbound HTTPS access to `claude.ai` for browser sign-in. If your
+  Your limpet.sh server needs outbound HTTPS access to `claude.ai` for browser sign-in. If your
   firewall blocks that, use an API token instead.
 </Callout>
 
@@ -65,16 +65,16 @@ A token works where there's no browser, such as in CI.
 Then add the server with the token, on the machine that runs the script:
 
 ```sh
-claude mcp add --transport http --scope user upkeep https://upkeep.example.com/api/mcp \
+claude mcp add --transport http --scope user limpet https://limpet.example.com/api/mcp \
   --header "Authorization: Bearer upk_your_token"
 ```
 
-If you already added `upkeep` there, run `claude mcp remove upkeep` first.
+If you already added `limpet` there, run `claude mcp remove limpet` first.
 
-A script can't answer permission prompts, so allow the upkeep.sh tools up front:
+A script can't answer permission prompts, so allow the limpet.sh tools up front:
 
 ```sh
-claude -p "What should I fix first?" --allowedTools "mcp__upkeep__*"
+claude -p "What should I fix first?" --allowedTools "mcp__limpet__*"
 ```
 
 Claude Code saves the token in `~/.claude.json`. Anyone who has it can read the organization covered by that token.

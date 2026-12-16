@@ -1,4 +1,4 @@
-import { InfoIcon, LockIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { InfoIcon, LockIcon } from "@limpet/ui/lib/chatcn-icons";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 

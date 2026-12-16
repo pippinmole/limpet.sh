@@ -39,7 +39,7 @@ export default async function LoginPage({
       title="Sign in"
       description={
         oauthQuery
-          ? "Sign in to connect an app to upkeep.sh."
+          ? "Sign in to connect an app to limpet.sh."
           : "Welcome back. Sign in to see your estate."
       }
       footer={

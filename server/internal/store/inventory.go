@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/inventory"
+	"github.com/pippinmole/limpet.sh/server/internal/inventory"
 )
 
 // InventoryOutcome says what applyInventory did for one ecosystem.

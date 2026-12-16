@@ -1,7 +1,7 @@
 package store
 
 // Agent/host split integration tests (migration 0008, resolveHost). Skipped
-// unless SW_TEST_DATABASE_URL is set; see inventory_integration_test.go.
+// unless LIMPET_TEST_DATABASE_URL is set; see inventory_integration_test.go.
 
 import (
 	"context"
@@ -26,9 +26,9 @@ type agentFixture struct {
 func newAgentFixture(t *testing.T) *agentFixture {
 	t.Helper()
 
-	dsn := os.Getenv("SW_TEST_DATABASE_URL")
+	dsn := os.Getenv("LIMPET_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("SW_TEST_DATABASE_URL not set")
+		t.Skip("LIMPET_TEST_DATABASE_URL not set")
 	}
 
 	ctx := context.Background()
@@ -41,7 +41,7 @@ func newAgentFixture(t *testing.T) *agentFixture {
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
 
-	f := &agentFixture{t: t, s: s, tag: "swtest-" + hex.EncodeToString(b)}
+	f := &agentFixture{t: t, s: s, tag: "limpettest-" + hex.EncodeToString(b)}
 	if err := s.Pool.QueryRow(ctx, `INSERT INTO workspaces (name) VALUES ($1) RETURNING id`,
 		f.tag+"@test.invalid").Scan(&f.workspaceID); err != nil {
 		t.Fatal(err)

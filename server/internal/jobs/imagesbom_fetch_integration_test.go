@@ -19,13 +19,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/feeds"
-	"github.com/pippinmole/upkeep.sh/server/internal/hostfacts"
-	"github.com/pippinmole/upkeep.sh/server/internal/imagesbom"
-	"github.com/pippinmole/upkeep.sh/server/internal/imagescan"
-	"github.com/pippinmole/upkeep.sh/server/internal/netguard"
-	"github.com/pippinmole/upkeep.sh/server/internal/registry"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/feeds"
+	"github.com/pippinmole/limpet.sh/server/internal/hostfacts"
+	"github.com/pippinmole/limpet.sh/server/internal/imagesbom"
+	"github.com/pippinmole/limpet.sh/server/internal/imagescan"
+	"github.com/pippinmole/limpet.sh/server/internal/netguard"
+	"github.com/pippinmole/limpet.sh/server/internal/registry"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 // testRegistry is a minimal anonymous OCI registry over TLS: manifests
@@ -160,9 +160,9 @@ type imageFixture struct {
 }
 
 func newImageFixture(t *testing.T) *imageFixture {
-	dsn := os.Getenv("SW_TEST_DATABASE_URL")
+	dsn := os.Getenv("LIMPET_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("SW_TEST_DATABASE_URL not set")
+		t.Skip("LIMPET_TEST_DATABASE_URL not set")
 	}
 
 	ctx := context.Background()
@@ -177,7 +177,7 @@ func newImageFixture(t *testing.T) *imageFixture {
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
 
-	f := &imageFixture{t: t, s: s, tag: "swtest-" + hex.EncodeToString(b)}
+	f := &imageFixture{t: t, s: s, tag: "limpettest-" + hex.EncodeToString(b)}
 	if err := s.Pool.QueryRow(ctx, `INSERT INTO workspaces (name) VALUES ($1) RETURNING id`,
 		f.tag+"@test.invalid").Scan(&f.workspaceID); err != nil {
 		t.Fatal(err)

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/collector"
-	"github.com/pippinmole/upkeep.sh/agent/internal/target"
+	"github.com/pippinmole/limpet.sh/agent/internal/collector"
+	"github.com/pippinmole/limpet.sh/agent/internal/target"
 )
 
 const kernelRecords = `
@@ -136,7 +136,7 @@ func TestCollectReportsReachableSockets(t *testing.T) {
 	}
 	// Bare metal: skipped, with the exact reason the dashboard matches.
 	if st := testCollector().hostMountStatus(target.NewLocal("/", "/proc")); st.Status != collector.StatusSkipped ||
-		st.Reason != "agent runs on the host (SW_HOST_ROOT=/)" {
+		st.Reason != "agent runs on the host (LIMPET_HOST_ROOT=/)" {
 		t.Errorf("bare metal host_mount = %+v", st)
 	}
 }

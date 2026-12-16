@@ -1,7 +1,7 @@
 "use client";
 
-import { CircleCheckIcon, EllipsisIcon, PlusIcon, SendIcon } from "@upkeep/ui/lib/chatcn-icons";
-import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
+import { CircleCheckIcon, EllipsisIcon, PlusIcon, SendIcon } from "@limpet/ui/lib/chatcn-icons";
+import { Spinner } from "@limpet/ui/components/chatcn/spinner";
 import { useState, useTransition } from "react";
 
 import { ActionDialog } from "@/components/action-dialog";
@@ -26,7 +26,7 @@ import {
   MenuItem,
   MenuSeparator,
   MenuTrigger,
-} from "@upkeep/ui/components/chatcn/menu";
+} from "@limpet/ui/components/chatcn/menu";
 import type { ChannelRow } from "@/lib/queries-notifications";
 import type { ScheduleRow } from "@/lib/queries-reports";
 import { cadenceSummary, formatRunAt, NEXT_RUN_PENDING } from "@/lib/report-schedules";

@@ -377,7 +377,10 @@ test("unverified recipients request a verification link returning to the invitat
   expect(link.searchParams.get("next")).toBe("/invite/" + id);
   expect(await roles(user.id)).toEqual([]);
   const { startApp } = await import("./app-server");
-  const app = await startApp({ SW_SMTP_HOST: "127.0.0.1", SW_SMTP_FROM: "test@test.example" });
+  const app = await startApp({
+    LIMPET_SMTP_HOST: "127.0.0.1",
+    LIMPET_SMTP_FROM: "test@test.example",
+  });
 
   try {
     const path = "/invite/" + id;

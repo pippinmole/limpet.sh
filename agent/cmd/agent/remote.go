@@ -9,9 +9,9 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/snapshot"
-	"github.com/pippinmole/upkeep.sh/agent/internal/target"
-	"github.com/pippinmole/upkeep.sh/agent/internal/transport"
+	"github.com/pippinmole/limpet.sh/agent/internal/snapshot"
+	"github.com/pippinmole/limpet.sh/agent/internal/target"
+	"github.com/pippinmole/limpet.sh/agent/internal/transport"
 )
 
 // Remote targets (PROTOCOL.md "Remote targets"). The agent pulls its

@@ -14,9 +14,9 @@
 # Usage: test-agent-mac.sh [interval]
 #   interval defaults to 30s, same reasoning as test-agent-windows.sh.
 # Env:
-#   SW_TEST_USER_EMAIL  the dashboard account to enroll into (required when
+#   LIMPET_TEST_USER_EMAIL  the dashboard account to enroll into (required when
 #                       the dev DB has more than one user; enroll-token.sh)
-#   SW_TEST_DOCKER=0    don't mount the Docker socket. By default it is
+#   LIMPET_TEST_DOCKER=0    don't mount the Docker socket. By default it is
 #                       mounted read-only, so the agent's Docker collectors
 #                       report Docker Desktop's containers and images (the
 #                       image pages and image vulnerabilities need them).
@@ -33,13 +33,13 @@ if ! curl -s -o /dev/null http://localhost:8080/ 2>/dev/null; then
 fi
 
 echo "==> Building the test agent image (real ubuntu base, not the scratch production image)..."
-docker build -f .claude/skills/start-dev/scripts/test-agent.Dockerfile -t security-whatnot-agent-test ./agent
+docker build -f .claude/skills/start-dev/scripts/test-agent.Dockerfile -t limpet-agent-test ./agent
 
 echo "==> Generating a fresh one-time enrollment token..."
 TOKEN="$(bash .claude/skills/start-dev/scripts/enroll-token.sh)"
 
 DOCKER_ARGS=()
-if [ "${SW_TEST_DOCKER:-1}" != "0" ]; then
+if [ "${LIMPET_TEST_DOCKER:-1}" != "0" ]; then
   DOCKER_ARGS=(-v /var/run/docker.sock:/var/run/docker.sock:ro)
 fi
 
@@ -50,8 +50,8 @@ echo "    container's own hostname, which Docker assigns from the container ID. 
 echo "    fine for verifying the pipeline; it's just not a meaningful name."
 docker run --rm \
   --add-host=host.docker.internal:host-gateway \
-  -e SW_SERVER_URL=http://host.docker.internal:8080 \
-  -e SW_ENROLLMENT_TOKEN="$TOKEN" \
-  -e SW_INTERVAL="$INTERVAL" \
+  -e LIMPET_SERVER_URL=http://host.docker.internal:8080 \
+  -e LIMPET_ENROLLMENT_TOKEN="$TOKEN" \
+  -e LIMPET_INTERVAL="$INTERVAL" \
   ${DOCKER_ARGS[@]+"${DOCKER_ARGS[@]}"} \
-  security-whatnot-agent-test
+  limpet-agent-test

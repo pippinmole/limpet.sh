@@ -1,7 +1,7 @@
 package store
 
 // Matcher + findings integration tests against a real, fully migrated
-// Postgres; skipped unless SW_TEST_DATABASE_URL is set (see
+// Postgres; skipped unless LIMPET_TEST_DATABASE_URL is set (see
 // inventory_integration_test.go). Everything is scoped to the fixture's
 // unique distro tag (advisories, advisory_changes, software_versions) and
 // its own user/host, and deleted afterwards.
@@ -20,10 +20,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/findings"
-	"github.com/pippinmole/upkeep.sh/server/internal/inventory"
-	"github.com/pippinmole/upkeep.sh/server/internal/matcher"
-	"github.com/pippinmole/upkeep.sh/server/internal/osv"
+	"github.com/pippinmole/limpet.sh/server/internal/findings"
+	"github.com/pippinmole/limpet.sh/server/internal/inventory"
+	"github.com/pippinmole/limpet.sh/server/internal/matcher"
+	"github.com/pippinmole/limpet.sh/server/internal/osv"
 )
 
 type matchFixture struct {

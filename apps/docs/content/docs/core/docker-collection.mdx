@@ -33,23 +33,23 @@ If collection is off, the host's **Containers** tab says **Docker collection isn
 Collection is on if the server had a `docker` group when you installed the agent. If you installed Docker later, run the
 **on** command below.
 
-To turn it **off**, run the installer again with `UPKEEP_NO_DOCKER=1`. Later upgrades keep that choice:
+To turn it **off**, run the installer again with `LIMPET_NO_DOCKER=1`. Later upgrades keep that choice:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/agent.sh | sudo \
-  UPKEEP_NO_DOCKER=1 \
+curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/agent.sh | sudo \
+  LIMPET_NO_DOCKER=1 \
   sh
 ```
 
 To turn it back **on**, delete the saved choice and run the installer again:
 
 ```sh
-sudo sed -i '/^SW_DOCKER_SOCKET=/d' /etc/upkeep-agent/agent.env
-curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/agent.sh | sudo sh
+sudo sed -i '/^LIMPET_DOCKER_SOCKET=/d' /etc/limpet-agent/agent.env
+curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/agent.sh | sudo sh
 ```
 
 You don't need a new token. Either command may also upgrade the agent. To stay on your version, add
-`UPKEEP_VERSION=<version>` before `sh`.
+`LIMPET_VERSION=<version>` before `sh`.
 
 </Tab>
 <Tab value="Docker">
@@ -63,10 +63,10 @@ Collection is on if your `docker run` command has this line:
 To change it, remove the agent's container:
 
 ```sh
-docker rm -f $(docker ps -aq --filter volume=upkeep-agent-data)
+docker rm -f $(docker ps -aq --filter volume=limpet-agent-data)
 ```
 
-Then run your original `docker run` command with that line added or removed. Keep the `upkeep-agent-data` volume, which
+Then run your original `docker run` command with that line added or removed. Keep the `limpet-agent-data` volume, which
 holds the agent's credentials. The old token in the command no longer matters.
 
 </Tab>
@@ -123,7 +123,7 @@ Add that number to the Compose file, or pass `--group-add 1000` to `docker run`:
 
 ```yaml title="docker-compose.yml"
 services:
-  upkeep-agent:
+  limpet-agent:
     group_add: ["1000"]
     volumes:
       - /run/user/1000/docker.sock:/var/run/docker.sock

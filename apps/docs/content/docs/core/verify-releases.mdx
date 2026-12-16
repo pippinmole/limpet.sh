@@ -18,12 +18,12 @@ the file could replace the list too.
 ## Verify an image
 
 ```sh
-cosign verify ghcr.io/pippinmole/upkeep-agent:0.2.0 \
-  --certificate-identity https://github.com/pippinmole/upkeep.sh/.github/workflows/release.yml@refs/tags/v0.2.0 \
+cosign verify ghcr.io/pippinmole/limpet-agent:0.2.0 \
+  --certificate-identity https://github.com/pippinmole/limpet.sh/.github/workflows/release.yml@refs/tags/v0.2.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-For the platform, run it again with `upkeep-server` and `upkeep-web` in place of `upkeep-agent`. For another release,
+For the platform, run it again with `limpet-server` and `limpet-web` in place of `limpet-agent`. For another release,
 change the version in both the image name and the identity.
 
 If the check passes, cosign prints the checks it made and the image's digest. If it fails, cosign exits with an error.
@@ -35,7 +35,7 @@ The host install script always compares the checksum. It checks the signature on
 installed on the server, and prints `Signature: ok.` when it passes. Without cosign it prints
 `Signature: not checked (cosign is not installed).` and carries on.
 
-To check a binary yourself, download it with the signed checksum list. On arm64, use `upkeep-agent_linux_arm64`.
+To check a binary yourself, download it with the signed checksum list. On arm64, use `limpet-agent_linux_arm64`.
 
 <Steps>
 <Step>
@@ -43,10 +43,10 @@ To check a binary yourself, download it with the signed checksum list. On arm64,
 ### Download the files
 
 ```sh
-mkdir upkeep-verify && cd upkeep-verify
-url=https://github.com/pippinmole/upkeep.sh/releases/download/v0.2.0
+mkdir limpet-verify && cd limpet-verify
+url=https://github.com/pippinmole/limpet.sh/releases/download/v0.2.0
 curl -fsSL --remote-name-all \
-  "$url/upkeep-agent_linux_amd64" \
+  "$url/limpet-agent_linux_amd64" \
   "$url/SHA256SUMS" \
   "$url/SHA256SUMS.sigstore.json"
 ```
@@ -59,7 +59,7 @@ curl -fsSL --remote-name-all \
 ```sh
 cosign verify-blob \
   --bundle SHA256SUMS.sigstore.json \
-  --certificate-identity https://github.com/pippinmole/upkeep.sh/.github/workflows/release.yml@refs/tags/v0.2.0 \
+  --certificate-identity https://github.com/pippinmole/limpet.sh/.github/workflows/release.yml@refs/tags/v0.2.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   SHA256SUMS
 ```
@@ -75,10 +75,10 @@ It prints `Verified OK`.
 sha256sum --ignore-missing -c SHA256SUMS
 ```
 
-It prints `upkeep-agent_linux_amd64: OK`. You need both checks: the signature covers the list, and the list covers the
+It prints `limpet-agent_linux_amd64: OK`. You need both checks: the signature covers the list, and the list covers the
 binary.
 
-To check the agent you already installed, run `sha256sum /usr/local/bin/upkeep-agent` and compare the result with the
+To check the agent you already installed, run `sha256sum /usr/local/bin/limpet-agent` and compare the result with the
 list.
 
 </Step>
@@ -91,14 +91,14 @@ A tag can be moved to a different image. A digest can't, so pinning it means you
 Get the digest, which starts with `sha256:`:
 
 ```sh
-docker buildx imagetools inspect ghcr.io/pippinmole/upkeep-agent:0.2.0 --format '{{.Manifest.Digest}}'
+docker buildx imagetools inspect ghcr.io/pippinmole/limpet-agent:0.2.0 --format '{{.Manifest.Digest}}'
 ```
 
-Run the `cosign verify` command above with `ghcr.io/pippinmole/upkeep-agent@<digest>` as the image, then put the same
+Run the `cosign verify` command above with `ghcr.io/pippinmole/limpet-agent@<digest>` as the image, then put the same
 digest in your Compose file:
 
 ```yaml
-image: ghcr.io/pippinmole/upkeep-agent:0.2.0@<digest>
+image: ghcr.io/pippinmole/limpet-agent:0.2.0@<digest>
 ```
 
 Docker now uses the digest and ignores the tag, so change both when you [upgrade](/docs/core/upgrade).
@@ -114,7 +114,7 @@ The install scripts aren't signed or listed in `SHA256SUMS`. The install command
 To see what a script does first, download it and read it before you run it:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/agent.sh -o agent.sh
+curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/agent.sh -o agent.sh
 less agent.sh
 ```
 

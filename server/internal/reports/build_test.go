@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/findings"
-	"github.com/pippinmole/upkeep.sh/server/internal/severity"
+	"github.com/pippinmole/limpet.sh/server/internal/findings"
+	"github.com/pippinmole/limpet.sh/server/internal/severity"
 )
 
 var (

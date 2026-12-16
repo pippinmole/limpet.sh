@@ -1,4 +1,4 @@
-import { TriangleAlertIcon, ClockIcon, InfoIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { TriangleAlertIcon, ClockIcon, InfoIcon } from "@limpet/ui/lib/chatcn-icons";
 import { PackageX } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";

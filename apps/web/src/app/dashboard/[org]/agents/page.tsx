@@ -1,4 +1,4 @@
-import { ArrowRightIcon, ServerIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { ArrowRightIcon, ServerIcon } from "@limpet/ui/lib/chatcn-icons";
 import { RadioTower } from "lucide-react";
 import type { Metadata } from "next";
 

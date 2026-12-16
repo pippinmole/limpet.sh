@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
-	"github.com/pippinmole/upkeep.sh/server/internal/reports"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/reports"
 )
 
 // The shared snapshot fixture (see internal/reports/snapshot_test.go).
@@ -52,7 +52,7 @@ func TestSendReport(t *testing.T) {
 	note := notify.Notification{
 		Version: notify.PayloadVersion, ID: "n-1", DeliveryID: "d-1", Kind: notify.KindReport,
 		CreatedAt: snap.GeneratedAt, Summary: reports.Title(snap), Events: []notify.Event{},
-		Report: &notify.Report{ID: "r-1", URL: "https://upkeep.example/acme/reports/r-1", Snapshot: &snap},
+		Report: &notify.Report{ID: "r-1", URL: "https://limpet.example/acme/reports/r-1", Snapshot: &snap},
 	}
 	if _, err := n.Send(context.Background(), notify.Config{"url": srv.URL, "secret": "whsec_abc"}, note); err != nil {
 		t.Fatal(err)
@@ -85,7 +85,7 @@ func TestSendReport(t *testing.T) {
 
 	if got.Version != notify.PayloadVersion || got.Kind != "report" || got.Rule != nil || got.Events == nil || len(got.Events) != 0 ||
 		got.Summary != "Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting" ||
-		got.Report.ID != "r-1" || got.Report.URL != "https://upkeep.example/acme/reports/r-1" {
+		got.Report.ID != "r-1" || got.Report.URL != "https://limpet.example/acme/reports/r-1" {
 		t.Fatalf("envelope: %s", body)
 	}
 
@@ -98,7 +98,7 @@ func TestSendReport(t *testing.T) {
 		t.Fatalf("snapshot differs from the fixture: %s", got.Report.Snapshot)
 	}
 
-	// Without SW_DASHBOARD_URL there is no url key at all.
+	// Without LIMPET_DASHBOARD_URL there is no url key at all.
 	note.Report.URL = ""
 
 	b, _ := json.Marshal(note)

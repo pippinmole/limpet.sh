@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { selectedOrganization } from "@/lib/oauth-organization";
 import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
-import { CheckIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { CheckIcon } from "@limpet/ui/lib/chatcn-icons";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
@@ -99,7 +99,7 @@ export default async function ConsentPage({
   return (
     <AuthShell
       title={`Connect ${name}?`}
-      description={`${name}${from ? ` (${from})` : ""} wants to access ${org.name} on upkeep.sh as ${
+      description={`${name}${from ? ` (${from})` : ""} wants to access ${org.name} on limpet.sh as ${
         account.username ?? account.email
       }.`}
       footer={<LogOutButton />}
@@ -116,7 +116,7 @@ export default async function ConsentPage({
             ))}
           </ul>
           <p className="text-chatcn-fg-muted text-xs">
-            Read-only: it can't change anything in upkeep.sh. You can revoke access at any time.
+            Read-only: it can't change anything in limpet.sh. You can revoke access at any time.
           </p>
         </div>
         <ConsentForm workspaceId={org.id} oauthQuery={oauthQuery} />

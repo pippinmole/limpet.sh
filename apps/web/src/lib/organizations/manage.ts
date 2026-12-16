@@ -169,7 +169,7 @@ export async function deleteOrganization(
   return inTransaction(db, async () => {
     // Serialize just the deletions. Under READ COMMITTED the following queries
     // see the previous deletion before deciding whether another is safe.
-    await db.query("SELECT pg_advisory_xact_lock(hashtext('upkeep.delete-organization'))");
+    await db.query("SELECT pg_advisory_xact_lock(hashtext('limpet.delete-organization'))");
     const current = await checkOwner(db, viewer);
 
     if (!current) return refuse(ownerOnly);

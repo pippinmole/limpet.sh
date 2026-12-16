@@ -46,7 +46,7 @@ the source-package fields described below still need adding.
   `VERSION_CODENAME`), listening TCP/TCP6 sockets with pid and process name
   (`ports.go`, native `/proc`), the reboot-required flag and packages
   (`reboot.go`), and best-effort public IPv4/IPv6 (`publicip.go`, via
-  ipify). The push interval comes from `SW_INTERVAL`: 15m by default, 30s in
+  ipify). The push interval comes from `LIMPET_INTERVAL`: 15m by default, 30s in
   the dev test agents.
 - The payload shape is `agent/internal/collector/types.go` (agent side) and
   `server/internal/ingest/payload.go` (server side), `schema_version: 1`.
@@ -2054,7 +2054,7 @@ Linux/Debian-family only. Nothing else is collected today.
    **Resolved (2026-09-27, user):** private keys stay on the agent. It
    generates an ed25519 key in its data directory (a persistent volume,
    also holding `credentials.json`), or uses one the operator mounts
-   (`SW_SSH_KEY_FILE`); the server stores only the public key and the
+   (`LIMPET_SSH_KEY_FILE`); the server stores only the public key and the
    confirmed host keys. Reinstalling with a lost volume means adding the
    new public key on the remote hosts. A "replace agent" flow (the new
    agent takes over the old one's remote hosts) is a follow-up in [tasks/phase-1-5-agent-host-split.md](tasks/phase-1-5-agent-host-split.md).

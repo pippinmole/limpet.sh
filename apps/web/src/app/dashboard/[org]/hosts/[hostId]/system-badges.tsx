@@ -1,4 +1,4 @@
-import { RefreshCcwIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { RefreshCcwIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { OrgLink } from "@/components/org-link";
 import { Badge } from "@/components/ui/badge";

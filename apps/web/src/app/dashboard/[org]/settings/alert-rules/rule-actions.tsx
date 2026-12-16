@@ -1,6 +1,6 @@
 "use client";
 
-import { EllipsisIcon, PlusIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { EllipsisIcon, PlusIcon } from "@limpet/ui/lib/chatcn-icons";
 import { useState } from "react";
 
 import { ActionDialog } from "@/components/action-dialog";
@@ -13,7 +13,7 @@ import {
   MenuItem,
   MenuSeparator,
   MenuTrigger,
-} from "@upkeep/ui/components/chatcn/menu";
+} from "@limpet/ui/components/chatcn/menu";
 import type { AlertRuleRow } from "@/lib/queries-alerts";
 import type { ChannelRow, ScopeHost } from "@/lib/queries-notifications";
 

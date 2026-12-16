@@ -9,7 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/cvefeeds"
+	"github.com/pippinmole/limpet.sh/server/internal/cvefeeds"
 )
 
 // ApplyKEV makes cves' KEV columns match the catalog exactly: listed CVEs

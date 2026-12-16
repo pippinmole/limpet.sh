@@ -7,8 +7,8 @@ import {
   PencilIcon,
   Columns2Icon,
   Trash2Icon,
-} from "@upkeep/ui/lib/chatcn-icons";
-import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
+} from "@limpet/ui/lib/chatcn-icons";
+import { Spinner } from "@limpet/ui/components/chatcn/spinner";
 import { ArchiveRestore, Combine } from "lucide-react";
 import { useState, useTransition } from "react";
 
@@ -38,7 +38,7 @@ import {
   MenuLabel,
   MenuSeparator,
   MenuTrigger,
-} from "@upkeep/ui/components/chatcn/menu";
+} from "@limpet/ui/components/chatcn/menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { HostListRow } from "@/lib/queries";

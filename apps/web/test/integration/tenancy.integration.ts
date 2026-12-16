@@ -148,7 +148,7 @@ test.each(pages())("page %s", async (page) => {
   if (page === "/settings/members") {
     expect(control.body).toContain(alpha.marker + "-invitation@test.example");
     expect(control.body.includes("Invite by email")).toBe(
-      Boolean(process.env.SW_SMTP_HOST?.trim()),
+      Boolean(process.env.LIMPET_SMTP_HOST?.trim()),
     );
   }
 
@@ -215,7 +215,7 @@ test.each(Object.entries(ACTION_CASES))("action %s", async (name, c) => {
 
   expect(await snapshotOf(alpha)).toBe(before);
 
-  if (process.env.SW_HOSTED === "true" && c.hostedRefusal) {
+  if (process.env.LIMPET_HOSTED === "true" && c.hostedRefusal) {
     expect(await snapshotOf(bravo)).toBe(localBefore);
     expect(result).toMatchObject({ ok: false, error: c.hostedRefusal });
 

@@ -6,7 +6,7 @@ users set them up.
 ## OAuth first, through Better Auth's MCP plugin
 
 **Decided: OAuth 2.1 sign-in, the way Clerk's MCP integration works, built with `@better-auth/mcp`.** In Claude
-Code that's `claude mcp add --transport http upkeep <url>`, then `/mcp`, a browser sign-in and a consent page.
+Code that's `claude mcp add --transport http limpet <url>`, then `/mcp`, a browser sign-in and a consent page.
 No secret to copy, paste or leak into shell history, and revoking access is one click.
 
 - **Not Clerk itself.** [auth-self-hosted.md](auth-self-hosted.md) already rejected an auth vendor for a

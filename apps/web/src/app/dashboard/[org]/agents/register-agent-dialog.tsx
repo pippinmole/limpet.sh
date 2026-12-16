@@ -1,7 +1,7 @@
 "use client";
 
-import { TriangleAlertIcon, CircleCheckIcon } from "@upkeep/ui/lib/chatcn-icons";
-import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
+import { TriangleAlertIcon, CircleCheckIcon } from "@limpet/ui/lib/chatcn-icons";
+import { Spinner } from "@limpet/ui/components/chatcn/spinner";
 import { useEffect, useState, useTransition } from "react";
 
 import {
@@ -12,7 +12,7 @@ import {
 import { OrgLink } from "@/components/org-link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { CopyButton } from "@upkeep/ui/components/chatcn/copy-button";
+import { CopyButton } from "@limpet/ui/components/chatcn/copy-button";
 import {
   DOCKER_SOCKET_MOUNT,
   DockerSocketAlternatives,
@@ -34,7 +34,7 @@ import { adminOnly, useViewer } from "@/components/viewer-context";
 
 const POLL_MS = 3000;
 
-// upkeep-agent-data is the agent's data directory (a folder): its
+// limpet-agent-data is the agent's data directory (a folder): its
 // credentials.json and its SSH key for remote hosts. Without a persistent
 // volume there, the read-only container can't save its credentials.
 // withDocker adds the opt-in Docker socket mount
@@ -54,9 +54,9 @@ export function dockerRunCommand(
   --pid host --network host --read-only \\
   --cap-drop ALL --security-opt no-new-privileges:true \\
 ${hostMounts}
-  -v upkeep-agent-data:/var/lib/upkeep \\${socket}
-  -e SW_SERVER_URL=${serverUrl} \\
-  -e SW_ENROLLMENT_TOKEN=${token} \\
+  -v limpet-agent-data:/var/lib/limpet \\${socket}
+  -e LIMPET_SERVER_URL=${serverUrl} \\
+  -e LIMPET_ENROLLMENT_TOKEN=${token} \\
   ${image}`;
 }
 
@@ -110,7 +110,7 @@ export function EnrollAgentPanel({
           </Alert>
         )}
         <p className="text-chatcn-fg-muted text-sm">
-          The agent is a small service that reads the machine and reports read-only facts to upkeep,
+          The agent is a small service that reads the machine and reports read-only facts to limpet,
           outbound only. It enrolls with a one-time token that expires in 1 hour if unused.
         </p>
         <div className="flex flex-col gap-1.5">
@@ -150,7 +150,7 @@ export function EnrollAgentPanel({
         <p className="text-chatcn-fg-muted text-xs">
           Runs as a systemd service on Debian and Ubuntu. If Docker is installed, the agent joins
           the <code>docker</code> group to list containers and images, which is root-equivalent
-          access. Add <code>UPKEEP_NO_DOCKER=1</code> to opt out. Even without Docker it can read
+          access. Add <code>LIMPET_NO_DOCKER=1</code> to opt out. Even without Docker it can read
           any file and other processes&apos; memory (
           <a
             href={AGENT_ACCESS_URL}
@@ -177,7 +177,7 @@ export function EnrollAgentPanel({
             <CopyButton className="absolute top-2 right-2" value={command} />
           </div>
           <p className="text-chatcn-fg-muted text-xs">
-            The <code>upkeep-agent-data</code> volume keeps the agent&apos;s credentials and its SSH
+            The <code>limpet-agent-data</code> volume keeps the agent&apos;s credentials and its SSH
             key for remote hosts. Keep it when upgrading or re-creating the container.
           </p>
         </div>

@@ -1,7 +1,7 @@
 package jobs
 
 // Report job integration tests against a real, fully migrated Postgres;
-// skipped unless SW_TEST_DATABASE_URL is set. report_due is global (every
+// skipped unless LIMPET_TEST_DATABASE_URL is set. report_due is global (every
 // user's due schedules), so like the alerting tests these start a River
 // client that works every queued job: use a database of your own, or stop
 // any other worker on it while they run.
@@ -16,10 +16,10 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/feeds"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
-	"github.com/pippinmole/upkeep.sh/server/internal/reports"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/feeds"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/reports"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 // schedule inserts a weekly Monday 07:00 London report schedule for the
@@ -97,7 +97,7 @@ func TestReportJobs(t *testing.T) {
 
 	client, err := NewClient(f.s.Pool, f.s, &feeds.Syncer{Store: f.s, Cfg: feeds.DefaultConfig()}, Config{
 		DisableMatcherSchedule: true, DisableAlertSchedule: true,
-		Alerting: AlertingConfig{Notifiers: notify.NewRegistry(fake), DashboardURL: "https://upkeep.example/"},
+		Alerting: AlertingConfig{Notifiers: notify.NewRegistry(fake), DashboardURL: "https://limpet.example/"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -214,7 +214,7 @@ func TestReportJobs(t *testing.T) {
 
 	got := awaitFake(1)[0]
 	if got.Kind != notify.KindReport || got.ID != nid || got.Report == nil || got.Report.ID != first.id ||
-		got.Report.URL != "https://upkeep.example/dashboard/"+f.tag+"/reports/"+first.id || got.Report.Snapshot == nil ||
+		got.Report.URL != "https://limpet.example/dashboard/"+f.tag+"/reports/"+first.id || got.Report.Snapshot == nil ||
 		got.Report.Snapshot.Schedule.ID != weekly || got.Report.Snapshot.Estate.Hosts != 1 ||
 		got.Report.Snapshot.Changes != nil || got.Summary != summary || got.Events == nil || got.Rule != nil {
 		t.Fatalf("delivered notification: %+v / %+v", got, got.Report)

@@ -10,7 +10,7 @@
       server-side inspection before the dashboard shows it as fact.
 - [ ] Tests: dpkg status parsing, OS detection and the inventory range
       diff / set hash / old-agent rules now have tests (server store tests
-      need `SW_TEST_DATABASE_URL`, otherwise skipped). Still missing: dpkg
+      need `LIMPET_TEST_DATABASE_URL`, otherwise skipped). Still missing: dpkg
       version comparison (once written), `/proc/net/tcp` parsing, and the
       ingest handler's auth path.
 - [x] CI pipeline: `.github/workflows/ci.yml` builds, vets, lints and
@@ -24,9 +24,9 @@
 - [x] Host management UI: rename / archive / merge / delete on Hosts,
       revoke / rotate on Agents.
 - [x] Agent image namespace and pin: the compose example and the
-      dashboard's `docker run` line used `ghcr.io/icondesk/upkeep-agent:latest`,
-      which never existed. Both now pin `ghcr.io/pippinmole/upkeep-agent:0.1.0`
-      from one place (`apps/web/src/lib/agent-image.ts`, `SW_AGENT_IMAGE`
+      dashboard's `docker run` line used `ghcr.io/icondesk/limpet-agent:latest`,
+      which never existed. Both now pin `ghcr.io/pippinmole/limpet-agent:0.1.0`
+      from one place (`apps/web/src/lib/agent-image.ts`, `LIMPET_AGENT_IMAGE`
       overrides it at runtime); `scripts/check-version-pins.sh` keeps the
       two in step.
 - [x] Release supply chain, pipeline side (the realistic way the agent

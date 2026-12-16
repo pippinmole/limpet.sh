@@ -11,7 +11,7 @@ import {
   PlusIcon,
   SendIcon,
   SunIcon,
-} from "@upkeep/ui/lib/chatcn-icons";
+} from "@limpet/ui/lib/chatcn-icons";
 import { BellPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";

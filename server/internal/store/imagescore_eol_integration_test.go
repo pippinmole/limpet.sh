@@ -1,7 +1,7 @@
 package store
 
 // Image scores of end-of-life base images (migration 0020, matcher.Version
-// 3) against a real database: skipped unless SW_TEST_DATABASE_URL is set.
+// 3) against a real database: skipped unless LIMPET_TEST_DATABASE_URL is set.
 // A release out of support, or one distro_releases doesn't know, matches
 // no advisories (only supported releases are imported), so its packages
 // are "not assessed" and the image is never clean.
@@ -10,9 +10,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/inventory"
-	"github.com/pippinmole/upkeep.sh/server/internal/matcher"
-	"github.com/pippinmole/upkeep.sh/server/internal/purl"
+	"github.com/pippinmole/limpet.sh/server/internal/inventory"
+	"github.com/pippinmole/limpet.sh/server/internal/matcher"
+	"github.com/pippinmole/limpet.sh/server/internal/purl"
 )
 
 func TestImageScoreEndOfLifeRelease(t *testing.T) {

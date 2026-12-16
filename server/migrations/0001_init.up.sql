@@ -1,4 +1,4 @@
--- Core schema for security-whatnot MVP.
+-- Core schema for limpet MVP.
 -- Single-user-owns-hosts model (no orgs/teams yet).
 
 CREATE TABLE users (

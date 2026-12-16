@@ -16,8 +16,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Upkeep",
-    template: "%s | Upkeep",
+    default: "Limpet",
+    template: "%s | Limpet",
   },
   description:
     "Lightweight security monitoring for your servers: exploitable CVEs, newly exposed ports, and pending reboots.",

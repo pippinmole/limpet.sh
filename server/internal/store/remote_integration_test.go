@@ -2,7 +2,7 @@ package store
 
 // Remote targets (migration 0012): adding a remote host, the agent's
 // config, status reports and host key confirmation, and pushes for a
-// remote ref. Skipped unless SW_TEST_DATABASE_URL is set.
+// remote ref. Skipped unless LIMPET_TEST_DATABASE_URL is set.
 
 import (
 	"context"
@@ -20,7 +20,7 @@ const (
 // addRemote adds an ssh target for agentID and returns the new host id.
 func (f *agentFixture) addRemote(agentID, address string) string {
 	f.t.Helper()
-	st := f.mgmt(`SELECT mgmt_add_remote_host($1, $2, $3, 22, 'upkeep', '')`, f.workspaceID, agentID, address)
+	st := f.mgmt(`SELECT mgmt_add_remote_host($1, $2, $3, 22, 'limpet', '')`, f.workspaceID, agentID, address)
 
 	id, ok := strings.CutPrefix(st, "ok:")
 	if !ok {
@@ -65,16 +65,16 @@ func TestRemoteHostLifecycle(t *testing.T) {
 
 	// A host can be added before the agent has reported its ssh key (it
 	// may not have started yet); the dashboard waits for the key.
-	if st := f.mgmt(`SELECT mgmt_add_remote_host($1, $2, '10.0.0.5', 22, 'upkeep', '')`, f.workspaceID, f.enroll("")); !strings.HasPrefix(st, "ok:") {
+	if st := f.mgmt(`SELECT mgmt_add_remote_host($1, $2, '10.0.0.5', 22, 'limpet', '')`, f.workspaceID, f.enroll("")); !strings.HasPrefix(st, "ok:") {
 		t.Fatalf("add before key: %s", st)
 	}
 
 	f.reportStatus(a, StatusReport{SSHPublicKey: testAgentKey})
 
 	for _, c := range []struct{ addr, user, want string }{
-		{"-oProxyCommand=x", "upkeep", "invalid_address"},
-		{"10.0.0.5 extra", "upkeep", "invalid_address"},
-		{"root@10.0.0.5", "upkeep", "invalid_address"},
+		{"-oProxyCommand=x", "limpet", "invalid_address"},
+		{"10.0.0.5 extra", "limpet", "invalid_address"},
+		{"root@10.0.0.5", "limpet", "invalid_address"},
 		{"10.0.0.5", "Root;", "invalid_username"},
 	} {
 		if st := f.mgmt(`SELECT mgmt_add_remote_host($1, $2, $3, 22, $4, '')`, f.workspaceID, a, c.addr, c.user); st != c.want {
@@ -93,7 +93,7 @@ func TestRemoteHostLifecycle(t *testing.T) {
 	}
 
 	if len(cfg.Targets) != 1 || cfg.Targets[0].Ref != h || cfg.Targets[0].Address != "db-1.internal" ||
-		cfg.Targets[0].HostKey != "" || cfg.Targets[0].Username != "upkeep" {
+		cfg.Targets[0].HostKey != "" || cfg.Targets[0].Username != "limpet" {
 		t.Fatalf("config: %+v", cfg)
 	}
 
@@ -162,7 +162,7 @@ func TestRemoteHostLifecycle(t *testing.T) {
 		t.Errorf("cross-tenant remove: %s", st)
 	}
 
-	if st := f.mgmt(`SELECT mgmt_add_remote_host($1, $2, '10.9.9.9', 22, 'upkeep', '')`, other, a); st != "not_found" {
+	if st := f.mgmt(`SELECT mgmt_add_remote_host($1, $2, '10.9.9.9', 22, 'limpet', '')`, other, a); st != "not_found" {
 		t.Errorf("cross-tenant add: %s", st)
 	}
 

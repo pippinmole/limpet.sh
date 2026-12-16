@@ -6,7 +6,7 @@ import { smtpConfig } from "./smtp-config";
 type Environment = Record<string, string | undefined>;
 
 export function isHosted(env: Environment = process.env): boolean {
-  return env.SW_HOSTED === "true";
+  return env.LIMPET_HOSTED === "true";
 }
 
 export function ownerLimit(): number | null {
@@ -23,7 +23,8 @@ export function startupProblems(env: Environment): string[] {
   const problems: string[] = [];
 
   try {
-    if (!smtpConfig(env)) problems.push("Set SW_SMTP_HOST and SW_SMTP_FROM for hosted mode.");
+    if (!smtpConfig(env))
+      problems.push("Set LIMPET_SMTP_HOST and LIMPET_SMTP_FROM for hosted mode.");
   } catch (error) {
     if (!(error instanceof Error)) throw error;
 
@@ -31,20 +32,22 @@ export function startupProblems(env: Environment): string[] {
   }
 
   try {
-    if (!parseKey(env.SW_SECRETS_KEY)) throw new Error("Missing key");
+    if (!parseKey(env.LIMPET_SECRETS_KEY)) throw new Error("Missing key");
   } catch {
-    problems.push("Set SW_SECRETS_KEY to a base64-encoded 32-byte key for hosted mode.");
+    problems.push("Set LIMPET_SECRETS_KEY to a base64-encoded 32-byte key for hosted mode.");
   }
 
   try {
-    parseKey(env.SW_SECRETS_KEY_PREVIOUS);
+    parseKey(env.LIMPET_SECRETS_KEY_PREVIOUS);
   } catch {
-    problems.push("SW_SECRETS_KEY_PREVIOUS must be a base64-encoded 32-byte key.");
+    problems.push("LIMPET_SECRETS_KEY_PREVIOUS must be a base64-encoded 32-byte key.");
   }
 
   try {
-    if (!trustedProxies(env.SW_TRUSTED_PROXIES ?? "").length) {
-      problems.push("Set SW_TRUSTED_PROXIES to your proxy addresses or ranges for hosted mode.");
+    if (!trustedProxies(env.LIMPET_TRUSTED_PROXIES ?? "").length) {
+      problems.push(
+        "Set LIMPET_TRUSTED_PROXIES to your proxy addresses or ranges for hosted mode.",
+      );
     }
   } catch (error) {
     if (!(error instanceof Error)) throw error;
@@ -52,10 +55,10 @@ export function startupProblems(env: Environment): string[] {
     problems.push(error.message);
   }
 
-  const privateNetworks = env.SW_NOTIFY_ALLOW_PRIVATE_NETWORKS;
+  const privateNetworks = env.LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS;
 
   if (privateNetworks && !/^(?:0|false)$/i.test(privateNetworks)) {
-    problems.push("Turn off SW_NOTIFY_ALLOW_PRIVATE_NETWORKS in hosted mode.");
+    problems.push("Turn off LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS in hosted mode.");
   }
 
   return problems;

@@ -123,7 +123,7 @@ export function signInDetailsText(d: {
   reset?: boolean;
 }): string {
   return [
-    "Sign in to upkeep.sh",
+    "Sign in to limpet.sh",
     `Page: ${d.loginUrl}`,
     `Username: ${d.username}`,
     `Temporary password: ${d.password}`,

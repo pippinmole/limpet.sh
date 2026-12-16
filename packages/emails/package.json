@@ -1,5 +1,5 @@
 {
-  "name": "@upkeep/emails",
+  "name": "@limpet/emails",
   "version": "0.0.0",
   "private": true,
   "type": "module",

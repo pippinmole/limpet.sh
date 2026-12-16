@@ -1,4 +1,4 @@
-import { FileTextIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { FileTextIcon } from "@limpet/ui/lib/chatcn-icons";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 

@@ -1,8 +1,8 @@
 "use client";
 
-import { Button, buttonVariants } from "@upkeep/ui/components/chatcn/button";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@upkeep/ui/components/chatcn/menu";
-import { GithubIcon, MenuIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { Button, buttonVariants } from "@limpet/ui/components/chatcn/button";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@limpet/ui/components/chatcn/menu";
+import { GithubIcon, MenuIcon } from "@limpet/ui/lib/chatcn-icons";
 import Link from "next/link";
 
 import { FrameNodes, FrameRails } from "./frame";
@@ -22,7 +22,7 @@ export function Navbar({ canSignUp }: { canSignUp: boolean }) {
       >
         <a
           href="#top"
-          aria-label="upkeep.sh home"
+          aria-label="limpet.sh home"
           className="justify-self-start rounded-chatcn-sm chatcn-focus"
         >
           <Logo />
@@ -40,10 +40,10 @@ export function Navbar({ canSignUp }: { canSignUp: boolean }) {
 
         <div className="col-start-3 flex items-center gap-1.5 justify-self-end">
           <a
-            href="https://github.com/pippinmole/upkeep.sh"
+            href="https://github.com/pippinmole/limpet.sh"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="upkeep.sh on GitHub (opens in a new tab)"
+            aria-label="limpet.sh on GitHub (opens in a new tab)"
             className={`${buttonVariants({ variant: "ghost", size: "icon-md" })} hidden sm:inline-flex`}
           >
             <GithubIcon aria-hidden="true" />

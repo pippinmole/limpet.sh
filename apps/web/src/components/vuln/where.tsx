@@ -1,4 +1,4 @@
-import { PackageIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { PackageIcon } from "@limpet/ui/lib/chatcn-icons";
 import { Container } from "lucide-react";
 
 import { EcosystemIcon } from "@/components/brand";

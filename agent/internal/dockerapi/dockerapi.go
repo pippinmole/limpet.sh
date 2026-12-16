@@ -39,7 +39,7 @@ import (
 	"github.com/moby/moby/client/pkg/versions"
 )
 
-// DefaultSocket is the Docker socket path used when SW_DOCKER_SOCKET is
+// DefaultSocket is the Docker socket path used when LIMPET_DOCKER_SOCKET is
 // unset: where the socket is mounted into the agent container.
 const DefaultSocket = "/var/run/docker.sock"
 

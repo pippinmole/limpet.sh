@@ -10,9 +10,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/findings"
-	"github.com/pippinmole/upkeep.sh/server/internal/reports"
-	"github.com/pippinmole/upkeep.sh/server/internal/severity"
+	"github.com/pippinmole/limpet.sh/server/internal/findings"
+	"github.com/pippinmole/limpet.sh/server/internal/reports"
+	"github.com/pippinmole/limpet.sh/server/internal/severity"
 )
 
 // Scheduled reports (migration 0017, internal/reports): the reads a report

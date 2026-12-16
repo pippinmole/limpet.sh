@@ -7,17 +7,17 @@ Spec, 2026-10-04. Status: **built**. The build plan and the PR stack are in
 
 ## Summary
 
-upkeep.sh serves a remote [MCP](https://modelcontextprotocol.io) server at **`/api/mcp`** on the dashboard's
+limpet.sh serves a remote [MCP](https://modelcontextprotocol.io) server at **`/api/mcp`** on the dashboard's
 domain, so an AI client such as Claude Code can ask questions about the estate: which vulnerabilities to fix
 first, what to upgrade on a host, where a vulnerable package sits inside an image, and whether a fix has landed.
 
-- **Read-only.** The first release has only read tools. Nothing an AI client calls changes data in upkeep.sh.
+- **Read-only.** The first release has only read tools. Nothing an AI client calls changes data in limpet.sh.
 - **Facts, not execution.** The MCP server never runs anything on a host. Claude applies fixes with its own
-  tools (a shell, SSH, the user's repo) under the user's own permission prompts, then uses upkeep.sh to check
+  tools (a shell, SSH, the user's repo) under the user's own permission prompts, then uses limpet.sh to check
   the result. This keeps the agent's "collects facts only" property ([ARCHITECTURE.md](ARCHITECTURE.md)) true
   for the whole product.
 - **Signed in as you.** Claude Code signs in through the browser with OAuth, the same way it connects to
-  Clerk's or GitHub's MCP servers: `claude mcp add`, then `/mcp`, then sign in to upkeep.sh and approve. Headless
+  Clerk's or GitHub's MCP servers: `claude mcp add`, then `/mcp`, then sign in to limpet.sh and approve. Headless
   agents (cron, CI, the Agent SDK) use an **API token** instead.
 - **Claude Code is the supported client.** Other MCP clients that implement the spec may work, but the docs,
   the Connect tab and the tests cover Claude Code only (see [Clients](#clients)).
@@ -26,19 +26,19 @@ first, what to upgrade on a host, where a vulnerable package sits inside an imag
 ## Stories
 
 1. *As an administrator or member*, under **Settings → Integrations → Connect** I copy one command,
-   `claude mcp add --transport http upkeep https://upkeep.example.com/api/mcp`, with my instance's URL already
-   filled in. I run `/mcp` in Claude Code, pick `upkeep`, and a browser opens on upkeep.sh.
+   `claude mcp add --transport http limpet https://limpet.example.com/api/mcp`, with my instance's URL already
+   filled in. I run `/mcp` in Claude Code, pick `limpet`, and a browser opens on limpet.sh.
 2. *If I'm not signed in*, I sign in first. If I belong to several organizations, I choose one for this
    connection. The consent page names the client and organization and offers Allow / Deny.
 3. *As a user*, I ask Claude "what are the top 15 vulnerabilities I should fix, and how?". Claude calls
    `list_top_vulnerabilities` and `get_host_remediation` and answers with packages, current and fixed versions,
    affected hosts and dashboard links.
-4. *As a user*, I ask Claude to patch `web-01`. Claude gets the remediation data from upkeep.sh, runs the
+4. *As a user*, I ask Claude to patch `web-01`. Claude gets the remediation data from limpet.sh, runs the
    upgrade over SSH itself (I approve each command in Claude Code), then calls `get_finding_status` until the
    host's next snapshot shows the findings resolved.
 5. *As a user*, I ask "why is my nginx image red?". Claude calls `get_image_vulnerabilities`, sees that most
    findings come from the image's OS packages (the base image), and proposes bumping `FROM` instead of patching
-   packages. Claude picks the newer tag itself; upkeep.sh doesn't suggest target tags.
+   packages. Claude picks the newer tag itself; limpet.sh doesn't suggest target tags.
 6. *As a user*, under **Connected apps** I see each client I've authorized (name, when, last used) and can
    revoke it. The next call from that client fails and Claude Code asks me to sign in again.
 7. *As a user*, under **API tokens** I create a token for a headless agent: a name and an expiry (30, 90 or 365
@@ -59,7 +59,7 @@ Anthropic's servers, so the instance would have to be publicly reachable, and th
 test. They may work because the server follows the MCP spec, but the Connect tab doesn't offer them and bug
 reports about them aren't release blockers. Revisit if users ask.
 
-There is **no installer CLI** (no `upkeep mcp install` like `clerk mcp install`): the Connect tab shows the
+There is **no installer CLI** (no `limpet mcp install` like `clerk mcp install`): the Connect tab shows the
 exact commands to paste. See [decisions/mcp-auth.md](decisions/mcp-auth.md#no-installer-cli).
 
 ## Authentication
@@ -112,7 +112,7 @@ The dashboard resolves a `Viewer` from the session cookie (`lib/viewer.ts`). MCP
    `must_change_password` from `users`, on every call. Disabled users and users without a membership are refused
    (401). A user on a temporary password gets a tool error
    telling them to sign in to the dashboard and choose a password.
-3. For OAuth, use the signed `upkeep_org` claim and confirm consent for that client, account and organization.
+3. For OAuth, use the signed `limpet_org` claim and confirm consent for that client, account and organization.
    For API tokens, use the saved `workspace_id`. The credential's organization determines which membership and
    data the request can access. A suspended organization is refused, as is an unverified account in hosted mode.
 
@@ -142,16 +142,16 @@ return a `truncated` flag rather than paging, so a client can't walk the whole d
 | `get_host_remediation` | `host`, `min_severity`, `kev_only`, `limit` | One entry per vulnerable package: installed version, the highest fixed version across its findings (dpkg order), CVEs closed with severity and KEV, whether it's a kernel package (reboot needed) and whether the fix needs Ubuntu Pro. Packages without a fix are listed separately; `limit` applies to each list | `getHostRemediation` (`queries-remediation.ts`): the host tab's open package findings grouped by source package, kernels from `getHostKernels` |
 | `find_package` | `name`, `version` (prefix), `kind` (`host`, `image`, `all`) | Hosts and images that have the package, by binary or source name, with versions and whether each is vulnerable; image matches carry the package's origin and paths. `limit` applies to each kind | `findPackageOnHosts` over `host_software`, `findPackageInImages` over `image_software` (`queries-package-search.ts`) |
 | `list_images` | `query`, `limit` | Images on the workspace's hosts, most urgent first: scan state, base OS release, vulnerability counts (severity, KEV, fixable), open findings, and the hosts and running containers that have them | `getImageList` (`queries-image-list.ts`) on `image_scores` (`queries-image-scores.ts`) |
-| `get_image_vulnerabilities` | `image`, `platform`, `min_severity`, `kev_only`, `limit` | Vulnerabilities with package, versions and **origin**: the image's OS packages (deb, apk, rpm: nearly always the base image, fixed by a newer `FROM`) or application packages at their paths; counts per origin and the base OS release. upkeep.sh doesn't record which layer installed a package, so origin goes by ecosystem, not layer | `getImageVulns`, `getImageVulnEcosystems`, `getImageOverview` |
+| `get_image_vulnerabilities` | `image`, `platform`, `min_severity`, `kev_only`, `limit` | Vulnerabilities with package, versions and **origin**: the image's OS packages (deb, apk, rpm: nearly always the base image, fixed by a newer `FROM`) or application packages at their paths; counts per origin and the base OS release. limpet.sh doesn't record which layer installed a package, so origin goes by ecosystem, not layer | `getImageVulns`, `getImageVulnEcosystems`, `getImageOverview` |
 | `get_finding_status` | `host` or `image` (and `platform`), plus `package` or `vulnerability` | Host: open or resolved (with when), and the time of the latest snapshot, so Claude can tell "not fixed" from "not re-scanned yet": the agent's push interval and the package's versions installed now come along. Image: whether the image still has it and how current its scan is; a rebuilt image is a new id, so Claude asks by tag | `getFindingStatus`, `getImageFindingStatus` (`queries-finding-status.ts`) |
 | `list_resolved` | `since` (default 7 days ago), `host`, `limit` | Host package and image findings resolved since a time, newest first | `getResolvedFindings` over `findings` |
 
 **Data only, no commands.** `get_host_remediation` returns packages and versions, never `apt-get …` or
 `apk …` lines. Claude works out the command for the host it's on, which keeps distro quirks (held packages,
-pinned repos, `needrestart`) out of upkeep.sh.
+pinned repos, `needrestart`) out of limpet.sh.
 
 **No prompts or resources** in the first release, only tools. MCP prompts would appear as slash commands
-(`/mcp__upkeep__triage`) and resources as `@`-mentionable records; both can be added later without changing
+(`/mcp__limpet__triage`) and resources as `@`-mentionable records; both can be added later without changing
 the tools.
 
 ## Activity log
@@ -211,7 +211,7 @@ Each is a later stack, not a forgotten item:
 - **Write tools** (`mcp:write`, admin only): suppress or accept a finding, request an image rescan, ask an agent
   for a fresh snapshot. They need features that don't exist yet (suppression) and a fail-closed log.
 - **A Claude Code plugin** with `patch-host` and `patch-image` skills that encode a safe procedure (simulate
-  first, one host at a time, check for a pending reboot, verify through upkeep.sh).
+  first, one host at a time, check for a pending reboot, verify through limpet.sh).
 - **Prompts and resources.**
 - **Layer attribution for image findings**: which layer installed each package, base image or added on top.
   Registry SBOM attestations carry a layer id per package, but the parser drops it and the image scanner

@@ -1,7 +1,7 @@
 package store
 
 // Credential rotation and cleanup (migration 0011). Skipped unless
-// SW_TEST_DATABASE_URL is set.
+// LIMPET_TEST_DATABASE_URL is set.
 
 import (
 	"context"

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsUpDownIcon, KeyRoundIcon, LogOutIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { ChevronsUpDownIcon, KeyRoundIcon, LogOutIcon } from "@limpet/ui/lib/chatcn-icons";
 import { UserRound } from "lucide-react";
 import Link from "next/link";
 
@@ -13,7 +13,7 @@ import {
   MenuLabel,
   MenuSeparator,
   MenuTrigger,
-} from "@upkeep/ui/components/chatcn/menu";
+} from "@limpet/ui/components/chatcn/menu";
 import {
   SidebarMenu,
   SidebarMenuButton,

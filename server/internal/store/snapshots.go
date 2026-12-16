@@ -9,8 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/hostfacts"
-	"github.com/pippinmole/upkeep.sh/server/internal/inventory"
+	"github.com/pippinmole/limpet.sh/server/internal/hostfacts"
+	"github.com/pippinmole/limpet.sh/server/internal/inventory"
 )
 
 type SnapshotInput struct {

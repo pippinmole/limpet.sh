@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/sshkey"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/sshkey"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 // Remote targets (PROTOCOL.md "Remote targets"). The agent pulls its

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/inventory"
+	"github.com/pippinmole/limpet.sh/server/internal/inventory"
 )
 
 // Package is one purl mapped to the interned software key: Ecosystem,

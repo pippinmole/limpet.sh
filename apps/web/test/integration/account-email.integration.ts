@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { afterEach, expect, mock, test } from "bun:test";
-import type { AccountEmail } from "@upkeep/emails";
+import type { AccountEmail } from "@limpet/emails";
 import { actAs, cleanup, createUser, signIn, testPool } from "./harness";
 import { startApp } from "./app-server";
 
@@ -141,7 +141,7 @@ test("unverified users can sign in by username or email, then verify exactly onc
 test("without SMTP, login hides reset and public recovery APIs are closed", async () => {
   enabled = false;
   expect((await forgot("any@test.example")).ok).toBe(false);
-  const app = await startApp({ SW_SMTP_HOST: "" });
+  const app = await startApp({ LIMPET_SMTP_HOST: "" });
 
   try {
     expect(await (await app.get("/login")).text()).not.toContain("/forgot-password");

@@ -1,4 +1,4 @@
-import { BellRingIcon, RotateCwIcon, ShieldCheckIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { BellRingIcon, RotateCwIcon, ShieldCheckIcon } from "@limpet/ui/lib/chatcn-icons";
 import { Fragment, type ReactNode } from "react";
 
 import { OsLogo } from "@/components/brand";

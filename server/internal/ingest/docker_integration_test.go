@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 // End-to-end Docker ingest: payload JSON -> buildSnapshotInput ->
-// store.InsertSnapshot, against SW_TEST_DATABASE_URL.
+// store.InsertSnapshot, against LIMPET_TEST_DATABASE_URL.
 
 type dockerEnv struct {
 	t  *testing.T
@@ -25,9 +25,9 @@ type dockerEnv struct {
 func newDockerEnv(t *testing.T) *dockerEnv {
 	t.Helper()
 
-	dsn := os.Getenv("SW_TEST_DATABASE_URL")
+	dsn := os.Getenv("LIMPET_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("SW_TEST_DATABASE_URL not set")
+		t.Skip("LIMPET_TEST_DATABASE_URL not set")
 	}
 
 	s, err := store.Open(context.Background(), dsn)
@@ -55,7 +55,7 @@ func (e *dockerEnv) user() string {
 
 	var id string
 	if err := e.s.Pool.QueryRow(ctx, `INSERT INTO workspaces (name) VALUES ($1) RETURNING id`,
-		"swtest-"+hex.EncodeToString(b)+"@test.invalid").Scan(&id); err != nil {
+		"limpettest-"+hex.EncodeToString(b)+"@test.invalid").Scan(&id); err != nil {
 		e.t.Fatal(err)
 	}
 

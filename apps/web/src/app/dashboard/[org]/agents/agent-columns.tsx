@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRightIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { ChevronRightIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { dataTableColumnHelper } from "@/components/data-table/features";

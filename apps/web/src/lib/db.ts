@@ -4,17 +4,17 @@ import { Pool, type PoolClient, type QueryResultRow } from "pg";
 // Go ingest API — the API's job is the agent protocol and background
 // workers (matching, scanning, alerting), not serving dashboard queries.
 // Kept on globalThis so dev hot reloads reuse one pool.
-const cache = globalThis as typeof globalThis & { _swPool?: Pool };
+const cache = globalThis as typeof globalThis & { _limpetPool?: Pool };
 
 export const pool =
-  cache._swPool ??
+  cache._limpetPool ??
   new Pool({
     connectionString: process.env.DATABASE_URL,
     max: 5,
   });
 
 if (process.env.NODE_ENV !== "production") {
-  cache._swPool = pool;
+  cache._limpetPool = pool;
 }
 
 // What a function that runs its own transaction needs of a PoolClient: one

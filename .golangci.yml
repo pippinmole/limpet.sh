@@ -8,7 +8,7 @@ formatters:
       sections:
         - standard
         - default
-        - prefix(github.com/pippinmole/upkeep.sh)
+        - prefix(github.com/pippinmole/limpet.sh)
     gofumpt:
       extra:
         group-params: true

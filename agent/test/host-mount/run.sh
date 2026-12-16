@@ -13,15 +13,15 @@
 #   2. opt-in (the Docker socket line uncommented): the probe reaches
 #      Docker at /var/run/docker.sock, /host is still clean, and
 #      `agent check-mounts` still exits 0.
-# Set SKIP_BUILD=1 to reuse already built upkeep-agent:ci and
-# upkeep-hostmount-probe images.
+# Set SKIP_BUILD=1 to reuse already built limpet-agent:ci and
+# limpet-hostmount-probe images.
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 agent_dir=$(cd "$here/../.." && pwd)
 compose=$(realpath "${1:-$agent_dir/docker-compose.example.yml}")
 work=$(mktemp -d)
-project=upkeep-hostmount-$$
+project=limpet-hostmount-$$
 # shellcheck disable=SC2329 # invoked by the EXIT trap
 cleanup() {
   docker compose -p "$project" -f "$compose" down -v --remove-orphans >/dev/null 2>&1
@@ -31,20 +31,20 @@ trap cleanup EXIT
 
 if [ -z "${SKIP_BUILD:-}" ]; then
   echo "== build"
-  docker build -q -t upkeep-agent:ci --build-arg VERSION=host-mount-ci "$agent_dir" >/dev/null || exit 1
-  docker build -q -t upkeep-hostmount-probe -f "$here/probe.Dockerfile" "$here" >/dev/null || exit 1
+  docker build -q -t limpet-agent:ci --build-arg VERSION=host-mount-ci "$agent_dir" >/dev/null || exit 1
+  docker build -q -t limpet-hostmount-probe -f "$here/probe.Dockerfile" "$here" >/dev/null || exit 1
 fi
 
 cat >"$work/agent.yml" <<'EOF'
 services:
-  upkeep-agent:
-    image: upkeep-agent:ci
+  limpet-agent:
+    image: limpet-agent:ci
     restart: "no"
 EOF
 cat >"$work/probe.yml" <<EOF
 services:
-  upkeep-agent:
-    image: upkeep-hostmount-probe
+  limpet-agent:
+    image: limpet-hostmount-probe
     restart: "no"
     entrypoint: ["bash", "/probe.sh"]
     volumes:
@@ -64,7 +64,7 @@ step() { # step <name> <compose file> <override> [args...]
   local name=$1 file=$2 override=$3
   shift 3
   echo "== $name"
-  docker compose -p "$project" -f "$file" -f "$override" run --rm upkeep-agent "$@" 2>&1 \
+  docker compose -p "$project" -f "$file" -f "$override" run --rm limpet-agent "$@" 2>&1 \
     | grep -v -E '^ *(Volume|Container|Network) '
   local rc=${PIPESTATUS[0]}
   if [ "$rc" = 0 ]; then echo "-- $name: pass"; else echo "-- $name: FAIL (exit $rc)"; status=1; fi

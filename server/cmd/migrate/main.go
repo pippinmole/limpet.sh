@@ -1,5 +1,5 @@
 // Command migrate applies the schema migrations embedded in the
-// upkeep-server image (server/migrations) to DATABASE_URL and exits: 0 when
+// limpet-server image (server/migrations) to DATABASE_URL and exits: 0 when
 // the database is up to date (including when nothing was pending), non-zero
 // on failure. Compose runs it as a one-shot service before api and worker,
 // which refuse to start on an unmigrated database.
@@ -10,7 +10,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/migrations"
+	"github.com/pippinmole/limpet.sh/server/migrations"
 )
 
 // version is the build version, set at build time with

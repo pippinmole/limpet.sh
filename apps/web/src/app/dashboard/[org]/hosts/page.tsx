@@ -1,4 +1,4 @@
-import { ServerIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { ServerIcon } from "@limpet/ui/lib/chatcn-icons";
 import type { Metadata } from "next";
 
 import { EmptyState } from "@/components/empty-state";

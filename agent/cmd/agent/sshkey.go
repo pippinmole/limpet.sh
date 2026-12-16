@@ -15,11 +15,11 @@ import (
 )
 
 // sshKeyComment is appended to the public key shown in the dashboard.
-const sshKeyComment = "upkeep-agent"
+const sshKeyComment = "limpet-agent"
 
 // loadOrCreateSSHKey returns the agent's SSH key for remote targets. The
 // private key stays in the data directory (or the file the operator
-// mounted, SW_SSH_KEY_FILE) and is never sent anywhere; only the public
+// mounted, LIMPET_SSH_KEY_FILE) and is never sent anywhere; only the public
 // half is reported to the server. A key the operator supplied is never
 // generated or overwritten: if it's missing, that's an error.
 func loadOrCreateSSHKey(path string, generate bool) (ssh.Signer, error) {

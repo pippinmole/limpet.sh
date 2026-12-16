@@ -24,7 +24,7 @@ export function Layout({ subject, body, link }: Content) {
             padding: 24,
           }}
         >
-          <Text style={{ color: "#71717a", fontSize: 13, margin: "0 0 8px" }}>upkeep.sh</Text>
+          <Text style={{ color: "#71717a", fontSize: 13, margin: "0 0 8px" }}>limpet.sh</Text>
           <Heading style={{ color: "#18181b", fontSize: 22, lineHeight: "28px", margin: 0 }}>
             {subject}
           </Heading>

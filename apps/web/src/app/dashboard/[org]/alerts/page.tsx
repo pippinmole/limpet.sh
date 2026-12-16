@@ -1,4 +1,4 @@
-import { BellRingIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { BellRingIcon } from "@limpet/ui/lib/chatcn-icons";
 import type { Metadata } from "next";
 
 import { tableStateFromParams } from "@/components/data-table/url-params";

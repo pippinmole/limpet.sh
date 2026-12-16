@@ -19,8 +19,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/alerting"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/alerting"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
 )
 
 // alertRulesLock serializes rule evaluation (instances are

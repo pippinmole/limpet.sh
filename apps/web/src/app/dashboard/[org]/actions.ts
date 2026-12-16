@@ -24,7 +24,7 @@ export async function createEnrollmentToken(
 // createEnrollmentToken plus the database's issue time, which
 // getEnrollmentStatus takes (so browser clock skew doesn't matter), and
 // the agent image for the install command (lib/agent-image.ts, resolved
-// here on the server so SW_AGENT_IMAGE works at runtime).
+// here on the server so LIMPET_AGENT_IMAGE works at runtime).
 export async function issueEnrollmentToken(
   org: string,
   agentName?: string | null,

@@ -6,7 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/findings"
+	"github.com/pippinmole/limpet.sh/server/internal/findings"
 )
 
 // Image list vulnerabilities (image_sbom_vulns, migration 0019): the

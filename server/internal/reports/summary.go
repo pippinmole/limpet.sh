@@ -67,7 +67,7 @@ func Summary(s Snapshot) string {
 }
 
 // Title is "{schedule name}: {summary}": the ntfy title, the notification's
-// summary, and (with the "[upkeep.sh] " prefix) the email subject.
+// summary, and (with the "[limpet.sh] " prefix) the email subject.
 func Title(s Snapshot) string {
 	return s.Schedule.Name + ": " + Summary(s)
 }

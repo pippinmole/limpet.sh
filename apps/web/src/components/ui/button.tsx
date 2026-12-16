@@ -1,4 +1,4 @@
-import { buttonVariants as chatcnButtonVariants } from "@upkeep/ui/components/chatcn/button";
+import { buttonVariants as chatcnButtonVariants } from "@limpet/ui/components/chatcn/button";
 import { Slot as SlotPrimitive } from "radix-ui";
 import * as React from "react";
 

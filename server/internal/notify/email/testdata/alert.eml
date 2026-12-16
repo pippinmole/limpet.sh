@@ -1,14 +1,14 @@
-From: "upkeep.sh" <alerts@example.com>
+From: "limpet.sh" <alerts@example.com>
 To: ops@example.com, oncall@example.org
-Subject: [upkeep.sh] KEV CVE-2024-3094 in xz-utils on web-1
+Subject: [limpet.sh] KEV CVE-2024-3094 in xz-utils on web-1
 Date: Sun, 27 Sep 2026 12:00:00 +0000
 Message-ID: <0b7c6c1e-2f0e-4d4e-9a39-5b6f1f0d7e11@example.com>
 MIME-Version: 1.0
 Content-Type: text/plain; charset=utf-8
 Content-Transfer-Encoding: quoted-printable
 Auto-Submitted: auto-generated
-X-Upkeep-Kind: alert
-X-Upkeep-Delivery: 0b7c6c1e-2f0e-4d4e-9a39-5b6f1f0d7e11
+X-Limpet-Kind: alert
+X-Limpet-Delivery: 0b7c6c1e-2f0e-4d4e-9a39-5b6f1f0d7e11
 
 KEV CVE-2024-3094 in xz-utils on web-1
 
@@ -17,11 +17,11 @@ Fix: upgrade to 5.6.1-1
 Severity: high, known exploited (CISA KEV), EPSS 85.3%
 Firing since 2026-09-27 11:00 UTC.
 
-Open in upkeep.sh: https://app.example/acme/hosts/h1/vulnerabilities?v=3DCV=
+Open in limpet.sh: https://app.example/acme/hosts/h1/vulnerabilities?v=3DCV=
 E-2024-3094
 
 Rule: Critical
 
 --=20
-Sent by upkeep.sh. Change what you're alerted about under Settings > Alert =
+Sent by limpet.sh. Change what you're alerted about under Settings > Alert =
 rules in the dashboard.

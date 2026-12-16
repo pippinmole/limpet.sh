@@ -65,7 +65,7 @@ beforeAll(async () => {
 
   if (users.rows[0].n > 0) {
     throw new Error(
-      `bootstrap tests need an empty users table, but SW_TEST_DATABASE_URL has ${users.rows[0].n} user(s). ` +
+      `bootstrap tests need an empty users table, but LIMPET_TEST_DATABASE_URL has ${users.rows[0].n} user(s). ` +
         "Use a freshly migrated database, or delete the users left in it.",
     );
   }

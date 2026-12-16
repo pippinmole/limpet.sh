@@ -7,7 +7,7 @@ export function invitation({
   url,
 }: Extract<AccountEmail, { kind: "invitation" }>) {
   return {
-    subject: `Join ${organization.replace(/[\r\n]+/g, " ")} on upkeep.sh`,
+    subject: `Join ${organization.replace(/[\r\n]+/g, " ")} on limpet.sh`,
     body: `${inviter} invited you to join ${organization} with the role of ${role}. This invitation expires in 7 days.`,
     link: { label: "View invitation", url },
   };

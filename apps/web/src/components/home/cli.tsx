@@ -1,5 +1,5 @@
-import { CopyButton } from "@upkeep/ui/components/chatcn/copy-button";
-import { Kbd } from "@upkeep/ui/components/chatcn/kbd";
+import { CopyButton } from "@limpet/ui/components/chatcn/copy-button";
+import { Kbd } from "@limpet/ui/components/chatcn/kbd";
 
 import {
   AGENT_ACCESS_URL,
@@ -30,7 +30,7 @@ const steps = [
   {
     title: "Ask Claude what to fix (soon)",
     body: "Connect Claude Code to the read-only MCP server, run /mcp to sign in, then ask for your top vulnerabilities.",
-    command: "claude mcp add --transport http upkeep https://upkeep.example.com/api/mcp",
+    command: "claude mcp add --transport http limpet https://limpet.example.com/api/mcp",
   },
 ];
 
@@ -43,7 +43,7 @@ export function Cli({ hosted }: { hosted: boolean }) {
             id="cli-heading"
             className="chatcn-text-40 font-semibold tracking-tight text-chatcn-fg"
           >
-            {hosted ? "Run upkeep.sh on your own server" : "Up and running from the terminal"}
+            {hosted ? "Run limpet.sh on your own server" : "Up and running from the terminal"}
           </h2>
           <p className="mt-3 chatcn-text-16 text-chatcn-fg-muted">
             Three commands from an empty box to a ranked patch list. The platform ships as signed

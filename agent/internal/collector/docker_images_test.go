@@ -11,7 +11,7 @@ import (
 
 	"github.com/moby/moby/api/types/image"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/dockerapi/dockerapitest"
+	"github.com/pippinmole/limpet.sh/agent/internal/dockerapi/dockerapitest"
 )
 
 func TestCollectDockerImages(t *testing.T) {

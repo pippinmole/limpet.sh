@@ -1,11 +1,11 @@
-import { buttonVariants } from "@upkeep/ui/components/chatcn/button";
-import { CopyButton } from "@upkeep/ui/components/chatcn/copy-button";
-import { ArrowRightIcon, EyeIcon, HistoryIcon, KeyRoundIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { buttonVariants } from "@limpet/ui/components/chatcn/button";
+import { CopyButton } from "@limpet/ui/components/chatcn/copy-button";
+import { ArrowRightIcon, EyeIcon, HistoryIcon, KeyRoundIcon } from "@limpet/ui/lib/chatcn-icons";
 import { AgentSession } from "@/components/home/agent-session";
 import { AgentStack } from "@/components/home/agent-stack";
 import { AsciiField } from "@/components/home/ascii-field";
 
-const CONNECT_COMMAND = "claude mcp add --transport http upkeep https://upkeep.example.com/api/mcp";
+const CONNECT_COMMAND = "claude mcp add --transport http limpet https://limpet.example.com/api/mcp";
 
 const promises = [
   {
@@ -39,7 +39,7 @@ export function Mcp() {
                 Ask your servers what to fix
               </h2>
               <p className="mt-3 chatcn-text-16 text-pretty text-chatcn-fg-muted">
-                Connect Claude Code, Codex or any MCP client to upkeep.sh. It answers from your real
+                Connect Claude Code, Codex or any MCP client to limpet.sh. It answers from your real
                 hosts, images and findings, then patches with its own tools while you approve each
                 step.
               </p>
@@ -76,7 +76,7 @@ export function Mcp() {
             </div>
 
             <a
-              href="https://github.com/pippinmole/upkeep.sh/blob/main/docs/MCP.md"
+              href="https://github.com/pippinmole/limpet.sh/blob/main/docs/MCP.md"
               className={buttonVariants({ variant: "outline", size: "md" })}
             >
               See how it works

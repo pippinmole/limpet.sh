@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/collector"
+	"github.com/pippinmole/limpet.sh/agent/internal/collector"
 )
 
 func TestFit(t *testing.T) {

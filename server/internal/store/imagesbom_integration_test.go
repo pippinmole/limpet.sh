@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/purl"
+	"github.com/pippinmole/limpet.sh/server/internal/purl"
 )
 
 // Image package lists (migration 0014) against a real database. Each test
@@ -27,9 +27,9 @@ type sbomFixture struct {
 func newSBOMFixture(t *testing.T) *sbomFixture {
 	t.Helper()
 
-	dsn := os.Getenv("SW_TEST_DATABASE_URL")
+	dsn := os.Getenv("LIMPET_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("SW_TEST_DATABASE_URL not set")
+		t.Skip("LIMPET_TEST_DATABASE_URL not set")
 	}
 
 	ctx := context.Background()
@@ -41,7 +41,7 @@ func newSBOMFixture(t *testing.T) *sbomFixture {
 
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
-	tag := "swtest-" + hex.EncodeToString(b)
+	tag := "limpettest-" + hex.EncodeToString(b)
 
 	f := &sbomFixture{t: t, s: s, tag: tag, osr: purl.OSRelease{ID: tag, VersionID: "12"}}
 	for suffix, u := range map[string]*string{"a": &f.userA, "b": &f.userB} {

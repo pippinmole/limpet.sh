@@ -1,4 +1,4 @@
-import { NetworkIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { NetworkIcon } from "@limpet/ui/lib/chatcn-icons";
 import { Fragment } from "react";
 
 import { OrgLink } from "@/components/org-link";

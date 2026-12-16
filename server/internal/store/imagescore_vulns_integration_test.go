@@ -2,7 +2,7 @@ package store
 
 // image_sbom_vulns (migration 0019): the per-(source, vuln_key) rows
 // ScoreImageSBOM persists with its score. Skipped unless
-// SW_TEST_DATABASE_URL is set; built on the image fixture.
+// LIMPET_TEST_DATABASE_URL is set; built on the image fixture.
 
 import (
 	"context"

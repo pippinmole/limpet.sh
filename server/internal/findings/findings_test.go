@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/matcher"
-	"github.com/pippinmole/upkeep.sh/server/internal/severity"
+	"github.com/pippinmole/limpet.sh/server/internal/matcher"
+	"github.com/pippinmole/limpet.sh/server/internal/severity"
 )
 
 func sp(s string) *string   { return &s }

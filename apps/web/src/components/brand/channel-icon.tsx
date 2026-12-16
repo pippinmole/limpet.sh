@@ -1,4 +1,4 @@
-import { BellIcon, type LucideIcon, MailIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { BellIcon, type LucideIcon, MailIcon } from "@limpet/ui/lib/chatcn-icons";
 import { Webhook } from "lucide-react";
 
 import { MarkOrIcon } from "./brand-mark";

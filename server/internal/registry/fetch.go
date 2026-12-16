@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/netguard"
+	"github.com/pippinmole/limpet.sh/server/internal/netguard"
 )
 
 // Media types accepted for manifests: OCI and Docker v2, index and

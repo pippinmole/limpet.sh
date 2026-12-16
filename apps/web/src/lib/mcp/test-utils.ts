@@ -32,7 +32,7 @@ export const testViewer: McpViewer = {
   },
 };
 
-export const BASE = "https://upkeep.example.com";
+export const BASE = "https://limpet.example.com";
 
 export const testCtx: ToolContext = {
   viewer: testViewer,

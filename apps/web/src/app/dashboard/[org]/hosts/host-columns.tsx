@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRingIcon, RotateCwIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { BellRingIcon, RotateCwIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { OsLogo } from "@/components/brand";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";

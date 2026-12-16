@@ -1,6 +1,6 @@
 <div align="center">
 
-# upkeep.sh
+# limpet.sh
 
 **Lightweight, self-hosted security monitoring for the servers you actually run.**
 
@@ -8,8 +8,8 @@ Know which packages to patch, which ports are really exposed, and which
 container images are carrying known CVEs — ranked by what attackers are
 exploiting, not by raw CVSS.
 
-[![CI](https://github.com/pippinmole/upkeep.sh/actions/workflows/ci.yml/badge.svg)](https://github.com/pippinmole/upkeep.sh/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/pippinmole/upkeep.sh?sort=semver)](https://github.com/pippinmole/upkeep.sh/releases)
+[![CI](https://github.com/pippinmole/limpet.sh/actions/workflows/ci.yml/badge.svg)](https://github.com/pippinmole/limpet.sh/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/pippinmole/limpet.sh?sort=semver)](https://github.com/pippinmole/limpet.sh/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 [Getting started](#getting-started) ·
@@ -23,12 +23,12 @@ exploiting, not by raw CVSS.
 <br>
 
 <p align="center">
-  <img alt="upkeep.sh host vulnerabilities page, light and dark themes: host package and container image findings ranked by CISA KEV and EPSS" src="docs/assets/screenshot.png" width="100%">
+  <img alt="limpet.sh host vulnerabilities page, light and dark themes: host package and container image findings ranked by CISA KEV and EPSS" src="docs/assets/screenshot.png" width="100%">
 </p>
 
 ---
 
-## Why upkeep.sh
+## Why limpet.sh
 
 Wazuh and Qualys are built for security teams. If you're a small developer
 running a handful of VPSes on Hetzner, OVH or DigitalOcean, perhaps through
@@ -41,7 +41,7 @@ Dokploy or Coolify, you mostly need answers to a few questions:
   (predicted exploitation), with CVSS only as a tiebreaker.
 - **What is actually exposed?** Listening sockets and the ports Docker
   publishes. ufw rules don't apply to those, so a database on port 5432 can
-  be open even with a firewall on. upkeep.sh doesn't read your ufw rules.
+  be open even with a firewall on. limpet.sh doesn't read your ufw rules.
 - **Did the patch actually take?** Pending reboots, and services still
   running old library versions after an upgrade.
 - **What's in my containers?** Containers, images, networks and Swarm
@@ -52,7 +52,7 @@ Dokploy or Coolify, you mostly need answers to a few questions:
   changed since the last one, sent by email, webhook or
   [ntfy](https://ntfy.sh).
 
-upkeep.sh does **not** patch anything for you, run remote commands,
+limpet.sh does **not** patch anything for you, run remote commands,
 produce compliance reports (SOC 2/CIS) or act as a SIEM. It reads, ranks
 and tells you.
 
@@ -67,9 +67,9 @@ release are signed too ([docs/RELEASING.md](docs/RELEASING.md)).
 
 | Image | What it is |
 |---|---|
-| `ghcr.io/pippinmole/upkeep-web` | Next.js dashboard and auth |
-| `ghcr.io/pippinmole/upkeep-server` | Go API, background worker and database migrations |
-| `ghcr.io/pippinmole/upkeep-agent` | The agent as a container: a read-only host fact collector, a single static binary |
+| `ghcr.io/pippinmole/limpet-web` | Next.js dashboard and auth |
+| `ghcr.io/pippinmole/limpet-server` | Go API, background worker and database migrations |
+| `ghcr.io/pippinmole/limpet-agent` | The agent as a container: a read-only host fact collector, a single static binary |
 
 ### 1. Run the platform
 
@@ -78,24 +78,24 @@ Run this on the box that will host the dashboard. It needs Docker with the Compo
 and scans container images: while it scans one, it can use up to 2 GB of RAM and 8 GB of disk.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/platform.sh | sudo sh
+curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/platform.sh | sudo sh
 ```
 
 The script asks for the dashboard URL and the API URL agents report to, generates the secrets, writes `.env` and
-`docker-compose.yml` into `/opt/upkeep` and starts the stack. To skip the questions:
+`docker-compose.yml` into `/opt/limpet` and starts the stack. To skip the questions:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/platform.sh \
-  | sudo UPKEEP_URL=https://upkeep.example.com UPKEEP_API_URL=https://api.upkeep.example.com sh
+curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/platform.sh \
+  | sudo LIMPET_URL=https://limpet.example.com LIMPET_API_URL=https://api.limpet.example.com sh
 ```
 
 Re-run the same command to upgrade: it keeps your `.env` and moves to the release the script was written for. Also
-`UPKEEP_DIR` (install elsewhere, for a non-root user who can run Docker) and `UPKEEP_VERSION`. Every setting is a flag
+`LIMPET_DIR` (install elsewhere, for a non-root user who can run Docker) and `LIMPET_VERSION`. Every setting is a flag
 too (`--url`, `--api-url`, `--dir`, `--version`; `--help` lists them).
 
 Then put a TLS-terminating reverse proxy in front of ports 3000 and 8080. Ports published by Docker bypass ufw, so if
-the proxy runs on the same box (not in a container), keep them off the network: add `UPKEEP_WEB_PORT=127.0.0.1:3000` and
-`UPKEEP_API_PORT=127.0.0.1:8080` to `/opt/upkeep/.env` and run the command again.
+the proxy runs on the same box (not in a container), keep them off the network: add `LIMPET_WEB_PORT=127.0.0.1:3000` and
+`LIMPET_API_PORT=127.0.0.1:8080` to `/opt/limpet/.env` and run the command again.
 
 <details>
 <summary>Prefer not to pipe a script into a shell?</summary>
@@ -105,9 +105,9 @@ On the box that will host the dashboard, grab
 [`deploy/.env.example`](deploy/.env.example):
 
 ```sh
-mkdir upkeep && cd upkeep
-curl -fsSLO https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/deploy/docker-compose.yml
-curl -fsSL  https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/deploy/.env.example -o .env
+mkdir limpet && cd limpet
+curl -fsSLO https://raw.githubusercontent.com/pippinmole/limpet.sh/main/deploy/docker-compose.yml
+curl -fsSL  https://raw.githubusercontent.com/pippinmole/limpet.sh/main/deploy/.env.example -o .env
 ```
 
 Fill in `.env`. Each required value says how to generate it:
@@ -116,9 +116,9 @@ Fill in `.env`. Each required value says how to generate it:
 |---|---|
 | `POSTGRES_PASSWORD` | `openssl rand -hex 24` |
 | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` |
-| `SW_INTERNAL_RENDER_SECRET` | `openssl rand -base64 32` |
-| `PUBLIC_WEB_URL` | Public HTTPS URL of the dashboard, e.g. `https://upkeep.example.com` |
-| `PUBLIC_API_URL` | Public HTTPS URL agents report to, e.g. `https://api.upkeep.example.com` |
+| `LIMPET_INTERNAL_RENDER_SECRET` | `openssl rand -base64 32` |
+| `PUBLIC_WEB_URL` | Public HTTPS URL of the dashboard, e.g. `https://limpet.example.com` |
+| `PUBLIC_API_URL` | Public HTTPS URL agents report to, e.g. `https://api.limpet.example.com` |
 
 Then start it:
 
@@ -130,7 +130,7 @@ This starts Postgres, runs a one-shot `migrate` service, then `api`
 (port 8080), `worker` and `web` (port 3000). Put a TLS-terminating reverse
 proxy (Caddy, Traefik, or your Dokploy/Coolify domains) in front of those
 two ports at `PUBLIC_WEB_URL` and `PUBLIC_API_URL`. To upgrade, set
-`UPKEEP_VERSION` in `.env` and run `docker compose up -d` again.
+`LIMPET_VERSION` in `.env` and run `docker compose up -d` again.
 
 </details>
 
@@ -146,8 +146,8 @@ enrollment token (valid for 1 hour) and gives you a ready-to-paste
 command. It looks like this:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/agent.sh \
-  | sudo UPKEEP_SERVER=https://api.upkeep.example.com UPKEEP_TOKEN=<one-time-token-from-the-dashboard> sh
+curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/agent.sh \
+  | sudo LIMPET_SERVER=https://api.limpet.example.com LIMPET_TOKEN=<one-time-token-from-the-dashboard> sh
 ```
 
 This needs Linux with systemd on amd64 or arm64. Debian and Ubuntu are what
@@ -155,29 +155,29 @@ the collectors understand; the script warns on anything else. It downloads
 the agent binary from the GitHub release, checks it against the release's
 `SHA256SUMS` (and the cosign signature too, if cosign v3 or later is
 installed), then installs it as a hardened systemd service that runs as its
-own `upkeep-agent` user. [What that user can access](#on-the-host) is
+own `limpet-agent` user. [What that user can access](#on-the-host) is
 spelled out below: read it before you run the command.
 
 If the `docker` group exists, the agent joins it to inventory containers
 and images. That is root-equivalent access to the host
-([details](#docker-collection)). Add `UPKEEP_NO_DOCKER=1` to the command to skip
+([details](#docker-collection)). Add `LIMPET_NO_DOCKER=1` to the command to skip
 it; the choice is kept on upgrades. If you install Docker later, run the
 command again.
 
 Upgrade by running the same command again: it keeps the host's enrollment
-and moves to the release the script was written for (`UPKEEP_VERSION=X.Y.Z`
+and moves to the release the script was written for (`LIMPET_VERSION=X.Y.Z`
 picks another). Each setting is also a flag: `--server`, `--token`,
 `--no-docker`, `--version`. To remove the agent:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/agent.sh | sudo sh -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/agent.sh | sudo sh -s -- --uninstall
 ```
 
-That keeps the agent's credentials in `/var/lib/upkeep`, so a reinstall
+That keeps the agent's credentials in `/var/lib/limpet`, so a reinstall
 doesn't need a new token.
 
 The dialog shows the host connecting live. After its first report, the
-agent reports every 15 minutes (`SW_INTERVAL`).
+agent reports every 15 minutes (`LIMPET_INTERVAL`).
 
 <details>
 <summary><strong>Run the agent as a container</strong></summary>
@@ -196,10 +196,10 @@ docker run -d --restart unless-stopped \
   --mount type=bind,src=/var/lib/dpkg,dst=/host-extra/var/lib/dpkg,readonly \
   --mount type=bind,src=/var/lib/apt,dst=/host-extra/var/lib/apt,readonly \
   --mount type=bind,src=/run/systemd/system,dst=/host-extra/run/systemd/system,readonly \
-  -v upkeep-agent-data:/var/lib/upkeep \
-  -e SW_SERVER_URL=https://api.upkeep.example.com \
-  -e SW_ENROLLMENT_TOKEN=<one-time-token-from-the-dashboard> \
-  ghcr.io/pippinmole/upkeep-agent:0.2.0
+  -v limpet-agent-data:/var/lib/limpet \
+  -e LIMPET_SERVER_URL=https://api.limpet.example.com \
+  -e LIMPET_ENROLLMENT_TOKEN=<one-time-token-from-the-dashboard> \
+  ghcr.io/pippinmole/limpet-agent:0.2.0
 ```
 
 To also inventory the host's Docker containers and images, add
@@ -209,7 +209,7 @@ To also inventory the host's Docker containers and images, add
 For Compose, Dokploy or Coolify, use
 [`agent/docker-compose.example.yml`](agent/docker-compose.example.yml).
 Paste it into a Dokploy/Coolify compose app (or run it with
-`docker compose up -d`), then set `SW_SERVER_URL` and `SW_ENROLLMENT_TOKEN`.
+`docker compose up -d`), then set `LIMPET_SERVER_URL` and `LIMPET_ENROLLMENT_TOKEN`.
 The agent needs no inbound ports.
 
 **Docker CLI older than 25?** The docker 24 CLI rejects
@@ -238,7 +238,7 @@ ports, port exposure, restart-needed processes or public IP.
 ```text
  your hosts                                  your platform box
 ┌───────────────────────┐   HTTPS, outbound   ┌───────────────────────────────┐
-│ upkeep-agent          │ ──────────────────▶ │ api     enroll + ingest       │
+│ limpet-agent          │ ──────────────────▶ │ api     enroll + ingest       │
 │  packages (dpkg)      │    facts only       │ worker  OSV / KEV / EPSS sync │
 │  listening sockets    │                     │         matching, alerts,     │
 │  Docker ports         │                     │         image scans, reports  │
@@ -264,13 +264,13 @@ roadmap. Windows and macOS are not planned for now.
 
 ## Agent security model
 
-The agent is the part of upkeep.sh that runs on machines you care about, so
+The agent is the part of limpet.sh that runs on machines you care about, so
 it's deliberately boring. How much it can reach depends on how you run it.
 
 ### On the host
 
 The default install is a systemd service that runs as its own user,
-`upkeep-agent`, not as root. It still has a lot of power:
+`limpet-agent`, not as root. It still has a lot of power:
 
 - **Two capabilities on every host.** `CAP_DAC_READ_SEARCH` ignores read
   permissions on files and directories. `CAP_SYS_PTRACE` allows inspecting
@@ -278,7 +278,7 @@ The default install is a systemd service that runs as its own user,
   listening port and which processes still run old libraries.
 - **The `docker` group, where it exists.** This is root-equivalent: anything
   that can talk to the Docker socket can start a privileged container and
-  take over the host. Set `UPKEEP_NO_DOCKER=1` to skip it.
+  take over the host. Set `LIMPET_NO_DOCKER=1` to skip it.
 
 So treat a compromised agent as follows. **With Docker collection on, it is
 root on the host.** Without Docker access, it can still read any file,
@@ -304,7 +304,7 @@ The other protections are the same as for the container:
   itself: download and read it first if you want to be sure what runs as
   root. Nothing updates by itself. The dashboard's command pins the
   dashboard's release; the one above names no version, so it installs the
-  one pinned on `main` unless you set `UPKEEP_VERSION=X.Y.Z`.
+  one pinned on `main` unless you set `LIMPET_VERSION=X.Y.Z`.
 - **A short-lived token.** While the install runs, the token is visible to
   other users in the process list, and sudo may log it. It works once and
   expires after an hour, and the script removes it from the agent's config
@@ -329,7 +329,7 @@ This holds as long as the Docker socket isn't mounted:
   reachable):
 
   ```sh
-  docker compose run --rm upkeep-agent check-mounts
+  docker compose run --rm limpet-agent check-mounts
   ```
 
   CI runs the same check against the compose example.
@@ -341,7 +341,7 @@ This holds as long as the Docker socket isn't mounted:
 ### Docker collection
 
 On the host, this is automatic when the `docker` group exists (opt out with
-`UPKEEP_NO_DOCKER=1`). In a container it is opt-in. With Docker access, the agent inventories containers, images,
+`LIMPET_NO_DOCKER=1`). In a container it is opt-in. With Docker access, the agent inventories containers, images,
 networks and Swarm services, and the server scans those images for
 vulnerable packages. **Access to the Docker socket is root-equivalent on
 the host.** A socket has no read-only mode, and `:ro` doesn't limit it.
@@ -354,7 +354,7 @@ configs, never changes state, and never sends environment variables. See
 
 The host install doesn't detect rootless Docker or Podman: use the container
 agent for those. In a container, mount the socket your engine uses at
-`/var/run/docker.sock` (or set `SW_DOCKER_SOCKET`):
+`/var/run/docker.sock` (or set `LIMPET_DOCKER_SOCKET`):
 
 | Engine | Host socket |
 |---|---|
@@ -372,15 +372,15 @@ while the agent runs under a rootful engine), add its group id
 - **Platform:** every setting is documented inline in
   [`deploy/.env.example`](deploy/.env.example) and
   [`deploy/docker-compose.yml`](deploy/docker-compose.yml).
-- **Agent:** `SW_SERVER_URL`, `SW_ENROLLMENT_TOKEN` (first run only),
-  `SW_INTERVAL` (default `15m`), `SW_DOCKER_SOCKET` and `SW_SSH_KEY_FILE`.
-  On the host, edit `/etc/upkeep-agent/agent.env`, then run
-  `systemctl restart upkeep-agent`. A key set through `SW_SSH_KEY_FILE`
+- **Agent:** `LIMPET_SERVER_URL`, `LIMPET_ENROLLMENT_TOKEN` (first run only),
+  `LIMPET_INTERVAL` (default `15m`), `LIMPET_DOCKER_SOCKET` and `LIMPET_SSH_KEY_FILE`.
+  On the host, edit `/etc/limpet-agent/agent.env`, then run
+  `systemctl restart limpet-agent`. A key set through `LIMPET_SSH_KEY_FILE`
   can't live under `/home`, which the service can't see. The agent's
-  credentials and SSH key are in `/var/lib/upkeep`; in a container, the
-  `upkeep-agent-data` volume holds them. Keep them across upgrades, or the
+  credentials and SSH key are in `/var/lib/limpet`; in a container, the
+  `limpet-agent-data` volume holds them. Keep them across upgrades, or the
   agent will need to enroll again.
-- **Mirroring images:** set `SW_AGENT_IMAGE` on the `web` container, and
+- **Mirroring images:** set `LIMPET_AGENT_IMAGE` on the `web` container, and
   the dashboard's install command uses your registry.
 - **Alerts and reports:** channels (email over SMTP, webhooks, ntfy) are set
   up in the dashboard. See [docs/ALERTING.md](docs/ALERTING.md) and
@@ -389,8 +389,8 @@ while the agent runs under a rootful engine), add its group id
 ## Development
 
 ```sh
-git clone https://github.com/pippinmole/upkeep.sh
-cd upkeep.sh
+git clone https://github.com/pippinmole/limpet.sh
+cd limpet.sh
 docker compose -f docker-compose.dev.yml up --build
 ```
 
@@ -428,7 +428,7 @@ docs/      Architecture, protocol, decision log, task tracker
 
 ## Roadmap
 
-upkeep.sh is **early and pre-1.0**. It works end to end and runs on real
+limpet.sh is **early and pre-1.0**. It works end to end and runs on real
 servers, but expect rough edges and schema changes between minor versions.
 [docs/tasks/](docs/tasks/README.md) is the detailed, always-current
 tracker.
@@ -456,9 +456,9 @@ first.
 
 ## Security
 
-If you've found a vulnerability in upkeep.sh, especially in the agent,
+If you've found a vulnerability in limpet.sh, especially in the agent,
 please **don't open a public issue**. Report it privately through
-[GitHub security advisories](https://github.com/pippinmole/upkeep.sh/security/advisories/new).
+[GitHub security advisories](https://github.com/pippinmole/limpet.sh/security/advisories/new).
 
 ## License
 

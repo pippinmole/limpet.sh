@@ -12,7 +12,7 @@ func TestHostedStartup(t *testing.T) {
 	}
 
 	got := strings.Join(hostedProblems(true, true, ""), "\n")
-	for _, setting := range []string{"SW_SECRETS_KEY", "SW_NOTIFY_ALLOW_PRIVATE_NETWORKS"} {
+	for _, setting := range []string{"LIMPET_SECRETS_KEY", "LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS"} {
 		if !strings.Contains(got, setting) {
 			t.Errorf("missing %s from %s", setting, got)
 		}

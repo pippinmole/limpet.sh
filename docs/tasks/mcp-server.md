@@ -123,7 +123,7 @@ The whole auth path end to end, with one tool to prove it.
       plus a text rendering, `dashboard_url` building, call logging, error mapping), and `get_workspace_summary`.
 - [x] Call logging into `mcp_calls`, best effort (see [MCP.md](../MCP.md#activity-log)).
 - [x] Tests: `defineTool` (schema validation, error mapping, logging); the viewer resolution.
-- [ ] By hand: `claude mcp add --transport http upkeep http://localhost:3000/api/mcp`, `/mcp`, sign in,
+- [ ] By hand: `claude mcp add --transport http limpet http://localhost:3000/api/mcp`, `/mcp`, sign in,
       consent, ask for a summary; then revoke the consent in the database and see Claude Code ask again. Note
       the steps in `apps/web/README.md`.
 

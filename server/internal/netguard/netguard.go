@@ -26,7 +26,7 @@
 //   - Redirects: only to the same scheme, host and port, at most 3, each
 //     re-checked by the dialer. A redirect to another host is refused.
 //
-// Dev escape hatch: SW_NOTIFY_ALLOW_PRIVATE_NETWORKS=true (FromEnv) allows
+// Dev escape hatch: LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS=true (FromEnv) allows
 // private/loopback addresses, plain http and any port (HTTP and SMTP), for
 // pointing a webhook or a mail channel at a receiver on your own machine. Off by default; the worker
 // logs a warning when it is on. Never set it in production.
@@ -51,7 +51,7 @@ import (
 )
 
 // EnvAllowPrivate is the dev-only escape hatch (see package doc).
-const EnvAllowPrivate = "SW_NOTIFY_ALLOW_PRIVATE_NETWORKS"
+const EnvAllowPrivate = "LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS"
 
 // ErrBlocked wraps every refusal, so callers can treat it as permanent.
 var ErrBlocked = errors.New("destination not allowed")

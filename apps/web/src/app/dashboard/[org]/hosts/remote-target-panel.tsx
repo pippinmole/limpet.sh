@@ -1,11 +1,11 @@
 "use client";
 
-import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
+import { Spinner } from "@limpet/ui/components/chatcn/spinner";
 
-import { TriangleAlertIcon, CircleCheckIcon, KeyRoundIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { TriangleAlertIcon, CircleCheckIcon, KeyRoundIcon } from "@limpet/ui/lib/chatcn-icons";
 import { useEffect, useState, useTransition } from "react";
 
-import { CopyButton } from "@upkeep/ui/components/chatcn/copy-button";
+import { CopyButton } from "@limpet/ui/components/chatcn/copy-button";
 import { OrgLink } from "@/components/org-link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";

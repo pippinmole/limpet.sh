@@ -43,7 +43,7 @@ type Set struct {
 // hashVersion is mixed into every set hash. Bump it whenever the canonical
 // encoding below changes: every host's stored hash then mismatches once,
 // which costs one full (idempotent) diff per host and nothing else.
-const hashVersion = "upkeep-pkgset-v1"
+const hashVersion = "limpet-pkgset-v1"
 
 // NewSet canonicalises items (sorts, drops exact-key duplicates keeping the
 // first after sorting) and computes the set hash.

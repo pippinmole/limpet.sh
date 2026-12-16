@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/netguard"
+	"github.com/pippinmole/limpet.sh/server/internal/netguard"
 )
 
 // Defaults for Config's zero values.

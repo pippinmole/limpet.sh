@@ -1,6 +1,6 @@
 import type { SVGProps } from "react";
 
-/** The upkeep.sh mark, the same shape as apps/web's UpkeepMark. */
+/** The limpet.sh mark, the same shape as apps/web's LimpetMark. */
 export function Logo(props: SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true" {...props}>

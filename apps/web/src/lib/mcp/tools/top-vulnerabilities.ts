@@ -300,7 +300,7 @@ export function topVulnerabilitiesTool(
     name: "list_top_vulnerabilities",
     title: "Top vulnerabilities",
     description:
-      "Open vulnerabilities in the order the upkeep.sh dashboard ranks them (most urgent first: " +
+      "Open vulnerabilities in the order the limpet.sh dashboard ranks them (most urgent first: " +
       "severity bucket, CISA KEV, EPSS exploit probability, distro priority, fix availability, CVSS), " +
       "with affected host counts, affected packages, whether a fix exists and, for container images " +
       "or a single host, installed and fixed versions. Use it for 'what should I fix first'. " +

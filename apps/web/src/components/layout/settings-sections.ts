@@ -4,7 +4,7 @@ import {
   PlugIcon,
   SendIcon,
   UsersIcon,
-} from "@upkeep/ui/lib/chatcn-icons";
+} from "@limpet/ui/lib/chatcn-icons";
 
 import { INTEGRATIONS_URL } from "@/app/dashboard/[org]/settings/integrations/links";
 import { ALERT_RULES_URL, NOTIFICATION_SETTINGS_URL } from "@/components/notifications/links";

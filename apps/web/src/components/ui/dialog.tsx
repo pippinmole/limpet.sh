@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { buttonVariants } from "@upkeep/ui/components/chatcn/button";
-import { XIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { buttonVariants } from "@limpet/ui/components/chatcn/button";
+import { XIcon } from "@limpet/ui/lib/chatcn-icons";
 import { cn } from "@/lib/utils";
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {

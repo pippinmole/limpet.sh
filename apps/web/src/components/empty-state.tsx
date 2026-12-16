@@ -1,5 +1,5 @@
-import { CircleCheckIcon, type LucideIcon } from "@upkeep/ui/lib/chatcn-icons";
-import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
+import { CircleCheckIcon, type LucideIcon } from "@limpet/ui/lib/chatcn-icons";
+import { Spinner } from "@limpet/ui/components/chatcn/spinner";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";

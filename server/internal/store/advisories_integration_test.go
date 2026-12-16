@@ -1,7 +1,7 @@
 package store
 
 // Integration tests for the advisory store against a real, fully migrated
-// Postgres; skipped unless SW_TEST_DATABASE_URL is set (see
+// Postgres; skipped unless LIMPET_TEST_DATABASE_URL is set (see
 // inventory_integration_test.go). Every advisory id, distro and CVE id is
 // unique to the test run and deleted afterwards, so the tests are safe
 // against a dev database that also holds real synced data.
@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/cvefeeds"
-	"github.com/pippinmole/upkeep.sh/server/internal/osv"
+	"github.com/pippinmole/limpet.sh/server/internal/cvefeeds"
+	"github.com/pippinmole/limpet.sh/server/internal/osv"
 )
 
 type advFixture struct {
@@ -33,9 +33,9 @@ type advFixture struct {
 func newAdvFixture(t *testing.T) *advFixture {
 	t.Helper()
 
-	dsn := os.Getenv("SW_TEST_DATABASE_URL")
+	dsn := os.Getenv("LIMPET_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("SW_TEST_DATABASE_URL not set")
+		t.Skip("LIMPET_TEST_DATABASE_URL not set")
 	}
 
 	ctx := context.Background()
@@ -48,7 +48,7 @@ func newAdvFixture(t *testing.T) *advFixture {
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
 	f := &advFixture{
-		t: t, s: s, tag: "swtest-" + hex.EncodeToString(b),
+		t: t, s: s, tag: "limpettest-" + hex.EncodeToString(b),
 		cve: fmt.Sprintf("CVE-1900-%d", 100000+int(b[0])<<16|int(b[1])<<8|int(b[2])),
 		mod: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
 	}

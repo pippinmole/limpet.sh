@@ -1,4 +1,4 @@
-import { TriangleAlertIcon, NetworkIcon, type LucideIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { TriangleAlertIcon, NetworkIcon, type LucideIcon } from "@limpet/ui/lib/chatcn-icons";
 import { Boxes, PlugZap } from "lucide-react";
 
 import { RegisterAgentDialog } from "@/app/dashboard/[org]/agents/register-agent-dialog";
@@ -149,7 +149,7 @@ function describe(
           body: (
             <p>
               No Docker socket on this host, or the agent was installed with{" "}
-              <code>UPKEEP_NO_DOCKER=1</code>. After installing Docker, run the agent&apos;s install
+              <code>LIMPET_NO_DOCKER=1</code>. After installing Docker, run the agent&apos;s install
               command again.
             </p>
           ),

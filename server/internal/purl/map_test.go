@@ -3,7 +3,7 @@ package purl
 import (
 	"testing"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/inventory"
+	"github.com/pippinmole/limpet.sh/server/internal/inventory"
 )
 
 var testIndex = ReleaseIndex{

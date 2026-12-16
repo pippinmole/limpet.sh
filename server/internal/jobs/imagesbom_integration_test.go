@@ -10,16 +10,16 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/purl"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/purl"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 // An image package list enqueues match_versions for the versions it
 // interned in its own transaction, like ingest: no list, no job.
 func TestEnqueueAfterImageSBOMIsTransactional(t *testing.T) {
-	dsn := os.Getenv("SW_TEST_DATABASE_URL")
+	dsn := os.Getenv("LIMPET_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("SW_TEST_DATABASE_URL not set")
+		t.Skip("LIMPET_TEST_DATABASE_URL not set")
 	}
 
 	ctx := context.Background()
@@ -33,7 +33,7 @@ func TestEnqueueAfterImageSBOMIsTransactional(t *testing.T) {
 
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
-	tag := "swtest-" + hex.EncodeToString(b)
+	tag := "limpettest-" + hex.EncodeToString(b)
 
 	key := store.ImageKey{ImageID: "sha256:" + tag, OS: "linux", Arch: "amd64"}
 	if _, err := s.Pool.Exec(ctx, `INSERT INTO container_images (image_id, os, arch, variant) VALUES ($1, $2, $3, '')`,

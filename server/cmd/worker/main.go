@@ -1,27 +1,27 @@
-// Command worker runs upkeep.sh background jobs on River: the OSV
+// Command worker runs limpet.sh background jobs on River: the OSV
 // Debian/Ubuntu/Alpine/npm/PyPI/Go advisory sync (hourly incremental, weekly full), the CISA
 // KEV and FIRST EPSS syncs (daily), the vulnerability matcher and findings
 // reconciliation (see internal/jobs/matching.go), alerting: rule
 // evaluation, digests, agent staleness and notification delivery (see
 // internal/jobs/alerting.go), and hourly credential cleanup (expired
 // enrollment tokens and post-rotation secrets). Alerting env:
-// SW_DASHBOARD_URL (links in notifications), SW_ALERT_INTERVAL,
-// SW_ALERT_JOB_WORKERS, and the dev-only SW_NOTIFY_ALLOW_PRIVATE_NETWORKS
-// (internal/netguard). Report emails: SW_WEB_INTERNAL_URL (web as the
-// worker reaches it, e.g. http://web:3000) and SW_INTERNAL_RENDER_SECRET
+// LIMPET_DASHBOARD_URL (links in notifications), LIMPET_ALERT_INTERVAL,
+// LIMPET_ALERT_JOB_WORKERS, and the dev-only LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS
+// (internal/netguard). Report emails: LIMPET_WEB_INTERNAL_URL (web as the
+// worker reaches it, e.g. http://web:3000) and LIMPET_INTERNAL_RENDER_SECRET
 // (shared with web) for the HTML report email; without them report emails
 // are plain text (internal/notify/email/render.go). Container image package lists from registry SBOM
-// attestations (internal/imagesbom, images.go): SW_IMAGE_FETCH_ENABLED
+// attestations (internal/imagesbom, images.go): LIMPET_IMAGE_FETCH_ENABLED
 // (default true; false for air-gapped installs, nothing is fetched),
-// SW_IMAGE_JOB_WORKERS, SW_IMAGE_SBOM_SWEEP_INTERVAL,
-// SW_IMAGE_SBOM_MAX_BYTES, SW_IMAGE_MANIFEST_MAX_BYTES, and optional
-// platform-wide Docker Hub credentials SW_DOCKERHUB_USERNAME /
-// SW_DOCKERHUB_TOKEN (only sent to Docker Hub, only to raise the anonymous
+// LIMPET_IMAGE_JOB_WORKERS, LIMPET_IMAGE_SBOM_SWEEP_INTERVAL,
+// LIMPET_IMAGE_SBOM_MAX_BYTES, LIMPET_IMAGE_MANIFEST_MAX_BYTES, and optional
+// platform-wide Docker Hub credentials LIMPET_DOCKERHUB_USERNAME /
+// LIMPET_DOCKERHUB_TOKEN (only sent to Docker Hub, only to raise the anonymous
 // pull rate limit). Server-side Syft for public images without an
-// attestation (internal/imagescan): SW_IMAGE_SCAN_ENABLED (default true;
-// needs fetching on), SW_IMAGE_SCAN_WORKERS, SW_IMAGE_SCAN_DIR,
-// SW_IMAGE_SCAN_MAX_COMPRESSED_BYTES, SW_IMAGE_SCAN_MAX_UNCOMPRESSED_BYTES,
-// SW_IMAGE_SCAN_TIMEOUT, SW_IMAGE_SCAN_CPUS, SW_IMAGE_SCAN_MEMORY_BYTES.
+// attestation (internal/imagescan): LIMPET_IMAGE_SCAN_ENABLED (default true;
+// needs fetching on), LIMPET_IMAGE_SCAN_WORKERS, LIMPET_IMAGE_SCAN_DIR,
+// LIMPET_IMAGE_SCAN_MAX_COMPRESSED_BYTES, LIMPET_IMAGE_SCAN_MAX_UNCOMPRESSED_BYTES,
+// LIMPET_IMAGE_SCAN_TIMEOUT, LIMPET_IMAGE_SCAN_CPUS, LIMPET_IMAGE_SCAN_MEMORY_BYTES.
 //
 //	worker                         run the River client until SIGINT/SIGTERM
 //	worker sync osv Debian [-full] run one sync in the foreground and exit
@@ -58,15 +58,15 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/feeds"
-	"github.com/pippinmole/upkeep.sh/server/internal/imagescan"
-	"github.com/pippinmole/upkeep.sh/server/internal/jobs"
-	"github.com/pippinmole/upkeep.sh/server/internal/netguard"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify/email"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify/notifiers"
-	"github.com/pippinmole/upkeep.sh/server/internal/sealed"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
-	"github.com/pippinmole/upkeep.sh/server/migrations"
+	"github.com/pippinmole/limpet.sh/server/internal/feeds"
+	"github.com/pippinmole/limpet.sh/server/internal/imagescan"
+	"github.com/pippinmole/limpet.sh/server/internal/jobs"
+	"github.com/pippinmole/limpet.sh/server/internal/netguard"
+	"github.com/pippinmole/limpet.sh/server/internal/notify/email"
+	"github.com/pippinmole/limpet.sh/server/internal/notify/notifiers"
+	"github.com/pippinmole/limpet.sh/server/internal/sealed"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/migrations"
 )
 
 // version is the build version, set at build time with
@@ -134,10 +134,10 @@ func main() {
 		return
 	}
 
-	hosted := os.Getenv("SW_HOSTED") == "true"
+	hosted := os.Getenv("LIMPET_HOSTED") == "true"
 
 	guard := netguard.FromEnv()
-	if problems := hostedProblems(hosted, guard.AllowPrivate, os.Getenv("SW_SECRETS_KEY")); len(problems) > 0 {
+	if problems := hostedProblems(hosted, guard.AllowPrivate, os.Getenv("LIMPET_SECRETS_KEY")); len(problems) > 0 {
 		log.Fatal(strings.Join(problems, "\n"))
 	}
 
@@ -148,15 +148,15 @@ func main() {
 
 	fcfg := feeds.DefaultConfig()
 
-	fcfg.OSVBaseURL = envOr("SW_OSV_BASE_URL", fcfg.OSVBaseURL)
-	if v := os.Getenv("SW_KEV_URL"); v != "" {
+	fcfg.OSVBaseURL = envOr("LIMPET_OSV_BASE_URL", fcfg.OSVBaseURL)
+	if v := os.Getenv("LIMPET_KEV_URL"); v != "" {
 		fcfg.KEVURLs = strings.Split(v, ",") // comma-separated, tried in order
 	}
 
-	fcfg.EPSSURL = envOr("SW_EPSS_URL", fcfg.EPSSURL)
-	fcfg.TmpDir = os.Getenv("SW_FEED_TMPDIR")
-	fcfg.FullSyncInterval = envDuration("SW_OSV_FULL_SYNC_INTERVAL", fcfg.FullSyncInterval)
-	fcfg.Workers = envInt("SW_OSV_PARSE_WORKERS", fcfg.Workers)
+	fcfg.EPSSURL = envOr("LIMPET_EPSS_URL", fcfg.EPSSURL)
+	fcfg.TmpDir = os.Getenv("LIMPET_FEED_TMPDIR")
+	fcfg.FullSyncInterval = envDuration("LIMPET_OSV_FULL_SYNC_INTERVAL", fcfg.FullSyncInterval)
+	fcfg.Workers = envInt("LIMPET_OSV_PARSE_WORKERS", fcfg.Workers)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -223,19 +223,19 @@ func main() {
 	}
 	// Report emails: HTML rendered by web's internal route when both are set,
 	// plain text otherwise (internal/notify/email/render.go).
-	renderURL, renderSecret := os.Getenv("SW_WEB_INTERNAL_URL"), os.Getenv("SW_INTERNAL_RENDER_SECRET")
+	renderURL, renderSecret := os.Getenv("LIMPET_WEB_INTERNAL_URL"), os.Getenv("LIMPET_INTERNAL_RENDER_SECRET")
 
 	reportRenderer := email.NewReportRenderer(renderURL, renderSecret)
 	if reportRenderer == nil && (renderURL != "" || renderSecret != "") {
-		log.Printf("WARNING: SW_WEB_INTERNAL_URL and SW_INTERNAL_RENDER_SECRET must both be set to render report emails; " +
+		log.Printf("WARNING: LIMPET_WEB_INTERNAL_URL and LIMPET_INTERNAL_RENDER_SECRET must both be set to render report emails; " +
 			"report emails will be plain text")
 	}
 
 	registry := notifiers.Registry(guard, reportRenderer)
 
-	keys, err := sealed.New(os.Getenv("SW_SECRETS_KEY"), os.Getenv("SW_SECRETS_KEY_PREVIOUS"))
+	keys, err := sealed.New(os.Getenv("LIMPET_SECRETS_KEY"), os.Getenv("LIMPET_SECRETS_KEY_PREVIOUS"))
 	if err != nil {
-		log.Fatalf("SW_SECRETS_KEY: %v", err)
+		log.Fatalf("LIMPET_SECRETS_KEY: %v", err)
 	}
 
 	if err := db.ConfigureChannelSecrets(ctx, keys, registry.Specs()); err != nil {
@@ -244,20 +244,20 @@ func main() {
 
 	jcfg := jobs.Config{
 		Hosted:           hosted,
-		PeriodicSyncs:    envBool("SW_FEED_SYNC_ENABLED", true),
-		OSVEcosystems:    strings.Split(envOr("SW_OSV_ECOSYSTEMS", strings.Join(feeds.OSVEcosystems, ",")), ","),
-		OSVInterval:      envDuration("SW_OSV_SYNC_INTERVAL", time.Hour),
-		CVEFeedsInterval: envDuration("SW_CVE_FEEDS_SYNC_INTERVAL", 24*time.Hour),
-		FeedWorkers:      envInt("SW_FEED_JOB_WORKERS", 1),
-		FindingsWorkers:  envInt("SW_FINDINGS_JOB_WORKERS", 4),
-		MatcherInterval:  envDuration("SW_MATCHER_INTERVAL", 5*time.Minute),
+		PeriodicSyncs:    envBool("LIMPET_FEED_SYNC_ENABLED", true),
+		OSVEcosystems:    strings.Split(envOr("LIMPET_OSV_ECOSYSTEMS", strings.Join(feeds.OSVEcosystems, ",")), ","),
+		OSVInterval:      envDuration("LIMPET_OSV_SYNC_INTERVAL", time.Hour),
+		CVEFeedsInterval: envDuration("LIMPET_CVE_FEEDS_SYNC_INTERVAL", 24*time.Hour),
+		FeedWorkers:      envInt("LIMPET_FEED_JOB_WORKERS", 1),
+		FindingsWorkers:  envInt("LIMPET_FINDINGS_JOB_WORKERS", 4),
+		MatcherInterval:  envDuration("LIMPET_MATCHER_INTERVAL", 5*time.Minute),
 		Alerting: jobs.AlertingConfig{
 			Notifiers:    registry,
-			DashboardURL: os.Getenv("SW_DASHBOARD_URL"),
+			DashboardURL: os.Getenv("LIMPET_DASHBOARD_URL"),
 		},
-		AlertInterval:   envDuration("SW_ALERT_INTERVAL", time.Minute),
-		AlertWorkers:    envInt("SW_ALERT_JOB_WORKERS", 10),
-		CleanupInterval: envDuration("SW_CLEANUP_INTERVAL", jobs.DefaultCleanupInterval),
+		AlertInterval:   envDuration("LIMPET_ALERT_INTERVAL", time.Minute),
+		AlertWorkers:    envInt("LIMPET_ALERT_JOB_WORKERS", 10),
+		CleanupInterval: envDuration("LIMPET_CLEANUP_INTERVAL", jobs.DefaultCleanupInterval),
 		Images:          imagesConfig(),
 	}
 	if jcfg.Images.FetchEnabled && jcfg.Images.Scan {

@@ -9,7 +9,7 @@ import * as viewer from "@/lib/viewer";
 
 import Home from "./page";
 
-mock.module("@upkeep/ui/components/chatcn/menu", () => ({
+mock.module("@limpet/ui/components/chatcn/menu", () => ({
   Menu: () => null,
   MenuContent: () => null,
   MenuItem: () => null,
@@ -18,15 +18,15 @@ mock.module("@upkeep/ui/components/chatcn/menu", () => ({
   MenuTrigger: () => null,
 }));
 
-const originalMode = process.env.SW_HOSTED;
+const originalMode = process.env.LIMPET_HOSTED;
 
 afterEach(() => {
-  if (originalMode === undefined) delete process.env.SW_HOSTED;
-  else process.env.SW_HOSTED = originalMode;
+  if (originalMode === undefined) delete process.env.LIMPET_HOSTED;
+  else process.env.LIMPET_HOSTED = originalMode;
 });
 
 async function renderLanding(hosted: boolean, hasUsers: boolean) {
-  process.env.SW_HOSTED = String(hosted);
+  process.env.LIMPET_HOSTED = String(hosted);
   using _account = spyOn(viewer, "getAccount").mockResolvedValue(null);
   using _users = spyOn(auth, "installHasUsers").mockResolvedValue(hasUsers);
 
@@ -43,7 +43,7 @@ function landingSections(node: ReactNode): ReactNode {
   return Children.map(node.props.children, landingSections);
 }
 
-test("hosted upkeep.sh offers both deployment options and open sign-up", async () => {
+test("hosted limpet.sh offers both deployment options and open sign-up", async () => {
   const html = await renderLanding(true, true);
 
   expect(html).toContain('href="/signup"');

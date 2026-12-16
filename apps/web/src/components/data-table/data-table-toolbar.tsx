@@ -2,7 +2,7 @@
 "use no memo";
 
 import type { ReactTable } from "@tanstack/react-table";
-import { SearchIcon, XIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { SearchIcon, XIcon } from "@limpet/ui/lib/chatcn-icons";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";

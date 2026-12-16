@@ -5,10 +5,10 @@ import (
 	"errors"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/imagescan"
-	"github.com/pippinmole/upkeep.sh/server/internal/registry"
-	"github.com/pippinmole/upkeep.sh/server/internal/sbom"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/imagescan"
+	"github.com/pippinmole/limpet.sh/server/internal/registry"
+	"github.com/pippinmole/limpet.sh/server/internal/sbom"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 // ViaPull: the list came from pulling the image and scanning it

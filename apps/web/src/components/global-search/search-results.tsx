@@ -5,7 +5,7 @@ import {
   PackageIcon,
   ServerIcon,
   ShieldAlertIcon,
-} from "@upkeep/ui/lib/chatcn-icons";
+} from "@limpet/ui/lib/chatcn-icons";
 import { Boxes, Container, RadioTower } from "lucide-react";
 
 import { CommandGroup, CommandItem } from "@/components/ui/command";

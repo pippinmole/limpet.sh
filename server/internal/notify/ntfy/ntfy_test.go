@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/netguard"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/netguard"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
 )
 
 func tlsGuard(srv *httptest.Server) *netguard.Guard {
@@ -110,7 +110,7 @@ func TestSendPublishesJSON(t *testing.T) {
 	defer srv.Close()
 
 	n := New(tlsGuard(srv))
-	cfg := notify.Config{"server": srv.URL + "/", "topic": "upkeep-test_1", "token": "tk_secret"}
+	cfg := notify.Config{"server": srv.URL + "/", "topic": "limpet-test_1", "token": "tk_secret"}
 
 	res, err := n.Send(context.Background(), cfg, alert(finding(notify.EventAlertFiring, "high", true)))
 	if err != nil {
@@ -135,7 +135,7 @@ func TestSendPublishesJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if m.Topic != "upkeep-test_1" || m.Title != "KEV CVE-2024-3094 in xz-utils on web-1" || m.Priority != PriorityUrgent ||
+	if m.Topic != "limpet-test_1" || m.Title != "KEV CVE-2024-3094 in xz-utils on web-1" || m.Priority != PriorityUrgent ||
 		m.Click != "https://app.example/acme/hosts/h1/vulnerabilities?v=CVE-2024-3094" ||
 		!slices.Equal(m.Tags, []string{"rotating_light", "kev", "high", "web-1"}) {
 		t.Fatalf("message %s", got.body)
@@ -230,8 +230,8 @@ func TestRenderMessages(t *testing.T) {
 		t.Fatalf("port: %+v", p)
 	}
 
-	test := Render("t", "", notify.Notification{Kind: notify.KindTest, Summary: "Test notification from upkeep.sh", Events: []notify.Event{}})
-	if test.Title != "Test notification from upkeep.sh" || test.Message == "" || test.Click != "" {
+	test := Render("t", "", notify.Notification{Kind: notify.KindTest, Summary: "Test notification from limpet.sh", Events: []notify.Event{}})
+	if test.Title != "Test notification from limpet.sh" || test.Message == "" || test.Click != "" {
 		t.Fatalf("test: %+v", test)
 	}
 
@@ -379,7 +379,7 @@ func TestSendBlocksPrivateDestinations(t *testing.T) {
 func TestValidate(t *testing.T) {
 	n := New(&netguard.Guard{})
 	for name, cfg := range map[string]notify.Config{
-		"default server": {"topic": "upkeep-alerts_1"},
+		"default server": {"topic": "limpet-alerts_1"},
 		"self-hosted":    {"server": "https://ntfy.example.com", "topic": "a"},
 		"port 8443":      {"server": "https://ntfy.example.com:8443/", "topic": "a", "token": "tk_abc", "priority": "4"},
 		"auto priority":  {"topic": "a", "priority": "auto"},

@@ -54,7 +54,7 @@ export default async function VerifyEmailPage({
       footer={<Link href="/login">Sign in</Link>}
     >
       <Link href={isHosted() ? "/new" : "/account"} className="text-sm hover:underline">
-        {isHosted() ? "Continue to upkeep.sh" : "Go to your account"}
+        {isHosted() ? "Continue to limpet.sh" : "Go to your account"}
       </Link>
     </AuthShell>
   );

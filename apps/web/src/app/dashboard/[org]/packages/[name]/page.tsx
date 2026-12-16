@@ -1,4 +1,4 @@
-import { SearchXIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { SearchXIcon } from "@limpet/ui/lib/chatcn-icons";
 import type { Metadata } from "next";
 
 import { EcosystemIcon, OsLogo } from "@/components/brand";

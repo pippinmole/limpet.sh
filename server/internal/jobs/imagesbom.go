@@ -17,7 +17,7 @@ package jobs
 // reporting the same image enqueues it once. The images queue's worker
 // count bounds concurrent registry traffic; the registry client (shared
 // by all of them) backs a registry off after a 429. image_scan has its own
-// queue (SW_IMAGE_SCAN_WORKERS, default 1): a scan holds disk, CPU and
+// queue (LIMPET_IMAGE_SCAN_WORKERS, default 1): a scan holds disk, CPU and
 // memory for minutes, and must not hold up attestation fetches.
 
 import (
@@ -29,10 +29,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/imagesbom"
-	"github.com/pippinmole/upkeep.sh/server/internal/imagescan"
-	"github.com/pippinmole/upkeep.sh/server/internal/registry"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/imagesbom"
+	"github.com/pippinmole/limpet.sh/server/internal/imagescan"
+	"github.com/pippinmole/limpet.sh/server/internal/registry"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 const (
@@ -54,7 +54,7 @@ const kindDockerImages = "images:docker"
 
 // ImagesConfig configures the image_sbom worker.
 type ImagesConfig struct {
-	// FetchEnabled allows outbound registry fetches (SW_IMAGE_FETCH_ENABLED,
+	// FetchEnabled allows outbound registry fetches (LIMPET_IMAGE_FETCH_ENABLED,
 	// on by default in cmd/worker; the zero value is off, so tests never
 	// hit the network). When off, image_sbom records
 	// store.SBOMReasonFetchDisabled and the sweep isn't scheduled.
@@ -67,7 +67,7 @@ type ImagesConfig struct {
 	// SweepInterval is the image_sbom_sweep cadence (0 = default).
 	SweepInterval time.Duration
 	// Scan enables server-side Syft for images without an attestation
-	// (SW_IMAGE_SCAN_ENABLED, on by default in cmd/worker; needs
+	// (LIMPET_IMAGE_SCAN_ENABLED, on by default in cmd/worker; needs
 	// FetchEnabled). Scanner configures it (Registry is set here).
 	Scan    bool
 	Scanner imagescan.Config
@@ -130,7 +130,7 @@ func enqueueScans(ctx context.Context, st *store.Store, client *river.Client[pgx
 	}
 
 	return pgx.BeginFunc(ctx, st.Pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('upkeep:image_scan'))`); err != nil {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('limpet:image_scan'))`); err != nil {
 			return err
 		}
 

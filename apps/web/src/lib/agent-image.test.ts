@@ -10,15 +10,15 @@ import { DEFAULT_AGENT_IMAGE, resolveAgentImage } from "./agent-image";
 describe("agent image pin", () => {
   test("is an exact pippinmole release, never :latest", () => {
     expect(DEFAULT_AGENT_IMAGE).toMatch(
-      /^ghcr\.io\/pippinmole\/upkeep-agent:\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/,
+      /^ghcr\.io\/pippinmole\/limpet-agent:\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/,
     );
   });
 
-  test("SW_AGENT_IMAGE overrides it; unset or blank keeps the default", () => {
+  test("LIMPET_AGENT_IMAGE overrides it; unset or blank keeps the default", () => {
     expect(resolveAgentImage({})).toBe(DEFAULT_AGENT_IMAGE);
-    expect(resolveAgentImage({ SW_AGENT_IMAGE: "  " })).toBe(DEFAULT_AGENT_IMAGE);
-    expect(resolveAgentImage({ SW_AGENT_IMAGE: "reg.example/upkeep-agent:1.2.3" })).toBe(
-      "reg.example/upkeep-agent:1.2.3",
+    expect(resolveAgentImage({ LIMPET_AGENT_IMAGE: "  " })).toBe(DEFAULT_AGENT_IMAGE);
+    expect(resolveAgentImage({ LIMPET_AGENT_IMAGE: "reg.example/limpet-agent:1.2.3" })).toBe(
+      "reg.example/limpet-agent:1.2.3",
     );
   });
 
@@ -34,14 +34,14 @@ describe("agent image pin", () => {
 
 describe("dockerRunCommand", () => {
   test("runs the image it's given, as the last line", () => {
-    const cmd = dockerRunCommand("https://upkeep.example", "tok", false, DEFAULT_AGENT_IMAGE);
+    const cmd = dockerRunCommand("https://limpet.example", "tok", false, DEFAULT_AGENT_IMAGE);
 
     expect(cmd.trimEnd().split("\n").at(-1)?.trim()).toBe(DEFAULT_AGENT_IMAGE);
     expect(cmd).not.toContain(":latest");
   });
 
   test("has no image hard-coded in the dialog", () => {
-    const cmd = dockerRunCommand("https://upkeep.example", "tok", true, "mirror/agent:9.9.9");
+    const cmd = dockerRunCommand("https://limpet.example", "tok", true, "mirror/agent:9.9.9");
 
     expect(cmd).not.toContain("ghcr.io");
     expect(cmd.trimEnd().endsWith("mirror/agent:9.9.9")).toBe(true);

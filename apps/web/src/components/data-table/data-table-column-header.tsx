@@ -2,7 +2,7 @@
 "use no memo";
 
 import type { Column } from "@tanstack/react-table";
-import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";

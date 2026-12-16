@@ -23,14 +23,14 @@ Or run `docker compose up -d` / `docker compose down` from inside `dev/smtp/`.
 
 The worker delivers notifications, including "Send test", and its network
 guard refuses private and loopback addresses. Mailpit is on your machine, so
-the worker needs the dev-only escape hatch `SW_NOTIFY_ALLOW_PRIVATE_NETWORKS=true`.
+the worker needs the dev-only escape hatch `LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS=true`.
 Port 2525 is already an allowed SMTP port, so the port isn't why it's needed.
 
 With the dev stack (`docker-compose.dev.yml`), add this line to the repo-root
 `.env`, which compose reads (or export it in your shell):
 
 ```sh
-SW_NOTIFY_ALLOW_PRIVATE_NETWORKS=true
+LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS=true
 ```
 
 Then recreate the worker: `docker compose -f docker-compose.dev.yml up -d worker`.
@@ -45,12 +45,12 @@ and enter:
 |---|---|
 | Name | `Local test SMTP` |
 | To | `ops@example.com` |
-| From address | `alerts@upkeep.sh` |
+| From address | `alerts@limpet.sh` |
 | SMTP server address | `host.docker.internal` (the worker runs in Docker in the dev stack); `localhost` if you run the worker natively |
 | Port | `2525` |
 | Security | **None** |
-| Username | `alerts@upkeep.sh` |
-| Password | `upkeep-test-password` |
+| Username | `alerts@limpet.sh` |
+| Password | `limpet-test-password` |
 | Allow insecure authentication | **On** |
 
 Then click **Send test**. The message appears at <http://localhost:8025>.
@@ -73,7 +73,7 @@ HTML and Text tabs show the two parts.
 The worker has the HTML rendered by the Next.js dev server
 (`http://host.docker.internal:3000`, see `docker-compose.dev.yml`), so
 `bun run dev` must be running, and `apps/web/.env.local` needs the
-`SW_INTERNAL_RENDER_SECRET` and `SW_WEB_INTERNAL_URL` lines from
+`LIMPET_INTERNAL_RENDER_SECRET` and `LIMPET_WEB_INTERNAL_URL` lines from
 `apps/web/.env.example` (the start-dev skill's `up.sh` adds them; restart
 `bun run dev` after adding them by hand). Otherwise no report email
 arrives and the delivery log shows the render error. To iterate on the template itself, `bun run email` in `apps/web/`
@@ -82,7 +82,7 @@ previews it without sending anything.
 ## Troubleshooting
 
 - **"... is a loopback/private address: destination not allowed"**: the worker
-  doesn't have `SW_NOTIFY_ALLOW_PRIVATE_NETWORKS=true`. Set it (see above)
+  doesn't have `LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS=true`. Set it (see above)
   and recreate the worker container. The value only applies after the recreate.
 - **Connection refused**: Mailpit isn't running (`docker compose -f
   dev/smtp/compose.yaml ps`), or the host is wrong. From the worker

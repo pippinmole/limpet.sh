@@ -10,7 +10,7 @@ import (
 
 	"github.com/moby/moby/api/types/network"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/dockerapi/dockerapitest"
+	"github.com/pippinmole/limpet.sh/agent/internal/dockerapi/dockerapitest"
 )
 
 func netSummary(n network.Network) network.Summary { return network.Summary{Network: n} }

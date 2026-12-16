@@ -4,14 +4,14 @@ description: Where image vulnerabilities come from, what "not assessed" means, a
 icon: Package
 ---
 
-upkeep.sh checks the packages inside your Docker images as well as the ones on the host. The host needs
+limpet.sh checks the packages inside your Docker images as well as the ones on the host. The host needs
 [Docker collection](/docs/core/docker-collection) turned on.
 
 Open **Images** and choose a repository, then an image, to see its **Packages** and **Vulnerabilities** tabs.
 
 ## Where the package list comes from
 
-The agent reports which images a host has, but it doesn't read their contents. Your upkeep.sh server gets the package
+The agent reports which images a host has, but it doesn't read their contents. Your limpet.sh server gets the package
 list from the image's registry:
 
 1. It looks for a package list (SBOM) published with the image.
@@ -43,7 +43,7 @@ or updating it won't help. Until then, these images have no score and no finding
 | npm, PyPI and Go             | Yes, on any base image                         |
 | RPM, Maven, Cargo and others | No. They're listed and marked **Not assessed** |
 
-**Not assessed** means upkeep.sh has the package but no advisories to compare it with. It may still be vulnerable.
+**Not assessed** means limpet.sh has the package but no advisories to compare it with. It may still be vulnerable.
 
 ## What the labels mean
 
@@ -57,7 +57,7 @@ or updating it won't help. Until then, these images have no score and no finding
 | **Fetch failed, retrying**                             | The registry or the scan failed. The image page shows the reason and next attempt. |
 | **Needs the agent**, **Local image, needs the agent**  | A private or local image. See above.                                               |
 | **Release out of support**, **Release not recognised** | The base image's release isn't supported, so its system packages aren't assessed.  |
-| **Distro not assessed**                                | The same, for a distribution upkeep.sh doesn't cover.                              |
+| **Distro not assessed**                                | The same, for a distribution limpet.sh doesn't cover.                              |
 
 Other text in that column is the reason there's no list, such as "image is larger than this server's scan size limit".
 

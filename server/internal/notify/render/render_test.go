@@ -3,7 +3,7 @@ package render
 import (
 	"testing"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
 )
 
 func TestCommonURL(t *testing.T) {

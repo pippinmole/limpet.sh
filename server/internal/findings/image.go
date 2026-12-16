@@ -1,8 +1,8 @@
 package findings
 
 import (
-	"github.com/pippinmole/upkeep.sh/server/internal/matcher"
-	"github.com/pippinmole/upkeep.sh/server/internal/severity"
+	"github.com/pippinmole/limpet.sh/server/internal/matcher"
+	"github.com/pippinmole/limpet.sh/server/internal/severity"
 )
 
 // Container image findings and scores

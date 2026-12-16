@@ -15,9 +15,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/authn"
-	"github.com/pippinmole/upkeep.sh/server/internal/jobs"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/authn"
+	"github.com/pippinmole/limpet.sh/server/internal/jobs"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 type Handler struct {
@@ -48,7 +48,7 @@ const (
 	// RotateHeader on a push response tells the agent to rotate its
 	// credential now (POST /v1/agent/rotate). Agents that predate rotation
 	// ignore it.
-	RotateHeader = "X-Upkeep-Rotate-Credentials"
+	RotateHeader = "X-Limpet-Rotate-Credentials"
 )
 
 type enrollRequest struct {
@@ -166,7 +166,7 @@ func (h *Handler) Snapshot(w http.ResponseWriter, r *http.Request) {
 	if err := readUpload(w, r, MaxSnapshotBytes, &payload); err != nil {
 		var limit *http.MaxBytesError
 		if errors.As(err, &limit) {
-			if err := h.Store.RecordRefusal(ctx, agentID, r.Header.Get("X-Upkeep-Host-Ref"), "too_large", ""); err != nil {
+			if err := h.Store.RecordRefusal(ctx, agentID, r.Header.Get("X-Limpet-Host-Ref"), "too_large", ""); err != nil {
 				log.Printf("agent %s: record oversized snapshot: %v", agentID, err)
 			}
 		}

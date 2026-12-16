@@ -43,7 +43,7 @@ export function OgImage({
     >
       <PixelMark />
 
-      {/* The boxed grid of the upkeep.sh home page: two rails, and lines with square nodes. */}
+      {/* The boxed grid of the limpet.sh home page: two rails, and lines with square nodes. */}
       {[INSET, width - INSET].map((x) => (
         <div
           key={x}
@@ -159,7 +159,7 @@ export function OgImage({
 const CELL = 14;
 const MARK = { x: 59, y: 8, cells: 22 };
 
-/** The home page's field of pixels, with the pixels that fall inside the upkeep.sh mark lit up. */
+/** The home page's field of pixels, with the pixels that fall inside the limpet.sh mark lit up. */
 function PixelMark() {
   const { width, height } = ogImageSize;
   const pixels = [];

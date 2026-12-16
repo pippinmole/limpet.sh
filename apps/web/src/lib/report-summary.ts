@@ -7,7 +7,7 @@
 import type { ReportSnapshot } from "@/lib/report-snapshot";
 
 // Same prefix as alert emails (server/internal/notify/email SubjectPrefix).
-export const EMAIL_SUBJECT_PREFIX = "[upkeep.sh] ";
+export const EMAIL_SUBJECT_PREFIX = "[limpet.sh] ";
 
 function count(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;

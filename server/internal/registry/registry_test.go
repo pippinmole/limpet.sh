@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/netguard"
+	"github.com/pippinmole/limpet.sh/server/internal/netguard"
 )
 
 const testDigest = "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f"

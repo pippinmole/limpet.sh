@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/netguard"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
-	"github.com/pippinmole/upkeep.sh/server/internal/reports"
+	"github.com/pippinmole/limpet.sh/server/internal/netguard"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/reports"
 )
 
 // fixture is the shared report snapshot fixture (apps/web/src/lib).
@@ -51,13 +51,13 @@ func reportNote(s *reports.Snapshot, url string) notify.Notification {
 // report link.
 func TestRenderReportPlainText(t *testing.T) {
 	s, _ := fixture(t)
-	m := Render(reportNote(s, "https://upkeep.example/acme/reports/r-1"))
+	m := Render(reportNote(s, "https://limpet.example/acme/reports/r-1"))
 	// Same subject as apps/web/src/lib/report-summary.ts reportEmailSubject.
-	if SubjectPrefix+m.Subject != "[upkeep.sh] Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting" {
+	if SubjectPrefix+m.Subject != "[limpet.sh] Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting" {
 		t.Errorf("subject %q", m.Subject)
 	}
 
-	for _, want := range []string{"Open findings: 42 (+12, +40%)", "Open in upkeep.sh: https://upkeep.example/acme/reports/r-1", "under Reports in the dashboard"} {
+	for _, want := range []string{"Open findings: 42 (+12, +40%)", "Open in limpet.sh: https://limpet.example/acme/reports/r-1", "under Reports in the dashboard"} {
 		if !strings.Contains(m.Body, want) {
 			t.Errorf("body lacks %q:\n%s", want, m.Body)
 		}
@@ -105,10 +105,10 @@ var (
 	// Parts with lines a naive encoder would get wrong: long lines,
 	// non-ASCII, a leading dot, a "--" line and "=" signs.
 	testHTML = "<!DOCTYPE html><html><body style=\"font-family: sans-serif\"><h1>Monday patch list — été</h1>" +
-		strings.Repeat("<p>Patch now: xz-utils on web-1</p>", 40) + "\n.\n--\n<a href=\"https://upkeep.example/acme/reports/r-1?a=1&b=2\">Open</a></body></html>"
+		strings.Repeat("<p>Patch now: xz-utils on web-1</p>", 40) + "\n.\n--\n<a href=\"https://limpet.example/acme/reports/r-1?a=1&b=2\">Open</a></body></html>"
 	testText = "Monday patch list — été\n\nPatch now (KEV): 1 (+1)\n.\n--\n= not a soft break\n" +
-		strings.Repeat("long line ", 30) + "\nOpen in upkeep.sh: https://upkeep.example/acme/reports/r-1\n"
-	testSubject = "[upkeep.sh] Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting"
+		strings.Repeat("long line ", 30) + "\nOpen in limpet.sh: https://limpet.example/acme/reports/r-1\n"
+	testSubject = "[limpet.sh] Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting"
 )
 
 func renderNotifier(g *netguard.Guard, url string) *Notifier {
@@ -126,7 +126,7 @@ func TestSendRenderedReport(t *testing.T) {
 
 	n := renderNotifier(f.guard(), rs.URL+"/") // trailing slash is trimmed
 	if _, err := n.Send(context.Background(), f.cfg(SecurityNone),
-		reportNote(snap, "https://upkeep.example/acme/reports/r-1")); err != nil {
+		reportNote(snap, "https://limpet.example/acme/reports/r-1")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -143,7 +143,7 @@ func TestSendRenderedReport(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if req.ReportURL == nil || *req.ReportURL != "https://upkeep.example/acme/reports/r-1" {
+	if req.ReportURL == nil || *req.ReportURL != "https://limpet.example/acme/reports/r-1" {
 		t.Errorf("report_url %v", req.ReportURL)
 	}
 
@@ -170,8 +170,8 @@ func TestSendRenderedReport(t *testing.T) {
 	}
 
 	for k, want := range map[string]string{
-		"From": `"upkeep.sh" <alerts@example.com>`, "Message-Id": "<d-report@example.com>", "Mime-Version": "1.0",
-		"Auto-Submitted": "auto-generated", "X-Upkeep-Kind": "report", "X-Upkeep-Delivery": "d-report",
+		"From": `"limpet.sh" <alerts@example.com>`, "Message-Id": "<d-report@example.com>", "Mime-Version": "1.0",
+		"Auto-Submitted": "auto-generated", "X-Limpet-Kind": "report", "X-Limpet-Delivery": "d-report",
 		"Content-Transfer-Encoding": "",
 	} {
 		if got := h.Get(k); got != want {
@@ -180,7 +180,7 @@ func TestSendRenderedReport(t *testing.T) {
 	}
 
 	mt, params, err := mime.ParseMediaType(h.Get("Content-Type"))
-	if err != nil || mt != "multipart/alternative" || !strings.HasPrefix(params["boundary"], "=_upkeep_") {
+	if err != nil || mt != "multipart/alternative" || !strings.HasPrefix(params["boundary"], "=_limpet_") {
 		t.Fatalf("content type %q: %v", h.Get("Content-Type"), err)
 	}
 
@@ -227,7 +227,7 @@ func mustJSON(t *testing.T, v any) string {
 	return string(b)
 }
 
-// Without SW_DASHBOARD_URL there is no report link: report_url is null.
+// Without LIMPET_DASHBOARD_URL there is no report link: report_url is null.
 func TestRenderReportURLNull(t *testing.T) {
 	snap, _ := fixture(t)
 
@@ -250,10 +250,10 @@ func TestRenderReportURLNull(t *testing.T) {
 func TestRenderedSubject(t *testing.T) {
 	snap, _ := fixture(t)
 	for in, want := range map[string]string{
-		"[upkeep.sh] Weekly\r\nBcc: victim@example.net\r\n\r\nbody": "[upkeep.sh] Weekly Bcc: victim@example.net body",
-		"Weekly: all clear":                       "[upkeep.sh] Weekly: all clear",
-		"  [upkeep.sh]   Weekly:\tall   clear ":   "[upkeep.sh] Weekly: all clear",
-		"[upkeep.sh] " + strings.Repeat("é", 150): "[upkeep.sh] " + strings.Repeat("é", 98) + "…",
+		"[limpet.sh] Weekly\r\nBcc: victim@example.net\r\n\r\nbody": "[limpet.sh] Weekly Bcc: victim@example.net body",
+		"Weekly: all clear":                       "[limpet.sh] Weekly: all clear",
+		"  [limpet.sh]   Weekly:\tall   clear ":   "[limpet.sh] Weekly: all clear",
+		"[limpet.sh] " + strings.Repeat("é", 150): "[limpet.sh] " + strings.Repeat("é", 98) + "…",
 	} {
 		rs := newRenderServer(t, renderOK(in, testHTML, testText))
 
@@ -268,7 +268,7 @@ func TestRenderedSubject(t *testing.T) {
 	}
 
 	// And end to end: no injected header.
-	rs := newRenderServer(t, renderOK("[upkeep.sh] Weekly\r\nBcc: victim@example.net", testHTML, testText))
+	rs := newRenderServer(t, renderOK("[limpet.sh] Weekly\r\nBcc: victim@example.net", testHTML, testText))
 
 	f := newFake(t, nil)
 	if _, err := renderNotifier(f.guard(), rs.URL).Send(context.Background(), f.cfg(SecurityNone), reportNote(snap, "")); err != nil {
@@ -308,7 +308,7 @@ func TestRenderFailuresAreRetried(t *testing.T) {
 		"invalid JSON":  {raw("<html>not json</html>"), "not the expected JSON"},
 		"missing html":  {raw(`{"subject":"s","text":"t"}`), "lacks subject, html or text"},
 		"empty subject": {renderOK(" \r\n", testHTML, testText), "empty subject"},
-		"prefix only":   {renderOK("[upkeep.sh] ", testHTML, testText), "empty subject"},
+		"prefix only":   {renderOK("[limpet.sh] ", testHTML, testText), "empty subject"},
 		"empty html":    {renderOK(testSubject, " ", testText), "empty html or text"},
 		"empty text":    {renderOK(testSubject, testHTML, ""), "empty html or text"},
 		"too large":     {renderOK(testSubject, strings.Repeat("a", MaxRenderBytes), testText), "larger than"},
@@ -390,7 +390,7 @@ func TestPlainEmailsUnchanged(t *testing.T) {
 	dig := alert(finding(notify.EventAlertFiring, "high", true), notSeen(notify.EventAlertFiring))
 	dig.Kind, dig.Summary = notify.KindDigest, "2 events for Critical"
 	dig.OrgURL = "https://app.example/acme"
-	test := notify.Notification{Version: 1, ID: "n-t", DeliveryID: "d-test", Kind: notify.KindTest, Summary: "Test notification from upkeep.sh"}
+	test := notify.Notification{Version: 1, ID: "n-t", DeliveryID: "d-test", Kind: notify.KindTest, Summary: "Test notification from limpet.sh"}
 	cases := map[string]notify.Notification{
 		"alert": alert(finding(notify.EventAlertFiring, "high", true)), "digest": dig, "test": test,
 	}
@@ -436,7 +436,7 @@ func TestPlainEmailsUnchanged(t *testing.T) {
 	}
 
 	s := settings{from: "alerts@example.com", to: []string{"ops@example.com", "oncall@example.org"}}
-	note := reportNote(snap, "https://upkeep.example/acme/reports/r-1")
+	note := reportNote(snap, "https://limpet.example/acme/reports/r-1")
 
 	msg, err := newNotifier(&netguard.Guard{}).buildMessage(s, note, nil)
 	if err != nil {
@@ -473,7 +473,7 @@ func TestMultipartBoundary(t *testing.T) {
 	}
 
 	_, bb, _ := multipartBody(testText, testHTML)
-	if ba == bb || len(ba) != len("=_upkeep_")+32 {
+	if ba == bb || len(ba) != len("=_limpet_")+32 {
 		t.Fatalf("boundaries %q %q", ba, bb)
 	}
 
