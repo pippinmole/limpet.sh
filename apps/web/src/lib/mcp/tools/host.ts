@@ -2,6 +2,7 @@ import * as z from "zod";
 
 import { osLabel } from "@/lib/os";
 import { getHostSystem } from "@/lib/queries-host-facts";
+import { countUnassessedImages } from "@/lib/queries-image-list";
 import { getHost } from "@/lib/queries-inventory";
 import {
   getHostImageVulnSummary,
@@ -16,7 +17,9 @@ import { hostArg, severityEnum } from "../args";
 import {
   dataStatusField,
   getDataStatus,
+  imagesNotAssessedField,
   renderDataStatus,
+  renderImagesNotAssessed,
   type GetDataStatus,
   IMAGE_USE_SOURCES,
 } from "../data-status";
@@ -50,6 +53,7 @@ const findingCounts = z.object({
 
 const output = z.object({
   data_status: dataStatusField,
+  images_not_assessed: imagesNotAssessedField,
   host: hostRef,
   os: z
     .object({
@@ -184,6 +188,7 @@ function render(r: Result): string {
         : ` Automatic updates ${r.automatic_updates ? "enabled" : "disabled"}.`),
     renderCounts("Host package findings", r.host_findings),
     renderCounts("Container image findings", r.image_findings),
+    ...renderImagesNotAssessed(r.images_not_assessed),
   ];
 
   if (failed.length) {
@@ -205,6 +210,7 @@ export type HostDeps = {
   getHostKernels: typeof getHostKernels;
   getHostVulnSummary: typeof getHostVulnSummary;
   getHostImageVulnSummary: typeof getHostImageVulnSummary;
+  countUnassessedImages: typeof countUnassessedImages;
   getDataStatus: GetDataStatus;
   resolveHost: (workspaceId: string, ref: string) => Promise<ResolvedHost>;
 };
@@ -216,6 +222,7 @@ export function hostTool(
     getHostKernels,
     getHostVulnSummary,
     getHostImageVulnSummary,
+    countUnassessedImages,
     getDataStatus,
     resolveHost,
   },
@@ -238,12 +245,13 @@ export function hostTool(
     async run(args, ctx) {
       const ws = ctx.viewer.workspaceId;
       const ref = await deps.resolveHost(ws, args.host);
-      const [host, system, kernels, pkg, img, dataStatus] = await Promise.all([
+      const [host, system, kernels, pkg, img, notAssessed, dataStatus] = await Promise.all([
         deps.getHost(ws, ref.id),
         deps.getHostSystem(ws, ref.id),
         deps.getHostKernels(ws, ref.id),
         deps.getHostVulnSummary(ws, ref.id),
         deps.getHostImageVulnSummary(ws, ref.id),
+        deps.countUnassessedImages(ws, ref.id),
         deps.getDataStatus(ctx, ["packages:host", "reboot:host", ...IMAGE_USE_SOURCES], [ref.id]),
       ]);
 
@@ -259,6 +267,7 @@ export function hostTool(
 
       return {
         data_status: dataStatus,
+        images_not_assessed: notAssessed,
         host: hostRefOf(host, ctx),
         os: snap?.osId
           ? {

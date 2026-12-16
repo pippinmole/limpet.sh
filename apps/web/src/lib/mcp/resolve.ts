@@ -161,9 +161,43 @@ export function parseImageRef(ref: string): { tags: string[]; digests: string[];
   return { tags: [], digests: [], repos: repoForms(ref) };
 }
 
-const lookupImages: ImageLookup = async (workspaceId, ref, platform) => {
+// Whether a row of hk is the image: $2 to $6 are matchParams(ref).
+const IMAGE_MATCH = `(image_id = $2
+              OR ($3::text IS NOT NULL AND starts_with(image_id, 'sha256:' || $3))
+              OR EXISTS (SELECT 1 FROM unnest(repo_digests) d
+                         WHERE d = ANY($5) OR split_part(d, '@', 2) = $2)
+              OR EXISTS (SELECT 1 FROM unnest(repo_tags) t
+                         WHERE t = ANY($4) OR regexp_replace(t, ':[^:/]+$', '') = ANY($6)))`;
+
+function matchParams(ref: string) {
   const { tags, digests, repos } = parseImageRef(ref);
   const shortId = SHORT_ID_RE.test(ref) ? ref.replace(/^sha256:/, "") : null;
+
+  return [ref, shortId, tags, digests, repos];
+}
+
+// The hosts with the image where it was never inspected, so its platform
+// isn't known and lookupImages doesn't find it.
+export async function lookupUninspected(
+  workspaceId: string,
+  ref: string,
+): Promise<{ hostname: string; label: string | null }[]> {
+  const { rows } = await pool.query<{ hostname: string; label: string | null }>(
+    `SELECT hostname, label
+     FROM (SELECT h.id AS host_id, h.hostname, h.label, hi.image_id, hi.repo_tags, hi.repo_digests
+           FROM hosts h
+           JOIN host_images hi ON hi.host_id = h.id AND hi.removed_at IS NULL
+           WHERE h.workspace_id = $1 AND h.archived_at IS NULL AND hi.os IS NULL) hk
+     WHERE ${IMAGE_MATCH}
+     GROUP BY host_id, hostname, label
+     ORDER BY lower(coalesce(label, hostname)), host_id`,
+    [workspaceId, ...matchParams(ref)],
+  );
+
+  return rows;
+}
+
+export const lookupImages: ImageLookup = async (workspaceId, ref, platform) => {
   const { rows } = await pool.query<{
     image_id: string;
     os: string;
@@ -179,12 +213,7 @@ const lookupImages: ImageLookup = async (workspaceId, ref, platform) => {
      ),
      m AS (
        SELECT DISTINCT image_id, os, arch, variant FROM hk
-       WHERE (image_id = $2
-              OR ($3::text IS NOT NULL AND starts_with(image_id, 'sha256:' || $3))
-              OR EXISTS (SELECT 1 FROM unnest(repo_digests) d
-                         WHERE d = ANY($5) OR split_part(d, '@', 2) = $2)
-              OR EXISTS (SELECT 1 FROM unnest(repo_tags) t
-                         WHERE t = ANY($4) OR regexp_replace(t, ':[^:/]+$', '') = ANY($6)))
+       WHERE ${IMAGE_MATCH}
          AND ($7::text IS NULL OR (os = $7 AND arch = $8 AND variant = $9))
      )
      SELECT m.image_id, m.os, m.arch, m.variant,
@@ -197,11 +226,7 @@ const lookupImages: ImageLookup = async (workspaceId, ref, platform) => {
      LIMIT ${CANDIDATES_LISTED + 1}`,
     [
       workspaceId,
-      ref,
-      shortId,
-      tags,
-      digests,
-      repos,
+      ...matchParams(ref),
       platform?.os ?? null,
       platform?.arch ?? null,
       platform?.variant ?? null,
@@ -214,11 +239,22 @@ const lookupImages: ImageLookup = async (workspaceId, ref, platform) => {
   }));
 };
 
+export type ImageDeps = {
+  lookup: ImageLookup;
+  // Why the image can be on the workspace's hosts all the same; onHosts
+  // when it is known to be. whyImageMissing in resolve-image.ts.
+  whyMissing: (
+    workspaceId: string,
+    ref: string,
+  ) => Promise<{ onHosts: boolean; text: string } | null>;
+};
+
+// Tools call findImage (resolve-image.ts), which brings the dependencies.
 export async function resolveImage(
   workspaceId: string,
   ref: string,
-  platform: string | null = null,
-  lookup: ImageLookup = lookupImages,
+  platform: string | null,
+  { lookup, whyMissing }: ImageDeps,
 ): Promise<ResolvedImage> {
   const p = platform === null ? null : parsePlatform(platform);
 
@@ -235,9 +271,14 @@ export async function resolveImage(
   const on = platform === null ? "" : ` for ${platform}`;
 
   if (images.length === 0) {
+    const why = await whyMissing(workspaceId, ref);
+
+    if (why?.onHosts) throw new ToolError(why.text);
+
     throw new ToolError(
       `No image with the id, digest or reference ${JSON.stringify(ref)}${on} on this ` +
-        "workspace's hosts. list_images shows the images and their ids.",
+        `workspace's hosts${why ? " in the data limpet.sh has" : ""}. ` +
+        `${why ? `${why.text} ` : ""}list_images shows the images and their ids.`,
     );
   }
 

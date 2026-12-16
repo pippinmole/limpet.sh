@@ -38,6 +38,7 @@ function install(hostname: string, over: Partial<PackageInstallRow> = {}): Packa
     kevFindings: 0,
     fixableFindings: 0,
     topSeverity: null,
+    assessed: true,
     ...over,
   };
 }
@@ -60,6 +61,7 @@ function imagePkg(over: Partial<ImagePackageMatchRow> = {}): ImagePackageMatchRo
     kevVulns: 0,
     fixableVulns: 0,
     topSeverity: null,
+    assessed: true,
     ...over,
   };
 }
@@ -330,5 +332,39 @@ describe("find_package", () => {
 
     expect(image.asked).toEqual([[["images:docker"], null]]);
     expect(resultText(image.res)).toContain("nginx is not installed in any image on the hosts (");
+  });
+
+  test("no findings on a package that isn't assessed: null, never a no", async () => {
+    const { out, res } = await call(
+      { name: "openssl" },
+      fakes([install("old-01", { assessed: false })], [imagePkg({ assessed: false })]),
+    );
+
+    expect(out!.matches[0]).toMatchObject({
+      vulnerable: null,
+      open_findings: null,
+      kev_findings: null,
+      fixable_findings: null,
+    });
+    expect(out!.matches[1]).toMatchObject({
+      vulnerable: null,
+      vulnerabilities: null,
+      kev_vulnerabilities: null,
+      fixable_vulnerabilities: null,
+    });
+    const text = resultText(res);
+
+    expect(text.match(/; not assessed, so its vulnerabilities aren't known/g)).toHaveLength(2);
+    expect(text).not.toContain("no open findings");
+    expect(text).not.toContain("no known vulnerabilities");
+  });
+
+  test("findings from before still count when it isn't assessed", async () => {
+    const { out } = await call(
+      { name: "openssl" },
+      fakes([install("old-01", { assessed: false, openFindings: 2 })]),
+    );
+
+    expect(out!.matches[0]).toMatchObject({ vulnerable: true, open_findings: 2 });
   });
 });

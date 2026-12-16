@@ -118,6 +118,7 @@ function deps(over: Partial<HostDeps> = {}): HostDeps {
       })
     ),
     getHostImageVulnSummary: async (ws, id) => (ok(ws, id), summary({ open: 2 })),
+    countUnassessedImages: async (ws, id) => (ok(ws, id!), 0),
     ...over,
   };
 }
@@ -261,5 +262,15 @@ describe("get_host", () => {
 
     expect(out).toMatchObject({ reboot: { pending: false } });
     expect(resultText(res)).toContain("No reboot pending.");
+  });
+
+  test("images on the host that aren't assessed are counted, next to their findings", async () => {
+    const { out, res } = await call(
+      { host: "web-01" },
+      deps({ countUnassessedImages: async () => 4 }),
+    );
+
+    expect(out).toMatchObject({ images_not_assessed: 4 });
+    expect(resultText(res)).toContain("4 images aren't assessed");
   });
 });

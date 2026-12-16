@@ -1,3 +1,4 @@
+import { releaseAssessedSql } from "./assessed";
 import { pool } from "./db";
 import type { ImageKey } from "./image-key";
 import type { ImageScore } from "./image-score";
@@ -175,6 +176,42 @@ export async function countImagesWithoutPackages(workspaceId: string): Promise<n
             OR NOT EXISTS (SELECT 1 FROM cur i
                            WHERE i.image_id = cur.image_id AND i.os IS NOT NULL))`,
     [workspaceId],
+  );
+
+  return Number(rows[0].n);
+}
+
+// Images that containers use and whose vulnerabilities aren't known: not
+// inspected, without a package list, not scored since it last changed, or
+// on a distro release without advisories. They have no (or not all)
+// findings, so a list of findings can't show them. hostId null: the
+// workspace's hosts without the archived ones; otherwise exactly that one.
+export async function countUnassessedImages(
+  workspaceId: string,
+  hostId: string | null,
+): Promise<number> {
+  const { rows } = await pool.query<{ n: string }>(
+    `WITH used AS (
+       SELECT DISTINCT hc.image_id, hi.os, hi.arch, hi.variant
+       FROM hosts h
+       JOIN host_containers hc ON hc.host_id = h.id AND hc.removed_at IS NULL
+       LEFT JOIN host_images hi
+         ON hi.host_id = h.id AND hi.image_id = hc.image_id AND hi.removed_at IS NULL
+       WHERE h.workspace_id = $1
+         AND CASE WHEN $2::uuid IS NULL THEN h.archived_at IS NULL ELSE h.id = $2 END
+     )
+     SELECT count(*) AS n
+     FROM used u
+     LEFT JOIN image_scores($1) s
+       ON s.image_id = u.image_id AND s.os = u.os AND s.arch = u.arch AND s.variant = u.variant
+     LEFT JOIN distro_releases dr ON dr.distro = s.distro AND dr.codename = s.release
+     WHERE CASE
+       WHEN u.os IS NULL
+         THEN NOT EXISTS (SELECT 1 FROM used i WHERE i.image_id = u.image_id AND i.os IS NOT NULL)
+       ELSE s.sbom_id IS NULL OR s.scored IS NOT TRUE
+            OR NOT ${releaseAssessedSql("s.distro", "dr.supported")}
+     END`,
+    [workspaceId, hostId],
   );
 
   return Number(rows[0].n);

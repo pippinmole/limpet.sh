@@ -1,3 +1,4 @@
+import { releaseAssessedSql } from "./assessed";
 import { pool } from "./db";
 import type { ImageKey } from "./image-key";
 import { isUuid } from "./queries-inventory";
@@ -340,6 +341,8 @@ export type ImageScan = {
   // The list's score (and so its vulnerabilities) is current.
   scored: boolean;
   scoredAt: string | null;
+  // False when the image's distro release has no advisories here.
+  releaseAssessed: boolean;
 };
 
 export type ImageFindingStatus = {
@@ -421,10 +424,13 @@ export async function getImageFindingStatus(
       generated_at: Date | null;
       computed_at: Date | null;
       scored: boolean;
+      release_assessed: boolean;
     }>(
       `SELECT st.status, st.generated_at, sc.computed_at,
-              coalesce(sc.computed_at >= st.updated_at, false) AS scored
+              coalesce(sc.computed_at >= st.updated_at, false) AS scored,
+              ${releaseAssessedSql("st.distro", "dr.supported")} AS release_assessed
        FROM image_sbom_state st
+       LEFT JOIN distro_releases dr ON dr.distro = st.distro AND dr.codename = st.release
        LEFT JOIN image_sbom_scores sc ON sc.sbom_id = st.id
        WHERE st.image_id = $2 AND st.os = $3 AND st.arch = $4 AND st.variant = $5
          AND (st.owner_workspace_id IS NULL OR st.owner_workspace_id = $1)
@@ -457,6 +463,7 @@ export async function getImageFindingStatus(
       listGeneratedAt: iso(sc?.generated_at ?? null),
       scored: sc?.status === "ok" && sc.scored,
       scoredAt: iso(sc?.computed_at ?? null),
+      releaseAssessed: sc?.release_assessed ?? false,
     },
   };
 }

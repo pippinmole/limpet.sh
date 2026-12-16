@@ -20,7 +20,8 @@ import {
 } from "../args";
 import { ORIGIN_HELP, ORIGINS, originOf, type Origin } from "../image-origin";
 import { renderNext } from "../paging";
-import { imageRef, imageRefOf, refLabel, resolveImage, type ResolvedImage } from "../resolve";
+import { imageRef, imageRefOf, refLabel, type ResolvedImage } from "../resolve";
+import { findImage } from "../resolve-image";
 import { defineTool, ToolError, type ToolContext } from "../tool";
 import { renderUntrusted, untrusted, untrustedText } from "../untrusted";
 import { SCAN_STATES, scanStateOf } from "./images";
@@ -198,7 +199,7 @@ export type ImageVulnerabilitiesDeps = {
 
 export function imageVulnerabilitiesTool(
   deps: ImageVulnerabilitiesDeps = {
-    resolveImage,
+    resolveImage: findImage,
     getImageOverview,
     getImageVulns,
     getImageVulnEcosystems,

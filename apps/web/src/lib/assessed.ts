@@ -74,3 +74,11 @@ export function assessedSql(
 
   return `((${arms.join(" OR ")}) AND (${distro} = '' OR (${release} <> '' AND coalesce(${supported}, false))))`;
 }
+
+// releaseNotAssessed (image-score.ts) in SQL, for a package list's distro
+// (null or empty: distroless) and its distro_releases.supported.
+export function releaseAssessedSql(distro: string, supported: string): string {
+  const distros = [...new Set(Object.values(ASSESSED_ECOSYSTEMS).flat())].filter((d) => d !== "");
+
+  return `(coalesce(${distro}, '') = '' OR (${distro} IN (${distros.map(lit).join(", ")}) AND coalesce(${supported}, false)))`;
+}

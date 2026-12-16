@@ -1,15 +1,26 @@
 import * as z from "zod";
 
 import { getAttentionItems, type AttentionItem } from "@/lib/attention";
+import { countUnassessedImages } from "@/lib/queries-image-list";
 import { getEstateHealth } from "@/lib/queries-overview";
 
 import { cursorArg, limitArg, nextCursor } from "../args";
+import {
+  dataStatusField,
+  getDataStatus,
+  IMAGE_USE_SOURCES,
+  imagesNotAssessedField,
+  renderDataStatus,
+  renderImagesNotAssessed,
+  type GetDataStatus,
+} from "../data-status";
 import { renderNext } from "../paging";
 import { defineTool, type ToolContext } from "../tool";
 
 // list_attention_items (docs/MCP.md#tools): the Overview's "Needs
 // attention" list, in its rank order (docs/NEEDS_ATTENTION.md), built on
-// the same getAttentionItems.
+// the same getAttentionItems. A collector the agent skipped isn't an item
+// there, so data_status has it.
 
 export const attentionItem = z.object({
   key: z.string().describe("The kind of item (kev, critical-fixable, stale, reboot, ...)"),
@@ -39,16 +50,27 @@ export function mapAttentionItem(
 export type AttentionDeps = {
   getEstateHealth: typeof getEstateHealth;
   getAttentionItems: typeof getAttentionItems;
+  countUnassessedImages: typeof countUnassessedImages;
+  getDataStatus: GetDataStatus;
 };
 
 const output = z.object({
+  data_status: dataStatusField,
+  images_not_assessed: imagesNotAssessedField,
   items: z.array(attentionItem).describe("Most urgent first, as on the Overview"),
   total: z.number(),
   next_cursor: nextCursor,
   dashboard_url: z.string(),
 });
 
-export function attentionTool(deps: AttentionDeps = { getEstateHealth, getAttentionItems }) {
+export function attentionTool(
+  deps: AttentionDeps = {
+    getEstateHealth,
+    getAttentionItems,
+    countUnassessedImages,
+    getDataStatus,
+  },
+) {
   return defineTool({
     name: "list_attention_items",
     title: "Needs attention",
@@ -63,11 +85,18 @@ export function attentionTool(deps: AttentionDeps = { getEstateHealth, getAttent
     ],
     input: z.object({ limit: limitArg, cursor: cursorArg }),
     output,
-    async run(_args, { viewer, dashboardUrl }, page) {
-      const estate = await deps.getEstateHealth(viewer.workspaceId);
+    async run(_args, ctx, page) {
+      const { viewer, dashboardUrl } = ctx;
+      const [estate, dataStatus, notAssessed] = await Promise.all([
+        deps.getEstateHealth(viewer.workspaceId),
+        deps.getDataStatus(ctx, ["packages:host", "reboot:host", ...IMAGE_USE_SOURCES]),
+        deps.countUnassessedImages(viewer.workspaceId, null),
+      ]);
       const items = await deps.getAttentionItems(viewer.workspaceId, estate);
 
       return {
+        data_status: dataStatus,
+        images_not_assessed: notAssessed,
         items: page.slice(items).map((item) => mapAttentionItem(item, dashboardUrl)),
         total: items.length,
         next_cursor: page.next(items.length),
@@ -75,9 +104,20 @@ export function attentionTool(deps: AttentionDeps = { getEstateHealth, getAttent
       };
     },
     render(r) {
-      if (r.total === 0) return `Nothing needs attention (${r.dashboard_url}).`;
+      const missing = [
+        ...renderDataStatus(r.data_status),
+        ...renderImagesNotAssessed(r.images_not_assessed),
+      ];
+
+      if (r.total === 0)
+        return [
+          ...missing,
+          `Nothing needs attention${missing.length ? " in the data limpet.sh has" : ""} ` +
+            `(${r.dashboard_url}).`,
+        ].join("\n");
 
       const lines = [
+        ...missing,
         `Needs attention: ${r.total} item(s), most urgent first (${r.dashboard_url}).`,
       ];
 

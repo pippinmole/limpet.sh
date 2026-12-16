@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 import type { AttentionItem } from "@/lib/attention";
 import type { EstateHealth } from "@/lib/queries-overview";
 
-import { BASE, resultText, testCtx, testDeps, WORKSPACE } from "../test-utils";
+import { BASE, fakeDataStatus, resultText, testCtx, testDeps, WORKSPACE } from "../test-utils";
 import { attentionTool } from "./attention";
 
 const estate: EstateHealth = {
@@ -27,8 +27,10 @@ function item(key: string, over: Partial<AttentionItem> = {}): AttentionItem {
   };
 }
 
-function tool(items: AttentionItem[]) {
+function tool(items: AttentionItem[], status = fakeDataStatus(), notAssessed = 0) {
   return attentionTool({
+    getDataStatus: status.getDataStatus,
+    countUnassessedImages: async () => notAssessed,
     getEstateHealth: async (ws) => {
       expect(ws).toBe(WORKSPACE);
 
@@ -52,6 +54,8 @@ describe("list_attention_items", () => {
     ]).call({}, testCtx, deps);
 
     expect(res.structuredContent).toEqual({
+      data_status: expect.any(Array),
+      images_not_assessed: 0,
       items: [
         {
           key: "kev",
@@ -96,6 +100,24 @@ describe("list_attention_items", () => {
     const { deps } = testDeps();
     const res = await tool([]).call({}, testCtx, deps);
 
-    expect(resultText(res)).toStartWith("Nothing needs attention");
+    expect(resultText(res)).toStartWith("Nothing needs attention (");
+  });
+
+  test("nothing to do, but hosts weren't read or images not assessed: says so first", async () => {
+    const { deps } = testDeps();
+    const status = fakeDataStatus("not_enabled");
+    const unread = resultText(await tool([], status).call({}, testCtx, deps));
+
+    expect(status.asked).toEqual([
+      [["packages:host", "reboot:host", "images:docker", "containers:docker"], null],
+    ]);
+    expect(unread).toStartWith("Missing or out-of-date data");
+    expect(unread).toContain("Nothing needs attention in the data limpet.sh has");
+
+    const images = await tool([], fakeDataStatus(), 2).call({}, testCtx, deps);
+
+    expect(images.structuredContent).toMatchObject({ images_not_assessed: 2 });
+    expect(resultText(images)).toStartWith("2 images aren't assessed");
+    expect(resultText(images)).toContain("Nothing needs attention in the data limpet.sh has");
   });
 });

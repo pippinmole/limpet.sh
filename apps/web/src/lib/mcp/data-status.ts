@@ -8,6 +8,7 @@ import {
 import {
   getHostFacts,
   getSwarmFacts,
+  getUnknownSwarmHosts,
   type AgentReport,
   type HostFacts,
   type StoredFact,
@@ -25,6 +26,9 @@ import { renderUntrusted, untrusted, untrustedText } from "./untrusted";
 //   - run: data_status: await deps.getDataStatus(ctx, ["listeners:tcp"], hostIds?)
 //   - render: start with renderDataStatus(r.data_status), and only say there
 //     is none of something when that has no lines.
+// A tool with a row per host uses getHostDataStatus and missingDataField,
+// and gives null instead of 0 or false where neverRead. One that counts or
+// lists vulnerabilities of images also has imagesNotAssessedField.
 
 type Source = {
   // The agent's collector, in snapshots.collector_status.
@@ -68,7 +72,7 @@ const SWARM_SOURCE = fact("swarm_services", null, {
 });
 const SWARM_WORKER = "not a swarm manager";
 
-type HostSource = keyof typeof HOST_SOURCES;
+export type HostSource = keyof typeof HOST_SOURCES;
 export type DataSource = HostSource | typeof SWARM;
 
 const DATA_SOURCES = [...(Object.keys(HOST_SOURCES) as HostSource[]), SWARM] as const;
@@ -255,14 +259,25 @@ export function hostSourceFacts(name: HostSource, hosts: HostFacts[]): SourceFac
   const out: SourceFacts = { source: name, current: 0, notApplicable: 0, gaps: [] };
 
   for (const host of hosts) {
-    const stored = source.stored
-      ? (host.stored[source.stored] ?? null)
-      : storedOnSnapshot(source, host.reports);
+    if (source.stored) {
+      const stored = host.stored[source.stored] ?? null;
 
-    add(out, judge(source, host.reports, stored), {
+      add(out, judge(source, host.reports, stored), {
+        host,
+        clusterId: null,
+        confirmedAt: stored?.confirmedAt ?? null,
+      });
+      continue;
+    }
+
+    // The tools read these from the host's newest snapshot, so another
+    // agent's answer doesn't make them current: it only dates them.
+    const latest = host.latest ? [host.latest] : [];
+
+    add(out, judge(source, latest, storedOnSnapshot(source, latest)), {
       host,
       clusterId: null,
-      confirmedAt: stored?.confirmedAt ?? null,
+      confirmedAt: storedOnSnapshot(source, [...latest, ...host.reports])?.confirmedAt ?? null,
     });
   }
 
@@ -271,20 +286,25 @@ export function hostSourceFacts(name: HostSource, hosts: HostFacts[]): SourceFac
 
 // Services come from managers only, so a cluster with one that reports is
 // current, and a worker is never a gap: it has nothing to add. `hosts` are
-// the ones asked about, `all` also has every cluster's managers.
+// the ones asked about, `all` also has every cluster's managers, and
+// `unknownSwarm` the hosts running a service that no cluster here has.
 export function swarmSourceFacts(
   hosts: HostFacts[],
   clusters: SwarmFacts[],
   all: HostFacts[] = hosts,
   everyHost = true,
+  unknownSwarm: string[] = [],
 ): SourceFacts {
   const out: SourceFacts = { source: SWARM, current: 0, notApplicable: 0, gaps: [] };
   const byId = new Map(all.map((h) => [h.id, h]));
   const inCluster = new Set(clusters.flatMap((c) => c.nodeIds));
   const isWorker = (h: HostFacts) =>
     h.reports.some((r) => r.collectors?.[SWARM_SOURCE.collector]?.reason === SWARM_WORKER);
-  // Workers don't report which cluster they are in.
-  const strayWorker = hosts.some((h) => !inCluster.has(h.id) && isWorker(h));
+  // Workers don't report which cluster they are in. One running a service
+  // of no known cluster is in another one; without any, it can be in each.
+  const strays = hosts.filter((h) => !inCluster.has(h.id) && isWorker(h));
+  const elsewhere = strays.some((h) => unknownSwarm.includes(h.id));
+  const strayWorker = strays.some((h) => !unknownSwarm.includes(h.id));
   const asked = clusters.filter(
     (c) => everyHost || strayWorker || hosts.some((h) => c.nodeIds.includes(h.id)),
   );
@@ -305,7 +325,7 @@ export function swarmSourceFacts(
     add(out, judge(SWARM_SOURCE, host.reports, null), { host, clusterId: null, confirmedAt: null });
   }
 
-  if (strayWorker && clusters.length === 0)
+  if (elsewhere || (strayWorker && clusters.length === 0))
     out.gaps.push({
       host: null,
       clusterId: null,
@@ -335,15 +355,15 @@ export function listGaps(s: SourceFacts, ctx: ToolContext): z.input<typeof sourc
   };
 }
 
-// The status of each source over the workspace's hosts, archived ones left
-// out; or over exactly hostIds, for a tool asked about one host.
-export async function getDataStatus(
+async function getSourceFacts(
   ctx: ToolContext,
   sources: readonly DataSource[],
-  hostIds: string[] | null = null,
-): Promise<z.input<typeof dataStatusField>> {
+  hostIds: string[] | null,
+): Promise<SourceFacts[]> {
   const ws = ctx.viewer.workspaceId;
-  const clusters = sources.includes(SWARM) ? await getSwarmFacts(ws) : [];
+  const [clusters, unknownSwarm] = sources.includes(SWARM)
+    ? await Promise.all([getSwarmFacts(ws), getUnknownSwarmHosts(ws)])
+    : [[], []];
   const all = await getHostFacts(
     ws,
     hostIds && [...new Set([...hostIds, ...clusters.flatMap((c) => c.managerIds)])],
@@ -351,16 +371,101 @@ export async function getDataStatus(
   const hosts = hostIds ? all.filter((h) => hostIds.includes(h.id)) : all;
 
   return sources.map((s) =>
-    listGaps(
-      s === SWARM
-        ? swarmSourceFacts(hosts, clusters, all, hostIds === null)
-        : hostSourceFacts(s, hosts),
-      ctx,
-    ),
+    s === SWARM
+      ? swarmSourceFacts(hosts, clusters, all, hostIds === null, unknownSwarm)
+      : hostSourceFacts(s, hosts),
   );
 }
 
+// The status of each source over the workspace's hosts, archived ones left
+// out; or over exactly hostIds, for a tool asked about one host.
+export async function getDataStatus(
+  ctx: ToolContext,
+  sources: readonly DataSource[],
+  hostIds: string[] | null = null,
+): Promise<z.input<typeof dataStatusField>> {
+  return (await getSourceFacts(ctx, sources, hostIds)).map((s) => listGaps(s, ctx));
+}
+
 export type GetDataStatus = typeof getDataStatus;
+
+// For a tool with a row per host: data_status lists a limited number of
+// gaps, so each row says itself what is missing there.
+const missingData = z.object({
+  source: z.enum(DATA_SOURCES),
+  reason: z.enum(GAP_REASONS).describe("As in data_status"),
+  last_confirmed_at: z
+    .string()
+    .nullable()
+    .describe("When the data was last confirmed; null when it never was, or that isn't known"),
+});
+
+export const missingDataField = z
+  .array(missingData)
+  .describe("The data about this host that is missing, partial or out of date; empty when none is");
+
+export type MissingData = z.output<typeof missingDataField>;
+
+// The gaps of each host that has any, by host id.
+export function gapsByHost(facts: SourceFacts[]): Map<string, MissingData> {
+  const out = new Map<string, MissingData>();
+
+  for (const s of facts)
+    for (const g of s.gaps) {
+      if (!g.host) continue;
+
+      const missing = out.get(g.host.id) ?? [];
+
+      missing.push({ source: s.source, reason: g.reason, last_confirmed_at: iso(g.confirmedAt) });
+      out.set(g.host.id, missing);
+    }
+
+  return out;
+}
+
+// data_status together with every host's own gaps.
+export async function getHostDataStatus(
+  ctx: ToolContext,
+  sources: readonly HostSource[],
+  hostIds: string[] | null = null,
+) {
+  const facts = await getSourceFacts(ctx, sources, hostIds);
+
+  return { status: facts.map((s) => listGaps(s, ctx)), missing: gapsByHost(facts) };
+}
+
+export type GetHostDataStatus = typeof getHostDataStatus;
+
+// True when the data was never read, so a count of 0 or a "no" says nothing.
+export const neverRead = (missing: MissingData, source: DataSource) =>
+  missing.some((m) => m.source === source && m.last_confirmed_at === null);
+
+export const renderMissingData = (missing: MissingData) =>
+  missing
+    .map(
+      (m) => `${m.source} ${m.reason}, last confirmed ${m.last_confirmed_at ?? "never or unknown"}`,
+    )
+    .join("; ");
+
+// Images have no findings until they were inspected, have a package list
+// and were matched, and an agent that lists images reads none of that. So
+// next to data_status, vulnerability tools count the images that aren't
+// assessed (countUnassessedImages).
+export const imagesNotAssessedField = z
+  .number()
+  .describe(
+    "Images used by containers in scope whose vulnerabilities aren't (all) known: not inspected, without a package list, " +
+      "not matched yet, or on an OS release without vulnerability data. list_images gives the " +
+      "reason. They can have vulnerabilities that aren't in this answer",
+  );
+
+export const renderImagesNotAssessed = (n: number): string[] =>
+  n
+    ? [
+        `${n} ${n === 1 ? "image isn't" : "images aren't"} assessed, so ` +
+          `${n === 1 ? "its" : "their"} vulnerabilities aren't known and aren't in this answer.`,
+      ]
+    : [];
 
 // The lines a text rendering starts with; none without gaps.
 export function renderDataStatus(status: DataStatus): string[] {

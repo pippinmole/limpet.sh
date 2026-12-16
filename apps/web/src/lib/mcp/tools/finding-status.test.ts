@@ -56,6 +56,7 @@ const SCANNED = {
   listGeneratedAt: "2026-10-04T09:00:00.000Z",
   scored: true,
   scoredAt: "2026-10-04T09:05:00.000Z",
+  releaseAssessed: true,
 };
 
 function fakes(status: Partial<FindingStatus> = {}, image: Partial<ImageFindingStatus> = {}) {
@@ -394,12 +395,31 @@ describe("get_finding_status for an image", () => {
     expect(resultText(res)).toContain("CVE-2024-1 in nginx:1.27 (linux/amd64): not present");
   });
 
+  test("not found on a release without advisories: not_assessed, never not present", async () => {
+    const { out, res } = await call(
+      { image: "nginx:1.27", vulnerability: "CVE-2024-1" },
+      fakes({}, { scan: { ...SCANNED, releaseAssessed: false } }),
+    );
+
+    expect(out!.status).toBe("not_assessed");
+    expect(resultText(res)).toContain("CVE-2024-1 in nginx:1.27 (linux/amd64): not known.");
+    expect(resultText(res)).not.toContain("not present");
+  });
+
   test("an image whose scan isn't current: not_scanned, whatever the rows", async () => {
     const { out, res } = await call(
       { image: "nginx:1.27", package: "openssl" },
       fakes(
         {},
-        { scan: { listStatus: "ok", listGeneratedAt: null, scored: false, scoredAt: null } },
+        {
+          scan: {
+            listStatus: "ok",
+            listGeneratedAt: null,
+            scored: false,
+            scoredAt: null,
+            releaseAssessed: true,
+          },
+        },
       ),
     );
 

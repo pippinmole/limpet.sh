@@ -85,7 +85,7 @@ const rows = [
   hostRow("api-01"),
   hostRow("db-01", { label: "Primary DB" }),
   hostRow("web-01", { openVulns: 7, topVulnSeverity: "critical" }),
-  hostRow("web-02"),
+  hostRow("web-02", { openVulns: 0, topVulnSeverity: null }),
   // Archived: in getHosts, not in the estate.
   hostRow("old-01", { archivedAt: "2026-09-01T00:00:00.000Z" }),
 ];
@@ -99,7 +99,7 @@ type Out = {
 async function call(args: unknown, status = fakeDataStatus()) {
   const { deps, logged } = testDeps();
   const tool = hostsTool({
-    getDataStatus: status.getDataStatus,
+    getHostDataStatus: status.getHostDataStatus,
     getEstateHealth: async (ws) => {
       expect(ws).toBe(WORKSPACE);
 
@@ -147,6 +147,7 @@ describe("list_hosts", () => {
         kev_findings: 1,
         critical_findings: 2,
         top_severity: "critical",
+        missing_data: [],
         last_seen_at: "2026-10-04T10:00:00.000Z",
         agents: [{ name: "agent-1", mode: "local", status: "online" }],
         dashboard_url: `${BASE}/dashboard/acme/hosts/web-01`,
@@ -183,6 +184,46 @@ describe("list_hosts", () => {
 
     expect(res.isError).toBe(true);
     expect(resultText(res)).toStartWith(`Invalid arguments: ${field}:`);
+  });
+
+  test("an unread host: unknown, with null instead of 0 and no", async () => {
+    const { out, res } = await call(undefined, fakeDataStatus("remote_host", "web-02"));
+    const row = out!.hosts.find((h) => h.id === "web-02");
+
+    expect(row).toMatchObject({
+      state: "unknown",
+      reboot_pending: null,
+      open_vulnerabilities: null,
+      kev_findings: null,
+      critical_findings: null,
+      missing_data: [
+        { source: "packages:host", reason: "remote_host", last_confirmed_at: null },
+        { source: "reboot:host", reason: "remote_host", last_confirmed_at: null },
+      ],
+    });
+    expect(resultText(res)).toContain("- web-02 [unknown] Ubuntu 24.04 (noble): open vuln");
+    expect(resultText(res)).not.toContain("web-02 [ok]");
+  });
+
+  test("findings that are known stay known, next to what is missing", async () => {
+    const { out } = await call({ query: "web-01" }, fakeDataStatus("stale", "web-01"));
+
+    expect(out!.hosts[0]).toMatchObject({
+      state: "kev",
+      open_vulnerabilities: 7,
+      missing_data: [{ reason: "stale" }, { reason: "stale" }],
+    });
+  });
+
+  test("the state filter follows what is known", async () => {
+    const status = () => fakeDataStatus("remote_host", "web-02");
+
+    expect((await call({ state: "unknown" }, status())).out!.hosts.map((h) => h.id)).toEqual([
+      "web-02",
+    ]);
+    expect((await call({ state: "ok" }, status())).out!.hosts.map((h) => h.id)).not.toContain(
+      "web-02",
+    );
   });
 
   test("data_status covers the hosts the query names, whatever their state", async () => {

@@ -1,7 +1,11 @@
 import * as z from "zod";
 
 import { imageHref } from "@/lib/image-key";
-import { getFindingStatus, getImageFindingStatus } from "@/lib/queries-finding-status";
+import {
+  getFindingStatus,
+  getImageFindingStatus,
+  type ImageScan,
+} from "@/lib/queries-finding-status";
 import { isSeverity } from "@/lib/severity";
 
 import {
@@ -29,10 +33,10 @@ import {
   imageRefOf,
   refLabel,
   resolveHost,
-  resolveImage,
   type ResolvedHost,
   type ResolvedImage,
 } from "../resolve";
+import { findImage } from "../resolve-image";
 import { defineTool, type ToolContext } from "../tool";
 
 // get_finding_status (docs/MCP.md#tools): has a fix landed? For a host:
@@ -94,12 +98,13 @@ const output = z.object({
   package: z.string().nullable(),
   vulnerability: z.string().nullable(),
   status: z
-    .enum(["open", "resolved", "partly_resolved", "no_findings", "not_scanned"])
+    .enum(["open", "resolved", "partly_resolved", "no_findings", "not_scanned", "not_assessed"])
     .describe(
       "Host: open: every matching finding is open; resolved: all resolved; partly_resolved: some " +
         "of each; no_findings: none ever raised for this on the host. Image: open: the image has " +
         "it; no_findings: its scanned package list doesn't; not_scanned: no current scan, see " +
-        "latest_scan",
+        "latest_scan; not_assessed: its scanned list doesn't have it, but limpet.sh has no " +
+        "advisories for the image's distro release, so it can still be affected",
     ),
   open: z.number(),
   open_without_fix: z
@@ -221,6 +226,7 @@ function renderHost(r: Result, host: NonNullable<Result["host"]>): string {
       resolved: `${what} on ${name}: resolved (${r.resolved} finding(s)), as of ${snap}.`,
       partly_resolved: `${what} on ${name}: ${r.open} open, ${r.resolved} resolved, as of ${snap}.`,
       not_scanned: `${what} on ${name}: no data yet.`,
+      not_assessed: `${what}: not assessed.`,
     }[r.status] + ` ${r.dashboard_url}`,
   ];
 
@@ -275,6 +281,9 @@ function renderImage(r: Result, image: NonNullable<Result["image"]>): string {
     {
       no_findings: `${what} in ${name}: not present, ${asOf}.`,
       open: `${what} in ${name}: present (${r.open} vulnerability(ies)), ${asOf}.`,
+      not_assessed:
+        `${what} in ${name}: not known. No match, ${asOf}, but limpet.sh has no advisories for ` +
+        "the image's distro release.",
       not_scanned: `${what} in ${name}: not known yet, the image has no current scan${list}.`,
       resolved: `${what} in ${name}: resolved.`,
       partly_resolved: `${what} in ${name}: partly resolved.`,
@@ -412,6 +421,14 @@ async function hostStatus(
   };
 }
 
+function imageStatusOf(scan: ImageScan, found: number): z.input<typeof output>["status"] {
+  if (!scan.scored) return "not_scanned";
+
+  if (found > 0) return "open";
+
+  return scan.releaseAssessed ? "no_findings" : "not_assessed";
+}
+
 async function imageStatus(
   deps: FindingStatusDeps,
   args: Args,
@@ -433,7 +450,7 @@ async function imageStatus(
     image: imageRefOf(im, ctx, "vulnerabilities"),
     package: args.package ?? null,
     vulnerability: args.vulnerability ?? null,
-    status: !s.scan.scored ? "not_scanned" : s.total > 0 ? "open" : "no_findings",
+    status: imageStatusOf(s.scan, s.total),
     open: s.total,
     open_without_fix: s.unfixed,
     resolved: 0,
@@ -494,7 +511,7 @@ export function findingStatusTool(
     getDataStatus,
     getImageFindingStatus,
     resolveHost,
-    resolveImage,
+    resolveImage: findImage,
   },
 ) {
   return defineTool({

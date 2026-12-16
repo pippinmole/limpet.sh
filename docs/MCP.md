@@ -160,8 +160,20 @@ works by table, so a new column in a covered table isn't caught.
 | `incomplete` | The list hit a size limit, so only part of it is known |
 | `stale` | Last confirmed longer ago than the dashboard's silent-agent rule allows: three push intervals, and at least two minutes. The last known data is still returned |
 
-The text rendering states the gaps before the results. When several agents read a host, the best one decides. A new
-tool uses the helper in `apps/web/src/lib/mcp/data-status.ts`, whose first comment says how.
+The text rendering states the gaps before the results. When several agents read a host, the best one decides, except
+for facts that are only on snapshots (a pending reboot): the host's newest snapshot decides, since that is the one the
+tools read. A Swarm worker whose service no manager has reported is a gap without a cluster id, even when other
+clusters are known. A new tool uses the helper in `apps/web/src/lib/mcp/data-status.ts`, whose first comment says how.
+
+The same rule holds inside the results:
+
+- A row per host (`list_hosts`) has its own `missing_data`, also for hosts past the 20 listed gaps. What nobody read is
+  null, never 0 or false, and a host with nothing wrong but data missing is `unknown`, not `ok`.
+- `images_not_assessed` counts the images that containers use but whose vulnerabilities aren't known: not inspected,
+  without a package list, not scored yet, or on a distro release without advisories. They have no findings to list.
+- A package or image that isn't assessed has `vulnerable: null` or the status `not_assessed`.
+- Image tools look images up with `findImage` (`resolve-image.ts`). Its error says when the image is on a host but
+  wasn't inspected there, and which hosts' images weren't read.
 
 **Reference:** every tool, with example questions, arguments and result fields, is in
 [apps/docs/content/docs/core/mcp-tools](../apps/docs/content/docs/core/mcp-tools/index.mdx), published at

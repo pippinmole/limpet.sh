@@ -35,6 +35,9 @@ export type HostFacts = {
   hostname: string;
   label: string | null;
   reports: AgentReport[];
+  // The host's newest snapshot, whichever agent sent it: the one the
+  // dashboard and the tools read facts from that are only on snapshots.
+  latest: AgentReport | null;
   // By fact kind: "packages:deb", and the kinds of host_fact_state.
   stored: Record<string, StoredFact>;
 };
@@ -77,6 +80,23 @@ export async function getHostFacts(
        WHERE ag.active OR NOT ag.any_active
        GROUP BY ag.host_id
      ),
+     latest AS (
+       SELECT h.id AS host_id,
+              json_build_object(
+                'remote', coalesce(ag.mode <> 'local', false),
+                'collectors', s.collector_status,
+                'collectedAt', s.collected_at,
+                'fresh', now() - s.collected_at <= ${freshFor("a.push_interval_seconds")}
+              ) AS latest
+       FROM h
+       CROSS JOIN LATERAL (
+         SELECT sn.agent_id, sn.collected_at, sn.collector_status FROM snapshots sn
+         WHERE sn.host_id = h.id
+         ORDER BY sn.collected_at DESC LIMIT 1
+       ) s
+       LEFT JOIN agents a ON a.id = s.agent_id
+       LEFT JOIN ag ON ag.agent_id = s.agent_id AND ag.host_id = h.id
+     ),
      state AS (
        SELECT i.host_id, 'packages:' || i.ecosystem AS kind, i.confirmed_at,
               i.confirmed_snapshot_id, true AS complete
@@ -101,9 +121,10 @@ export async function getHostFacts(
        GROUP BY st.host_id
      )
      SELECT h.id, h.hostname, h.label,
-            coalesce(r.reports, '[]') AS reports, coalesce(s.stored, '{}') AS stored
+            coalesce(r.reports, '[]') AS reports, l.latest, coalesce(s.stored, '{}') AS stored
      FROM h
      LEFT JOIN reports r ON r.host_id = h.id
+     LEFT JOIN latest l ON l.host_id = h.id
      LEFT JOIN stored s ON s.host_id = h.id
      ORDER BY lower(coalesce(h.label, h.hostname)), h.id`,
     [workspaceId, hostIds],
@@ -147,4 +168,22 @@ export async function getSwarmFacts(workspaceId: string): Promise<SwarmFacts[]> 
   );
 
   return rows;
+}
+
+// The hosts running a task of a Swarm service that no manager in the
+// workspace has reported, so they are in a Swarm limpet.sh doesn't know.
+export async function getUnknownSwarmHosts(workspaceId: string): Promise<string[]> {
+  const { rows } = await pool.query<{ id: string }>(
+    `SELECT DISTINCT c.host_id::text AS id
+     FROM host_containers c
+     JOIN hosts h ON h.id = c.host_id AND h.workspace_id = $1
+     WHERE c.removed_at IS NULL AND c.swarm_service_id IS NOT NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM swarm_services s
+         WHERE s.workspace_id = $1 AND s.service_id = c.swarm_service_id
+       )`,
+    [workspaceId],
+  );
+
+  return rows.map((r) => r.id);
 }

@@ -3,6 +3,7 @@ import * as z from "zod";
 import type { FleetVulnFilters } from "@/lib/fleet-vulns-filters";
 import type { HostVulnFilters } from "@/lib/host-vulns-filters";
 import { imageHref, platformLabel } from "@/lib/image-key";
+import { countUnassessedImages } from "@/lib/queries-image-list";
 import { getFleetVulnList, getHostVulnList, type FleetVulnRow } from "@/lib/queries-vuln-list";
 import type { FindingRow } from "@/lib/queries-vulns";
 import { formatEpss, isSeverity } from "@/lib/severity";
@@ -24,7 +25,9 @@ import {
 import {
   dataStatusField,
   getDataStatus,
+  imagesNotAssessedField,
   renderDataStatus,
+  renderImagesNotAssessed,
   type GetDataStatus,
   IMAGE_USE_SOURCES,
   type DataSource,
@@ -104,6 +107,7 @@ const item = z.object({
 
 const output = z.object({
   data_status: dataStatusField,
+  images_not_assessed: imagesNotAssessedField,
   host: z
     .object({
       id: z.string(),
@@ -283,7 +287,10 @@ function renderItem(it: Result["items"][number]): string[] {
 function render(r: Result): string {
   const scope = r.host ? `on ${r.host.hostname}` : "across the fleet";
 
-  const missing = renderDataStatus(r.data_status);
+  const missing = [
+    ...renderDataStatus(r.data_status),
+    ...renderImagesNotAssessed(r.images_not_assessed),
+  ];
 
   if (r.total === 0)
     return [
@@ -315,11 +322,18 @@ export type TopVulnDeps = {
   getDataStatus: GetDataStatus;
   getFleetVulnList: typeof getFleetVulnList;
   getHostVulnList: typeof getHostVulnList;
+  countUnassessedImages: typeof countUnassessedImages;
   resolveHost: (workspaceId: string, ref: string) => Promise<ResolvedHost>;
 };
 
 export function topVulnerabilitiesTool(
-  deps: TopVulnDeps = { getDataStatus, getFleetVulnList, getHostVulnList, resolveHost },
+  deps: TopVulnDeps = {
+    getDataStatus,
+    getFleetVulnList,
+    getHostVulnList,
+    countUnassessedImages,
+    resolveHost,
+  },
 ) {
   return defineTool({
     name: "list_top_vulnerabilities",
@@ -344,13 +358,15 @@ export function topVulnerabilitiesTool(
 
       if (args.host) {
         const host = await deps.resolveHost(ws, args.host);
-        const [{ rows, total }, dataStatus] = await Promise.all([
+        const [{ rows, total }, dataStatus, notAssessed] = await Promise.all([
           deps.getHostVulnList(ws, host.id, query),
           deps.getDataStatus(ctx, SOURCES[args.kind], [host.id]),
+          args.kind === "host" ? 0 : deps.countUnassessedImages(ws, host.id),
         ]);
 
         return {
           data_status: dataStatus,
+          images_not_assessed: notAssessed,
           host: {
             id: host.id,
             hostname: host.hostname,
@@ -364,13 +380,15 @@ export function topVulnerabilitiesTool(
         };
       }
 
-      const [{ rows, total }, dataStatus] = await Promise.all([
+      const [{ rows, total }, dataStatus, notAssessed] = await Promise.all([
         deps.getFleetVulnList(ws, query),
         deps.getDataStatus(ctx, SOURCES[args.kind]),
+        args.kind === "host" ? 0 : deps.countUnassessedImages(ws, null),
       ]);
 
       return {
         data_status: dataStatus,
+        images_not_assessed: notAssessed,
         host: null,
         items: rows.map((r, i) => fleetItem(r, page.offset + i, ctx)),
         total,

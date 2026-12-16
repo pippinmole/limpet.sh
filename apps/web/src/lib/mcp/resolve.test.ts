@@ -7,6 +7,7 @@ import {
   repoForms,
   resolveHost,
   resolveImage,
+  type ImageDeps,
   type ResolvedHost,
   type ResolvedImage,
 } from "./resolve";
@@ -45,32 +46,80 @@ const img = (arch: string, refs = ["app:1"]): ResolvedImage => ({
   refs,
 });
 
+const deps = (
+  lookup: ImageDeps["lookup"],
+  whyMissing: ImageDeps["whyMissing"] = async () => null,
+): ImageDeps => ({ lookup, whyMissing });
+
 describe("resolveImage", () => {
   test("one match: that image; the platform reaches the lookup", async () => {
     let seen: unknown;
-    const found = await resolveImage("ws", "app:1", "linux/arm64", async (_ws, _ref, p) => {
-      seen = p;
+    const found = await resolveImage(
+      "ws",
+      "app:1",
+      "linux/arm64",
+      deps(async (_ws, _ref, p) => {
+        seen = p;
 
-      return [img("arm64")];
-    });
+        return [img("arm64")];
+      }),
+    );
 
     expect(found).toEqual(img("arm64"));
     expect(seen).toEqual({ os: "linux", arch: "arm64", variant: "" });
   });
 
   test("no match: a tool error naming the reference and pointing at list_images", async () => {
-    const err = await resolveImage("ws", "nope:1", null, async () => []).catch((e: unknown) => e);
+    const err = await resolveImage(
+      "ws",
+      "nope:1",
+      null,
+      deps(async () => []),
+    ).catch((e: unknown) => e);
 
     expect(err).toBeInstanceOf(ToolError);
     expect((err as Error).message).toContain('reference "nope:1"');
     expect((err as Error).message).toContain("list_images");
   });
 
+  test("no match, but hosts weren't read: says the image can still be there", async () => {
+    const err = await resolveImage(
+      "ws",
+      "nope:1",
+      null,
+      deps(
+        async () => [],
+        async () => ({ onHosts: false, text: "It can still be on db-01." }),
+      ),
+    ).catch((e: unknown) => e);
+
+    expect((err as Error).message).toContain(
+      "on this workspace's hosts in the data limpet.sh has. It can still be on db-01. list_images",
+    );
+  });
+
+  test("on a host but not inspected: never says there is no such image", async () => {
+    const err = await resolveImage(
+      "ws",
+      "app:1",
+      null,
+      deps(
+        async () => [],
+        async () => ({ onHosts: true, text: '"app:1" is on web-01, but not inspected.' }),
+      ),
+    ).catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(ToolError);
+    expect((err as Error).message).toBe('"app:1" is on web-01, but not inspected.');
+  });
+
   test("several: a tool error listing each candidate's id and platform", async () => {
-    const err = await resolveImage("ws", "sha256:abc", null, async () => [
-      img("amd64"),
-      img("arm64", []),
-    ]).catch((e: unknown) => e);
+    const err = await resolveImage(
+      "ws",
+      "sha256:abc",
+      null,
+      deps(async () => [img("amd64"), img("arm64", [])]),
+    ).catch((e: unknown) => e);
 
     expect(err).toBeInstanceOf(ToolError);
     expect((err as Error).message).toContain(
@@ -80,11 +129,16 @@ describe("resolveImage", () => {
 
   test("a malformed platform is refused before the lookup", async () => {
     let called = false;
-    const err = await resolveImage("ws", "app:1", "amd64", async () => {
-      called = true;
+    const err = await resolveImage(
+      "ws",
+      "app:1",
+      "amd64",
+      deps(async () => {
+        called = true;
 
-      return [];
-    }).catch((e: unknown) => e);
+        return [];
+      }),
+    ).catch((e: unknown) => e);
 
     expect(err).toBeInstanceOf(ToolError);
     expect((err as Error).message).toContain("os/arch[/variant]");

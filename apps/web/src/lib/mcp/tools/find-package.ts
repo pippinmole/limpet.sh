@@ -30,6 +30,10 @@ import { defineTool, type ToolContext } from "../tool";
 
 const PATHS_LISTED = 3;
 
+const NOT_ASSESSED =
+  "Null, like the counts, when that isn't known: limpet.sh has no advisories for its " +
+  "ecosystem or distro release";
+
 const hostMatch = z.object({
   kind: z.literal("host").describe("host: installed on a host"),
   host: hostRef,
@@ -42,10 +46,10 @@ const hostMatch = z.object({
   distro: z.string(),
   release: z.string(),
   installed_since: z.string(),
-  vulnerable: z.boolean().describe("This install has open findings"),
-  open_findings: z.number(),
-  kev_findings: z.number(),
-  fixable_findings: z.number().describe("Open findings fixed in the normal archive"),
+  vulnerable: z.boolean().nullable().describe(`This install has open findings. ${NOT_ASSESSED}`),
+  open_findings: z.number().nullable(),
+  kev_findings: z.number().nullable(),
+  fixable_findings: z.number().nullable().describe("Open findings fixed in the normal archive"),
   top_severity: severityEnum.nullable(),
   dashboard_url: z.string().describe("The host's Packages tab, searched for the package"),
 });
@@ -63,10 +67,16 @@ const imageMatch = z.object({
   paths: z.array(z.string()),
   more_paths: z.number(),
   hosts: z.number().describe("Hosts that have the image"),
-  vulnerable: z.boolean().describe("The package has known vulnerabilities in this image"),
-  vulnerabilities: z.number(),
-  kev_vulnerabilities: z.number(),
-  fixable_vulnerabilities: z.number(),
+  vulnerable: z
+    .boolean()
+    .nullable()
+    .describe(
+      `The package has known vulnerabilities in this image. ${NOT_ASSESSED}, or the image's ` +
+        "packages weren't matched yet",
+    ),
+  vulnerabilities: z.number().nullable(),
+  kev_vulnerabilities: z.number().nullable(),
+  fixable_vulnerabilities: z.number().nullable(),
   top_severity: severityEnum.nullable(),
   dashboard_url: z.string().describe("The image's Packages tab, searched for the package"),
 });
@@ -125,12 +135,16 @@ function sourceOf(m: Match): string {
     : "";
 }
 
+// A match's state when it isn't vulnerable.
+const stateOf = (vulnerable: boolean | null, none: string) =>
+  vulnerable === null ? "not assessed, so its vulnerabilities aren't known" : none;
+
 function renderMatch(m: Match): string {
   if (m.kind === "host") {
     const state = m.vulnerable
       ? `vulnerable: ${m.open_findings} open finding(s)` +
         `${m.top_severity ? `, worst ${m.top_severity}` : ""}${m.kev_findings ? `, ${m.kev_findings} KEV` : ""}`
-      : "no open findings";
+      : stateOf(m.vulnerable, "no open findings");
 
     return `- host ${hostName(m.host)}: ${m.package} ${m.version} ${m.arch}${sourceOf(m)}; ${state}. ${m.dashboard_url}`;
   }
@@ -138,7 +152,7 @@ function renderMatch(m: Match): string {
   const state = m.vulnerable
     ? `vulnerable: ${m.vulnerabilities} vulnerabilities` +
       `${m.top_severity ? `, worst ${m.top_severity}` : ""}${m.kev_vulnerabilities ? `, ${m.kev_vulnerabilities} KEV` : ""}`
-    : "no known vulnerabilities";
+    : stateOf(m.vulnerable, "no known vulnerabilities");
   const at = m.paths.length
     ? ` at ${m.paths.join(", ")}${m.more_paths ? ` +${m.more_paths}` : ""}`
     : "";
@@ -190,7 +204,13 @@ function render(r: Result): string {
   return lines.join("\n");
 }
 
+// No findings only means not vulnerable when the package was assessed.
+const vulnerableOf = (found: number, assessed: boolean) =>
+  found > 0 ? true : assessed ? false : null;
+
 function hostMatchOf(r: PackageInstallRow, ctx: ToolContext): z.input<typeof hostMatch> {
+  const vulnerable = vulnerableOf(r.openFindings, r.assessed);
+
   return {
     kind: "host",
     host: hostRefOf({ id: r.hostId, hostname: r.hostname, label: r.label }, ctx),
@@ -203,10 +223,10 @@ function hostMatchOf(r: PackageInstallRow, ctx: ToolContext): z.input<typeof hos
     distro: r.distro,
     release: r.release,
     installed_since: r.since,
-    vulnerable: r.openFindings > 0,
-    open_findings: r.openFindings,
-    kev_findings: r.kevFindings,
-    fixable_findings: r.fixableFindings,
+    vulnerable,
+    open_findings: vulnerable === null ? null : r.openFindings,
+    kev_findings: vulnerable === null ? null : r.kevFindings,
+    fixable_findings: vulnerable === null ? null : r.fixableFindings,
     top_severity: isSeverity(r.topSeverity) ? r.topSeverity : null,
     dashboard_url: ctx.dashboardUrl(
       `/hosts/${r.hostId}/packages?${new URLSearchParams({ q: r.name })}`,
@@ -215,6 +235,8 @@ function hostMatchOf(r: PackageInstallRow, ctx: ToolContext): z.input<typeof hos
 }
 
 function imageMatchOf(r: ImagePackageMatchRow, ctx: ToolContext): z.input<typeof imageMatch> {
+  const vulnerable = vulnerableOf(r.vulns, r.assessed);
+
   return {
     kind: "image",
     image: imageRefOf(r, ctx),
@@ -228,10 +250,10 @@ function imageMatchOf(r: ImagePackageMatchRow, ctx: ToolContext): z.input<typeof
     paths: r.paths.slice(0, PATHS_LISTED),
     more_paths: Math.max(0, r.paths.length - PATHS_LISTED),
     hosts: r.hosts,
-    vulnerable: r.vulns > 0,
-    vulnerabilities: r.vulns,
-    kev_vulnerabilities: r.kevVulns,
-    fixable_vulnerabilities: r.fixableVulns,
+    vulnerable,
+    vulnerabilities: vulnerable === null ? null : r.vulns,
+    kev_vulnerabilities: vulnerable === null ? null : r.kevVulns,
+    fixable_vulnerabilities: vulnerable === null ? null : r.fixableVulns,
     top_severity: isSeverity(r.topSeverity) ? r.topSeverity : null,
     dashboard_url: ctx.dashboardUrl(imageHref(r.key.imageId, { platform: r.key, q: r.name })),
   };

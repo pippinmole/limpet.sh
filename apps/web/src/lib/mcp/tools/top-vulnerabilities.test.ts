@@ -79,6 +79,7 @@ function finding(vulnKey: string, over: Partial<FindingRow> = {}): FindingRow {
 
 // Fake queries that record the filters they were called with.
 function fakes(fleet: FleetVulnRow[] = [], hostRows: FindingRow[] = [], total?: number) {
+  const counted: (string | null)[] = [];
   const calls: { fleet: FleetVulnListFilters[]; host: [string, HostVulnListFilters][] } = {
     fleet: [],
     host: [],
@@ -86,6 +87,12 @@ function fakes(fleet: FleetVulnRow[] = [], hostRows: FindingRow[] = [], total?: 
   const status = fakeDataStatus();
   const deps: TopVulnDeps = {
     getDataStatus: status.getDataStatus,
+    countUnassessedImages: async (ws, hostId) => {
+      expect(ws).toBe(WORKSPACE);
+      counted.push(hostId);
+
+      return 0;
+    },
     getFleetVulnList: async (ws, f) => {
       expect(ws).toBe(WORKSPACE);
       calls.fleet.push(f);
@@ -105,7 +112,7 @@ function fakes(fleet: FleetVulnRow[] = [], hostRows: FindingRow[] = [], total?: 
     },
   };
 
-  return { deps, calls, asked: status.asked };
+  return { deps, calls, asked: status.asked, counted };
 }
 
 type Out = {
@@ -373,7 +380,23 @@ describe("list_top_vulnerabilities results", () => {
       [["packages:host"], null],
       [["images:docker", "containers:docker"], [HOST.id]],
     ]);
+    // Host packages only: images don't matter.
+    expect(f.counted).toEqual([null, HOST.id]);
   });
+
+  test.each([[{}], [{ host: "web-01" }]])(
+    "nothing open, but images aren't assessed: %p",
+    async (args) => {
+      const f = fakes();
+
+      f.deps.countUnassessedImages = async () => 3;
+      const { res, out } = await call(args, f);
+
+      expect(out).toMatchObject({ total: 0, images_not_assessed: 3 });
+      expect(resultText(res)).toStartWith("3 images aren't assessed");
+      expect(resultText(res)).toContain("in the data limpet.sh has");
+    },
+  );
 
   test("nothing open, but hosts weren't read", async () => {
     const f = fakes();

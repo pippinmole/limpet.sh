@@ -7,6 +7,7 @@ import type { AgentReport, HostFacts, StoredFact, SwarmFacts } from "@/lib/queri
 import {
   dataStatusField,
   GAPS_LISTED,
+  gapsByHost,
   hostSourceFacts,
   listGaps,
   renderDataStatus,
@@ -35,6 +36,7 @@ const host = (id: string, reports: AgentReport[], facts: HostFacts["stored"] = {
   hostname: id,
   label: null,
   reports,
+  latest: reports[0] ?? null, // newest first, as the query returns them
   stored: facts,
 });
 
@@ -136,6 +138,31 @@ describe("a source on a host", () => {
     expect(old.gaps[0].confirmedAt).toBe(AT);
   });
 
+  test("a fact only on snapshots is judged on the newest one, not on another agent's", () => {
+    const earlier = "2026-10-04T09:55:00.000Z";
+    const s = hostSourceFacts("reboot:host", [
+      host("a", [
+        report({ reboot_required: skipped("remote host") }, { remote: true }),
+        report({ reboot_required: ok }, { collectedAt: earlier }),
+      ]),
+    ]);
+
+    expect(outcome(s)).toBe("remote_host");
+    expect(s.gaps[0].confirmedAt).toBe(earlier);
+  });
+
+  test("each host's own gaps, also past the ones data_status lists", () => {
+    const hosts = Array.from({ length: GAPS_LISTED + 5 }, (_, i) => host(`h${i}`, []));
+    const read = host("read", [report({ reboot_required: ok })]);
+    const missing = gapsByHost([hostSourceFacts("reboot:host", [...hosts, read])]);
+
+    expect(missing.size).toBe(GAPS_LISTED + 5);
+    expect(missing.get(`h${GAPS_LISTED + 4}`)).toEqual([
+      { source: "reboot:host", reason: "not_reported", last_confirmed_at: null },
+    ]);
+    expect(missing.has("read")).toBe(false);
+  });
+
   test.each([
     [skipped("remote host"), ok, "current"],
     [ok, skipped("remote host"), "current"],
@@ -200,6 +227,24 @@ describe("Swarm services, per cluster", () => {
     expect(s.gaps).toEqual([
       { host: null, clusterId: null, reason: "not_reported", confirmedAt: null, detail: null },
     ]);
+  });
+
+  test("a worker in a Swarm nobody reports, next to a known cluster: a gap of its own", () => {
+    const stray = { ...worker, id: "w9" };
+    const s = swarmSourceFacts([manager, worker, stray], [cluster()], undefined, true, ["w9"]);
+
+    expect(s.current).toBe(1);
+    expect(s.gaps).toEqual([
+      { host: null, clusterId: null, reason: "not_reported", confirmedAt: null, detail: null },
+    ]);
+  });
+
+  test("asked about that worker alone: not the known cluster's answer", () => {
+    const stray = { ...worker, id: "w9" };
+    const s = swarmSourceFacts([stray], [cluster()], [stray, manager], false, ["w9"]);
+
+    expect(s.current).toBe(0);
+    expect(s.gaps).toHaveLength(1);
   });
 
   test("asked about one host, only its cluster counts", () => {
