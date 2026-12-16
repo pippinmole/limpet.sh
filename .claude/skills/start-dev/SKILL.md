@@ -33,10 +33,21 @@ prints which check failed with the end of that service's log, and exits 1.
 | --- | --- |
 | `up.sh [--no-web]` | Start or update the stack, then check it. Run it again after changing `server/`: it rebuilds the images and keeps a running web server. `--no-web` is Postgres, API and worker only, enough for a test agent |
 | `check.sh [--no-web]` | Only the health checks, for "is it still up?" |
-| `down.sh [--volumes]` | Stop this worktree's stack. `--volumes` also deletes its database and images, so only pass it when asked to |
+| `down.sh [--volumes]` | Stop this worktree's stack. `--volumes` also deletes its database and images |
 | `compose.sh <args>` | `docker compose` for this worktree's stack, e.g. `compose.sh logs --tail 50 worker` |
 
 The web server's output is in `.dev/web.log`.
+
+### Stopping and cleaning up
+
+One call, then report the line it prints:
+
+- "Shut down", "stop it": `down.sh`. The database is kept.
+- "Clean up", "tear down", "remove it", or the worktree is going away: `down.sh --volumes`.
+
+Asking to clean up is the go-ahead to delete the database, and a worktree's database is throwaway. Don't count rows, list
+volumes or look for leftovers first or afterwards: the script only touches this worktree's stack, exits 1 if something
+fails, and refuses `--volumes` in the main checkout. If it refuses, tell the user instead of working around it.
 
 ### One stack per worktree
 
@@ -144,7 +155,7 @@ public-IP lookup degrading gracefully, not a bug. Don't chase it.
 
 ### Cleaning up test hosts
 
-Test runs accumulate host rows with no automatic expiry. If asked to clean up, scope any `DELETE` to the specific host
-`id` (or the enrollment token/timeframe) you just created — `hostname` is not unique or stable (every enrollment mints a
-new UUID row even for an identical hostname), so a hostname-scoped delete can silently take out a *different*,
-possibly-still-wanted host row with the same name from an earlier session.
+Test runs accumulate host rows with no automatic expiry. If asked to delete test hosts but keep the stack, scope any
+`DELETE` to the specific host `id` (or the enrollment token/timeframe) you just created — `hostname` is not unique or
+stable (every enrollment mints a new UUID row even for an identical hostname), so a hostname-scoped delete can
+silently take out a *different*, possibly-still-wanted host row with the same name from an earlier session.
