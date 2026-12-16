@@ -77,11 +77,13 @@ beforeAll(async () => {
     [hosts[0], imageIds, tag],
   );
   // One vulnerability and package in every image: equal but for the image.
+  // Its CVE sorts before the others, because a missing unique sort key only
+  // showed up here with the ties at the start of the list.
   await testPool.query(
     `INSERT INTO findings (host_id, kind, dedup_key, vuln_key, source_package, packages,
                            installed_version, severity, severity_rank, severity_key, status,
                            resolved_at, image_id, image_os, image_arch, image_variant)
-     SELECT $1, 'vulnerable_image_package', s || i, 'CVE-2026-2000', 'src', ARRAY[$3], '1.0-1',
+     SELECT $1, 'vulnerable_image', s || i, 'CVE-2026-0500', 'src', ARRAY[$3], '1.0-1',
             'critical', 5, 500, s,
             CASE WHEN s = 'resolved' THEN date_trunc('hour', now()) END, i, 'linux', 'amd64', ''
      FROM unnest($2::text[]) i, unnest(ARRAY['open', 'resolved']) s`,
@@ -141,14 +143,15 @@ async function read(name: string, args: Args): Promise<Out> {
   return res.structuredContent as Out;
 }
 
-type Case = { tool: string; args: Args; lists: string[]; limit?: number };
+// images: the list holds the finding of every seeded image, which tie.
+type Case = { tool: string; args: Args; lists: string[]; limit?: number; images?: true };
 
 // The lists a call returns: each is paged on its own by the shared cursor.
 // Every list tool needs a case.
 const CASES: Case[] = [
   { tool: "list_attention_items", args: {}, lists: ["items"], limit: 1 },
-  { tool: "list_top_vulnerabilities", args: {}, lists: ["items"] },
-  { tool: "list_top_vulnerabilities", args: { host: "page-1" }, lists: ["items"] },
+  { tool: "list_top_vulnerabilities", args: {}, lists: ["items"], images: true },
+  { tool: "list_top_vulnerabilities", args: { host: "page-1" }, lists: ["items"], images: true },
   { tool: "list_hosts", args: {}, lists: ["hosts"] },
   { tool: "get_host_remediation", args: { host: "page-1" }, lists: ["upgrades", "no_fix"] },
   { tool: "list_images", args: {}, lists: ["images"] },
@@ -161,7 +164,7 @@ const CASES: Case[] = [
     args: { image: imageIds[0], package: PKG },
     lists: ["image_vulnerabilities"],
   },
-  { tool: "list_resolved", args: {}, lists: ["items"] },
+  { tool: "list_resolved", args: {}, lists: ["items"], images: true },
 ];
 
 // find_package puts its two lists in one array, hosts first.
@@ -187,6 +190,13 @@ test.each(CASES)("$tool $args: next_cursor returns every item once", async (c) =
 
   expect(whole.next_cursor).toBeNull();
   expect(Math.max(...expected.map((l) => l.length))).toBeGreaterThan(limit);
+
+  if (c.images) {
+    const items = whole.items as { kind: string; image: { id: string } | null }[];
+    const found = items.filter((i) => i.kind === "image").map((i) => i.image?.id);
+
+    expect(found.sort()).toEqual(imageIds.toSorted());
+  }
 
   const seen: unknown[][] = expected.map(() => []);
   let cursor: string | null = null;
