@@ -55,7 +55,7 @@ export const collectors: AttentionProvider<CollectorHost[]> = {
         severity: "critical",
         tone: "danger",
         icon: "socket",
-        title: `Host sockets reachable from the agent on ${plural(exposed.length, "host", "hosts")}`,
+        title: `Host sockets reachable from the limpet on ${plural(exposed.length, "host", "hosts")}`,
         subject: nameList(exposed.map((h) => h.name)),
         why: "Whatever can connect to docker.sock controls the host: mount / non-recursively.",
         count: exposed.length,

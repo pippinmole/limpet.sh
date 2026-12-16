@@ -18,7 +18,7 @@ sudo docker compose logs --tail 50 api
 
 The services are `web`, `api`, `worker`, `postgres` and `migrate`. `migrate` normally exits with code 0.
 
-### Agent
+### Limpet
 
 <Tabs items={["Host", "Docker", "Docker Compose"]}>
 <Tab value="Host">
@@ -80,9 +80,9 @@ drops the sign-in cookie. Use the exact `PUBLIC_WEB_URL` address.
 
 ## A server's snapshot was refused
 
-Check **Hosts** or **Agents** for the reason. If the organization is at its server limit, archive or delete a server to
+Check **Hosts** or **Limpets** for the reason. If the organization is at its server limit, archive or delete a server to
 free a slot. If the server is archived, unarchive it before collecting again. If its snapshot is too large, upgrade the
-agent so it can trim optional sections before sending. limpet.sh keeps the last successful snapshot.
+limpet so it can trim optional sections before sending. limpet.sh keeps the last successful snapshot.
 
 ## Verification, invitations or password reset emails do not arrive
 
@@ -91,12 +91,12 @@ Check your spam folder and confirm that you used the intended address. If you ru
 
 ## "invalid or expired enrollment token"
 
-Each token works once and expires after 1 hour. Open **Agents > Install an agent** and click
+Each token works once and expires after 1 hour. Open **Limpets > Install a limpet** and click
 **Generate install command** for a new one.
 
 ## "enrollment failed" or "push failed"
 
-From the agent's server, test your API URL:
+From the limpet's server, test your API URL:
 
 ```sh
 curl -i https://api.limpet.example.com/healthz
@@ -109,11 +109,11 @@ You should get a 200 with an empty body. If not, fix DNS, the certificate or the
 | ---------------------------------------- | -------------------------------------------------------------------- |
 | `404`                                    | Use the API URL for `LIMPET_SERVER_URL`, not the dashboard URL.      |
 | `413`                                    | Raise the [body size limit](/docs/core/reverse-proxy) in your proxy. |
-| `agent revoked` or `invalid credentials` | Enroll the agent again, as described next.                           |
+| `agent revoked` or `invalid credentials` | Enroll the limpet again, as described next.                          |
 
 ## "agent revoked" or "invalid credentials"
 
-An admin revoked the agent, or you moved it to a new platform.
+An admin revoked the limpet, or you moved it to a new platform.
 
 On a host install, delete the credentials, then run a newly generated install command:
 
@@ -124,13 +124,13 @@ sudo rm /var/lib/limpet/credentials.json
 For a container, stop it, delete `credentials.json` from its `limpet-agent-data` volume, and start it with a new token.
 
 <Callout type="warn">
-  Don't delete the whole volume or folder if this agent reads [remote
+  Don't delete the whole volume or folder if this limpet reads [remote
   hosts](/docs/core/remote-hosts). It also holds the SSH key those hosts trust.
 </Callout>
 
 ## A host is Stale
 
-The agent has been silent for 45 minutes, by default. If the server is on, restart the agent and read its
+The limpet has been silent for 45 minutes, by default. If the server is on, restart the limpet and read its
 log. On a host install:
 
 ```sh
@@ -141,16 +141,16 @@ sudo systemctl restart limpet-agent
 
 The host's **Containers** tab says why. The usual messages are:
 
-- **Docker collection isn't enabled on this agent:** if you installed Docker after the agent, run the install command
-  again. A container agent needs the Docker socket mounted.
+- **Docker collection isn't enabled on this limpet:** if you installed Docker after the limpet (agent), run the install command
+  again. A container limpet needs the Docker socket mounted.
 - **The Docker engine isn't reachable:** check that Docker is running, then read the error below the title.
 
 Docker access is root-equivalent, so read [Docker collection](/docs/core/docker-collection) first.
 
 ## "host unix sockets reachable under /host"
 
-The agent's container can reach the host's sockets, which can give it root access. The dashboard
-calls this collector **Agent host mount**.
+The limpet's container can reach the host's sockets, which can give it root access. The dashboard
+calls this collector **Limpet host mount**.
 
 Mount `/` as the [current install command or Compose file](/docs/core/install-agent) does, and re-create the container.
 With Compose, check that this finds no sockets:

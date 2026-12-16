@@ -48,7 +48,7 @@ export function reportSummary(snapshot: ReportSummaryInput): string {
     parts.push(count(staleHosts, "host not reporting", "hosts not reporting"));
   } else if (h.stale_agents > 0) {
     // Agents that never enrolled a host still leave the estate unwatched.
-    parts.push(count(h.stale_agents, "agent not reporting", "agents not reporting"));
+    parts.push(count(h.stale_agents, "limpet not reporting", "limpets not reporting"));
   }
 
   return parts.length > 0 ? parts.join(", ") : "all clear";

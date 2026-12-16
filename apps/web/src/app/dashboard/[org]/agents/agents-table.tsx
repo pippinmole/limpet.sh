@@ -49,10 +49,10 @@ export function AgentsTable({
       renderSubRows={(row) => <AgentHosts agent={row.original} />}
       globalFilterFn={searchAgentsAndHosts}
       initialGlobalFilter={initialSearch}
-      searchPlaceholder="Search agents or hosts"
+      searchPlaceholder="Search limpets or hosts"
       facets={[{ columnId: "status", title: "Status", options: STATUS_OPTIONS }]}
       initialVisibility={{ createdAt: false }}
-      emptyMessage="No agents match."
+      emptyMessage="No limpets match."
     />
   );
 }

@@ -34,10 +34,10 @@ export function ImageListStateNote({ overview }: { overview: ImageOverview }) {
     return digests.length === 0 ? (
       <Alert>
         <PackageX className="size-4" />
-        <AlertTitle>Private or local image, needs the agent</AlertTitle>
+        <AlertTitle>Private or local image, needs the limpet</AlertTitle>
         <AlertDescription>
           This image has no repo digest on any of your hosts (built locally or loaded with docker
-          load), so the server can&apos;t fetch its package list from a registry. The agent will
+          load), so the server can&apos;t fetch its package list from a registry. The limpet will
           send the list for such images; that isn&apos;t available yet.
         </AlertDescription>
       </Alert>
@@ -47,7 +47,7 @@ export function ImageListStateNote({ overview }: { overview: ImageOverview }) {
         <AlertTitle>No package list yet</AlertTitle>
         <AlertDescription>
           The server hasn&apos;t fetched this image&apos;s package list from its registry yet.
-          It&apos;s queued when an agent first reports the image with a repo digest.
+          It&apos;s queued when a limpet first reports the image with a repo digest.
         </AlertDescription>
       </Alert>
     );
@@ -60,16 +60,18 @@ export function ImageListStateNote({ overview }: { overview: ImageOverview }) {
       <Alert>
         <PackageX className="size-4" />
         <AlertTitle>
-          {agent ? "Private or local image, needs the agent" : "No package list"}
+          {agent ? "Private or local image, needs the limpet" : "No package list"}
         </AlertTitle>
         <AlertDescription className="flex flex-col gap-1">
-          <p>
-            Reason: <span className="text-chatcn-fg font-medium">{list.reason}</span>
-          </p>
+          {!agent && (
+            <p>
+              Reason: <span className="text-chatcn-fg font-medium">{list.reason}</span>
+            </p>
+          )}
           {agent && (
             <p>
               The registry refused an anonymous fetch or isn&apos;t reachable from the server. The
-              agent will send package lists for such images; that isn&apos;t available yet.
+              limpet will send package lists for such images; that isn&apos;t available yet.
             </p>
           )}
           {list.lastAttemptAt && <p>Last attempt {formatDateTime(list.lastAttemptAt)}.</p>}

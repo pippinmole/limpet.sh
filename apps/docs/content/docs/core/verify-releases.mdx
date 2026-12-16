@@ -1,6 +1,6 @@
 ---
 title: Verify a release
-description: Check that an image or agent binary was built by the project's release workflow.
+description: Check that an image or limpet binary was built by the project's release workflow.
 icon: BadgeCheck
 ---
 
@@ -29,7 +29,7 @@ change the version in both the image name and the identity.
 If the check passes, cosign prints the checks it made and the image's digest. If it fails, cosign exits with an error.
 Don't run that image.
 
-## Verify an agent binary
+## Verify a limpet binary
 
 The host install script always compares the checksum. It checks the signature only if cosign v3 or later is already
 installed on the server, and prints `Signature: ok.` when it passes. Without cosign it prints
@@ -78,7 +78,7 @@ sha256sum --ignore-missing -c SHA256SUMS
 It prints `limpet-agent_linux_amd64: OK`. You need both checks: the signature covers the list, and the list covers the
 binary.
 
-To check the agent you already installed, run `sha256sum /usr/local/bin/limpet-agent` and compare the result with the
+To check a limpet (agent) you already installed, run `sha256sum /usr/local/bin/limpet-agent` and compare the result with the
 list.
 
 </Step>
@@ -118,4 +118,4 @@ curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/a
 less agent.sh
 ```
 
-See [Agent security](/docs/core/agent-security) for what the agent can do once it's installed.
+See [Limpet security](/docs/core/agent-security) for what the limpet can do once it's installed.

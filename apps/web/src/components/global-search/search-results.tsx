@@ -20,7 +20,7 @@ const GROUPS: { key: SearchGroup; heading: string; icon: LucideIcon }[] = [
   { key: "packages", heading: "Packages", icon: PackageIcon },
   { key: "images", heading: "Images", icon: Boxes },
   { key: "containers", heading: "Containers", icon: Container },
-  { key: "agents", heading: "Agents", icon: RadioTower },
+  { key: "agents", heading: "Limpets", icon: RadioTower },
 ];
 
 export function hasResults(data: SearchResponse | null): boolean {

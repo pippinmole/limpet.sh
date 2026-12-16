@@ -46,7 +46,7 @@ export default async function SwarmClustersPage({ params }: { params: Promise<{ 
             {clusters.length > 0 &&
               `${clusters.length} ${clusters.length === 1 ? "cluster" : "clusters"}. `}
             Docker Swarm clusters your hosts belong to. Services come from the managers; task
-            containers from every node that runs an agent.
+            containers from every node that runs a limpet.
           </>
         }
       />
@@ -58,10 +58,10 @@ export default async function SwarmClustersPage({ params }: { params: Promise<{ 
           size="page"
           icon={Boxes}
           title="No Swarm clusters yet"
-          description="None of your hosts has reported being a Swarm manager. Services are read from a manager node, so install an agent with Docker collection enabled on one."
+          description="None of your hosts has reported being a Swarm manager. Services are read from a manager node, so install a limpet with Docker collection enabled on one."
           action={
             <Button asChild>
-              <OrgLink href="/agents">Install an agent</OrgLink>
+              <OrgLink href="/agents">Install a limpet</OrgLink>
             </Button>
           }
         />
@@ -73,7 +73,7 @@ export default async function SwarmClustersPage({ params }: { params: Promise<{ 
                 <TableHead>Cluster</TableHead>
                 <TableHead className="text-right">Services</TableHead>
                 <TableHead className="text-right">Managers</TableHead>
-                <TableHead className="text-right">Nodes with an agent</TableHead>
+                <TableHead className="text-right">Nodes with a limpet</TableHead>
                 <TableHead>Services last reported</TableHead>
               </TableRow>
             </TableHeader>

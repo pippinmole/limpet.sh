@@ -110,11 +110,12 @@ export function EnrollAgentPanel({
           </Alert>
         )}
         <p className="text-chatcn-fg-muted text-sm">
-          The agent is a small service that reads the machine and reports read-only facts to limpet,
-          outbound only. It enrolls with a one-time token that expires in 1 hour if unused.
+          The limpet (agent) is a small service that reads the machine and reports read-only facts
+          to limpet.sh, outbound only. It enrolls with a one-time token that expires in 1 hour if
+          unused.
         </p>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="agent-name">Agent name (optional)</Label>
+          <Label htmlFor="agent-name">Limpet name (optional)</Label>
           <Input
             id="agent-name"
             value={agentName}
@@ -148,7 +149,7 @@ export function EnrollAgentPanel({
           <CopyButton className="absolute top-2 right-2" value={hostCommand} />
         </div>
         <p className="text-chatcn-fg-muted text-xs">
-          Runs as a systemd service on Debian and Ubuntu. If Docker is installed, the agent joins
+          Runs as a systemd service on Debian and Ubuntu. If Docker is installed, the limpet joins
           the <code>docker</code> group to list containers and images, which is root-equivalent
           access. Add <code>LIMPET_NO_DOCKER=1</code> to opt out. Even without Docker it can read
           any file and other processes&apos; memory (
@@ -177,8 +178,8 @@ export function EnrollAgentPanel({
             <CopyButton className="absolute top-2 right-2" value={command} />
           </div>
           <p className="text-chatcn-fg-muted text-xs">
-            The <code>limpet-agent-data</code> volume keeps the agent&apos;s credentials and its SSH
-            key for remote hosts. Keep it when upgrading or re-creating the container.
+            The <code>limpet-agent-data</code> volume keeps the limpet&apos;s credentials and its
+            SSH key for remote hosts. Keep it when upgrading or re-creating the container.
           </p>
         </div>
       </details>
@@ -268,7 +269,7 @@ function EnrollmentProgress({ token, issuedAt }: { token: string; issuedAt: stri
   if (status.state === "expired") {
     return (
       <p role="status" className="text-chatcn-fg-muted text-sm">
-        This token expired before an agent used it. Close this dialog and generate a new one.
+        This token expired before a limpet used it. Close this dialog and generate a new one.
       </p>
     );
   }
@@ -281,11 +282,11 @@ function EnrollmentProgress({ token, issuedAt }: { token: string; issuedAt: stri
       <Spinner className="size-4 shrink-0" />
       {status.state === "enrolled" ? (
         <span>
-          Agent <span className="text-chatcn-fg font-medium">{status.agentName}</span> enrolled,
+          Limpet <span className="text-chatcn-fg font-medium">{status.agentName}</span> enrolled,
           waiting for its first report…
         </span>
       ) : (
-        <span>Waiting for the agent to connect…</span>
+        <span>Waiting for the limpet to connect…</span>
       )}
     </div>
   );
@@ -320,13 +321,13 @@ function DockerCollectionOption({
   );
 }
 
-// "Install an agent" on the Agents page. The Hosts page's "Add host" offers
+// "Install a limpet" on the Limpets page. The Hosts page's "Add host" offers
 // the same panel as its "install the agent on this machine" option, and a
 // remote host's Containers / Images tabs open it to install an agent there.
 function RegisterAgentDialogControl({
   serverUrl,
   limitMessage,
-  triggerLabel = "Install an agent",
+  triggerLabel = "Install a limpet",
   triggerVariant = "default",
   defaultWithDocker = false,
 }: {
@@ -350,8 +351,8 @@ function RegisterAgentDialogControl({
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Install the agent</DialogTitle>
-          <DialogDescription>Run the agent on the machine you want to monitor.</DialogDescription>
+          <DialogTitle>Install the limpet</DialogTitle>
+          <DialogDescription>Run the limpet on the machine you want to monitor.</DialogDescription>
         </DialogHeader>
         <EnrollAgentPanel serverUrl={serverUrl} defaultWithDocker={defaultWithDocker} />
       </DialogContent>

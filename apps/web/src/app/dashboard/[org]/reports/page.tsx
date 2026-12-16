@@ -44,7 +44,7 @@ export default async function ReportsPage({ params }: { params: Promise<{ org: s
           icon={FileChartColumn}
           size="page"
           title="No report schedules yet"
-          description="Alerts tell you when something changes; a report tells you where things stand: what to patch now, this week and when convenient, images to update, reboots, and agents that stopped reporting, compared with the previous report."
+          description="Alerts tell you when something changes; a report tells you where things stand: what to patch now, this week and when convenient, images to update, reboots, and limpets that stopped reporting, compared with the previous report."
           steps={[
             {
               label: noChannels ? (

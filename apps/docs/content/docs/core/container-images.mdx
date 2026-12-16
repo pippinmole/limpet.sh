@@ -11,7 +11,7 @@ Open **Images** and choose a repository, then an image, to see its **Packages** 
 
 ## Where the package list comes from
 
-The agent reports which images a host has, but it doesn't read their contents. Your limpet.sh server gets the package
+The limpet (agent) reports which images a host has, but it doesn't read their contents. Your limpet.sh server gets the package
 list from the image's registry:
 
 1. It looks for a package list (SBOM) published with the image.
@@ -30,7 +30,7 @@ By default, the server reads registries without signing in, and only at public a
 - images you built on the host and never pushed
 - images added with `docker load`
 
-These show **Needs the agent** or **Local image, needs the agent**. The agent can't send package lists yet, so installing
+These show **Needs the limpet** or **Local image, needs the limpet**. The limpet can't send package lists yet, so installing
 or updating it won't help. Until then, these images have no score and no findings.
 
 ## What gets assessed
@@ -47,17 +47,17 @@ or updating it won't help. Until then, these images have no score and no finding
 
 ## What the labels mean
 
-| Label                                                  | Meaning                                                                            |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| A severity and a count                                 | Known vulnerabilities were found. The count is for the highest severity.           |
-| **No known vulnerabilities**                           | Nothing matched. If it adds "3 of 120 not assessed", those 3 weren't checked.      |
-| **Not inspected**                                      | The agent hasn't reported the image's details yet.                                 |
-| **No package list yet**                                | The server hasn't fetched the list yet.                                            |
-| **Scoring…**                                           | The list is there and is being checked.                                            |
-| **Fetch failed, retrying**                             | The registry or the scan failed. The image page shows the reason and next attempt. |
-| **Needs the agent**, **Local image, needs the agent**  | A private or local image. See above.                                               |
-| **Release out of support**, **Release not recognised** | The base image's release isn't supported, so its system packages aren't assessed.  |
-| **Distro not assessed**                                | The same, for a distribution limpet.sh doesn't cover.                              |
+| Label                                                   | Meaning                                                                            |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| A severity and a count                                  | Known vulnerabilities were found. The count is for the highest severity.           |
+| **No known vulnerabilities**                            | Nothing matched. If it adds "3 of 120 not assessed", those 3 weren't checked.      |
+| **Not inspected**                                       | The limpet hasn't reported the image's details yet.                                |
+| **No package list yet**                                 | The server hasn't fetched the list yet.                                            |
+| **Scoring…**                                            | The list is there and is being checked.                                            |
+| **Fetch failed, retrying**                              | The registry or the scan failed. The image page shows the reason and next attempt. |
+| **Needs the limpet**, **Local image, needs the limpet** | A private or local image. See above.                                               |
+| **Release out of support**, **Release not recognised**  | The base image's release isn't supported, so its system packages aren't assessed.  |
+| **Distro not assessed**                                 | The same, for a distribution limpet.sh doesn't cover.                              |
 
 Other text in that column is the reason there's no list, such as "image is larger than this server's scan size limit".
 
@@ -90,5 +90,5 @@ docker compose up -d
 - **npm, PyPI or Go package:** update the dependency, then rebuild. **Found at** on the **Packages** tab shows where it is
   in the image.
 
-Remove old containers that still use the previous image, even stopped ones. The findings resolve after the agent's next
+Remove old containers that still use the previous image, even stopped ones. The findings resolve after the limpet's next
 report.

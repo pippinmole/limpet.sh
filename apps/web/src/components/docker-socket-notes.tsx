@@ -13,7 +13,7 @@ export function DockerSocketGrant() {
   return (
     <>
       Mounts the Docker socket into the agent. That is full Docker API access, which is
-      root-equivalent on the host. The agent only makes read calls, by design (containers, images,
+      root-equivalent on the host. The limpet only makes read calls, by design (containers, images,
       networks, Swarm services; never logs, exec, secrets or environment variables).
     </>
   );
@@ -41,7 +41,7 @@ export function DockerSocketAlternatives() {
         <p>
           If that socket isn&apos;t owned by root, also add{" "}
           <code>--group-add &lt;the socket&apos;s group id&gt;</code> (
-          <code>stat -c %g &lt;socket&gt;</code>): the agent drops all capabilities, so it
+          <code>stat -c %g &lt;socket&gt;</code>): the limpet drops all capabilities, so it
           can&apos;t bypass the socket&apos;s permissions.
         </p>
       </div>

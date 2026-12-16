@@ -97,7 +97,7 @@ The log should end with `schema up to date at version` and a number. You can now
 </Step>
 <Step>
 
-[Set up HTTPS](/docs/core/reverse-proxy) and point both DNS names at this server. Sign in with your old password. Agents
+[Set up HTTPS](/docs/core/reverse-proxy) and point both DNS names at this server. Sign in with your old password. Limpets
 report again at their next interval, every 15 minutes by default.
 
 </Step>
@@ -133,16 +133,16 @@ sudo docker compose stop web api worker
 ```
 
 Make the backup, copy the archive to `/root` on the new server and restore it there. Keep the same two URLs so
-agents can find it. Remove the old platform once hosts report to the new one.
+limpets can find it. Remove the old platform once hosts report to the new one.
 
-## If an agent doesn't come back
+## If a limpet doesn't come back
 
-Agents replace their credentials about every 90 days. One that did so after the backup, or was added after it, is refused
+Limpets replace their credentials about every 90 days. One that did so after the backup, or was added after it, is refused
 by the restored platform and logs `push failed` with a `401` error.
 
-If the agent is listed on the **Agents** page, choose **Revoke agent** from its menu. Delete
-`/var/lib/limpet/credentials.json` on the host, or the same file in the agent container's `limpet-agent-data`
-volume. Then [install the agent again](/docs/core/install-agent) with a new token.
+If the limpet is listed on the **Limpets** page, choose **Revoke limpet** from its menu. Delete
+`/var/lib/limpet/credentials.json` on the host, or the same file in the limpet container's `limpet-agent-data`
+volume. Then [install the limpet (agent) again](/docs/core/install-agent) with a new token.
 
 ## If you lost only `.env`
 

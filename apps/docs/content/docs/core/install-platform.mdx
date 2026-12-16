@@ -18,7 +18,7 @@ You need:
 - `curl` and `openssl`.
 - Root or sudo access.
 - Up to 2 GB of memory and 10 GB of disk to spare while the worker scans a container image.
-- Two hostnames pointing at the server: one for the dashboard, and one for the API that agents report to. This page
+- Two hostnames pointing at the server: one for the dashboard, and one for the API that limpets report to. This page
   uses `limpet.example.com` and `api.limpet.example.com`.
 
 ## Install
@@ -36,7 +36,7 @@ It asks for two public URLs. Start both with `https://`. The script accepts `htt
 a plain HTTP address:
 
 - **Dashboard:** the address you open in a browser.
-- **API:** the address agents report to. Press Enter to accept the suggested `api.` address.
+- **API:** the address limpets report to. Press Enter to accept the suggested `api.` address.
 
 The script generates the database password and other secrets, saves them with your URLs in `/opt/limpet/.env`, and
 starts the containers.
@@ -127,4 +127,4 @@ Sign-up then closes. To give someone else access, create their account under **S
 
 ## Next step
 
-[Add your first host](/docs/core/install-agent) to start monitoring.
+[Install a limpet (agent)](/docs/core/install-agent) on your first host to start monitoring.

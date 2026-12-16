@@ -12,10 +12,10 @@ platform is [already installed](/docs/core/install-platform) in `/opt/limpet`, w
 Create an A record for each name, plus AAAA if the server has IPv6. Use the names you gave the installer. If you
 gave it an IP address or an `http://` URL, or now want different names, also follow "Change the URLs later" below.
 
-| Name                     | Used by              | Forwards to      |
-| ------------------------ | -------------------- | ---------------- |
-| `limpet.example.com`     | Browsers             | `127.0.0.1:3000` |
-| `api.limpet.example.com` | Agents on your hosts | `127.0.0.1:8080` |
+| Name                     | Used by               | Forwards to      |
+| ------------------------ | --------------------- | ---------------- |
+| `limpet.example.com`     | Browsers              | `127.0.0.1:3000` |
+| `api.limpet.example.com` | Limpets on your hosts | `127.0.0.1:8080` |
 
 ## Configure the proxy
 
@@ -108,7 +108,7 @@ Check the file and reload:
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-The API records the first address in `X-Forwarded-For` as the agent's IP. Keep `$remote_addr` there, so a client can't
+The API records the first address in `X-Forwarded-For` as the limpet's IP. Keep `$remote_addr` there, so a client can't
 send a false one.
 
 </Tab>
@@ -187,15 +187,15 @@ Edit these values in `/opt/limpet/.env`. Include `https://` and leave off any pa
 
 Update DNS and the proxy to match, then run `sudo docker compose up -d` in `/opt/limpet`.
 
-A new API URL doesn't reach agents you have already installed. Keep the old address working until you've changed
-`LIMPET_SERVER_URL` in `/etc/limpet-agent/agent.env` on each host and restarted the agent:
+A new API URL doesn't reach limpets (agents) you have already installed. Keep the old address working until you've changed
+`LIMPET_SERVER_URL` in `/etc/limpet-agent/agent.env` on each host and restarted the limpet:
 
 ```sh
 sudo systemctl restart limpet-agent
 ```
 
-If the agent runs in a container, recreate it with the new `LIMPET_SERVER_URL`. Hosts stay enrolled as long as you keep the
-agent's data volume.
+If the limpet runs in a container, recreate it with the new `LIMPET_SERVER_URL`. Hosts stay enrolled as long as you keep the
+limpet's data volume.
 
 ## Next step
 

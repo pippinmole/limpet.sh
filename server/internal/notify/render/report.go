@@ -19,7 +19,7 @@ var reportLines = []struct{ label, key string }{
 	{"Open findings", "total_open_findings"},
 	{"Opened since last report", "opened_since_last"},
 	{"Resolved since last report", "resolved_since_last"},
-	{"Agents not reporting", "stale_agents"},
+	{"Limpets not reporting", "stale_agents"},
 }
 
 func headlineValue(h reports.Headline, key string) int {

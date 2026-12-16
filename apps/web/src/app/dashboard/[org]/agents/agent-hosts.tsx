@@ -31,7 +31,7 @@ export function AgentHosts({ agent }: { agent: AgentWithHosts }) {
       <p className="text-chatcn-fg-muted px-12 py-3 text-sm">
         {agent.status === "revoked"
           ? "Revoked before its first push; no hosts."
-          : "Waiting for first push. The host appears here once the agent reports in."}
+          : "Waiting for first push. The host appears here once the limpet reports in."}
       </p>
     );
   }

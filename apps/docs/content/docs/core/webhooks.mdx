@@ -258,17 +258,17 @@ Resolved events are sent only if the [alert rule](/docs/core/alerts) asks for th
 }
 ```
 
-| `snapshot` field                | What's in it                                                       |
-| ------------------------------- | ------------------------------------------------------------------ |
-| `trigger`                       | `scheduled`, or `manual` for **Send now**                          |
-| `estate`                        | How many hosts, containers and images it covers                    |
-| `headline`                      | The numbers at the top of the report                               |
-| `host_actions`, `image_actions` | Every upgrade to make, most urgent first                           |
-| `reboots_required`              | Hosts waiting for a restart                                        |
-| `no_fix`                        | Findings without a fix                                             |
-| `coverage`                      | Agents not reporting, hosts without Docker data, images not scored |
-| `hosts`                         | Counts per host                                                    |
-| `changes`                       | Comparison with the last report. Null for a schedule's first one   |
+| `snapshot` field                | What's in it                                                        |
+| ------------------------------- | ------------------------------------------------------------------- |
+| `trigger`                       | `scheduled`, or `manual` for **Send now**                           |
+| `estate`                        | How many hosts, containers and images it covers                     |
+| `headline`                      | The numbers at the top of the report                                |
+| `host_actions`, `image_actions` | Every upgrade to make, most urgent first                            |
+| `reboots_required`              | Hosts waiting for a restart                                         |
+| `no_fix`                        | Findings without a fix                                              |
+| `coverage`                      | Limpets not reporting, hosts without Docker data, images not scored |
+| `hosts`                         | Counts per host                                                     |
+| `changes`                       | Comparison with the last report. Null for a schedule's first one    |
 
 Lists aren't cut short, so a report body can be large. [Scheduled reports](/docs/core/reports) explains what the numbers
 mean.

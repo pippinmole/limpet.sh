@@ -48,8 +48,8 @@ const HOST_KEY_FILE: Record<string, string> = {
 };
 
 const ERROR_TITLE: Record<string, string> = {
-  auth_failed: "The host refused the agent's key",
-  unreachable: "The agent can't reach the host",
+  auth_failed: "The host refused the limpet's key",
+  unreachable: "The limpet can't reach the host",
   sftp_failed: "Connected, but SFTP isn't available",
   push_failed: "Collected, but the push to the server failed",
 };
@@ -148,7 +148,7 @@ export function RemoteTargetPanel({
         {t.agentStatus !== "online" && (
           <span className="text-warning-fg">
             {" "}
-            The agent is {t.agentStatus === "never" ? "not connected yet" : t.agentStatus}, so
+            The limpet is {t.agentStatus === "never" ? "not connected yet" : t.agentStatus}, so
             nothing will happen until it reports in.
           </span>
         )}
@@ -169,14 +169,14 @@ export function RemoteTargetPanel({
 
       {showAuthorize && (
         <section className="flex flex-col gap-2">
-          <h3 className="font-medium">1. Authorize the agent on the host</h3>
+          <h3 className="font-medium">1. Authorize the limpet on the host</h3>
           {t.agentPublicKey ? (
             <>
               <p className="text-chatcn-fg-muted">
                 Run this on <span className="font-mono">{t.address}</span>. It creates a{" "}
                 <span className="font-mono">{t.username}</span> user if there isn&apos;t one (for an
-                existing user, adjust the home directory) and lets the agent&apos;s key in, limited
-                to reading files. It&apos;s safe to run again. The agent never runs commands on the
+                existing user, adjust the home directory) and lets the limpet&apos;s key in, limited
+                to reading files. It&apos;s safe to run again. The limpet never runs commands on the
                 host.
               </p>
               <CodeBlock text={setupCommands(t.username, t.agentPublicKey)} />
@@ -186,7 +186,7 @@ export function RemoteTargetPanel({
               </p>
             </>
           ) : (
-            <p className="text-chatcn-fg-muted">Waiting for the agent to report its SSH key…</p>
+            <p className="text-chatcn-fg-muted">Waiting for the limpet to report its SSH key…</p>
           )}
         </section>
       )}
@@ -215,7 +215,7 @@ export function RemoteTargetPanel({
             </Alert>
           )}
           <p className="text-chatcn-fg-muted">
-            The agent reached the host, which presented this key. Check it on the host before
+            The limpet reached the host, which presented this key. Check it on the host before
             confirming:
           </p>
           <CodeBlock
@@ -248,7 +248,7 @@ function StatusLine({ target: t }: { target: RemoteTarget }) {
         <AlertDescription>
           {t.error && <span className="font-mono text-xs break-all">{t.error}</span>}
           <span className="block">
-            Tried {relativeTime(t.lastAttemptAt)}. The agent retries on its own, sooner right after
+            Tried {relativeTime(t.lastAttemptAt)}. The limpet retries on its own, sooner right after
             you change something here.
           </span>
         </AlertDescription>
@@ -260,8 +260,8 @@ function StatusLine({ target: t }: { target: RemoteTarget }) {
     <div className="text-chatcn-fg-muted flex items-center gap-2">
       <Spinner className="size-4" />
       {t.hostKey
-        ? "Host key confirmed. Waiting for the agent to connect and send the first snapshot…"
-        : "Waiting for the agent to pick up the new host (it checks about once a minute)…"}
+        ? "Host key confirmed. Waiting for the limpet to connect and send the first snapshot…"
+        : "Waiting for the limpet to pick up the new host (it checks about once a minute)…"}
     </div>
   );
 }

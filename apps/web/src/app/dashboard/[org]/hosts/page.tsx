@@ -48,7 +48,7 @@ export default async function HostsPage({ params }: { params: Promise<{ org: str
     <main className="flex min-h-0 flex-1 flex-col gap-6 p-4 sm:p-6">
       <PageHeader
         title="Hosts"
-        description="The machines you monitor. Each is reported by an agent — on the machine itself or over SSH."
+        description="The machines you monitor. Each is reported by a limpet — on the machine itself or over SSH."
         meta={
           !empty && (
             <span className="tabular-nums">
@@ -68,11 +68,11 @@ export default async function HostsPage({ params }: { params: Promise<{ org: str
           icon={ServerIcon}
           size="page"
           title="No hosts yet"
-          description="A host is a machine you monitor, reported by an agent. Install the agent on the machine, or let an agent you already run reach it over SSH."
+          description="A host is a machine you monitor, reported by a limpet. Install the limpet on the machine, or let a limpet you already run reach it over SSH."
           action={add}
           secondaryAction={
             <Button asChild variant="ghost">
-              <OrgLink href="/agents">About agents</OrgLink>
+              <OrgLink href="/agents">About limpets</OrgLink>
             </Button>
           }
         />

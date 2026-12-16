@@ -61,7 +61,7 @@ export function DeleteOrganizationDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            This permanently deletes all data for every member and disconnects every agent in this
+            This permanently deletes all data for every member and disconnects every limpet in this
             organization. Your account will remain active.
           </AlertDialogDescription>
         </AlertDialogHeader>

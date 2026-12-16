@@ -8,22 +8,22 @@ The **Hosts** page lists the servers in the current organization. Everyone can r
 delete hosts.
 
 When an organization has a server limit, active servers collected directly and over SSH count toward it. At the limit,
-archive or delete an existing server to add another. Hosts and Agents show recent refused snapshots. Archived servers
+archive or delete an existing server to add another. Hosts and Limpets show recent refused snapshots. Archived servers
 stop collecting where a limit is set.
 
 ## Check the status
 
-A host has no status of its own. The dot in the **Agents** column belongs to the agent that collects it:
+A host has no status of its own. The dot in the **Limpets** column belongs to the limpet that collects it:
 
-| Status              | Meaning                                                                                  |
-| ------------------- | ---------------------------------------------------------------------------------------- |
-| **Online**          | The agent reported within its last three intervals: 45 minutes at the 15-minute default. |
-| **Stale**           | The agent has been silent for longer than that. You're looking at old data.              |
-| **Never connected** | The agent enrolled but hasn't sent a report.                                             |
-| **Revoked**         | An admin revoked the agent, so its reports are refused.                                  |
+| Status              | Meaning                                                                                   |
+| ------------------- | ----------------------------------------------------------------------------------------- |
+| **Online**          | The limpet reported within its last three intervals: 45 minutes at the 15-minute default. |
+| **Stale**           | The limpet has been silent for longer than that. You're looking at old data.              |
+| **Never connected** | The limpet enrolled but hasn't sent a report.                                             |
+| **Revoked**         | An admin revoked the limpet, so its reports are refused.                                  |
 
 The limit is never shorter than 2 minutes. For a [host read over SSH](/docs/core/remote-hosts), also check **Last
-seen**: the agent can be online while that host fails.
+seen**: the limpet can be online while that host fails.
 
 ## Read the tabs
 
@@ -71,7 +71,7 @@ The card shows six items, and **View all** opens the rest. An item goes away whe
 
 Open the **⋯** menu at the end of a host's row.
 
-| Action                | What happens to the history                                  | What happens to the agents                               |
+| Action                | What happens to the history                                  | What happens to the limpets                              |
 | --------------------- | ------------------------------------------------------------ | -------------------------------------------------------- |
 | **Rename**            | Kept. Only the display name changes, not the hostname.       | No change                                                |
 | **Merge into** _host_ | Stays on the old host, which is archived. It isn't combined. | They move to the other host and report there from now on |
@@ -80,21 +80,21 @@ Open the **⋯** menu at the end of a host's row.
 
 ### Possible duplicate
 
-This badge means two hosts report the same `/etc/machine-id`. It usually follows an agent reinstall or a cloned VM.
+This badge means two hosts report the same `/etc/machine-id`. It usually follows a limpet reinstall or a cloned VM.
 
 - **Same server:** choose **Merge into**. You can't undo a merge.
 - **Different servers:** choose **Not a duplicate**. The badge won't come back for that pair.
 
-After a merge, the old agent may still be listed on the host. Once it's stale or revoked, expand it on the **Agents**
-page and click **Detach**. That only removes the link: the agent, the host and its history stay.
+After a merge, the old limpet may still be listed on the host. Once it's stale or revoked, expand it on the **Limpets**
+page and click **Detach**. That only removes the link: the limpet, the host and its history stay.
 
 ### Servers you no longer run
 
-1. [Uninstall the agent](/docs/core/upgrade). If you can't reach the server, choose **Revoke agent** on the **Agents**
-   page, which can't be undone.
+1. [Uninstall the limpet (agent)](/docs/core/upgrade). If you can't reach the server, choose **Revoke limpet** on the
+   **Limpets** page, which can't be undone.
 2. Choose **Archive** to keep the history, or **Delete** and type the hostname to erase it.
 
 Archived hosts leave the fleet views, alerts and reports. To bring one back, set the **State** filter to **Archived** and
 choose **Unarchive**. Merged hosts can't be unarchived.
 
-If you delete a host while its own agent is still running, it comes back with the next report, without its history.
+If you delete a host while its own limpet is still running, it comes back with the next report, without its history.

@@ -1,10 +1,10 @@
 ---
 title: Configuration
-description: Settings for the platform, the agent and the install scripts, with their defaults and how to apply a change.
+description: Settings for the platform, the limpet and the install scripts, with their defaults and how to apply a change.
 icon: Settings
 ---
 
-Platform settings live in `/opt/limpet/.env`, and each host agent has its own file. Alerts, reports and notification
+Platform settings live in `/opt/limpet/.env`, and each host limpet has its own file. Alerts, reports and notification
 channels are set up in the dashboard instead.
 
 Durations look like `30s`, `15m` or `1h30m`. There is no unit for days, so write a week as `168h`.
@@ -27,7 +27,7 @@ The install script fills these in.
 | Variable                        | What it sets                                                        |
 | ------------------------------- | ------------------------------------------------------------------- |
 | `PUBLIC_WEB_URL`                | Dashboard address, used for sign-in and links in notifications      |
-| `PUBLIC_API_URL`                | API address shown in the dashboard's agent install commands         |
+| `PUBLIC_API_URL`                | API address shown in the dashboard's limpet install commands        |
 | `POSTGRES_PASSWORD`             | Database password. Use only hex characters                          |
 | `BETTER_AUTH_SECRET`            | Signs session cookies. Changing it signs everyone out               |
 | `LIMPET_INTERNAL_RENDER_SECRET` | Shared by the worker and dashboard to create the HTML report emails |
@@ -62,7 +62,7 @@ in `.env` locks the platform out.
 | `LIMPET_SECRETS_KEY`                   | None    | Base64-encoded 32-byte key used by the dashboard and worker to encrypt channel credentials and private destinations. Required in hosted mode.                                                    |
 | `LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS` | `false` | Allows private destinations where supported by the worker. Keep off in hosted mode.                                                                                                              |
 | `LIMPET_SECRETS_KEY_PREVIOUS`          | None    | Previous channel key during rotation, in the same format. Keep it until the worker has re-encrypted channel values.                                                                              |
-| `LIMPET_MIN_PUSH_INTERVAL`             | `10s`   | Minimum time between snapshots for each agent and server pair. Set to `0` to disable it.                                                                                                         |
+| `LIMPET_MIN_PUSH_INTERVAL`             | `10s`   | Minimum time between snapshots for each limpet and server pair. Set to `0` to disable it.                                                                                                        |
 
 ### Account email
 
@@ -83,7 +83,7 @@ using [notification channel settings](/docs/core/notification-channels).
 The Compose file doesn't pass these to the containers, so adding them to `.env` alone does nothing. Set them in
 `/opt/limpet/docker-compose.override.yml`, under the service that reads them. Upgrades leave that file alone.
 
-This example signs in to Docker Hub and serves the agent image from your own registry. Keep only the parts you need:
+This example signs in to Docker Hub and serves the limpet image from your own registry. Keep only the parts you need:
 
 ```yaml title="/opt/limpet/docker-compose.override.yml"
 services:
@@ -98,31 +98,31 @@ services:
 
 Put the token itself in `.env` as `LIMPET_DOCKERHUB_TOKEN=<token>`, then run `sudo docker compose up -d` in `/opt/limpet`.
 
-| Service  | Variable                                   | Default                                  | What it sets                                          |
-| -------- | ------------------------------------------ | ---------------------------------------- | ----------------------------------------------------- |
-| `worker` | `LIMPET_DOCKERHUB_USERNAME`                | None                                     | Docker Hub user, for a higher pull limit              |
-| `worker` | `LIMPET_DOCKERHUB_TOKEN`                   | None                                     | Docker Hub access token for that user                 |
-| `worker` | `LIMPET_OSV_ECOSYSTEMS`                    | `Debian,Ubuntu,Alpine,npm,PyPI,Go`       | Which vulnerability lists to download                 |
-| `worker` | `LIMPET_OSV_SYNC_INTERVAL`                 | `1h`                                     | How often to check for new vulnerabilities            |
-| `worker` | `LIMPET_OSV_FULL_SYNC_INTERVAL`            | `168h`                                   | How often to download the full lists again            |
-| `worker` | `LIMPET_CVE_FEEDS_SYNC_INTERVAL`           | `24h`                                    | How often to update KEV and EPSS                      |
-| `worker` | `LIMPET_OSV_BASE_URL`                      | Public source                            | Mirror for OSV data                                   |
-| `worker` | `LIMPET_KEV_URL`                           | Public source, then its mirror           | KEV addresses, separated by commas and tried in order |
-| `worker` | `LIMPET_EPSS_URL`                          | Public source                            | Mirror for EPSS data                                  |
-| `worker` | `LIMPET_FEED_TMPDIR`                       | `/tmp`                                   | Container folder for full OSV downloads               |
-| `worker` | `LIMPET_IMAGE_SCAN_DIR`                    | `/tmp/limpet-image-scan`                 | Container folder for image scans. Don't share it      |
-| `worker` | `LIMPET_IMAGE_SCAN_WORKERS`                | `1`                                      | Images scanned at the same time                       |
-| `worker` | `LIMPET_IMAGE_SCAN_TIMEOUT`                | `20m`                                    | Time limit for one scan                               |
-| `worker` | `LIMPET_IMAGE_SCAN_CPUS`                   | `1`                                      | CPU cores for one scan                                |
-| `worker` | `LIMPET_IMAGE_SCAN_MEMORY_BYTES`           | `2147483648` (2 GiB)                     | Memory limit for one scan                             |
-| `worker` | `LIMPET_IMAGE_SCAN_MAX_COMPRESSED_BYTES`   | `2147483648` (2 GiB)                     | Largest image download to scan                        |
-| `worker` | `LIMPET_IMAGE_SCAN_MAX_UNCOMPRESSED_BYTES` | `8589934592` (8 GiB)                     | Largest unpacked image to scan                        |
-| `worker` | `LIMPET_ALERT_INTERVAL`                    | `1m`                                     | How often alert rules are checked across all hosts    |
-| `api`    | `LIMPET_CREDENTIAL_MAX_AGE`                | `2160h` (90 days)                        | Age at which an agent is asked to replace its secret  |
-| `api`    | `LIMPET_CREDENTIAL_ROTATION_GRACE`         | `1h`                                     | How long the old secret can still work after that     |
-| `web`    | `LIMPET_AGENT_IMAGE`                       | The agent image for the platform version | Image in the dashboard's `docker run` command         |
+| Service  | Variable                                   | Default                                   | What it sets                                          |
+| -------- | ------------------------------------------ | ----------------------------------------- | ----------------------------------------------------- |
+| `worker` | `LIMPET_DOCKERHUB_USERNAME`                | None                                      | Docker Hub user, for a higher pull limit              |
+| `worker` | `LIMPET_DOCKERHUB_TOKEN`                   | None                                      | Docker Hub access token for that user                 |
+| `worker` | `LIMPET_OSV_ECOSYSTEMS`                    | `Debian,Ubuntu,Alpine,npm,PyPI,Go`        | Which vulnerability lists to download                 |
+| `worker` | `LIMPET_OSV_SYNC_INTERVAL`                 | `1h`                                      | How often to check for new vulnerabilities            |
+| `worker` | `LIMPET_OSV_FULL_SYNC_INTERVAL`            | `168h`                                    | How often to download the full lists again            |
+| `worker` | `LIMPET_CVE_FEEDS_SYNC_INTERVAL`           | `24h`                                     | How often to update KEV and EPSS                      |
+| `worker` | `LIMPET_OSV_BASE_URL`                      | Public source                             | Mirror for OSV data                                   |
+| `worker` | `LIMPET_KEV_URL`                           | Public source, then its mirror            | KEV addresses, separated by commas and tried in order |
+| `worker` | `LIMPET_EPSS_URL`                          | Public source                             | Mirror for EPSS data                                  |
+| `worker` | `LIMPET_FEED_TMPDIR`                       | `/tmp`                                    | Container folder for full OSV downloads               |
+| `worker` | `LIMPET_IMAGE_SCAN_DIR`                    | `/tmp/limpet-image-scan`                  | Container folder for image scans. Don't share it      |
+| `worker` | `LIMPET_IMAGE_SCAN_WORKERS`                | `1`                                       | Images scanned at the same time                       |
+| `worker` | `LIMPET_IMAGE_SCAN_TIMEOUT`                | `20m`                                     | Time limit for one scan                               |
+| `worker` | `LIMPET_IMAGE_SCAN_CPUS`                   | `1`                                       | CPU cores for one scan                                |
+| `worker` | `LIMPET_IMAGE_SCAN_MEMORY_BYTES`           | `2147483648` (2 GiB)                      | Memory limit for one scan                             |
+| `worker` | `LIMPET_IMAGE_SCAN_MAX_COMPRESSED_BYTES`   | `2147483648` (2 GiB)                      | Largest image download to scan                        |
+| `worker` | `LIMPET_IMAGE_SCAN_MAX_UNCOMPRESSED_BYTES` | `8589934592` (8 GiB)                      | Largest unpacked image to scan                        |
+| `worker` | `LIMPET_ALERT_INTERVAL`                    | `1m`                                      | How often alert rules are checked across all hosts    |
+| `api`    | `LIMPET_CREDENTIAL_MAX_AGE`                | `2160h` (90 days)                         | Age at which a limpet is asked to replace its secret  |
+| `api`    | `LIMPET_CREDENTIAL_ROTATION_GRACE`         | `1h`                                      | How long the old secret can still work after that     |
+| `web`    | `LIMPET_AGENT_IMAGE`                       | The limpet image for the platform version | Image in the dashboard's `docker run` command         |
 
-## Agent settings
+## Limpet settings
 
 | Variable                  | Default                          | What it sets                                                          |
 | ------------------------- | -------------------------------- | --------------------------------------------------------------------- |
@@ -135,7 +135,7 @@ Put the token itself in `.env` as `LIMPET_DOCKERHUB_TOKEN=<token>`, then run `su
 <Tabs items={["Host", "Docker", "Docker Compose"]}>
 <Tab value="Host">
 
-Edit `/etc/limpet-agent/agent.env` on the host, then restart the agent:
+Edit `/etc/limpet-agent/agent.env` on the host, then restart the limpet:
 
 ```sh
 sudo systemctl restart limpet-agent
@@ -152,7 +152,7 @@ volume so the host stays enrolled.
 </Tab>
 <Tab value="Docker Compose">
 
-Change the value under `environment` in the agent's `docker-compose.yml`, then run this in the same folder:
+Change the value under `environment` in the limpet's `docker-compose.yml`, then run this in the same folder:
 
 ```sh
 docker compose up -d
@@ -176,15 +176,15 @@ Pass each one as a variable after `sudo`, or as a flag after `sh -s --`. A flag 
 
 On later runs, the script keeps the URLs already in `.env`. Change them there.
 
-### Agent script
+### Limpet script
 
-| Variable             | Flag          | Default                  | What it sets                                         |
-| -------------------- | ------------- | ------------------------ | ---------------------------------------------------- |
-| `LIMPET_SERVER`      | `--server`    | Required at first        | API address. Later runs remember it                  |
-| `LIMPET_TOKEN`       | `--token`     | Required at first        | One-time token from the dashboard                    |
-| `LIMPET_NO_DOCKER=1` | `--no-docker` | Off                      | Leaves out Docker collection. Later runs remember it |
-| `LIMPET_VERSION`     | `--version`   | The script's own version | Version to install                                   |
-| None                 | `--uninstall` | Off                      | Removes the agent. See [Upgrade](/docs/core/upgrade) |
+| Variable             | Flag          | Default                  | What it sets                                          |
+| -------------------- | ------------- | ------------------------ | ----------------------------------------------------- |
+| `LIMPET_SERVER`      | `--server`    | Required at first        | API address. Later runs remember it                   |
+| `LIMPET_TOKEN`       | `--token`     | Required at first        | One-time token from the dashboard                     |
+| `LIMPET_NO_DOCKER=1` | `--no-docker` | Off                      | Leaves out Docker collection. Later runs remember it  |
+| `LIMPET_VERSION`     | `--version`   | The script's own version | Version to install                                    |
+| None                 | `--uninstall` | Off                      | Removes the limpet. See [Upgrade](/docs/core/upgrade) |
 
 ## Outbound connections
 
@@ -198,9 +198,9 @@ If you restrict outbound traffic, allow these hosts. All use HTTPS unless noted.
 | Worker    | Your images' registries, and the sign-in and download hosts they point to | Package lists and image scans                | `LIMPET_IMAGE_FETCH_ENABLED=false`                     |
 | Worker    | Your email, webhook and ntfy servers                                      | Alerts and reports. Email uses SMTP          | Remove the [channel](/docs/core/notification-channels) |
 | Dashboard | `claude.ai`                                                               | Identifies Claude Code when someone signs in | No setting                                             |
-| Agent     | Your API address                                                          | Reports                                      | Needed                                                 |
-| Agent     | `api.ipify.org` and `api6.ipify.org`                                      | Looks up the host's public IP address        | No setting                                             |
-| Agent     | Hosts you add over SSH                                                    | Reads them over SFTP                         | Remove the [host](/docs/core/remote-hosts)             |
+| Limpet    | Your API address                                                          | Reports                                      | Needed                                                 |
+| Limpet    | `api.ipify.org` and `api6.ipify.org`                                      | Looks up the host's public IP address        | No setting                                             |
+| Limpet    | Hosts you add over SSH                                                    | Reads them over SFTP                         | Remove the [host](/docs/core/remote-hosts)             |
 
 For Docker Hub, the registry and sign-in hosts are `registry-1.docker.io` and `auth.docker.io`.
 

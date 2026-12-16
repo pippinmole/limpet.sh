@@ -1,16 +1,16 @@
 ---
 title: Hosts over SSH
-description: Monitor a server you can't install the agent on, by letting another agent read it over SSH.
+description: Monitor a server you can't install a limpet (agent) on, by letting another one read it over SSH.
 icon: Network
 ---
 
-An agent you already run can read another server's files over SFTP. It never runs commands there, and you don't install
-anything. The server must run Debian or Ubuntu and accept SSH connections from the agent.
+A limpet (agent) you already run can read another server's files over SFTP. It never runs commands there, and you
+don't install anything. The server must run Debian or Ubuntu and accept SSH connections from the limpet.
 
 ## What you lose
 
 You still get packages and their vulnerabilities, the running kernel, pending reboots, local users and automatic update
-settings. These need [an agent on the server itself](/docs/core/install-agent):
+settings. These need [a limpet on the server itself](/docs/core/install-agent):
 
 - Docker containers and images
 - Listening ports
@@ -32,7 +32,7 @@ You need to be an admin with `sudo` on the server you're adding.
 
 ### Enter its address
 
-On the **Hosts** page, click **Add host** and choose **Reach it from an existing agent**. Pick the agent, then fill in
+On the **Hosts** page, click **Add host** and choose **Reach it from an existing limpet**. Pick the limpet, then fill in
 the address and SSH port. Keep the username `limpet`.
 
 You can't edit these later, so use a DNS name if the IP address might change.
@@ -40,7 +40,7 @@ You can't edit these later, so use a DNS name if the IP address might change.
 </Step>
 <Step>
 
-### Authorize the agent
+### Authorize the limpet
 
 Copy the commands from the dialog and run them on the server you're adding. They work on Debian and Ubuntu, and look like
 this:
@@ -53,7 +53,7 @@ sudo chown limpet:limpet /home/limpet/.ssh/authorized_keys
 sudo chmod 600 /home/limpet/.ssh/authorized_keys
 ```
 
-The key only allows read-only SFTP, with no shell or port forwarding. The agent can read any file the `limpet` user can,
+The key only allows read-only SFTP, with no shell or port forwarding. The limpet can read any file the `limpet` user can,
 so don't add that user to `sudo` or other groups.
 
 </Step>
@@ -61,8 +61,8 @@ so don't add that user to `sudo` or other groups.
 
 ### Confirm the host key
 
-Within about a minute, the dialog shows the fingerprint the agent received. Compare it with the real one, in case the
-agent reached the wrong machine.
+Within about a minute, the dialog shows the fingerprint the limpet received. Compare it with the real one, in case the
+limpet reached the wrong machine.
 
 Run the command from the dialog on the server, through your provider's console or an SSH connection you already trust.
 For an Ed25519 key it is:
@@ -81,18 +81,18 @@ first report.
 
 ## Fix a connection error
 
-On the **Hosts** page, click the badge next to the agent's name, such as **Can't connect**, to see the error.
+On the **Hosts** page, click the badge next to the limpet's name, such as **Can't connect**, to see the error.
 
 | Code                   | In the dashboard                             | What to do                                                                                                                           |
 | ---------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `host_key_unconfirmed` | Confirm the host key                         | Compare the fingerprint, as in the steps above.                                                                                      |
 | `host_key_mismatch`    | The host key changed                         | Find out why first. See below.                                                                                                       |
-| `auth_failed`          | The host refused the agent's key             | Run the commands from the dialog again. If `sshd_config` has `AllowUsers` or `AllowGroups`, allow the user there.                    |
-| `unreachable`          | The agent can't reach the host               | From the agent's server, check the address, port, DNS and firewalls. Check that fail2ban hasn't blocked the agent.                   |
+| `auth_failed`          | The host refused the limpet's key            | Run the commands from the dialog again. If `sshd_config` has `AllowUsers` or `AllowGroups`, allow the user there.                    |
+| `unreachable`          | The limpet can't reach the host              | From the limpet's server, check the address, port, DNS and firewalls. Check that fail2ban hasn't blocked the limpet.                 |
 | `sftp_failed`          | Connected, but SFTP isn't available          | Check that `/usr/lib/openssh/sftp-server` exists (package `openssh-sftp-server`) and that `sshd_config` has a `Subsystem sftp` line. |
-| `push_failed`          | Collected, but the push to the server failed | "The server" here is your limpet.sh API. Check that the agent can reach it.                                                          |
+| `push_failed`          | Collected, but the push to the server failed | "The server" here is your limpet.sh API. Check that the limpet can reach it.                                                         |
 
-The agent retries after 1 minute, then less often, up to its normal 15-minute interval. Restart it to retry now.
+The limpet retries after 1 minute, then less often, up to its normal 15-minute interval. Restart it to retry now.
 
 ### If the host key changed
 
@@ -103,8 +103,8 @@ Don't click **Accept the new key** until you know the cause and have compared th
 
 ## Use your own SSH key
 
-The agent creates one key and uses it for every host it reads. To supply your own, put a private key without a passphrase
-on the agent's server, owned by root with mode `600`. This creates one:
+The limpet creates one key and uses it for every host it reads. To supply your own, put a private key without a passphrase
+on the limpet's server, owned by root with mode `600`. This creates one:
 
 ```sh
 sudo ssh-keygen -t ed25519 -N '' -C limpet-agent -f /etc/ssh/limpet_agent_key
@@ -123,7 +123,7 @@ The service can't see files under `/home`, `/root` or `/tmp`, so keep the key el
 </Tab>
 <Tab value="Docker Compose">
 
-Add these to the agent's existing `volumes` and `environment`, then run `docker compose up -d`:
+Add these to the limpet's existing `volumes` and `environment`, then run `docker compose up -d`:
 
 ```yaml
 volumes:
@@ -136,7 +136,7 @@ environment:
 </Tabs>
 
 Hosts you already added refuse the new key until you run the commands from their dialog again. `remote targets disabled`
-in the agent's log means it couldn't read the key file.
+in the limpet's log means it couldn't read the key file.
 
 ## Remove a host
 

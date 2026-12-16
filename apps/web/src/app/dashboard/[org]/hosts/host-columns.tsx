@@ -90,7 +90,7 @@ export const hostColumns = col.columns([
   }),
   col.accessor((h) => h.agents.map((a) => a.name).join(", "), {
     id: "agents",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Agents" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Limpets" />,
     cell: ({ row }) => {
       const agents = row.original.agents;
 

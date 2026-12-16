@@ -119,7 +119,7 @@ export default async function HostVulnerabilitiesPage({
           <EmptyState
             icon={PackageIcon}
             title="No package inventory yet"
-            description="Vulnerabilities are matched against the host's installed packages. They appear once the agent reports its first package inventory."
+            description="Vulnerabilities are matched against the host's installed packages. They appear once the limpet reports its first package inventory."
           />
         ) : (
           <EmptyState

@@ -69,8 +69,8 @@ describe("report summary", () => {
   });
 
   test("stale agents with no hosts fall back to agents", () => {
-    expect(reportSummary(withHeadline({ stale_agents: 1 }, [[]]))).toBe("1 agent not reporting");
-    expect(reportSummary(withHeadline({ stale_agents: 3 }))).toBe("3 agents not reporting");
+    expect(reportSummary(withHeadline({ stale_agents: 1 }, [[]]))).toBe("1 limpet not reporting");
+    expect(reportSummary(withHeadline({ stale_agents: 3 }))).toBe("3 limpets not reporting");
   });
 
   test("skips zero parts", () => {

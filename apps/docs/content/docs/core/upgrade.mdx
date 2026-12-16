@@ -1,10 +1,10 @@
 ---
 title: Upgrade and uninstall
-description: Move the platform and agents to a new version, or remove them from your servers.
+description: Move the platform and your limpets (agents) to a new version, or remove them from your servers.
 icon: RefreshCw
 ---
 
-Nothing updates itself. Upgrade the platform first, then the agent on each host.
+Nothing updates itself. Upgrade the platform first, then the limpet (agent) on each host.
 
 ## Upgrade the platform
 
@@ -68,12 +68,12 @@ open; `/dashboard` itself still takes you to your last-used organization or the 
 tokens and connected apps are assigned to the original organization. Existing organizations keep their unlimited server
 capacity unless the operator sets a limit.
 
-Upgrade agents with the platform when upgrading to the version with upload limits. The newer agent reduces oversized
+Upgrade limpets with the platform when upgrading to the version with upload limits. The newer limpet reduces oversized
 snapshots and identifies the server in the upload header so that refusals appear on the dashboard.
 
-## Upgrade an agent
+## Upgrade a limpet
 
-Use the method you installed with. The agent stays enrolled.
+Use the method you installed with. The limpet stays enrolled.
 
 <Tabs items={["Host", "Docker", "Docker Compose"]}>
 <Tab value="Host">
@@ -84,13 +84,13 @@ curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/a
 
 You don't need a token. If the new version can't report to your platform, the script puts the previous one back.
 
-If you installed Docker on this host after the agent, upgrading turns on Docker collection, which is root-equivalent
+If you installed Docker on this host after the limpet, upgrading turns on Docker collection, which is root-equivalent
 access. To prevent that, use `sudo LIMPET_NO_DOCKER=1 sh`.
 
 </Tab>
 <Tab value="Docker">
 
-1. In the dashboard, open **Agents**, click **Install an agent**, then **Generate install command**.
+1. In the dashboard, open **Limpets**, click **Install a limpet**, then **Generate install command**.
 2. Open **Run it as a container instead**. If you collect Docker data, tick **Collect Docker containers and images**.
    Copy the command.
 3. Remove the old container. Its credentials stay in the `limpet-agent-data` volume:
@@ -99,12 +99,12 @@ access. To prevent that, use `sudo LIMPET_NO_DOCKER=1 sh`.
    docker rm -f $(docker ps -aq --filter volume=limpet-agent-data)
    ```
 
-4. Run the command you copied. The agent uses its saved credentials and ignores the new token.
+4. Run the command you copied. The limpet uses its saved credentials and ignores the new token.
 
 </Tab>
 <Tab value="Docker Compose">
 
-In the agent's `docker-compose.yml`, change the version at the end of the `image:` line. Then run this in the same
+In the limpet's `docker-compose.yml`, change the version at the end of the `image:` line. Then run this in the same
 folder:
 
 ```sh
@@ -114,7 +114,7 @@ docker compose up -d
 </Tab>
 </Tabs>
 
-## Uninstall an agent
+## Uninstall a limpet
 
 <Tabs items={["Host", "Docker", "Docker Compose"]}>
 <Tab value="Host">
@@ -124,7 +124,7 @@ curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/a
 ```
 
 This removes the service, the program and `/etc/limpet-agent`. It leaves the `limpet-agent` user and `/var/lib/limpet`,
-which holds the agent's credentials and its SSH key for [remote hosts](/docs/core/remote-hosts). Keep them if you plan
+which holds the limpet's credentials and its SSH key for [remote hosts](/docs/core/remote-hosts). Keep them if you plan
 to reinstall.
 
 **This deletes the credentials and SSH key for good:**
@@ -142,7 +142,7 @@ docker rm -f $(docker ps -aq --filter volume=limpet-agent-data)
 
 Keep the `limpet-agent-data` volume if you plan to reinstall.
 
-**This deletes the agent's credentials and SSH key for good:**
+**This deletes the limpet's credentials and SSH key for good:**
 
 ```sh
 docker volume rm limpet-agent-data
@@ -151,15 +151,15 @@ docker volume rm limpet-agent-data
 </Tab>
 <Tab value="Docker Compose">
 
-In the folder with the agent's Compose file:
+In the folder with the limpet's Compose file:
 
 ```sh
 docker compose down
 ```
 
-This keeps the agent's volume, for a later reinstall.
+This keeps the limpet's volume, for a later reinstall.
 
-**This deletes the agent's credentials and SSH key for good:**
+**This deletes the limpet's credentials and SSH key for good:**
 
 ```sh
 docker compose down -v
@@ -168,12 +168,12 @@ docker compose down -v
 </Tab>
 </Tabs>
 
-The host and its history stay in the dashboard. If the agent isn't coming back, choose **Revoke agent** from its menu on
-the **Agents** page. You can then [delete the host](/docs/core/hosts).
+The host and its history stay in the dashboard. If the limpet isn't coming back, choose **Revoke limpet** from its menu on
+the **Limpets** page. You can then [delete the host](/docs/core/hosts).
 
 ## Remove the platform
 
-Uninstall your agents first, or they keep trying to report. Then stop and remove the platform's containers:
+Uninstall your limpets first, or they keep trying to report. Then stop and remove the platform's containers:
 
 ```sh
 cd /opt/limpet

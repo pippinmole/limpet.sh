@@ -52,7 +52,7 @@ const ACTIONS = [
     title: "Add host",
     url: "/hosts",
     icon: PlusIcon,
-    keywords: ["enroll", "agent", "install"],
+    keywords: ["enroll", "limpet", "agent", "install"],
   },
   {
     title: "Add channel",
@@ -167,7 +167,7 @@ export function CommandMenu({ hasSwarm }: { hasSwarm: boolean }) {
       commandProps={{ shouldFilter: false, value: selected, onValueChange: setSelected }}
     >
       <CommandInput
-        placeholder="Search CVEs, packages, images, hosts, agents or pages…"
+        placeholder="Search CVEs, packages, images, hosts, limpets or pages…"
         value={query}
         onValueChange={setQuery}
       />

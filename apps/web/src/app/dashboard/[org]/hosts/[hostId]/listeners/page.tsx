@@ -46,7 +46,7 @@ export default async function HostListenersPage({ params }: { params: Params }) 
         <FactFreshnessNote label="listeners" freshness={latest} />
         {freshness.tcp && !freshness.udp && (
           <p className="text-chatcn-fg-muted text-xs">
-            UDP listeners haven&apos;t been reported yet (older agent).
+            UDP listeners haven&apos;t been reported yet (older limpet).
           </p>
         )}
       </div>
@@ -57,7 +57,7 @@ export default async function HostListenersPage({ params }: { params: Params }) 
           <FactEmptyState
             icon={NetworkIcon}
             title="No listening ports"
-            description="The agent found no TCP sockets in LISTEN state and no bound UDP sockets on this host."
+            description="The limpet found no TCP sockets in LISTEN state and no bound UDP sockets on this host."
             collectors={["tcp_listeners", "udp_listeners"]}
             collectorStatus={host.latestSnapshot?.collectorStatus}
           />

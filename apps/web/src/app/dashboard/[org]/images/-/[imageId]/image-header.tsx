@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 const SOURCE_LABEL: Record<string, string> = {
   attestation: "registry SBOM attestation",
   "server-syft": "server-side Syft scan",
-  "agent-syft": "the agent's Syft scan",
+  "agent-syft": "the limpet's Syft scan",
 };
 
 export function imageTitle(o: Pick<ImageOverview, "tags" | "key">): string {

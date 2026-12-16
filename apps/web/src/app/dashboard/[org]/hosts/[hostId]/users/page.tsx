@@ -45,7 +45,7 @@ export default async function HostUsersPage({ params }: { params: Params }) {
           <FactEmptyState
             icon={UsersIcon}
             title="No local users"
-            description="The agent found no accounts in /etc/passwd on this host."
+            description="The limpet found no accounts in /etc/passwd on this host."
             collectors={["local_users"]}
             collectorStatus={host.latestSnapshot?.collectorStatus}
           />

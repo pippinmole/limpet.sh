@@ -34,7 +34,7 @@ export function HostsTable({ hosts }: { hosts: HostListRow[] }) {
       data={hosts}
       getRowId={(h) => h.id}
       globalFilterFn={searchHosts}
-      searchPlaceholder="Search hosts or agents"
+      searchPlaceholder="Search hosts or limpets"
       facets={[{ columnId: "state", title: "State", options: STATE_OPTIONS }]}
       initialColumnFilters={[{ id: "state", value: ["active"] }]}
       initialVisibility={{ createdAt: false, state: false }}

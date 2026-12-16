@@ -90,7 +90,7 @@ export const navConfig: NavConfigGroup[] = [
         keywords: ["schedules", "patch list"],
       },
       {
-        title: "Agents",
+        title: "Limpets",
         url: "/agents",
         icon: RadioTower,
         keywords: ["collectors", "enroll", "install"],

@@ -226,7 +226,7 @@ main() {
   echo
   echo "limpet.sh $version is running. Dashboard: $(env_get PUBLIC_WEB_URL)"
   echo "Point your reverse proxy at it: $(env_get PUBLIC_WEB_URL) -> port 3000, $(env_get PUBLIC_API_URL) -> port 8080."
-  echo "Next: open the dashboard, sign up, then go to Agents > Install an agent."
+  echo "Next: open the dashboard, sign up, then go to Limpets > Install a limpet."
 }
 
 main "$@"

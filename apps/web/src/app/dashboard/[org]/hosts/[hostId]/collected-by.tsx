@@ -37,7 +37,7 @@ export function CollectedBy({ agents }: { agents: HostCollector[] }) {
                 <Badge
                   variant="outline"
                   className="text-chatcn-fg-muted font-normal"
-                  title={`${a.name} reads this host over ${a.mode.toUpperCase()} and can only read files: Docker containers and images, listening ports, port exposure, processes needing a restart and service running state aren't collected. Install the agent on this host for those.`}
+                  title={`${a.name} reads this host over ${a.mode.toUpperCase()} and can only read files: Docker containers and images, listening ports, port exposure, processes needing a restart and service running state aren't collected. Install the limpet on this host for those.`}
                 >
                   <NetworkIcon aria-hidden />
                   {REMOTE_LABEL[a.mode] ?? `Remote (${a.mode})`}

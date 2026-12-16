@@ -82,7 +82,7 @@
     {
       "key": "package_installed",
       "label": "Package",
-      "description": "An installed package, by name, from any package source the agent collects.",
+      "description": "An installed package, by name, from any package source the limpet collects.",
       "subject": "package",
       "operators": [
         {

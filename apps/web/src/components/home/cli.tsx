@@ -14,11 +14,12 @@ const steps = [
     command: PLATFORM_INSTALL_COMMAND,
   },
   {
-    title: "Add a host",
+    title: "Install your limpets",
     body: (
       <>
-        Agents → Install an agent gives you a one-time token and a ready-to-paste install command.
-        The agent runs on the host as a systemd service, only reads and opens no ports.{" "}
+        Put a limpet (agent) on each server you want to monitor. Limpets → Install a limpet gives
+        you a one-time token and a ready-to-paste command. A limpet runs as a systemd service, only
+        reads and opens no ports.{" "}
         <a href={AGENT_ACCESS_URL} className="underline underline-offset-4">
           See what it can access
         </a>
@@ -47,8 +48,8 @@ export function Cli({ hosted }: { hosted: boolean }) {
           </h2>
           <p className="mt-3 chatcn-text-16 text-chatcn-fg-muted">
             Three commands from an empty box to a ranked patch list. The platform ships as signed
-            images on GitHub Container Registry; the agent is a single binary. Press <Kbd>⌘</Kbd>{" "}
-            <Kbd>K</Kbd> in the dashboard to jump anywhere.
+            images on GitHub Container Registry; each limpet (agent) is a single binary. Press{" "}
+            <Kbd>⌘</Kbd> <Kbd>K</Kbd> in the dashboard to jump anywhere.
           </p>
         </div>
 

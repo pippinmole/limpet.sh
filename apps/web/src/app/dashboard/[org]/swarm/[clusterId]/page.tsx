@@ -112,7 +112,7 @@ export default async function SwarmClusterPage({ params }: { params: Params }) {
             {" · "}
             {summary.managers} manager
             {summary.managers === 1 ? "" : "s"} and {summary.nodes} node
-            {summary.nodes === 1 ? "" : "s"} with an agent ·{" "}
+            {summary.nodes === 1 ? "" : "s"} with a limpet ·{" "}
             {summary.confirmedAt ? (
               <>
                 services last reported{" "}
@@ -143,7 +143,7 @@ export default async function SwarmClusterPage({ params }: { params: Params }) {
       <div className="bg-chatcn-fill/40 text-chatcn-fg-muted flex gap-2 rounded-lg border px-4 py-3 text-sm">
         <InfoIcon className="mt-0.5 size-4 shrink-0" />
         <p>
-          Only nodes running an agent are listed. Tasks on worker nodes without an agent count
+          Only nodes running a limpet are listed. Tasks on worker nodes without a limpet count
           towards running / desired but their containers aren&apos;t shown.
         </p>
       </div>
@@ -218,7 +218,7 @@ export default async function SwarmClusterPage({ params }: { params: Params }) {
                     <TableCell className="align-top">
                       {s.tasks.length === 0 ? (
                         <span className="text-chatcn-fg-muted text-sm">
-                          None on nodes with an agent
+                          None on nodes with a limpet
                         </span>
                       ) : (
                         <ul className="flex flex-col gap-1">
@@ -254,7 +254,7 @@ export default async function SwarmClusterPage({ params }: { params: Params }) {
       </section>
 
       <section className="flex flex-col gap-2">
-        <SectionHeading>Nodes with an agent</SectionHeading>
+        <SectionHeading>Nodes with a limpet</SectionHeading>
         <div className="bg-chatcn-card rounded-lg border">
           <Table>
             <TableHeader>
@@ -270,7 +270,7 @@ export default async function SwarmClusterPage({ params }: { params: Params }) {
               {nodes.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="text-chatcn-fg-muted h-20 text-center">
-                    No host with an agent is known to be in this cluster.
+                    No host with a limpet is known to be in this cluster.
                   </TableCell>
                 </TableRow>
               ) : (

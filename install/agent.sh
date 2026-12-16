@@ -176,7 +176,7 @@ resolve_settings() {
       echo "      rm $CREDENTIALS, then run this command again." >&2
     fi
   elif [ -z "$token" ]; then
-    die "--token or LIMPET_TOKEN is required to enroll this host. Create one in the dashboard under Agents > Install an agent."
+    die "--token or LIMPET_TOKEN is required to enroll this host. Create one in the dashboard under Limpets > Install a limpet."
   fi
   ! opted_out || no_docker=1
 }

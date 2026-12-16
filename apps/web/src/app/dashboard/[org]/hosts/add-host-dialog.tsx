@@ -37,12 +37,12 @@ type Step =
 
 const TITLES: Record<Step["kind"], [string, string]> = {
   choose: ["Add a host", "How should limpet reach the machine?"],
-  local: ["Install the agent", "Run the agent on the machine you want to monitor."],
+  local: ["Install the limpet", "Run the limpet on the machine you want to monitor."],
   remote: [
-    "Reach it from an agent",
-    "An agent on the same network reads the host over SSH (read-only SFTP).",
+    "Reach it from a limpet",
+    "A limpet on the same network reads the host over SSH (read-only SFTP).",
   ],
-  setup: ["Connect the host", "Authorize the agent and confirm the host's identity."],
+  setup: ["Connect the host", "Authorize the limpet and confirm the host's identity."],
 };
 
 // "Add host" on the Hosts page (DOMAIN_MODEL.md §4.2): either install an
@@ -108,17 +108,17 @@ function AddHostFlow({ serverUrl, agents }: { serverUrl: string; agents: Collect
         <div className="grid gap-3 sm:grid-cols-2">
           <ChoiceCard
             icon={<ServerIcon className="size-5" />}
-            title="Install the agent on it"
-            body="Run the agent on the machine. It reports everything, including live ports, processes and (optionally) Docker."
+            title="Install the limpet on it"
+            body="Run the limpet on the machine. It reports everything, including live ports, processes and (optionally) Docker."
             onClick={() => setStep({ kind: "local" })}
           />
           <ChoiceCard
             icon={<NetworkIcon className="size-5" />}
-            title="Reach it from an existing agent"
-            body="For machines you'd rather not install on. An agent on the same network reads it over SSH."
+            title="Reach it from an existing limpet"
+            body="For machines you'd rather not install on. A limpet on the same network reads it over SSH."
             onClick={() => setStep({ kind: "remote" })}
             disabledNote={
-              agents.length === 0 ? "Needs an agent on the same network first." : undefined
+              agents.length === 0 ? "Needs a limpet on the same network first." : undefined
             }
           >
             <RemoteLimits />
@@ -230,8 +230,8 @@ function RemoteHostForm({
   if (agents.length === 0) {
     return (
       <p className="text-chatcn-fg-muted text-sm">
-        You don&apos;t have an agent yet. Install one on a machine on the same network as the host
-        (&quot;Install the agent on it&quot;), then come back here.
+        You don&apos;t have a limpet yet. Install one on a machine on the same network as the host
+        (&quot;Install the limpet on it&quot;), then come back here.
       </p>
     );
   }
@@ -256,10 +256,10 @@ function RemoteHostForm({
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="remote-agent">Agent</Label>
+        <Label htmlFor="remote-agent">Limpet</Label>
         <Select value={agentId} onValueChange={setAgentId}>
           <SelectTrigger id="remote-agent">
-            <SelectValue placeholder="Choose an agent" />
+            <SelectValue placeholder="Choose a limpet" />
           </SelectTrigger>
           <SelectContent>
             {agents.map((a) => (

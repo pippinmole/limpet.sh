@@ -165,7 +165,7 @@ const columns = col.columns([
     cell: ({ row }) => (
       <span
         className="text-chatcn-fg-muted whitespace-nowrap"
-        title={`${formatDateTime(row.original.since)} (with these tags; first seen by the agent)`}
+        title={`${formatDateTime(row.original.since)} (with these tags; first seen by the limpet)`}
       >
         {relativeTime(row.original.since)}
       </span>

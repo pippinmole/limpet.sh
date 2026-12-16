@@ -140,7 +140,7 @@ var Catalog = []Property{
 	},
 	{
 		Key: PropPackageInstalled, Label: "Package", Subject: "package",
-		Description: "An installed package, by name, from any package source the agent collects.",
+		Description: "An installed package, by name, from any package source the limpet collects.",
 		Operators: []Operator{
 			{Key: "installed", Label: "is installed", Value: packageNames},
 			{Key: "not_installed", Label: "is not installed", Value: withHelp(packageNames,
