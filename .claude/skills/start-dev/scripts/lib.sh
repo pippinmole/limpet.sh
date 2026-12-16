@@ -11,8 +11,6 @@
 cd "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)" || exit 1
 ROOT="$PWD"
 DEV_DIR="$ROOT/.dev"
-WEB_LOG="$DEV_DIR/web.log"
-WEB_PID_FILE="$DEV_DIR/web.pid"
 PROJECT=limpet-sh-dev
 IS_MAIN=1
 
@@ -32,10 +30,12 @@ port_free() {
 }
 
 # A free port below the ranges operating systems hand out to clients.
+# Arguments are ports already assigned to this stack.
 random_port() {
   local port
   while :; do
     port=$((20000 + RANDOM % 10000))
+    case " $* " in *" $port "*) continue ;; esac
     if port_free "$port"; then
       echo "$port"
       return
@@ -46,9 +46,12 @@ random_port() {
 mkdir -p "$DEV_DIR"
 if [ ! -f "$DEV_DIR/env" ]; then
   if [ "$IS_MAIN" = 1 ]; then
-    ports=(3000 8080 5432)
+    ports=(3000 8080 5432 3002)
   else
-    ports=("$(random_port)" "$(random_port)" "$(random_port)")
+    ports=("$(random_port)")
+    ports+=("$(random_port "${ports[@]}")")
+    ports+=("$(random_port "${ports[@]}")")
+    ports+=("$(random_port "${ports[@]}")")
   fi
   cat >"$DEV_DIR/env" <<ENV
 # This worktree's dev stack (start-dev skill). Edit to change a port, or add
@@ -57,15 +60,26 @@ if [ ! -f "$DEV_DIR/env" ]; then
 LIMPET_DEV_WEB_PORT=${ports[0]}
 LIMPET_DEV_API_PORT=${ports[1]}
 LIMPET_DEV_DB_PORT=${ports[2]}
+LIMPET_DEV_DOCS_PORT=${ports[3]}
 ENV
 fi
 set -a
 # shellcheck source=/dev/null
 . "$DEV_DIR/env"
+# Give existing stacks a docs port without changing their assigned ports.
+if [ -z "${LIMPET_DEV_DOCS_PORT:-}" ]; then
+  if [ "$IS_MAIN" = 1 ]; then
+    LIMPET_DEV_DOCS_PORT=3002
+  else
+    LIMPET_DEV_DOCS_PORT="$(random_port "$LIMPET_DEV_WEB_PORT" "$LIMPET_DEV_API_PORT" "$LIMPET_DEV_DB_PORT")"
+  fi
+  printf '\nLIMPET_DEV_DOCS_PORT=%s\n' "$LIMPET_DEV_DOCS_PORT" >>"$DEV_DIR/env"
+fi
 set +a
 
 API_URL="http://localhost:$LIMPET_DEV_API_PORT"
 WEB_URL="http://localhost:$LIMPET_DEV_WEB_PORT"
+DOCS_URL="http://localhost:$LIMPET_DEV_DOCS_PORT"
 
 # docker compose for this worktree's stack.
 dc() {
@@ -86,58 +100,62 @@ started_at() {
   fi
 }
 
-# Is the dev server that up.sh started still running? Sets WEB_PID and
-# WEB_PID_PORT.
-web_running() {
+# dev_server_running APP: is the dev server that up.sh started still running?
+# Sets DEV_PID and DEV_PID_PORT.
+dev_server_running() {
   local started
-  WEB_PID=""
-  [ -f "$WEB_PID_FILE" ] || return 1
-  { read -r WEB_PID && read -r WEB_PID_PORT && IFS= read -r started; } <"$WEB_PID_FILE" || return 1
-  [ -n "$started" ] && [ "$(started_at "$WEB_PID")" = "$started" ]
+  [ -f "$DEV_DIR/$1.pid" ] || return 1
+  { read -r DEV_PID && read -r DEV_PID_PORT && IFS= read -r started; } <"$DEV_DIR/$1.pid" || return 1
+  [ -n "$started" ] && [ "$(started_at "$DEV_PID")" = "$started" ]
 }
 
-# Starts the Next.js dev server in its own process group, so it outlives this
-# script and can be stopped together with its children.
-start_web() {
-  local pid
-  pid="$(cd apps/web && PORT="$LIMPET_DEV_WEB_PORT" node -e '
+# start_dev_server APP PORT BUN_ARGS...: starts Next.js in its own process
+# group, so it outlives this script and can be stopped with its children.
+start_dev_server() {
+  local app="$1" port="$2" pid
+  shift 2
+  if dev_server_running "$app"; then return; fi
+
+  echo "Starting the $app Next.js dev server..."
+  pid="$(cd "apps/$app" && PORT="$port" node -e '
     const log = require("fs").openSync(process.argv[1], "w");
-    const child = require("child_process").spawn("bun", ["run", "dev"], {
+    const child = require("child_process").spawn("bun", process.argv.slice(2), {
       detached: true, windowsHide: true, stdio: ["ignore", log, log],
     });
     child.on("error", (err) => { console.error(err.message); process.exit(1); });
     child.on("spawn", () => { console.log(child.pid); child.unref(); });
-  ' "$WEB_LOG")" || die "could not start the web dev server"
-  printf '%s\n%s\n%s\n' "$pid" "$LIMPET_DEV_WEB_PORT" "$(started_at "$pid")" >"$WEB_PID_FILE"
+  ' "$DEV_DIR/$app.log" "$@")" || die "could not start the $app dev server"
+  printf '%s\n%s\n%s\n' "$pid" "$port" "$(started_at "$pid")" >"$DEV_DIR/$app.pid"
 }
 
-stop_web() {
-  if web_running; then
+stop_dev_server() {
+  if dev_server_running "$1"; then
     if is_windows; then
-      taskkill.exe //PID "$WEB_PID" //T //F >/dev/null
+      taskkill.exe //PID "$DEV_PID" //T //F >/dev/null
     else
-      kill -TERM -- "-$WEB_PID"
+      kill -TERM -- "-$DEV_PID"
       for _ in {1..20}; do
-        kill -0 -- "-$WEB_PID" 2>/dev/null || break
+        kill -0 -- "-$DEV_PID" 2>/dev/null || break
         sleep 0.5
       done
-      kill -KILL -- "-$WEB_PID" 2>/dev/null || true
+      kill -KILL -- "-$DEV_PID" 2>/dev/null || true
     fi
   fi
-  rm -f "$WEB_PID_FILE"
+  rm -f "$DEV_DIR/$1.pid"
 }
 
 api_running() {
   dc ps --status running --services | grep -qx api
 }
 
-# wait_http URL SECONDS [COMMAND]: waits for any HTTP answer. Gives up early
-# once COMMAND fails.
+# wait_http URL SECONDS COMMAND [ARGS...]: waits for any HTTP answer. Gives
+# up early once COMMAND fails.
 wait_http() {
-  local deadline=$((SECONDS + $2))
-  until curl -s -o /dev/null --max-time 60 "$1"; do
+  local url="$1" deadline=$((SECONDS + $2))
+  shift 2
+  until curl -s -o /dev/null --max-time 60 "$url"; do
     [ "$SECONDS" -lt "$deadline" ] || return 1
-    [ -z "${3:-}" ] || "$3" || return 1
+    "$@" || return 1
     sleep 1
   done
 }
@@ -159,14 +177,14 @@ check_page() {
 # failure it prints the end of the relevant log and returns 1.
 # run_checks [--no-web]
 run_checks() {
-  local failed="" web_failed="" running service path log
+  local failed="" web_failed="" docs_failed="" running service path log
 
   echo "Checks ($PROJECT):"
   wait_http "$API_URL/healthz" 30 api_running || true
   check_page "api /healthz" "$API_URL/healthz" || failed="api"
 
   if [ "${1:-}" != --no-web ]; then
-    if wait_http "$WEB_URL/login" 90 web_running; then
+    if wait_http "$WEB_URL/login" 90 dev_server_running web; then
       # Signed out, the dashboard pages redirect to sign-in, but they still
       # have to compile first.
       for path in / /login /api/auth/ok /dashboard /dashboard/health-check; do
@@ -175,6 +193,14 @@ run_checks() {
     else
       echo "  FAIL  web: nothing answers on $WEB_URL"
       web_failed=1
+    fi
+
+    if dev_server_running docs && [ "$DEV_PID_PORT" = "$LIMPET_DEV_DOCS_PORT" ] &&
+      wait_http "$DOCS_URL/" 90 dev_server_running docs; then
+      check_page "docs /" "$DOCS_URL/" || docs_failed=1
+    else
+      echo "  FAIL  docs: dev server is unavailable at $DOCS_URL"
+      docs_failed=1
     fi
   fi
 
@@ -194,17 +220,24 @@ run_checks() {
     [ -z "$log" ] || printf -- '--- %s log\n%s\n' "$service" "$log"
   done
   # down.sh removes the PID file; after a crash it is still there.
-  if [ -n "$web_failed" ] && [ -f "$WEB_PID_FILE" ]; then
+  if [ -n "$web_failed" ] && [ -f "$DEV_DIR/web.pid" ]; then
     echo "--- web log (.dev/web.log, without the requests that worked)"
-    grep -vE ' [23][0-9]{2} in ' "$WEB_LOG" | tail -n 30 || true
+    grep -vE ' [23][0-9]{2} in ' "$DEV_DIR/web.log" | tail -n 30 || true
   fi
-  if [ -n "$failed$web_failed" ]; then
+  if [ -n "$docs_failed" ] && [ -f "$DEV_DIR/docs.pid" ]; then
+    echo "--- docs log (.dev/docs.log, without the requests that worked)"
+    grep -vE ' [23][0-9]{2} in ' "$DEV_DIR/docs.log" | tail -n 30 || true
+  fi
+  if [ -n "$failed$web_failed$docs_failed" ]; then
     echo "NOT READY: see the failed checks above. up.sh starts whatever isn't running."
     return 1
   fi
 
   echo "READY"
-  [ "${1:-}" = --no-web ] || echo "  web       $WEB_URL  (log: .dev/web.log)"
+  if [ "${1:-}" != --no-web ]; then
+    echo "  web       $WEB_URL  (log: .dev/web.log)"
+    echo "  docs      $DOCS_URL  (log: .dev/docs.log)"
+  fi
   echo "  api       $API_URL"
   echo "  postgres  postgres://limpet:limpet@localhost:$LIMPET_DEV_DB_PORT/limpet"
 }

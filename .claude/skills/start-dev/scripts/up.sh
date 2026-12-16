@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Starts this worktree's dev stack, checks it, prints its URLs and exits:
-# postgres, migrate, api and worker in Docker, and the Next.js dev server
+# postgres, migrate, api and worker in Docker, and the Next.js dev servers
 # natively in the background (NOT in Docker, see ../SKILL.md). Exits non-zero
 # with the relevant log lines if anything isn't healthy.
 #
 # Safe to run again: it rebuilds the Docker images from the current source and
-# keeps the ports, data, secret and a dev server that is already running.
+# keeps the ports, data, secret and any dev servers that are already running.
 #
 # Usage: up.sh [--no-web]
 set -euo pipefail
@@ -35,13 +35,20 @@ publishes() {
   case "$(dc port "$1" "$2" 2>/dev/null)" in *":$3") return 0 ;; *) return 1 ;; esac
 }
 
+# require_dev_port APP VARIABLE: keep a running dev server on the configured
+# port, or stop it before checking whether the new port is available.
+require_dev_port() {
+  if ! dev_server_running "$1" || [ "$DEV_PID_PORT" != "${!2}" ]; then
+    stop_dev_server "$1"
+    require_port "$2"
+  fi
+}
+
 publishes postgres 5432 "$LIMPET_DEV_DB_PORT" || require_port LIMPET_DEV_DB_PORT
 publishes api 8080 "$LIMPET_DEV_API_PORT" || require_port LIMPET_DEV_API_PORT
 if [ "${1:-}" != --no-web ]; then
-  if ! web_running || [ "$WEB_PID_PORT" != "$LIMPET_DEV_WEB_PORT" ]; then
-    stop_web
-    require_port LIMPET_DEV_WEB_PORT
-  fi
+  require_dev_port web LIMPET_DEV_WEB_PORT
+  require_dev_port docs LIMPET_DEV_DOCS_PORT
 fi
 
 # --- apps/web/.env.local ---
@@ -102,16 +109,15 @@ if ! dc up -d --build >"$DEV_DIR/compose.log" 2>&1; then
   die "docker compose failed (full output: .dev/compose.log)"
 fi
 
-# --- Web ---
+# --- Web and docs ---
 if [ "${1:-}" != --no-web ]; then
   if ! bun install >"$DEV_DIR/install.log" 2>&1; then
     tail -n 30 "$DEV_DIR/install.log"
     die "bun install failed"
   fi
-  if ! web_running; then
-    echo "Starting the Next.js dev server..."
-    start_web
-  fi
+  start_dev_server web "$LIMPET_DEV_WEB_PORT" run dev
+  # The docs package's dev script uses a fixed port for standalone development.
+  start_dev_server docs "$LIMPET_DEV_DOCS_PORT" run next dev --port "$LIMPET_DEV_DOCS_PORT"
 fi
 
 run_checks "$@"

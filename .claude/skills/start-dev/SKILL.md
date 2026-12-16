@@ -1,6 +1,6 @@
 ---
 name: start-dev
-description: Starts the limpet local dev environment (Postgres + API in Docker, Next.js dev server natively) and/or spins up a real test agent against it, on Windows (via WSL2) or macOS (via a real-Ubuntu Docker image). Use this whenever the user asks to start/run/spin up the dev environment or dev stack for this project, wants to test the agent locally, register/enroll a test agent, verify a change to the agent or ingest pipeline end-to-end, or debug why a host isn't reporting in — even if they just say "fire up the dev environment" or "let's test this agent change" without naming Docker, WSL, or any script directly.
+description: Starts the limpet local dev environment (Postgres + API in Docker, Next.js dev servers for web and docs natively) and/or spins up a real test agent against it, on Windows (via WSL2) or macOS (via a real-Ubuntu Docker image). Use this whenever the user asks to start/run/spin up the dev environment or dev stack for this project, wants to test the agent locally, register/enroll a test agent, verify a change to the agent or ingest pipeline end-to-end, or debug why a host isn't reporting in — even if they just say "fire up the dev environment" or "let's test this agent change" without naming Docker, WSL, or any script directly.
 ---
 
 # start-dev
@@ -8,7 +8,7 @@ description: Starts the limpet local dev environment (Postgres + API in Docker, 
 Two independent jobs, use either or both depending on what's asked:
 
 1. **Start the dev stack** — Postgres, migrations (the server image's `/migrate`, applying `server/migrations/`), and
-   the Go API in Docker; the Next.js dev server natively on the host.
+   the Go API in Docker; the Next.js dev servers for web and docs natively on the host.
 2. **Run a real test agent** against that stack, cross-platform (Windows via WSL2, macOS via Docker).
 
 Both are backed by scripts in `scripts/` — read them before running if you want the exact commands, but the summaries
@@ -22,21 +22,21 @@ bash .claude/skills/start-dev/scripts/up.sh
 ```
 
 Give the Bash call a 600000 ms timeout: the first build in a worktree takes a few minutes, later runs a few seconds. The
-script starts everything, runs the health checks, prints the URLs and exits, leaving the web server running in the
-background.
+script starts everything, runs the health checks, prints the URLs and exits, leaving the web and docs servers running in
+the background.
 
-**Trust its result.** `READY` and exit code 0 mean the API, the main web pages, sign-in's backend and the worker were
-all checked, so don't follow up with your own `curl` or `docker ps`; just pass on the URLs it printed. On a failure it
-prints which check failed with the end of that service's log, and exits 1.
+**Trust its result.** `READY` and exit code 0 mean the API, the main web pages, sign-in's backend, the docs site and the
+worker were all checked, so don't follow up with your own `curl` or `docker ps`; just pass on the URLs it printed. On a
+failure it prints which check failed with the end of that service's log, and exits 1.
 
 | Script | What it does |
 | --- | --- |
-| `up.sh [--no-web]` | Start or update the stack, then check it. Run it again after changing `server/`: it rebuilds the images and keeps a running web server. `--no-web` is Postgres, API and worker only, enough for a test agent |
+| `up.sh [--no-web]` | Start or update the stack, then check it. Run it again after changing `server/`: it rebuilds the images and keeps running web and docs servers. `--no-web` is Postgres, API and worker only, enough for a test agent |
 | `check.sh [--no-web]` | Only the health checks, for "is it still up?" |
 | `down.sh [--volumes]` | Stop this worktree's stack. `--volumes` also deletes its database and images |
 | `compose.sh <args>` | `docker compose` for this worktree's stack, e.g. `compose.sh logs --tail 50 worker` |
 
-The web server's output is in `.dev/web.log`.
+The dev servers' output is in `.dev/web.log` and `.dev/docs.log`.
 
 ### Stopping and cleaning up
 
@@ -51,10 +51,10 @@ fails, and refuses `--volumes` in the main checkout. If it refuses, tell the use
 
 ### One stack per worktree
 
-The main checkout uses the Compose project `limpet-sh-dev` on ports 3000, 8080 and 5432. Any other worktree gets its own
-project, database, auth secret, session cookie name and random free ports, so several stacks run side by side. The ports
-are picked on the first run and kept in `.dev/env` (gitignored), so URLs stay the same. If another program has since taken
-one, `up.sh` names it and stops instead of moving.
+The main checkout uses the Compose project `limpet-sh-dev` with web on port 3000, docs on 3002, API on 8080 and
+Postgres on 5432. Each linked worktree gets its own project, database, auth secret, session cookie name and random free
+ports. The ports are picked on the first run and kept in `.dev/env` (gitignored), so URLs stay the same. If another
+program has since taken one, `up.sh` names it and stops instead of moving.
 
 - **Never assume a port**, and never run `docker compose -f docker-compose.dev.yml` directly in a worktree: that acts on
   the main checkout's stack. Use `compose.sh`.
