@@ -125,7 +125,8 @@ beforeAll(async () => {
     attrs: { activated_by: "nginx-cache.socket" },
   });
   await service(web, "old-cron.service", { state: "stopped", start: "disabled" });
-  await service(web, "masked-one.service", { state: "stopped", start: "masked" });
+  // A masked unit can't run, so it has no user (stored empty).
+  await service(web, "masked-one.service", { state: "stopped", start: "masked", runAs: "" });
   await service(web, "helper.service", { start: "static", state: "running" });
   // DynamicUser=yes: no user name, and not an unknown one.
   await service(web, "dyn.service", { runAs: "", attrs: { dynamic_user: true } });
@@ -217,12 +218,25 @@ test("the filters work alone and together", async () => {
   );
   expect(names(await read({ state: "stopped" }))).not.toContain("ssh.service");
   expect(names(await read({ start_mode: "manual" }))).toEqual(["nginx-cache.service"]);
-  expect(names(await read({ run_as: "root", state: "running", start_mode: "auto" }))).toEqual(
-    expect.arrayContaining(["ssh.service"]),
-  );
+  // Each filter excludes something: only these two are running, auto and root.
+  expect(names(await read({ run_as: "root", state: "running", start_mode: "auto" }))).toEqual([
+    "ssh.service",
+    "twin.service",
+  ]);
+  expect(names(await read({ host: "web-01", state: "stopped", start_mode: "disabled" }))).toEqual([
+    "old-cron.service",
+  ]);
   expect(names(await read({ run_as: "www-data" }))).toEqual(["nginx.service"]);
   expect(names(await read({ host: "web-01", run_as: "www-data" }))).toEqual(["nginx.service"]);
   expect(names(await read({ host: "web-01", run_as: "www-data" }))).not.toContain("ssh.service");
+  // The host limits the result: twin-01 also runs as root, and is left out.
+  expect(names(await read({ host: "web-01", run_as: "root" }))).toEqual([
+    "helper.service",
+    "nginx-cache.service",
+    "old-cron.service",
+    "ssh.service",
+    "weird.service",
+  ]);
 });
 
 test("text matches the unit name or its description, ignoring case", async () => {
@@ -264,6 +278,28 @@ test("unknown values are counted when a filter can't judge them", async () => {
   // blind.service only: a DynamicUser service has a known, non-named user.
   expect((await read({ run_as: "root" })).unknown_matches.run_as).toBe(1);
   expect((await read({})).unknown_matches).toEqual({ state: 0, start_mode: 0, run_as: 0 });
+});
+
+test("a service unknown on two filters is counted once, in the first unknown filter", async () => {
+  // blind.service is unknown on the start mode and the user: counted under start mode only.
+  const startRoot = await read({ start_mode: "auto", run_as: "root" });
+
+  expect(startRoot.unknown_matches).toEqual({ state: 0, start_mode: 1, run_as: 0 });
+
+  const stateRoot = await read({ state: "running", run_as: "root" });
+
+  expect(stateRoot.unknown_matches).toEqual({ state: 2, start_mode: 0, run_as: 0 });
+
+  const disabledRoot = await read({ start_mode: "disabled", run_as: "root" });
+
+  expect(names(disabledRoot)).toEqual(["old-cron.service"]);
+  expect(disabledRoot.unknown_matches).toEqual({ state: 0, start_mode: 1, run_as: 0 });
+});
+
+test("a masked service has no user, so it is not counted as an unknown user", async () => {
+  // masked-one.service has no user because it can't run; blind.service is the only unknown.
+  expect((await read({ run_as: "root" })).unknown_matches.run_as).toBe(1);
+  expect(names(await read({ run_as: "root", host: "web-01" }))).not.toContain("masked-one.service");
 });
 
 test("a DynamicUser service has no user name, and says so", async () => {

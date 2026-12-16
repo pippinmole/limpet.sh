@@ -65,6 +65,10 @@ const BASE = `WITH h AS (
               CASE WHEN s.start_mode IN ('auto', 'manual', 'disabled', 'static', 'masked')
                    THEN s.start_mode END AS start_v,
               CASE WHEN coalesce(s.run_as, '') <> '' THEN s.run_as END AS run_v,
+              -- A user that isn't known. A masked unit can't run, so it has none, and a
+              -- DynamicUser one has a user but no name.
+              (CASE WHEN coalesce(s.run_as, '') = '' AND NOT coalesce(s.attrs->>'dynamic_user' = 'true', false)
+                         AND coalesce(s.start_mode, '') <> 'masked' THEN true ELSE false END) AS run_unknown,
               (($3::text IS NULL OR position(lower($3) IN lower(concat_ws(chr(1), s.name, s.display_name))) > 0)) AS text_ok
        FROM h
        JOIN host_services s ON s.host_id = h.id AND s.removed_at IS NULL
@@ -75,6 +79,8 @@ export async function getServices(workspaceId: string, q: ServicesQuery) {
   const matches = `($4::text IS NULL OR state_v = $4::text)
      AND ($5::text IS NULL OR start_v = $5::text)
      AND ($6::text IS NULL OR run_v = $6::text)`;
+  // Each service that matches the other filters, or doesn't know a value they
+  // need, is counted once: under the first filter it can't be judged by.
   const countsQuery = pool.query<{
     unknown_state: string;
     unknown_start_mode: string;
@@ -82,13 +88,12 @@ export async function getServices(workspaceId: string, q: ServicesQuery) {
   }>(
     `${BASE}
      SELECT count(*) FILTER (WHERE $4::text IS NOT NULL AND state_v IS NULL AND text_ok
-                               AND ($5::text IS NULL OR start_v = $5::text)
-                               AND ($6::text IS NULL OR run_v = $6::text)) AS unknown_state,
+                               AND (start_v IS NULL OR $5::text IS NULL OR start_v = $5::text)
+                               AND (run_unknown OR $6::text IS NULL OR run_v = $6::text)) AS unknown_state,
             count(*) FILTER (WHERE $5::text IS NOT NULL AND start_v IS NULL AND text_ok
                                AND ($4::text IS NULL OR state_v = $4::text)
-                               AND ($6::text IS NULL OR run_v = $6::text)) AS unknown_start_mode,
-            count(*) FILTER (WHERE $6::text IS NOT NULL AND run_v IS NULL AND NOT dynamic_user
-                               AND text_ok
+                               AND (run_unknown OR $6::text IS NULL OR run_v = $6::text)) AS unknown_start_mode,
+            count(*) FILTER (WHERE $6::text IS NOT NULL AND run_unknown AND text_ok
                                AND ($4::text IS NULL OR state_v = $4::text)
                                AND ($5::text IS NULL OR start_v = $5::text)) AS unknown_run_as
      FROM base`,

@@ -255,3 +255,57 @@ describe("list_services", () => {
     expect(resultText(res)).toContain("cursor");
   });
 });
+
+describe("list_services: triggers, masked units and the footer", () => {
+  test("a boot-enabled service's trigger is not checked, so it is not 'no trigger found'", async () => {
+    const { res } = await call({}, fakes([row({ startMode: "auto", activatedBy: null })]));
+    const text = resultText(res);
+
+    expect(text).toContain("activated by: not checked (it starts at boot)");
+    expect(text).not.toContain("no trigger found");
+  });
+
+  test("a masked, unreadable or gap-host service with no trigger is unknown, not 'no trigger found'", async () => {
+    const masked = await call({}, fakes([row({ startMode: "masked", activatedBy: null })]));
+    const unreadable = await call(
+      {},
+      fakes([row({ startMode: null, activatedBy: null, unitFileUnreadable: true })]),
+    );
+    const gap = await call(
+      {},
+      fakes([row({ startMode: "disabled", activatedBy: null })], { gap: "incomplete" }),
+    );
+
+    for (const { res } of [masked, unreadable, gap]) {
+      expect(resultText(res)).toContain("activated by: unknown");
+      expect(resultText(res)).not.toContain("no trigger found");
+    }
+  });
+
+  test("a disabled or manual service with no trigger says none was found", async () => {
+    const { res } = await call({}, fakes([row({ startMode: "disabled", activatedBy: null })]));
+
+    expect(resultText(res)).toContain("activated by: no trigger found");
+  });
+
+  test("a masked service has no user, and is not called unknown", async () => {
+    const { res } = await call(
+      {},
+      fakes([row({ startMode: "masked", runAs: null, state: "stopped" })]),
+    );
+    const line = resultText(res)
+      .split("\n")
+      .find((l) => l.startsWith('- "nginx.service"'))!;
+
+    expect(line).toContain("runs as nothing (masked)");
+    expect(line).not.toContain("runs as unknown");
+  });
+
+  test("the footer says gap hosts keep their last values read, not that they become unknown", async () => {
+    const { res } = await call({}, fakes([row()], { gap: "stale" }));
+    const text = resultText(res);
+
+    expect(text).toContain("the last ones read");
+    expect(text).not.toContain("out of date or incomplete becomes");
+  });
+});
