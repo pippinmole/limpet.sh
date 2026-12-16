@@ -60,7 +60,7 @@ type Out = {
   since: string;
   items: Record<string, unknown>[];
   total: number;
-  truncated: boolean;
+  next_cursor: string | null;
   dashboard_url: string;
   host: { id: string } | null;
 };
@@ -76,7 +76,9 @@ describe("list_resolved arguments", () => {
   test("defaults: the last 7 days, the whole fleet, limit 15", async () => {
     const { calls, out } = await call(undefined);
 
-    expect(calls).toEqual([{ since: "2026-09-27T12:00:00.000Z", hostId: null, limit: 15 }]);
+    expect(calls).toEqual([
+      { since: "2026-09-27T12:00:00.000Z", hostId: null, limit: 15, offset: 0 },
+    ]);
     expect(out).toMatchObject({
       since: "2026-09-27T12:00:00.000Z",
       host: null,
@@ -88,7 +90,12 @@ describe("list_resolved arguments", () => {
     expect((await call({ since: "2026-10-01" })).calls[0].since).toBe("2026-10-01T00:00:00.000Z");
     const { calls, out } = await call({ since: "2026-10-01T12:00:00+02:00", host: "web-01" });
 
-    expect(calls[0]).toEqual({ since: "2026-10-01T10:00:00.000Z", hostId: HOST.id, limit: 15 });
+    expect(calls[0]).toEqual({
+      since: "2026-10-01T10:00:00.000Z",
+      hostId: HOST.id,
+      limit: 15,
+      offset: 0,
+    });
     expect(out!.dashboard_url).toBe(
       `${BASE}/dashboard/acme/hosts/${HOST.id}/vulnerabilities?status=resolved`,
     );
@@ -156,14 +163,14 @@ describe("list_resolved results", () => {
     );
   });
 
-  test("truncated", async () => {
+  test("next_cursor when the limit cuts the list", async () => {
     const rows = Array.from({ length: 5 }, (_, i) => row(`CVE-2024-${i}`));
     const { out, logged, res } = await call({ limit: 2 }, fakes(rows));
 
-    expect(out).toMatchObject({ total: 5, truncated: true });
+    expect(out).toMatchObject({ total: 5, next_cursor: expect.any(String) });
     expect(out!.items).toHaveLength(2);
     expect(logged[0].resultItems).toBe(2);
-    expect(resultText(res)).toContain("3 more not shown");
+    expect(resultText(res)).toContain("More not shown: call again");
   });
 
   test("nothing resolved", async () => {

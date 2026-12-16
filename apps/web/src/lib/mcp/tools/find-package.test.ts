@@ -91,7 +91,7 @@ type Out = {
   matches: Record<string, unknown>[];
   hosts: number;
   total: number;
-  truncated: boolean;
+  next_cursor: string | null;
   dashboard_url: string;
 };
 
@@ -121,8 +121,8 @@ describe("find_package", () => {
     ];
     const { out, calls, res } = await call({ name: " openssl ", version: "3.0.13" }, fakes(rows));
 
-    expect(calls).toEqual([{ name: "openssl", version: "3.0.13", limit: 15 }]);
-    expect(out).toMatchObject({ hosts: 2, total: 2, truncated: false });
+    expect(calls).toEqual([{ name: "openssl", version: "3.0.13", limit: 15, offset: 0 }]);
+    expect(out).toMatchObject({ hosts: 2, total: 2, next_cursor: null });
     expect(out!.dashboard_url).toBe(`${BASE}/dashboard/acme/packages/openssl`);
     expect(out!.matches[0]).toEqual({
       kind: "host",
@@ -157,20 +157,20 @@ describe("find_package", () => {
     expect(text).toContain("no open findings");
   });
 
-  test("truncated", async () => {
+  test("next_cursor when the limit cuts the list", async () => {
     const rows = Array.from({ length: 4 }, (_, i) => install(`h${i}`));
     const { out, logged, res } = await call({ name: "libssl3", limit: 3 }, fakes(rows));
 
-    expect(out).toMatchObject({ total: 4, truncated: true });
+    expect(out).toMatchObject({ total: 4, next_cursor: expect.any(String) });
     expect(out!.matches).toHaveLength(3);
     expect(logged[0].resultItems).toBe(3);
-    expect(resultText(res)).toContain("1 more not shown");
+    expect(resultText(res)).toContain("More not shown: call again");
   });
 
   test("not installed anywhere", async () => {
     const { out, res } = await call({ name: "nginx" });
 
-    expect(out).toMatchObject({ matches: [], total: 0, truncated: false });
+    expect(out).toMatchObject({ matches: [], total: 0, next_cursor: null });
     expect(resultText(res)).toContain("nginx is not installed on any host or in any image on them");
   });
 
@@ -191,9 +191,9 @@ describe("find_package", () => {
     ];
     const { out, res, calls, imageCalls } = await call({ name: "openssl" }, fakes([], images));
 
-    expect(calls).toEqual([{ name: "openssl", version: null, limit: 15 }]);
+    expect(calls).toEqual([{ name: "openssl", version: null, limit: 15, offset: 0 }]);
     expect(imageCalls).toEqual(calls);
-    expect(out).toMatchObject({ hosts: 0, images: 1, total: 2, truncated: false });
+    expect(out).toMatchObject({ hosts: 0, images: 1, total: 2, next_cursor: null });
     expect(out!.matches[0]).toEqual({
       kind: "image",
       image: {
@@ -239,7 +239,7 @@ describe("find_package", () => {
     const { out } = await call({ name: "libssl3", limit: 2 }, fakes(rows, images));
 
     expect(out!.matches.map((m) => m.kind)).toEqual(["host", "host", "image", "image"]);
-    expect(out).toMatchObject({ total: 6, truncated: true });
+    expect(out).toMatchObject({ total: 6, next_cursor: expect.any(String) });
   });
 
   test.each([

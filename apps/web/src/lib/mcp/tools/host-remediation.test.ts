@@ -74,7 +74,7 @@ type Out = {
   upgrades: Pkg[];
   no_fix: Pkg[];
   totals: { upgrades: number; no_fix: number; findings: number };
-  truncated: boolean;
+  next_cursor: string | null;
   reboot_after_upgrade: boolean;
   running_kernel: string | null;
   dashboard_url: string;
@@ -217,7 +217,7 @@ describe("get_host_remediation results", () => {
     expect(text).not.toMatch(/apt(-get)?\s|apk\s|sudo|dnf\s|yum\s/);
   });
 
-  test("truncated: limit applies to upgrades and no_fix each", async () => {
+  test("limit applies to upgrades and no_fix each", async () => {
     const many = [
       ...Array.from({ length: 4 }, (_, i) => finding(`CVE-2024-${i}`, `pkg${i}`)),
       ...Array.from({ length: 2 }, (_, i) =>
@@ -228,13 +228,16 @@ describe("get_host_remediation results", () => {
 
     expect(cut.out!.upgrades.map((p) => p.package)).toEqual(["pkg0", "pkg1"]);
     expect(cut.out!.no_fix).toHaveLength(2);
-    expect(cut.out).toMatchObject({ truncated: true, totals: { upgrades: 4, no_fix: 2 } });
+    expect(cut.out).toMatchObject({
+      next_cursor: expect.any(String),
+      totals: { upgrades: 4, no_fix: 2 },
+    });
     expect(cut.logged[0].resultItems).toBe(4);
-    expect(resultText(cut.res)).toContain("2 more package(s) to upgrade; raise limit.");
+    expect(resultText(cut.res)).toContain("More not shown: call again");
 
     const all = await call({ host: "web-01", limit: 4 }, fakes(many));
 
-    expect(all.out!.truncated).toBe(false);
+    expect(all.out!.next_cursor).toBeNull();
   });
 
   test("a kernel package's CVEs are capped with a count of the rest", async () => {
@@ -251,7 +254,7 @@ describe("get_host_remediation results", () => {
   test("nothing open", async () => {
     const { out, res } = await call({ host: "web-01", kev_only: true });
 
-    expect(out).toMatchObject({ upgrades: [], no_fix: [], truncated: false });
+    expect(out).toMatchObject({ upgrades: [], no_fix: [], next_cursor: null });
     expect(resultText(res)).toContain("No open host package vulnerabilities on web-01");
   });
 });

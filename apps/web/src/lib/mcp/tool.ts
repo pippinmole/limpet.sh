@@ -4,7 +4,9 @@ import * as z from "zod";
 import type { McpViewer } from "@/lib/viewer";
 
 import { logMcpCall, type McpCallLogger } from "./log";
+import { openPage, type Page } from "./paging";
 import { mcpRateLimiter, type RateLimiter } from "./rate-limit";
+import { ToolError } from "./tool-error";
 
 // MCP tools (docs/MCP.md#tools). Each tool declares zod input and output
 // schemas, runs one read for the viewer's workspace, and returns the result
@@ -13,15 +15,7 @@ import { mcpRateLimiter, type RateLimiter } from "./rate-limit";
 // logged to mcp_calls; errors come back as tool errors (isError), never as
 // a failed HTTP request.
 
-// An error whose message is meant for the user (not found, ambiguous,
-// temporary password): returned as is. Anything else is logged and
-// reported as an internal error without details.
-export class ToolError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ToolError";
-  }
-}
+export { ToolError };
 
 export type ToolContext = {
   viewer: McpViewer;
@@ -56,7 +50,9 @@ type ToolSpec<I extends z.ZodObject, O extends z.ZodObject> = {
   questions: ToolQuestions;
   input: I;
   output: O;
-  run: (args: z.output<I>, ctx: ToolContext) => Promise<z.input<O>>;
+  // `page` is where the call's cursor points, for a tool that takes limitArg
+  // and cursorArg; the others ignore it.
+  run: (args: z.output<I>, ctx: ToolContext, page: Page) => Promise<z.input<O>>;
   render: (result: z.output<O>) => string;
   // Items returned, for the log's result_items; null when the result isn't
   // a list.
@@ -129,7 +125,8 @@ export function defineTool<I extends z.ZodObject, O extends z.ZodObject>(
         if (!args.success) throw new ToolError(`Invalid arguments: ${describeIssues(args.error)}`);
 
         loggedArgs = args.data;
-        const output = spec.output.parse(await spec.run(args.data, ctx));
+        const page = openPage(spec.name, args.data);
+        const output = spec.output.parse(await spec.run(args.data, ctx, page));
 
         resultItems = spec.countItems?.(output) ?? null;
         result = {

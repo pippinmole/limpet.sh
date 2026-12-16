@@ -73,19 +73,19 @@ describe("list_attention_items", () => {
         },
       ],
       total: 2,
-      truncated: false,
+      next_cursor: null,
       dashboard_url: `${BASE}/dashboard/acme`,
     });
     expect(logged[0]).toMatchObject({ arguments: { limit: 15 }, resultItems: 2 });
     expect(resultText(res)).toContain("- [critical] kev title (web-01, web-02): kev why");
   });
 
-  test("limit and the truncated flag", async () => {
+  test("limit and next_cursor", async () => {
     const { deps } = testDeps();
     const items = Array.from({ length: 4 }, (_, i) => item(`k${i}`));
     const res = await tool(items).call({ limit: 3 }, testCtx, deps);
 
-    expect(res.structuredContent).toMatchObject({ total: 4, truncated: true });
+    expect(res.structuredContent).toMatchObject({ total: 4, next_cursor: expect.any(String) });
     expect((res.structuredContent as { items: unknown[] }).items).toHaveLength(3);
     const bad = await tool(items).call({ limit: 101 }, testCtx, deps);
 

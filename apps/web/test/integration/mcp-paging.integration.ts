@@ -1,0 +1,230 @@
+// Pages through every MCP list tool against a real database: following
+// next_cursor returns each item once, in the order of one big page. The seed
+// is full of ties (equal severities and times, one vulnerability in several
+// images), so a query without a unique last sort key can fail here.
+import { randomUUID } from "node:crypto";
+
+import { afterAll, beforeAll, expect, test } from "bun:test";
+
+import type { ToolContext } from "@/lib/mcp/tool";
+
+import { cleanup, createWorkspace, testPool } from "./harness";
+
+// After the harness has pointed the app's pool at the test database.
+const { MCP_TOOLS } = await import("@/lib/mcp/registry");
+const { resultText, testDeps, testViewer } = await import("@/lib/mcp/test-utils");
+
+const tag = randomUUID().slice(0, 8);
+const PKG = `pkg-${tag}`;
+const imageIds = Array.from({ length: 5 }, () => "sha256:" + randomUUID().replaceAll("-", ""));
+
+let ctx: ToolContext;
+
+const ids = async (sql: string, ...args: unknown[]): Promise<string[]> =>
+  (await testPool.query<{ id: string }>(sql, args)).rows.map((r) => r.id);
+
+beforeAll(async () => {
+  const { id: workspaceId, slug } = await createWorkspace();
+
+  ctx = {
+    viewer: { ...testViewer, workspaceId, slug },
+    dashboardUrl: (p) => `https://limpet.example.com/dashboard/${slug}${p}`,
+  };
+  const hosts = await ids(
+    `INSERT INTO hosts (workspace_id, hostname, last_seen_at)
+     SELECT $1, 'page-' || n, now() FROM generate_series(1, 5) n RETURNING id`,
+    workspaceId,
+  );
+
+  // Something else for list_attention_items than the vulnerabilities.
+  await testPool.query(`UPDATE hosts SET duplicate_of = $1 WHERE id = $2`, [hosts[0], hosts[4]]);
+  // One package name in several versions, so installs tie on name and arch.
+  const software = await ids(
+    `INSERT INTO software_versions (ecosystem, distro, release, name, version, arch)
+     SELECT 'deb', 'ubuntu', 'noble', $1, '1.0-' || n, 'amd64' FROM generate_series(1, 5) n
+     RETURNING id`,
+    PKG,
+  );
+
+  await testPool.query(
+    `INSERT INTO host_software (host_id, software_id, first_seen_at)
+     SELECT $1, unnest($2::bigint[]), now()`,
+    [hosts[0], software],
+  );
+  // Host packages: five to upgrade and three without a fix, open on two
+  // hosts; the same again resolved at one moment.
+  await testPool.query(
+    `INSERT INTO findings (host_id, kind, dedup_key, vuln_key, source_package, packages,
+                           installed_version, fixed_version, fix_channel, severity, severity_rank,
+                           severity_key, is_kev, status, resolved_at)
+     SELECT h, 'vulnerable_package', s || n, 'CVE-2026-' || (1000 + n), 'src' || n,
+            ARRAY[$2, 'lib' || n], '1.0-1', CASE WHEN n <= 5 THEN '1.0-9' END,
+            CASE WHEN n <= 5 THEN 'standard' END, 'critical', 5, 500, true, s,
+            CASE WHEN s = 'resolved' THEN date_trunc('hour', now()) END
+     FROM unnest($1::uuid[]) h, unnest(ARRAY['open', 'resolved']) s, generate_series(1, 8) n`,
+    [hosts.slice(0, 2), PKG],
+  );
+  await testPool.query(
+    `INSERT INTO container_images (image_id, os, arch, variant)
+     SELECT unnest($1::text[]), 'linux', 'amd64', ''`,
+    [imageIds],
+  );
+  await testPool.query(
+    `INSERT INTO host_images (host_id, image_id, os, arch, variant, repo_tags, row_key, row_hash,
+                              detail_hash, live_hash, first_seen_at)
+     SELECT $1, i, 'linux', 'amd64', '', ARRAY['acme/' || $3 || ':latest'], i, i, i, i, now()
+     FROM unnest($2::text[]) i`,
+    [hosts[0], imageIds, tag],
+  );
+  // One vulnerability and package in every image: equal but for the image.
+  await testPool.query(
+    `INSERT INTO findings (host_id, kind, dedup_key, vuln_key, source_package, packages,
+                           installed_version, severity, severity_rank, severity_key, status,
+                           resolved_at, image_id, image_os, image_arch, image_variant)
+     SELECT $1, 'vulnerable_image_package', s || i, 'CVE-2026-2000', 'src', ARRAY[$3], '1.0-1',
+            'critical', 5, 500, s,
+            CASE WHEN s = 'resolved' THEN date_trunc('hour', now()) END, i, 'linux', 'amd64', ''
+     FROM unnest($2::text[]) i, unnest(ARRAY['open', 'resolved']) s`,
+    [hosts[0], imageIds, PKG],
+  );
+  const sboms = await ids(
+    `INSERT INTO image_sbom_state (image_id, os, arch, variant, status, source, generated_at)
+     SELECT unnest($1::text[]), 'linux', 'amd64', '', 'ok', 'attestation', now() RETURNING id`,
+    imageIds,
+  );
+
+  await testPool.query(
+    `INSERT INTO image_software (sbom_id, software_id)
+     SELECT b, s FROM unnest($1::bigint[]) b, unnest($2::bigint[]) s`,
+    [sboms, software.slice(0, 2)],
+  );
+  await testPool.query(
+    `INSERT INTO image_sbom_vulns (sbom_id, source_package, vuln_key, ecosystem, installed_version,
+                                   packages, software_ids, severity, severity_rank, severity_key)
+     SELECT b, 'src' || n, 'CVE-2026-' || (3000 + n % 2), 'deb', '1.0-1', ARRAY[$3],
+            $2::bigint[], 'critical', 5, 500
+     FROM unnest($1::bigint[]) b, generate_series(1, 5) n`,
+    [sboms, software.slice(0, 1), PKG],
+  );
+  // Scored, so the images count as scanned.
+  await testPool.query(
+    `INSERT INTO image_sbom_scores (sbom_id, package_count, not_assessed_count, vuln_count,
+                                    matcher_version)
+     SELECT unnest($1::bigint[]), 2, 0, 5, 1`,
+    [sboms],
+  );
+}, 30_000);
+
+afterAll(async () => {
+  await cleanup();
+  await testPool.query("DELETE FROM image_sbom_state WHERE image_id = ANY($1)", [imageIds]);
+  await testPool.query("DELETE FROM container_images WHERE image_id = ANY($1)", [imageIds]);
+  await testPool.query("DELETE FROM software_versions WHERE name = $1", [PKG]);
+});
+
+type Out = Record<string, unknown> & { next_cursor: string | null };
+type Args = Record<string, unknown>;
+
+async function run(name: string, args: Args) {
+  const tool = MCP_TOOLS.find((t) => t.name === name);
+
+  if (!tool) throw new Error(`no tool ${name}`);
+
+  return tool.call(args, ctx, testDeps().deps);
+}
+
+async function read(name: string, args: Args): Promise<Out> {
+  const res = await run(name, args);
+
+  if (res.isError) throw new Error(`${name}: ${resultText(res)}`);
+
+  return res.structuredContent as Out;
+}
+
+type Case = { tool: string; args: Args; lists: string[]; limit?: number };
+
+// The lists a call returns: each is paged on its own by the shared cursor.
+// Every list tool needs a case.
+const CASES: Case[] = [
+  { tool: "list_attention_items", args: {}, lists: ["items"], limit: 1 },
+  { tool: "list_top_vulnerabilities", args: {}, lists: ["items"] },
+  { tool: "list_top_vulnerabilities", args: { host: "page-1" }, lists: ["items"] },
+  { tool: "list_hosts", args: {}, lists: ["hosts"] },
+  { tool: "get_host_remediation", args: { host: "page-1" }, lists: ["upgrades", "no_fix"] },
+  { tool: "list_images", args: {}, lists: ["images"] },
+  { tool: "get_image_vulnerabilities", args: { image: imageIds[0] }, lists: ["vulnerabilities"] },
+  { tool: "find_package", args: { name: PKG }, lists: ["matches"] },
+  { tool: "find_package", args: { name: PKG, kind: "image" }, lists: ["matches"] },
+  { tool: "get_finding_status", args: { host: "page-1", package: PKG }, lists: ["findings"] },
+  {
+    tool: "get_finding_status",
+    args: { image: imageIds[0], package: PKG },
+    lists: ["image_vulnerabilities"],
+  },
+  { tool: "list_resolved", args: {}, lists: ["items"] },
+];
+
+// find_package puts its two lists in one array, hosts first.
+const split = (out: Out, lists: string[]) =>
+  lists.flatMap((list) => {
+    const items = out[list] as { kind?: unknown }[];
+
+    return list === "matches"
+      ? [items.filter((i) => i.kind === "host"), items.filter((i) => i.kind === "image")]
+      : [items];
+  });
+
+test("every tool that pages has a case", () => {
+  const paged = MCP_TOOLS.filter((t) => "cursor" in t.input.shape).map((t) => t.name);
+
+  expect([...new Set(CASES.map((c) => c.tool))].sort()).toEqual(paged.sort());
+});
+
+test.each(CASES)("$tool $args: next_cursor returns every item once", async (c) => {
+  const limit = c.limit ?? 2;
+  const whole = await read(c.tool, { ...c.args, limit: 100 });
+  const expected = split(whole, c.lists);
+
+  expect(whole.next_cursor).toBeNull();
+  expect(Math.max(...expected.map((l) => l.length))).toBeGreaterThan(limit);
+
+  const seen: unknown[][] = expected.map(() => []);
+  let cursor: string | null = null;
+  let pages = 0;
+
+  do {
+    const out: Out = await read(c.tool, { ...c.args, limit, ...(cursor ? { cursor } : {}) });
+
+    split(out, c.lists).forEach((items, i) => {
+      expect(items.length).toBeLessThanOrEqual(limit);
+      seen[i].push(...items);
+    });
+
+    // Everything about the whole list reads the same on each page.
+    if ("total" in whole) expect(out.total).toEqual(whole.total);
+
+    if ("totals" in whole) expect(out.totals).toEqual(whole.totals);
+
+    cursor = out.next_cursor;
+    expect(++pages).toBeLessThanOrEqual(50);
+  } while (cursor);
+
+  expect(seen).toEqual(expected);
+
+  for (const items of seen)
+    expect(new Set(items.map((i) => JSON.stringify(i))).size).toBe(items.length);
+});
+
+test.each(CASES)("$tool $args: refuses a cursor from another call", async (c) => {
+  const limit = c.limit ?? 2;
+  const { next_cursor: cursor } = await read(c.tool, { ...c.args, limit });
+  const other = CASES.find((o) => o.tool !== c.tool)!;
+
+  for (const res of [
+    await run(c.tool, { ...c.args, limit: limit + 1, cursor }),
+    await run(other.tool, { ...other.args, limit, cursor }),
+  ]) {
+    expect(res.isError).toBe(true);
+    expect(resultText(res)).toContain("This cursor belongs to a different call");
+  }
+});

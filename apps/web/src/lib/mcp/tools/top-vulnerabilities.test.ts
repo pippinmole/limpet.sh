@@ -109,7 +109,7 @@ function fakes(fleet: FleetVulnRow[] = [], hostRows: FindingRow[] = [], total?: 
 type Out = {
   items: { id: string; rank: number; [k: string]: unknown }[];
   total: number;
-  truncated: boolean;
+  next_cursor: string | null;
   dashboard_url: string;
   host: { id: string } | null;
 };
@@ -241,17 +241,17 @@ describe("list_top_vulnerabilities matches the dashboard", () => {
 });
 
 describe("list_top_vulnerabilities results", () => {
-  test("truncated when more rows match than the limit", async () => {
+  test("next_cursor when more rows match than the limit", async () => {
     const rows = Array.from({ length: 5 }, (_, i) => fleetRow(`CVE-2024-${i}`));
     const cut = await call({ limit: 3 }, fakes(rows));
 
-    expect(cut.out).toMatchObject({ total: 5, truncated: true });
+    expect(cut.out).toMatchObject({ total: 5, next_cursor: expect.any(String) });
     expect(cut.out!.items).toHaveLength(3);
     expect(cut.logged[0].resultItems).toBe(3);
-    expect(resultText(cut.res)).toContain("2 more not shown");
+    expect(resultText(cut.res)).toContain("More not shown: call again");
     const all = await call({ limit: 5 }, fakes(rows));
 
-    expect(all.out).toMatchObject({ total: 5, truncated: false });
+    expect(all.out).toMatchObject({ total: 5, next_cursor: null });
   });
 
   test("a host package row, an image row with versions, and their links", async () => {
@@ -355,7 +355,7 @@ describe("list_top_vulnerabilities results", () => {
   test("nothing open", async () => {
     const { res, out } = await call({ kev_only: true });
 
-    expect(out).toMatchObject({ items: [], total: 0, truncated: false });
+    expect(out).toMatchObject({ items: [], total: 0, next_cursor: null });
     expect(resultText(res)).toContain("No open vulnerabilities across the fleet");
   });
 });

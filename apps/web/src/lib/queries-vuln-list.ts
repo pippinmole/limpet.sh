@@ -75,11 +75,12 @@ export function hostVulnListSql(
   const dir = f.sort.desc ? "DESC" : "ASC";
   const seen = f.status === "resolved" ? "f.resolved_at" : "f.first_seen_at";
   // Static ORDER BY variants; the open + severity form walks
-  // findings_host_open_rank_idx.
+  // findings_host_open_rank_idx. They end in f.id: the same vulnerability
+  // and package can be open in several images, and paging needs one order.
   const orderBy = {
-    severity: `f.severity_key ${dir}, f.vuln_key, f.source_package`,
-    vuln: `f.vuln_key ${dir}, f.severity_key DESC, f.source_package`,
-    seen: `${seen} ${dir}, f.severity_key DESC, f.vuln_key`,
+    severity: `f.severity_key ${dir}, f.vuln_key, f.source_package, f.id`,
+    vuln: `f.vuln_key ${dir}, f.severity_key DESC, f.source_package, f.id`,
+    seen: `${seen} ${dir}, f.severity_key DESC, f.vuln_key, f.id`,
   }[f.sort.id];
   const where = `h.id = $2 AND h.workspace_id = $1
        AND f.kind = ANY($3::text[]) AND f.status = $4

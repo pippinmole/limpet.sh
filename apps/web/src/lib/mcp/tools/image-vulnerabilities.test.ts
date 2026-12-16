@@ -258,12 +258,12 @@ describe("get_image_vulnerabilities", () => {
     expect(resultText(res)).toContain("no vulnerabilities to list (scan state: needs_agent)");
   });
 
-  test("truncated", async () => {
+  test("next_cursor when the limit cuts the list", async () => {
     const rows = Array.from({ length: 4 }, (_, i) => vuln(`CVE-${i}`));
     const { out, res } = await call({ image: "nginx:1.27", limit: 3 }, fakes({ rows }));
 
-    expect(out).toMatchObject({ total: 4, truncated: true });
-    expect(resultText(res)).toContain("1 more not shown");
+    expect(out).toMatchObject({ total: 4, next_cursor: expect.any(String) });
+    expect(resultText(res)).toContain("More not shown: call again");
   });
 
   test("an image gone between the lookup and the read", async () => {

@@ -93,7 +93,7 @@ const rows = [
 type Out = {
   hosts: { id: string; [k: string]: unknown }[];
   total: number;
-  truncated: boolean;
+  next_cursor: string | null;
 };
 
 async function call(args: unknown) {
@@ -125,7 +125,7 @@ describe("list_hosts", () => {
       ["api-01", "ok"],
       ["web-02", "ok"],
     ]);
-    expect(out).toMatchObject({ total: 4, truncated: false });
+    expect(out).toMatchObject({ total: 4, next_cursor: null });
     expect(logged[0].arguments).toEqual({ limit: 15 });
   });
 
@@ -162,13 +162,13 @@ describe("list_hosts", () => {
     expect((await call({ query: "old" })).out).toMatchObject({ hosts: [], total: 0 });
   });
 
-  test("truncated", async () => {
+  test("next_cursor when the limit cuts the list", async () => {
     const { out, res, logged } = await call({ limit: 2 });
 
-    expect(out).toMatchObject({ total: 4, truncated: true });
+    expect(out).toMatchObject({ total: 4, next_cursor: expect.any(String) });
     expect(out!.hosts).toHaveLength(2);
     expect(logged[0].resultItems).toBe(2);
-    expect(resultText(res)).toContain("2 more not shown");
+    expect(resultText(res)).toContain("More not shown: call again");
   });
 
   test.each([

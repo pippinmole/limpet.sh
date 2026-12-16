@@ -58,7 +58,7 @@ function fakes(rows: ImageListRow[] = []) {
   };
 }
 
-type Out = { images: Record<string, unknown>[]; total: number; truncated: boolean };
+type Out = { images: Record<string, unknown>[]; total: number; next_cursor: string | null };
 
 async function call(args: unknown, f = fakes()) {
   const { deps } = testDeps();
@@ -78,7 +78,7 @@ describe("list_images", () => {
       fakes([row("nginx", { openFindings: 4, hosts })]),
     );
 
-    expect(calls).toEqual([{ q: "nginx", limit: 5 }]);
+    expect(calls).toEqual([{ q: "nginx", limit: 5, offset: 0 }]);
     expect(out!.images[0]).toEqual({
       image: {
         id: "sha256:nginx",
@@ -192,11 +192,11 @@ describe("list_images", () => {
     expect(it.hosts[0].more_containers).toBe(1);
   });
 
-  test("truncated, and none", async () => {
+  test("a cut list, and none", async () => {
     const { out, res } = await call({ limit: 2 }, fakes([row("a"), row("b"), row("c")]));
 
-    expect(out).toMatchObject({ total: 3, truncated: true });
-    expect(resultText(res)).toContain("1 more not shown");
+    expect(out).toMatchObject({ total: 3, next_cursor: expect.any(String) });
+    expect(resultText(res)).toContain("More not shown: call again");
     const none = await call({ query: "zzz" });
 
     expect(resultText(none.res)).toStartWith("No images match");
