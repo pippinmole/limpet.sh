@@ -64,7 +64,13 @@ function fakes(
     gap,
     gapHost = "h1",
     confirmed,
-  }: { gap?: GapReason; gapHost?: string; confirmed?: string } = {},
+    unknown = {},
+  }: {
+    gap?: GapReason;
+    gapHost?: string;
+    confirmed?: string;
+    unknown?: { privileged?: number; state?: number };
+  } = {},
 ) {
   const calls: ContainersQuery[] = [];
   const status = fakeDataStatus(gap, gapHost, confirmed ?? null);
@@ -79,14 +85,24 @@ function fakes(
         expect(ws).toBe(WORKSPACE);
         calls.push(q);
 
-        return { rows: rows.slice(0, q.limit), total: rows.length };
+        return {
+          rows: rows.slice(0, q.limit),
+          total: rows.length,
+          unknownPrivileged: unknown.privileged ?? 0,
+          unknownState: unknown.state ?? 0,
+        };
       },
     },
   };
 }
 
 type Item = Record<string, any>;
-type Out = { containers: Item[]; total: number; next_cursor: string | null };
+type Out = {
+  containers: Item[];
+  total: number;
+  unknown_matches: { privileged: number; state: number };
+  next_cursor: string | null;
+};
 
 async function call(args: unknown, f = fakes()) {
   const { deps } = testDeps();
@@ -96,11 +112,72 @@ async function call(args: unknown, f = fakes()) {
 }
 
 describe("list_containers", () => {
+  test("a failed inspect keeps old details: they are unknown, and the text says so", async () => {
+    const { out, res } = await call(
+      {},
+      fakes([
+        row({ ports: [], mounts: [], networks: [], privileged: false, inspectError: "denied" }),
+      ]),
+    );
+
+    expect(out!.containers[0]).toMatchObject({
+      published_ports: null,
+      mounts: null,
+      networks: null,
+      privileged: null,
+    });
+    expect(resultText(res)).toContain("details may be out of date");
+    expect(resultText(res)).not.toContain("privileged: no");
+    expect(resultText(res)).not.toContain("mounts: none");
+  });
+
+  test("hosts with a gap are passed to the query", async () => {
+    const { f } = await call({ privileged: false }, fakes([row()], { gap: "stale" }));
+
+    expect(f.calls[0].gapHostIds).toEqual(["h1"]);
+  });
+
+  test("containers whose privileged or state is unknown are counted, not dropped", async () => {
+    const f = fakes([], { unknown: { privileged: 2, state: 1 } });
+    const { out, res } = await call({ privileged: true, state: "running" }, f);
+
+    expect(out!.unknown_matches).toEqual({ privileged: 2, state: 1 });
+    expect(resultText(res)).toContain("No containers are known to match");
+    expect(resultText(res)).toContain("2 containers");
+    expect(resultText(res)).toContain("privileged");
+    expect(resultText(res)).toContain("1 container");
+    expect(resultText(res)).not.toMatch(/^No containers match/);
+  });
+
+  test("unknown counts are shown after a list too", async () => {
+    const { res } = await call(
+      { privileged: true },
+      fakes([row()], { unknown: { privileged: 3 } }),
+    );
+
+    expect(resultText(res)).toContain("3 more containers");
+  });
+
+  test("first_seen_at is when the details last changed, not the state", async () => {
+    const { res } = await call({}, fakes([row()]));
+
+    expect(resultText(res)).toContain("unchanged since 2026-10-01");
+    expect(resultText(res)).not.toContain("in this state since");
+  });
+
   test("a container: host, image, state, mounts, ports and links", async () => {
     const { out, res, f } = await call({ limit: 5 }, fakes([row()]));
 
     expect(f.calls).toEqual([
-      { hostId: null, query: null, state: null, privileged: null, limit: 5, offset: 0 },
+      {
+        hostId: null,
+        query: null,
+        state: null,
+        privileged: null,
+        gapHostIds: [],
+        limit: 5,
+        offset: 0,
+      },
     ]);
     expect(f.status.asked[0]).toEqual([["containers:docker"], null]);
 
@@ -153,7 +230,15 @@ describe("list_containers", () => {
     );
 
     expect(f.calls).toEqual([
-      { hostId: HOST.id, query: "pg", state: "exited", privileged: true, limit: 3, offset: 0 },
+      {
+        hostId: HOST.id,
+        query: "pg",
+        state: "exited",
+        privileged: true,
+        gapHostIds: [],
+        limit: 3,
+        offset: 0,
+      },
     ]);
     expect(f.status.asked[0][1]).toEqual([HOST.id]);
     expect(out).toMatchObject({ total: 0, next_cursor: null });

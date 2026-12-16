@@ -72,6 +72,7 @@ async function container(
     swarm?: [string, string];
     labels?: Record<string, string>;
     started?: boolean;
+    error?: string;
   } = {},
 ) {
   const d = { ...INSPECTED, ...over };
@@ -80,10 +81,10 @@ async function container(
     `INSERT INTO host_containers (host_id, container_id, name, image, image_id, state,
                                   compose_project, compose_service, swarm_stack, swarm_service_name,
                                   labels, ports, networks, network_mode, privileged, restart_policy,
-                                  mounts, started_at, row_key, row_hash, detail_hash, live_hash,
+                                  mounts, started_at, inspect_error, row_key, row_hash, detail_hash, live_hash,
                                   first_seen_at)
      VALUES ($1, $2, $3, $4, 'sha256:' || $2, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
-             $16, CASE WHEN $17 THEN now() END, $2, $2, $2, $2, '2026-10-01T00:00:00Z')`,
+             $16, CASE WHEN $17 THEN now() END, $18, $2, $2, $2, $2, '2026-10-01T00:00:00Z')`,
     [
       hostId,
       `${name}-${tag}`,
@@ -102,6 +103,7 @@ async function container(
       d.restart,
       d.mounts && JSON.stringify(d.mounts),
       over.started ?? state === "running",
+      over.error ?? null,
     ],
   );
 }
@@ -193,6 +195,11 @@ beforeAll(async () => {
   // A container never inspected: unknown details, not empty ones.
   await container(web, "blind", "running", BLIND);
 
+  // Its latest inspect failed: the old details stay, but may be out of date.
+  await container(web, "failed-inspect", "running", { privileged: false, error: "boom" });
+  // No state was reported.
+  await container(web, "no-state", null);
+
   // two-agents: the older agent's read failed, the newer one's was fine.
   const twin = await host(ws.id, "twin-01");
 
@@ -234,6 +241,7 @@ type Container = {
   missing_data: { source: string }[];
 };
 type Out = {
+  unknown_matches: { privileged: number; state: number };
   containers: Container[];
   total: number;
   next_cursor: string | null;
@@ -414,4 +422,48 @@ test("nothing says a port is public, exposed or blocked", async () => {
   const text = resultText(await run({}));
 
   expect(text).not.toMatch(/\b(public|publicly|exposed|exposure|blocked|internet)\b/i);
+});
+
+test("a failed inspect makes the old details unknown", async () => {
+  const out = await read({ host: "web-01", query: "failed-inspect" });
+  const c = get(out, "failed-inspect");
+
+  expect(c).toMatchObject({ privileged: null, published_ports: null, mounts: null });
+  expect(resultText(await run({ host: "web-01", query: "failed-inspect" }))).toContain(
+    "details may be out of date",
+  );
+});
+
+test("privileged filters count the containers whose value is unknown", async () => {
+  const yes = await read({ privileged: true });
+
+  expect(names(yes)).toEqual(["db", "paused-one"]);
+  // blind: never inspected; failed-inspect: its false can't be trusted;
+  // unread: on a host with no Docker data.
+  expect(yes.unknown_matches.privileged).toBe(3);
+
+  const no = await read({ privileged: false });
+
+  expect(names(no)).not.toContain("failed-inspect");
+  expect(names(no)).not.toContain("unread");
+  expect(names(no)).not.toContain("blind");
+  expect(no.unknown_matches.privileged).toBe(3);
+
+  const none = await read({ privileged: true, host: "unread-01" });
+
+  expect(none).toMatchObject({ total: 0, unknown_matches: { privileged: 1 } });
+  expect(resultText(await run({ privileged: true, host: "unread-01" }))).toContain(
+    "No containers are known to match",
+  );
+  expect((await read()).unknown_matches).toEqual({ privileged: 0, state: 0 });
+});
+
+test("a state filter counts the containers without a known state", async () => {
+  const out = await read({ state: "running", host: "web-01" });
+
+  expect(names(out)).not.toContain("no-state");
+  expect(out.unknown_matches.state).toBe(1);
+  expect(
+    (await read({ state: "running", host: "web-01", query: "db" })).unknown_matches.state,
+  ).toBe(0);
 });

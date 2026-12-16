@@ -54,14 +54,47 @@ export type ContainersQuery = {
   query: string | null;
   state: ContainerState | null;
   // true: only containers known to be privileged; false: only those known not
-  // to be. A container that was never inspected matches neither.
+  // to be. A container whose value isn't known matches neither, and is counted
+  // in unknownPrivileged: never inspected, its last inspect failed, or on a
+  // host in gapHostIds, where a false is only what was last read.
   privileged: boolean | null;
+  gapHostIds: string[];
   limit: number;
   offset: number;
 };
 
+// The containers of the hosts asked about, with what is known of privileged
+// and the state. $1 workspace, $2 host, $3 text, $4 hosts with a Docker data
+// gap, $5 the states Docker defines.
+const BASE = `WITH h AS (
+       SELECT id, hostname, label FROM hosts
+       WHERE workspace_id = $1
+         AND CASE WHEN $2::uuid IS NULL THEN archived_at IS NULL ELSE id = $2 END
+     ),
+     base AS (
+       SELECT h.hostname, h.label, c.*,
+              CASE WHEN c.inspect_error IS NOT NULL OR c.host_id = ANY($4::uuid[])
+                   THEN CASE WHEN c.privileged IS TRUE THEN true END
+                   ELSE c.privileged END AS priv,
+              coalesce(c.state = ANY($5::text[]), false) AS state_known
+       FROM h
+       JOIN host_containers c ON c.host_id = h.id AND c.removed_at IS NULL
+       WHERE ($3::text IS NULL OR position(lower($3) IN lower(concat_ws(chr(1), c.name, c.image,
+              c.compose_project, c.compose_service, c.swarm_stack, c.swarm_service_name))) > 0)
+     )`;
+
 export async function getContainers(workspaceId: string, q: ContainersQuery) {
-  const { rows } = await pool.query<{
+  const common = [workspaceId, q.hostId, q.query, q.gapHostIds, [...CONTAINER_STATES]];
+  const countsQuery = pool.query<{ unknown_privileged: string; unknown_state: string }>(
+    `${BASE}
+     SELECT count(*) FILTER (WHERE $6::boolean IS NOT NULL AND priv IS NULL
+                               AND ($7::text IS NULL OR state = $7)) AS unknown_privileged,
+            count(*) FILTER (WHERE $7::text IS NOT NULL AND NOT state_known
+                               AND ($6::boolean IS NULL OR priv = $6)) AS unknown_state
+     FROM base`,
+    [...common, q.privileged, q.state],
+  );
+  const pageQuery = pool.query<{
     host_id: string;
     hostname: string;
     label: string | null;
@@ -86,26 +119,18 @@ export async function getContainers(workspaceId: string, q: ContainersQuery) {
     first_seen_at: Date;
     total: string;
   }>(
-    `WITH h AS (
-       SELECT id, hostname, label FROM hosts
-       WHERE workspace_id = $1
-         AND CASE WHEN $2::uuid IS NULL THEN archived_at IS NULL ELSE id = $2 END
-     )
-     SELECT h.id AS host_id, h.hostname, h.label, c.container_id, c.name, c.image, c.image_id,
-            c.state, c.started_at, c.compose_project, c.compose_service, c.swarm_stack,
-            c.swarm_service_name, c.labels, c.ports, c.networks, c.network_mode, c.privileged,
-            c.restart_policy, c.mounts, c.inspect_error, c.first_seen_at,
-            count(*) OVER () AS total
-     FROM h
-     JOIN host_containers c ON c.host_id = h.id AND c.removed_at IS NULL
-     WHERE ($3::text IS NULL OR c.state = $3)
-       AND ($4::boolean IS NULL OR c.privileged = $4)
-       AND ($5::text IS NULL OR position(lower($5) IN lower(concat_ws(chr(1), c.name, c.image,
-              c.compose_project, c.compose_service, c.swarm_stack, c.swarm_service_name))) > 0)
-     ORDER BY lower(c.name), lower(coalesce(h.label, h.hostname)), h.id, c.row_key
-     LIMIT $6 OFFSET $7`,
-    [workspaceId, q.hostId, q.state, q.privileged, q.query, q.limit, q.offset],
+    `${BASE}
+     SELECT host_id, hostname, label, container_id, name, image, image_id, state, started_at,
+            compose_project, compose_service, swarm_stack, swarm_service_name, labels, ports,
+            networks, network_mode, priv AS privileged, restart_policy, mounts, inspect_error,
+            first_seen_at, count(*) OVER () AS total
+     FROM base
+     WHERE ($6::text IS NULL OR state = $6) AND ($7::boolean IS NULL OR priv = $7)
+     ORDER BY lower(name), lower(coalesce(label, hostname)), host_id, row_key
+     LIMIT $8 OFFSET $9`,
+    [...common, q.state, q.privileged, q.limit, q.offset],
   );
+  const [{ rows }, counts] = await Promise.all([pageQuery, countsQuery]);
 
   return {
     rows: rows.map((r): ContainerListRow => ({
@@ -133,5 +158,9 @@ export async function getContainers(workspaceId: string, q: ContainersQuery) {
       firstSeenAt: r.first_seen_at.toISOString(),
     })),
     total: rows.length ? Number(rows[0].total) : 0,
+    // Containers that match the other filters but whose privileged value or
+    // state isn't known, so they can't be said to match or not.
+    unknownPrivileged: Number(counts.rows[0].unknown_privileged),
+    unknownState: Number(counts.rows[0].unknown_state),
   };
 }

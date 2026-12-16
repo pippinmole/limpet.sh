@@ -65,7 +65,10 @@ const container = z.object({
     .describe("When it last started; null when it never has, or that isn't known"),
   first_seen_at: z
     .string()
-    .describe("When it was first seen in this state; not when the container was created"),
+    .describe(
+      "When it was first seen exactly as it is now: a change to its state, image, labels, " +
+        "ports, networks or mounts starts it over. Not when the container was created",
+    ),
   inspected: z
     .boolean()
     .describe(
@@ -108,7 +111,23 @@ const container = z.object({
 const output = z.object({
   data_status: dataStatusField,
   containers: z.array(container).describe("By name, then host"),
-  total: z.number().describe("Containers matching the filters"),
+  total: z.number().describe("Containers known to match the filters"),
+  unknown_matches: z
+    .object({
+      privileged: z
+        .number()
+        .describe(
+          "With the privileged filter: containers matching the other filters whose privileged " +
+            "value is unknown, so they may match; 0 without it",
+        ),
+      state: z
+        .number()
+        .describe(
+          "With the state filter: containers matching the other filters whose state is unknown; " +
+            "0 without it",
+        ),
+    })
+    .describe("Containers left out of total because a filter can't be applied to them"),
   next_cursor: nextCursor,
   dashboard_url: z.string(),
 });
@@ -139,7 +158,8 @@ const input = z.object({
     .optional()
     .describe(
       "true: only containers known to be privileged; false: only those known not to be. A " +
-        "container that was never inspected is in neither",
+        "container whose value is unknown (never inspected, a failed inspect, or a host with a " +
+        "Docker data gap) is in neither: unknown_matches counts them",
     ),
   limit: limitArg,
   cursor: cursorArg,
@@ -165,7 +185,8 @@ function itemOf(
   missing: MissingData,
   ctx: ToolContext,
 ): z.input<typeof container> {
-  const gap = hasGap(missing, "containers:docker");
+  // A failed inspect leaves the old details in place: they may be out of date.
+  const gap = hasGap(missing, "containers:docker") || r.inspectError !== null;
   const inspected = r.ports !== null && r.mounts !== null && r.privileged !== null;
   const ports = known(r.ports, gap);
   const networks = known(r.networks, gap);
@@ -256,10 +277,16 @@ function renderItem(it: Item): string[] {
   const lines = [
     `- ${q(it.name)} on ${hostName(it.host)}: ${it.state ?? "state unknown"}, image ${q(it.image)}` +
       (it.image_id ? ` (${it.image_id})` : "") +
-      `; started ${it.started_at ?? "unknown"}; in this state since ${it.first_seen_at}. ${it.dashboard_url}`,
+      `; started ${it.started_at ?? "unknown"}; unchanged since ${it.first_seen_at}. ${it.dashboard_url}`,
   ];
 
   if (grouped.length) lines.push(`    ${grouped.join("; ")}`);
+
+  if (it.inspect_error)
+    lines.push(
+      `    details may be out of date: the latest inspect failed (${q(it.inspect_error)}), ` +
+        "so what is shown was last read earlier",
+    );
 
   if (!it.inspected)
     lines.push(
@@ -284,15 +311,32 @@ function renderItem(it: Item): string[] {
   return lines;
 }
 
+function renderUnknown(u: Result["unknown_matches"], more: boolean): string[] {
+  const n = (c: number) => `${c} ${more ? "more " : ""}${c === 1 ? "container" : "containers"}`;
+
+  return [
+    u.privileged > 0 &&
+      `${n(u.privileged)} match the other filters, but whether ${u.privileged === 1 ? "it is" : "they are"} ` +
+        "privileged is unknown, so they are not counted.",
+    u.state > 0 &&
+      `${n(u.state)} match the other filters, but ${u.state === 1 ? "its" : "their"} state is ` +
+        "unknown, so they are not counted.",
+  ].filter((l): l is string => l !== false);
+}
+
 function render(r: Result): string {
   const missing = renderDataStatus(r.data_status);
+  const unknown = renderUnknown(r.unknown_matches, r.total > 0);
 
   if (r.total === 0)
     return [
       ...missing,
-      missing.length
-        ? `No containers match in the data limpet.sh has (${r.dashboard_url}).`
-        : `No containers match (${r.dashboard_url}).`,
+      unknown.length
+        ? `No containers are known to match (${r.dashboard_url}).`
+        : missing.length
+          ? `No containers match in the data limpet.sh has (${r.dashboard_url}).`
+          : `No containers match (${r.dashboard_url}).`,
+      ...unknown,
     ].join("\n");
 
   const lines = [
@@ -303,6 +347,7 @@ function render(r: Result): string {
   for (const it of r.containers) lines.push(...renderItem(it));
 
   lines.push(
+    ...unknown,
     ...renderNext(r.next_cursor),
     "unknown means limpet.sh doesn't have it (a container that was never inspected, or a host " +
       "whose Docker data is out of date or incomplete), not that there is none. A published port " +
@@ -345,22 +390,29 @@ export function containersTool(
     async run(args, ctx, page) {
       const ws = ctx.viewer.workspaceId;
       const host = args.host ? await deps.resolveHost(ws, args.host) : null;
-      const [{ rows, total }, { status, missing }] = await Promise.all([
-        deps.getContainers(ws, {
-          hostId: host?.id ?? null,
-          query: args.query ?? null,
-          state: args.state ?? null,
-          privileged: args.privileged ?? null,
-          limit: args.limit,
-          offset: page.offset,
-        }),
-        deps.getHostDataStatus(ctx, CONTAINER_SOURCES, host ? [host.id] : null),
-      ]);
+      const { status, missing } = await deps.getHostDataStatus(
+        ctx,
+        CONTAINER_SOURCES,
+        host ? [host.id] : null,
+      );
+      const { rows, total, unknownPrivileged, unknownState } = await deps.getContainers(ws, {
+        hostId: host?.id ?? null,
+        query: args.query ?? null,
+        state: args.state ?? null,
+        privileged: args.privileged ?? null,
+        // Hosts where a false or an empty list is only what was last read.
+        gapHostIds: [...missing]
+          .filter(([, m]) => hasGap(m, "containers:docker"))
+          .map(([id]) => id),
+        limit: args.limit,
+        offset: page.offset,
+      });
 
       return {
         data_status: status,
         containers: rows.map((r) => itemOf(r, missing.get(r.hostId) ?? [], ctx)),
         total,
+        unknown_matches: { privileged: unknownPrivileged, state: unknownState },
         next_cursor: page.next(total),
         dashboard_url: ctx.dashboardUrl(host ? `/hosts/${host.id}/containers` : "/hosts"),
       };
