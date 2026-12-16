@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/hostfacts"
+	"github.com/pippinmole/limpet.sh/server/internal/hostfacts"
 )
 
 func kinds(sets []hostfacts.Set) map[string]hostfacts.Set {

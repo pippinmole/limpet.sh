@@ -1,4 +1,4 @@
-import { TriangleAlertIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { TriangleAlertIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { collectorLabel } from "@/lib/host-page";

@@ -14,8 +14,8 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/osv"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/osv"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 // OSVEcosystems are the OSV bucket directories this product imports. Each

@@ -6,7 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/findings"
+	"github.com/pippinmole/limpet.sh/server/internal/findings"
 )
 
 // Container image findings (kind vulnerable_image, migration 0015): the

@@ -76,7 +76,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/osv"
+	"github.com/pippinmole/limpet.sh/server/internal/osv"
 )
 
 // Version is bumped whenever Evaluate, Resolve (kernel mapping) or the

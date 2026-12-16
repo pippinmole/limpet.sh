@@ -1,7 +1,7 @@
 "use client";
 
-import { CircleCheckIcon, CircleIcon } from "@upkeep/ui/lib/chatcn-icons";
-import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
+import { CircleCheckIcon, CircleIcon } from "@limpet/ui/lib/chatcn-icons";
+import { Spinner } from "@limpet/ui/components/chatcn/spinner";
 import { useSyncExternalStore } from "react";
 
 import { OrgLink } from "@/components/org-link";
@@ -22,8 +22,8 @@ import { cn } from "@/lib/utils";
 // per-browser convenience in localStorage, and the card renders normally
 // when storage is unavailable.
 
-const HIDDEN_KEY = "upkeep.onboarding.hidden";
-const HIDDEN_EVENT = "upkeep:onboarding-hidden";
+const HIDDEN_KEY = "limpet.onboarding.hidden";
+const HIDDEN_EVENT = "limpet:onboarding-hidden";
 
 type Step = {
   key: keyof OnboardingState;
@@ -36,20 +36,20 @@ type Step = {
 const STEPS: Step[] = [
   {
     key: "agent",
-    title: "Install an agent",
+    title: "Install a limpet",
     description: "A small service that reports read-only facts about its machine, outbound only.",
     action: { label: "Add host", href: "/hosts" },
   },
   {
     key: "hostReported",
     title: "First host reported",
-    description: "The agent sends its first snapshot within a minute of starting.",
+    description: "The limpet sends its first snapshot within a minute of starting.",
     action: { label: "View hosts", href: "/hosts" },
   },
   {
     key: "docker",
     title: "Collect Docker",
-    description: "Let the agent read the Docker socket to score your container images.",
+    description: "Let the limpet read the Docker socket to score your container images.",
     action: { label: "Set up Docker", href: "/hosts" },
     optional: true,
   },

@@ -288,7 +288,7 @@ function SectionItems({ id, s }: { id: SectionId; s: ReportSnapshot }) {
           {c.stale_agents.map((a) => (
             <Item
               key={a.agent_id}
-              title={`Agent ${a.name} not reporting`}
+              title={`Limpet ${a.name} not reporting`}
               badges={
                 <StatusBadge tone={agentStatusTone("stale")} label={AGENT_STATUS_LABEL.stale} />
               }

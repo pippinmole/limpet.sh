@@ -17,10 +17,10 @@ import (
 	"github.com/moby/moby/api/types/system"
 	"github.com/moby/moby/client"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/collector"
-	"github.com/pippinmole/upkeep.sh/agent/internal/dockerapi"
-	"github.com/pippinmole/upkeep.sh/agent/internal/dockerapi/dockerapitest"
-	"github.com/pippinmole/upkeep.sh/agent/internal/target"
+	"github.com/pippinmole/limpet.sh/agent/internal/collector"
+	"github.com/pippinmole/limpet.sh/agent/internal/dockerapi"
+	"github.com/pippinmole/limpet.sh/agent/internal/dockerapi/dockerapitest"
+	"github.com/pippinmole/limpet.sh/agent/internal/target"
 )
 
 // dockerCollector is testCollector with a stub Docker opener that returns

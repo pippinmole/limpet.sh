@@ -29,19 +29,19 @@ type MgmtFn =
 
 const MESSAGES: Record<string, string> = {
   not_found: "Not found. It may have been deleted or changed; reload the page.",
-  revoked: "This agent is revoked.",
+  revoked: "This limpet is revoked.",
   host_limit: "Server limit reached. Archive or delete a server to make room for this one.",
   merged: "A merged host stays archived.",
   confirmation_mismatch: "The name you typed doesn't match the hostname.",
   not_flagged: "This host is no longer flagged as a duplicate of that host.",
   archived: "Unarchive both hosts before merging.",
-  agent_active: "The agent is still active. Revoke it first, or wait until it stops reporting.",
+  agent_active: "The limpet is still active. Revoke it first, or wait until it stops reporting.",
   host_key_changed:
     "The host presented a different key in the meantime. Check the new fingerprint.",
   invalid_address: "Enter a hostname or an IP address, without a user or port.",
   invalid_port: "The port must be between 1 and 65535.",
   invalid_username: "Use a Linux username: lowercase letters, digits, _ . and -.",
-  duplicate_target: "This agent already collects that address and port.",
+  duplicate_target: "This limpet already collects that address and port.",
 };
 
 const fail = (error: string) => ({ ok: false, error }) as const;

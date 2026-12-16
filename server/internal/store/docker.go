@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/hostfacts"
+	"github.com/pippinmole/limpet.sh/server/internal/hostfacts"
 )
 
 // Docker storage (migration 0013, PROTOCOL.md "Docker sections"). The

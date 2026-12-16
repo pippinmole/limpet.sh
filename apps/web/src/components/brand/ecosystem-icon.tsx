@@ -1,4 +1,4 @@
-import { PackageIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { PackageIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { MarkOrIcon } from "./brand-mark";
 import type { BrandMarkName } from "./marks";

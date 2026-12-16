@@ -20,13 +20,13 @@ const description =
 
 export function generateMetadata(): Metadata {
   const title = isHosted()
-    ? "Security monitoring for your servers | Upkeep"
-    : "Self-hosted security monitoring for your servers | Upkeep";
+    ? "Security monitoring for your servers | Limpet"
+    : "Self-hosted security monitoring for your servers | Limpet";
 
   return {
     title: { absolute: title },
     description,
-    openGraph: { title, description, siteName: "upkeep.sh", type: "website" },
+    openGraph: { title, description, siteName: "limpet.sh", type: "website" },
   };
 }
 

@@ -14,7 +14,7 @@ const prefix = "sealed:v1:"
 
 type Sealer struct{ current, previous cipher.AEAD }
 
-var errMissing = errors.New("SW_SECRETS_KEY is not set")
+var errMissing = errors.New("LIMPET_SECRETS_KEY is not set")
 
 // New returns a nil, pass-through sealer on installs without keys.
 func New(key, previous string) (*Sealer, error) {

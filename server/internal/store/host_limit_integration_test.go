@@ -43,7 +43,7 @@ func TestHostLimit(t *testing.T) {
 		t.Fatal("missing refusal after rollback")
 	}
 
-	if got := f.mgmt(`SELECT mgmt_add_remote_host($1,$2,'example.org',22,'upkeep','')`, f.workspaceID, agents[0]); got != "host_limit" {
+	if got := f.mgmt(`SELECT mgmt_add_remote_host($1,$2,'example.org',22,'limpet','')`, f.workspaceID, agents[0]); got != "host_limit" {
 		t.Fatal(got)
 	}
 

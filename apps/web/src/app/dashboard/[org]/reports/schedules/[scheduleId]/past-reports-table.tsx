@@ -1,6 +1,6 @@
 "use client";
 
-import { RefreshCwIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { RefreshCwIcon } from "@limpet/ui/lib/chatcn-icons";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 

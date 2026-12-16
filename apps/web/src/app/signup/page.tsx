@@ -80,7 +80,7 @@ export default async function SignupPage({
 
   return (
     <AuthShell
-      title="Set up upkeep.sh"
+      title="Set up limpet.sh"
       description="Create the first account. It becomes the owner, who adds everyone else."
       footer={signInLink()}
     >

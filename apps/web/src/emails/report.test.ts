@@ -12,7 +12,7 @@ import { renderReportEmail } from "./render-report";
 import { CONVENIENT_CAP, SECTION_CAP } from "./report-content";
 
 const fixture = example as ReportSnapshot;
-const url = "https://upkeep.example.com/dashboard/reports/d4e5f6a7-b8c9-4d0e-8f1a-2b3c4d5e6f7a";
+const url = "https://limpet.example.com/dashboard/reports/d4e5f6a7-b8c9-4d0e-8f1a-2b3c4d5e6f7a";
 
 const HEADINGS = [
   "Headline numbers",
@@ -98,7 +98,7 @@ describe("report email", () => {
     const r = await renderReportEmail(fixture, url);
 
     expect(r.subject).toBe(
-      "[upkeep.sh] Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting",
+      "[limpet.sh] Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting",
     );
 
     for (const h of HEADINGS) {

@@ -1,9 +1,9 @@
 "use client";
 
-import { TriangleAlertIcon, CheckIcon, CopyIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { TriangleAlertIcon, CheckIcon, CopyIcon } from "@limpet/ui/lib/chatcn-icons";
 import { useState } from "react";
 
-import { CopyButton } from "@upkeep/ui/components/chatcn/copy-button";
+import { CopyButton } from "@limpet/ui/components/chatcn/copy-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

@@ -12,7 +12,7 @@ import (
 	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/api/types/swarm"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/dockerapi/dockerapitest"
+	"github.com/pippinmole/limpet.sh/agent/internal/dockerapi/dockerapitest"
 )
 
 func u64(n uint64) *uint64 { return &n }

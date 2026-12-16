@@ -1,4 +1,4 @@
-import { CircleCheckIcon, ChevronRightIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { CircleCheckIcon, ChevronRightIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { OrgLink } from "@/components/org-link";
 import type { AttentionItem } from "@/lib/attention/types";

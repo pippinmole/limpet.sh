@@ -1,7 +1,7 @@
 package store
 
 // vulnerable_image findings and image scores (migration 0015) against a
-// real database: skipped unless SW_TEST_DATABASE_URL is set. Built on the
+// real database: skipped unless LIMPET_TEST_DATABASE_URL is set. Built on the
 // matcher fixture (its own user, host, distro tag and advisories); the
 // images, lists and second user are this file's and are deleted
 // afterwards.
@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/findings"
-	"github.com/pippinmole/upkeep.sh/server/internal/inventory"
-	"github.com/pippinmole/upkeep.sh/server/internal/purl"
+	"github.com/pippinmole/limpet.sh/server/internal/findings"
+	"github.com/pippinmole/limpet.sh/server/internal/inventory"
+	"github.com/pippinmole/limpet.sh/server/internal/purl"
 )
 
 type imageFixture struct {

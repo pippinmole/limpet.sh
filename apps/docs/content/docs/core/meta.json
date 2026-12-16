@@ -1,6 +1,6 @@
 {
   "title": "Core",
-  "description": "Install, configure and run upkeep.sh",
+  "description": "Install, configure and run limpet.sh",
   "icon": "Package",
   "root": true,
   "pages": [
@@ -10,7 +10,7 @@
     "install-platform",
     "reverse-proxy",
     "install-agent",
-    "---Use upkeep.sh---",
+    "---Use limpet.sh---",
     "organizations",
     "hosts",
     "vulnerabilities",

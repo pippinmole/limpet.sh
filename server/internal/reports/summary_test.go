@@ -65,8 +65,8 @@ func TestSummary(t *testing.T) {
 			"2 urgent actions, 1 to patch this week, 3 images to update, 2 hosts not reporting",
 		},
 		{"hosts counted once across agents", with(Headline{StaleAgents: 2}, []string{"h1", "h2"}, []string{"h2"}), "2 hosts not reporting"},
-		{"stale agent with no hosts", with(Headline{StaleAgents: 1}, []string{}), "1 agent not reporting"},
-		{"stale agents fall back to agents", with(Headline{StaleAgents: 3}), "3 agents not reporting"},
+		{"stale agent with no hosts", with(Headline{StaleAgents: 1}, []string{}), "1 limpet not reporting"},
+		{"stale agents fall back to agents", with(Headline{StaleAgents: 3}), "3 limpets not reporting"},
 		{"skips zero parts", with(Headline{ImagesToUpdate: 1}), "1 image to update"},
 	} {
 		if got := Summary(c.s); got != c.want {

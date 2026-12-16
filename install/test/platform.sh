@@ -37,8 +37,8 @@ setup() {
   n=$((n + 1))
   work=$top/case$n
   mkdir -p "$work/stub" "$work/rel/v$default_version/deploy" "$work/rel/v9.9.9/deploy"
-  printf 'name: upkeep-sh\nservices: {}\n' >"$work/rel/v$default_version/deploy/docker-compose.yml"
-  printf 'name: upkeep-sh\nservices: {}\n# 9.9.9\n' >"$work/rel/v9.9.9/deploy/docker-compose.yml"
+  printf 'name: limpet-sh\nservices: {}\n' >"$work/rel/v$default_version/deploy/docker-compose.yml"
+  printf 'name: limpet-sh\nservices: {}\n# 9.9.9\n' >"$work/rel/v9.9.9/deploy/docker-compose.yml"
   : >"$work/log"
   if [ "${3:-1}" = 1 ]; then
     cat >"$work/stub/docker" <<STUB
@@ -59,7 +59,7 @@ STUB
 # run <args...>: sets $err and $rc. $as is put in front, to run it as another user.
 as=()
 run() {
-  PATH="$work/stub:$top/tools" UPKEEP_RAW_URL="file://$work/rel" \
+  PATH="$work/stub:$top/tools" LIMPET_RAW_URL="file://$work/rel" \
     "${as[@]}" "$setsid" -w "$dash" "$script" --dir "$work/up" "$@" </dev/null >"$work/out" 2>"$work/err"
   rc=$?
 
@@ -80,11 +80,11 @@ case_fresh_install() {
   check ".env mode 600" [ "$(mode "$work/up/.env")" = 600 ]
   check "postgres password is 48 hex" grep -Eq '^POSTGRES_PASSWORD=[0-9a-f]{48}$' "$work/up/.env"
   a=$(env_val BETTER_AUTH_SECRET)
-  b=$(env_val SW_INTERNAL_RENDER_SECRET)
+  b=$(env_val LIMPET_INTERNAL_RENDER_SECRET)
   check "auth secret 44 chars" [ "${#a}" = 44 ]
   check "render secret 44 chars" [ "${#b}" = 44 ]
   check "secrets differ" [ "$a" != "$b" ]
-  check "UPKEEP_VERSION is the default" [ "$(env_val UPKEEP_VERSION)" = "$default_version" ]
+  check "LIMPET_VERSION is the default" [ "$(env_val LIMPET_VERSION)" = "$default_version" ]
   check "compose up -d ran" grep -q '^compose up -d' "$work/log"
   check "compose file installed" [ -f "$work/up/docker-compose.yml" ]
   for s in "$(env_val POSTGRES_PASSWORD)" "$a" "$b"; do
@@ -117,9 +117,9 @@ case_rerun_keeps_env() {
   check "same-version re-run leaves .env byte-identical" cmp -s "$work/env.1" "$work/up/.env"
   run --version 9.9.9 --url https://other.example
   check "exit 0 (rc=$rc: $err)" [ "$rc" = 0 ]
-  check "only UPKEEP_VERSION changed" only_diff "$work/up/.env" "$work/env.1" ^UPKEEP_VERSION=
-  check "no line lost" only_diff "$work/env.1" "$work/up/.env" ^UPKEEP_VERSION=
-  check "version is 9.9.9" [ "$(env_val UPKEEP_VERSION)" = 9.9.9 ]
+  check "only LIMPET_VERSION changed" only_diff "$work/up/.env" "$work/env.1" ^LIMPET_VERSION=
+  check "no line lost" only_diff "$work/env.1" "$work/up/.env" ^LIMPET_VERSION=
+  check "version is 9.9.9" [ "$(env_val LIMPET_VERSION)" = 9.9.9 ]
   check "says the url is kept" grep -q PUBLIC_WEB_URL "$work/out" "$work/err"
   check "new compose installed" grep -q '# 9.9.9' "$work/up/docker-compose.yml"
 }
@@ -127,12 +127,12 @@ case_rerun_keeps_env() {
 case_rerun_adds_missing_key() {
   setup 0
   run --url https://up.example.com
-  sed -i '/^SW_INTERNAL_RENDER_SECRET=/d' "$work/up/.env"
+  sed -i '/^LIMPET_INTERNAL_RENDER_SECRET=/d' "$work/up/.env"
   cp "$work/up/.env" "$work/env.1"
   run
   check "exit 0 (rc=$rc: $err)" [ "$rc" = 0 ]
-  check "key is back" grep -Eq '^SW_INTERNAL_RENDER_SECRET=.{44}$' "$work/up/.env"
-  check "other lines unchanged" only_diff "$work/up/.env" "$work/env.1" ^SW_INTERNAL_RENDER_SECRET=
+  check "key is back" grep -Eq '^LIMPET_INTERNAL_RENDER_SECRET=.{44}$' "$work/up/.env"
+  check "other lines unchanged" only_diff "$work/up/.env" "$work/env.1" ^LIMPET_INTERNAL_RENDER_SECRET=
 }
 
 case_edited_compose_saved() {
@@ -155,7 +155,7 @@ case_orphan_volume_stops() {
   check "exit 1" [ "$rc" = 1 ]
   check "no .env" [ ! -e "$work/up/.env" ]
   check "no compose up" lacks "^compose up" "$work/log"
-  check "mentions the volume" grep -q upkeep-sh_pgdata "$work/err"
+  check "mentions the volume" grep -q limpet-sh_pgdata "$work/err"
 }
 
 case_needs_url_without_tty() {
@@ -238,7 +238,7 @@ case_version_flag() {
   setup 0
   run --url https://up.example.com --version "v$default_version"
   check "leading v accepted (rc=$rc: $err)" [ "$rc" = 0 ]
-  check "saved without the v" [ "$(env_val UPKEEP_VERSION)" = "$default_version" ]
+  check "saved without the v" [ "$(env_val LIMPET_VERSION)" = "$default_version" ]
   setup 0
   for v in latest 1.2 1.2.x '1.2.3/../x'; do
     run --url https://up.example.com --version "$v"
@@ -248,25 +248,25 @@ case_version_flag() {
   check "no .env" [ ! -e "$work/up/.env" ]
 }
 
-# Settings as variables, as in `curl ... | sudo UPKEEP_URL=... sh`; a flag wins over its variable.
+# Settings as variables, as in `curl ... | sudo LIMPET_URL=... sh`; a flag wins over its variable.
 case_env_vars() {
   setup 0
-  UPKEEP_URL=https://up.example.com/ UPKEEP_API_URL=https://x.example.com UPKEEP_VERSION=v9.9.9 run
+  LIMPET_URL=https://up.example.com/ LIMPET_API_URL=https://x.example.com LIMPET_VERSION=v9.9.9 run
   check "exit 0 (rc=$rc: $err)" [ "$rc" = 0 ]
-  check "UPKEEP_URL used" [ "$(env_val PUBLIC_WEB_URL)" = https://up.example.com ]
-  check "UPKEEP_API_URL used" [ "$(env_val PUBLIC_API_URL)" = https://x.example.com ]
-  check "UPKEEP_VERSION used" [ "$(env_val UPKEEP_VERSION)" = 9.9.9 ]
-  check "compose doesn't get the variables" lacks -E "UPKEEP_(URL|API_URL|VERSION|DIR)=" "$work/compose-env"
+  check "LIMPET_URL used" [ "$(env_val PUBLIC_WEB_URL)" = https://up.example.com ]
+  check "LIMPET_API_URL used" [ "$(env_val PUBLIC_API_URL)" = https://x.example.com ]
+  check "LIMPET_VERSION used" [ "$(env_val LIMPET_VERSION)" = 9.9.9 ]
+  check "compose doesn't get the variables" lacks -E "LIMPET_(URL|API_URL|VERSION|DIR)=" "$work/compose-env"
   setup 0
-  UPKEEP_URL=https://env.example.com UPKEEP_VERSION=9.9.9 run --url https://flag.example.com --version "$default_version"
+  LIMPET_URL=https://env.example.com LIMPET_VERSION=9.9.9 run --url https://flag.example.com --version "$default_version"
   check "--url wins" [ "$(env_val PUBLIC_WEB_URL)" = https://flag.example.com ]
-  check "--version wins" [ "$(env_val UPKEEP_VERSION)" = "$default_version" ]
+  check "--version wins" [ "$(env_val LIMPET_VERSION)" = "$default_version" ]
   setup 0
-  UPKEEP_URL=up.example.com run
-  check "bad UPKEEP_URL: exit 1" [ "$rc" = 1 ]
-  check "bad UPKEEP_URL: named" grep -q 'error: UPKEEP_URL' "$work/err"
-  UPKEEP_VERSION=latest run --url https://up.example.com
-  check "bad UPKEEP_VERSION: exit 1" [ "$rc" = 1 ]
+  LIMPET_URL=up.example.com run
+  check "bad LIMPET_URL: exit 1" [ "$rc" = 1 ]
+  check "bad LIMPET_URL: named" grep -q 'error: LIMPET_URL' "$work/err"
+  LIMPET_VERSION=latest run --url https://up.example.com
+  check "bad LIMPET_VERSION: exit 1" [ "$rc" = 1 ]
   check "no .env" [ ! -e "$work/up/.env" ]
 }
 

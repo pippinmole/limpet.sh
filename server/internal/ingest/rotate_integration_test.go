@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 type rotateEnv struct {
@@ -26,9 +26,9 @@ type rotateEnv struct {
 func newRotateEnv(t *testing.T) (*rotateEnv, string) {
 	t.Helper()
 
-	dsn := os.Getenv("SW_TEST_DATABASE_URL")
+	dsn := os.Getenv("LIMPET_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("SW_TEST_DATABASE_URL not set")
+		t.Skip("LIMPET_TEST_DATABASE_URL not set")
 	}
 
 	ctx := context.Background()
@@ -40,7 +40,7 @@ func newRotateEnv(t *testing.T) (*rotateEnv, string) {
 
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
-	tag := "swtest-" + hex.EncodeToString(b)
+	tag := "limpettest-" + hex.EncodeToString(b)
 
 	e := &rotateEnv{t: t, s: s, h: &Handler{Store: s, RotationGrace: time.Hour}}
 	if err := s.Pool.QueryRow(ctx, `INSERT INTO workspaces (name) VALUES ($1) RETURNING id`,

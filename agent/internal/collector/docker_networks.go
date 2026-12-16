@@ -8,7 +8,7 @@ import (
 
 	"github.com/moby/moby/api/types/network"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/dockerapi"
+	"github.com/pippinmole/limpet.sh/agent/internal/dockerapi"
 )
 
 // CollectDockerNetworks lists the engine's networks (GET /networks) and

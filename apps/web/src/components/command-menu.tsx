@@ -11,7 +11,7 @@ import {
   PlusIcon,
   SendIcon,
   SunIcon,
-} from "@upkeep/ui/lib/chatcn-icons";
+} from "@limpet/ui/lib/chatcn-icons";
 import { BellPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -52,7 +52,7 @@ const ACTIONS = [
     title: "Add host",
     url: "/hosts",
     icon: PlusIcon,
-    keywords: ["enroll", "agent", "install"],
+    keywords: ["enroll", "limpet", "agent", "install"],
   },
   {
     title: "Add channel",
@@ -167,7 +167,7 @@ export function CommandMenu({ hasSwarm }: { hasSwarm: boolean }) {
       commandProps={{ shouldFilter: false, value: selected, onValueChange: setSelected }}
     >
       <CommandInput
-        placeholder="Search CVEs, packages, images, hosts, agents or pages…"
+        placeholder="Search CVEs, packages, images, hosts, limpets or pages…"
         value={query}
         onValueChange={setQuery}
       />

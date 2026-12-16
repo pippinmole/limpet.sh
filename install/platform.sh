@@ -1,19 +1,19 @@
 #!/bin/sh
-# Installs or upgrades the upkeep.sh platform (dashboard, API, worker and
+# Installs or upgrades the limpet.sh platform (dashboard, API, worker and
 # Postgres) with Docker Compose. Re-running upgrades in place and keeps .env.
 #
-#   curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/platform.sh | sudo sh
-#   ... | sudo UPKEEP_URL=https://up.example.com UPKEEP_API_URL=https://api.up.example.com sh
+#   curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/platform.sh | sudo sh
+#   ... | sudo LIMPET_URL=https://up.example.com LIMPET_API_URL=https://api.up.example.com sh
 #
-# Settings, as variables or flags (a flag wins): UPKEEP_URL / --url (dashboard), UPKEEP_API_URL / --api-url (what
-# agents report to), UPKEEP_DIR / --dir (default /opt/upkeep), UPKEEP_VERSION / --version X.Y.Z. --help lists them.
+# Settings, as variables or flags (a flag wins): LIMPET_URL / --url (dashboard), LIMPET_API_URL / --api-url (what
+# agents report to), LIMPET_DIR / --dir (default /opt/limpet), LIMPET_VERSION / --version X.Y.Z. --help lists them.
 set -eu
 
 DEFAULT_VERSION="0.2.0"
-RAW_URL=${UPKEEP_RAW_URL:-https://raw.githubusercontent.com/pippinmole/upkeep.sh}
-VOLUME=upkeep-sh_pgdata
+RAW_URL=${LIMPET_RAW_URL:-https://raw.githubusercontent.com/pippinmole/limpet.sh}
+VOLUME=limpet-sh_pgdata
 
-dir=/opt/upkeep
+dir=/opt/limpet
 version=$DEFAULT_VERSION
 web_url=
 api_url=
@@ -34,12 +34,12 @@ usage() {
   cat <<USAGE
 Usage: install/platform.sh [--url URL] [--api-url URL] [--dir DIR] [--version X.Y.Z]
 
-  --url URL        UPKEEP_URL      public URL of the dashboard, e.g. https://upkeep.example.com
-  --api-url URL    UPKEEP_API_URL  public URL agents report to (default: derived from --url)
-  --dir DIR        UPKEEP_DIR      install directory (default: /opt/upkeep)
-  --version X.Y.Z  UPKEEP_VERSION  release to install (default: $DEFAULT_VERSION)
+  --url URL        LIMPET_URL      public URL of the dashboard, e.g. https://limpet.example.com
+  --api-url URL    LIMPET_API_URL  public URL agents report to (default: derived from --url)
+  --dir DIR        LIMPET_DIR      install directory (default: /opt/limpet)
+  --version X.Y.Z  LIMPET_VERSION  release to install (default: $DEFAULT_VERSION)
 
-Each setting can be a variable instead: curl ... | sudo UPKEEP_URL=https://... sh. A flag wins over its variable.
+Each setting can be a variable instead: curl ... | sudo LIMPET_URL=https://... sh. A flag wins over its variable.
 USAGE
 }
 
@@ -93,17 +93,17 @@ set_default() {
 }
 
 parse_flags() {
-  dir=${UPKEEP_DIR:-$dir}
-  version=${UPKEEP_VERSION:-$version}
+  dir=${LIMPET_DIR:-$dir}
+  version=${LIMPET_VERSION:-$version}
   version=${version#v}
-  if [ -n "${UPKEEP_URL:-}" ]; then
-    web_url=$(normalize_url "$UPKEEP_URL") || die "UPKEEP_URL must look like https://host[:port], got: $UPKEEP_URL"
+  if [ -n "${LIMPET_URL:-}" ]; then
+    web_url=$(normalize_url "$LIMPET_URL") || die "LIMPET_URL must look like https://host[:port], got: $LIMPET_URL"
   fi
-  if [ -n "${UPKEEP_API_URL:-}" ]; then
-    api_url=$(normalize_url "$UPKEEP_API_URL") || die "UPKEEP_API_URL must look like https://host[:port], got: $UPKEEP_API_URL"
+  if [ -n "${LIMPET_API_URL:-}" ]; then
+    api_url=$(normalize_url "$LIMPET_API_URL") || die "LIMPET_API_URL must look like https://host[:port], got: $LIMPET_API_URL"
   fi
-  # docker compose prefers the shell's variables to .env: UPKEEP_VERSION must come from .env only.
-  unset UPKEEP_DIR UPKEEP_VERSION UPKEEP_URL UPKEEP_API_URL
+  # docker compose prefers the shell's variables to .env: LIMPET_VERSION must come from .env only.
+  unset LIMPET_DIR LIMPET_VERSION LIMPET_URL LIMPET_API_URL
   while [ $# -gt 0 ]; do
     case $1 in
       --help | -h) usage; exit 0 ;;
@@ -142,8 +142,8 @@ resolve_urls() {
   if has_key PUBLIC_WEB_URL; then
     web_url=$(env_get PUBLIC_WEB_URL)
   elif [ -z "$web_url" ]; then
-    have_tty || die "--url or UPKEEP_URL is required (the public URL of the dashboard); there is no terminal to ask on"
-    ask "Public URL of the dashboard (e.g. https://upkeep.example.com)" ""
+    have_tty || die "--url or LIMPET_URL is required (the public URL of the dashboard); there is no terminal to ask on"
+    ask "Public URL of the dashboard (e.g. https://limpet.example.com)" ""
     web_url=$reply
   fi
   if has_key PUBLIC_API_URL; then
@@ -162,14 +162,14 @@ write_env() {
   umask 077
   tmp_env=$(mktemp "$dir/.env.XXXXXX")
   if [ -f "$dir/.env" ]; then
-    # UPKEEP_VERSION is the one key a re-run replaces.
-    sed "s/^UPKEEP_VERSION=.*/UPKEEP_VERSION=$version/" "$dir/.env" >"$tmp_env"
+    # LIMPET_VERSION is the one key a re-run replaces.
+    sed "s/^LIMPET_VERSION=.*/LIMPET_VERSION=$version/" "$dir/.env" >"$tmp_env"
     [ -z "$(tail -c 1 "$tmp_env")" ] || echo >>"$tmp_env"
   fi
-  set_default UPKEEP_VERSION "$version"
+  set_default LIMPET_VERSION "$version"
   set_default POSTGRES_PASSWORD "$(openssl rand -hex 24)"
   set_default BETTER_AUTH_SECRET "$(openssl rand -base64 32)"
-  set_default SW_INTERNAL_RENDER_SECRET "$(openssl rand -base64 32)"
+  set_default LIMPET_INTERNAL_RENDER_SECRET "$(openssl rand -base64 32)"
   set_default PUBLIC_WEB_URL "$web_url"
   set_default PUBLIC_API_URL "$api_url"
 }
@@ -181,7 +181,7 @@ pull_images() {
   set -- --env-file "$tmp_env" -f "$tmp_compose"
   [ ! -f "$dir/docker-compose.override.yml" ] || set -- "$@" -f "$dir/docker-compose.override.yml"
   docker compose "$@" pull --ignore-buildable ||
-    die "could not download the images of upkeep.sh $version (see above); nothing was changed. If it was just released, try again in a few minutes, or pass --version."
+    die "could not download the images of limpet.sh $version (see above); nothing was changed. If it was just released, try again in a few minutes, or pass --version."
 }
 
 install_files() {
@@ -215,7 +215,7 @@ main() {
 
   tmp_compose=$(mktemp "$dir/.docker-compose.XXXXXX")
   curl -fsSL "$RAW_URL/v$version/deploy/docker-compose.yml" -o "$tmp_compose" ||
-    die "could not download upkeep.sh $version. If it was just released, try again in a few minutes, or pass --version."
+    die "could not download limpet.sh $version. If it was just released, try again in a few minutes, or pass --version."
 
   resolve_urls
   write_env
@@ -224,9 +224,9 @@ main() {
 
   (cd "$dir" && docker compose up -d)
   echo
-  echo "upkeep.sh $version is running. Dashboard: $(env_get PUBLIC_WEB_URL)"
+  echo "limpet.sh $version is running. Dashboard: $(env_get PUBLIC_WEB_URL)"
   echo "Point your reverse proxy at it: $(env_get PUBLIC_WEB_URL) -> port 3000, $(env_get PUBLIC_API_URL) -> port 8080."
-  echo "Next: open the dashboard, sign up, then go to Agents > Install an agent."
+  echo "Next: open the dashboard, sign up, then go to Limpets > Install a limpet."
 }
 
 main "$@"

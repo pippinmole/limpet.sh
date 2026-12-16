@@ -5,47 +5,47 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/imagesbom"
-	"github.com/pippinmole/upkeep.sh/server/internal/imagescan"
-	"github.com/pippinmole/upkeep.sh/server/internal/jobs"
-	"github.com/pippinmole/upkeep.sh/server/internal/netguard"
-	"github.com/pippinmole/upkeep.sh/server/internal/registry"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/imagesbom"
+	"github.com/pippinmole/limpet.sh/server/internal/imagescan"
+	"github.com/pippinmole/limpet.sh/server/internal/jobs"
+	"github.com/pippinmole/limpet.sh/server/internal/netguard"
+	"github.com/pippinmole/limpet.sh/server/internal/registry"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 // registryUserAgent identifies registry requests (image SBOM attestations
 // and image pulls).
-const registryUserAgent = "upkeep.sh-worker/1 (container image SBOM fetch; +https://upkeep.sh)"
+const registryUserAgent = "limpet.sh-worker/1 (container image SBOM fetch; +https://limpet.sh)"
 
 // imagesConfig reads the image_sbom / image_scan settings from the
 // environment.
 func imagesConfig() jobs.ImagesConfig {
 	scan := imagescan.Config{
-		Dir:                  envOr("SW_IMAGE_SCAN_DIR", ""),
-		MaxCompressedBytes:   int64(envInt("SW_IMAGE_SCAN_MAX_COMPRESSED_BYTES", imagescan.DefaultMaxCompressedBytes)),
-		MaxUncompressedBytes: int64(envInt("SW_IMAGE_SCAN_MAX_UNCOMPRESSED_BYTES", imagescan.DefaultMaxUncompressedBytes)),
-		Timeout:              envDuration("SW_IMAGE_SCAN_TIMEOUT", imagescan.DefaultTimeout),
-		CPUs:                 envInt("SW_IMAGE_SCAN_CPUS", imagescan.DefaultCPUs),
-		MemoryBytes:          int64(envInt("SW_IMAGE_SCAN_MEMORY_BYTES", imagescan.DefaultMemoryBytes)),
+		Dir:                  envOr("LIMPET_IMAGE_SCAN_DIR", ""),
+		MaxCompressedBytes:   int64(envInt("LIMPET_IMAGE_SCAN_MAX_COMPRESSED_BYTES", imagescan.DefaultMaxCompressedBytes)),
+		MaxUncompressedBytes: int64(envInt("LIMPET_IMAGE_SCAN_MAX_UNCOMPRESSED_BYTES", imagescan.DefaultMaxUncompressedBytes)),
+		Timeout:              envDuration("LIMPET_IMAGE_SCAN_TIMEOUT", imagescan.DefaultTimeout),
+		CPUs:                 envInt("LIMPET_IMAGE_SCAN_CPUS", imagescan.DefaultCPUs),
+		MemoryBytes:          int64(envInt("LIMPET_IMAGE_SCAN_MEMORY_BYTES", imagescan.DefaultMemoryBytes)),
 	}
 
 	return jobs.ImagesConfig{
-		FetchEnabled:  envBool("SW_IMAGE_FETCH_ENABLED", true),
-		Workers:       envInt("SW_IMAGE_JOB_WORKERS", jobs.DefaultImageWorkers),
-		SweepInterval: envDuration("SW_IMAGE_SBOM_SWEEP_INTERVAL", jobs.DefaultImageSweepInterval),
+		FetchEnabled:  envBool("LIMPET_IMAGE_FETCH_ENABLED", true),
+		Workers:       envInt("LIMPET_IMAGE_JOB_WORKERS", jobs.DefaultImageWorkers),
+		SweepInterval: envDuration("LIMPET_IMAGE_SBOM_SWEEP_INTERVAL", jobs.DefaultImageSweepInterval),
 		Registry: registry.Config{
 			Guard:             netguard.FromEnv(),
 			UserAgent:         registryUserAgent,
-			DockerHubUsername: envOr("SW_DOCKERHUB_USERNAME", ""),
-			DockerHubToken:    envOr("SW_DOCKERHUB_TOKEN", ""),
-			MaxBlobBytes:      int64(envInt("SW_IMAGE_SBOM_MAX_BYTES", registry.DefaultMaxBlobBytes)),
-			MaxManifestBytes:  int64(envInt("SW_IMAGE_MANIFEST_MAX_BYTES", registry.DefaultMaxManifestBytes)),
+			DockerHubUsername: envOr("LIMPET_DOCKERHUB_USERNAME", ""),
+			DockerHubToken:    envOr("LIMPET_DOCKERHUB_TOKEN", ""),
+			MaxBlobBytes:      int64(envInt("LIMPET_IMAGE_SBOM_MAX_BYTES", registry.DefaultMaxBlobBytes)),
+			MaxManifestBytes:  int64(envInt("LIMPET_IMAGE_MANIFEST_MAX_BYTES", registry.DefaultMaxManifestBytes)),
 			// One layer may take the whole image's wall clock.
 			LayerTimeout: scan.Timeout,
 		},
-		Scan:        envBool("SW_IMAGE_SCAN_ENABLED", true),
+		Scan:        envBool("LIMPET_IMAGE_SCAN_ENABLED", true),
 		Scanner:     scan,
-		ScanWorkers: envInt("SW_IMAGE_SCAN_WORKERS", jobs.DefaultImageScanWorkers),
+		ScanWorkers: envInt("LIMPET_IMAGE_SCAN_WORKERS", jobs.DefaultImageScanWorkers),
 	}
 }
 

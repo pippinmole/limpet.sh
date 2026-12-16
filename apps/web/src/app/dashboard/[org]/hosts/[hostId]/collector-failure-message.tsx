@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDownIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { ChevronDownIcon } from "@limpet/ui/lib/chatcn-icons";
 import { useState } from "react";
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";

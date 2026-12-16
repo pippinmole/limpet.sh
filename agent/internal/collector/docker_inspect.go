@@ -7,7 +7,7 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/dockerapi"
+	"github.com/pippinmole/limpet.sh/agent/internal/dockerapi"
 )
 
 // dockerInspectConcurrency bounds the inspect calls one collector has in

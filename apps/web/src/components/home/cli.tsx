@@ -1,5 +1,5 @@
-import { CopyButton } from "@upkeep/ui/components/chatcn/copy-button";
-import { Kbd } from "@upkeep/ui/components/chatcn/kbd";
+import { CopyButton } from "@limpet/ui/components/chatcn/copy-button";
+import { Kbd } from "@limpet/ui/components/chatcn/kbd";
 
 import {
   AGENT_ACCESS_URL,
@@ -14,11 +14,12 @@ const steps = [
     command: PLATFORM_INSTALL_COMMAND,
   },
   {
-    title: "Add a host",
+    title: "Install your limpets",
     body: (
       <>
-        Agents → Install an agent gives you a one-time token and a ready-to-paste install command.
-        The agent runs on the host as a systemd service, only reads and opens no ports.{" "}
+        Put a limpet (agent) on each server you want to monitor. Limpets → Install a limpet gives
+        you a one-time token and a ready-to-paste command. A limpet runs as a systemd service, only
+        reads and opens no ports.{" "}
         <a href={AGENT_ACCESS_URL} className="underline underline-offset-4">
           See what it can access
         </a>
@@ -30,7 +31,7 @@ const steps = [
   {
     title: "Ask Claude what to fix (soon)",
     body: "Connect Claude Code to the read-only MCP server, run /mcp to sign in, then ask for your top vulnerabilities.",
-    command: "claude mcp add --transport http upkeep https://upkeep.example.com/api/mcp",
+    command: "claude mcp add --transport http limpet https://limpet.example.com/api/mcp",
   },
 ];
 
@@ -43,12 +44,12 @@ export function Cli({ hosted }: { hosted: boolean }) {
             id="cli-heading"
             className="chatcn-text-40 font-semibold tracking-tight text-chatcn-fg"
           >
-            {hosted ? "Run upkeep.sh on your own server" : "Up and running from the terminal"}
+            {hosted ? "Run limpet.sh on your own server" : "Up and running from the terminal"}
           </h2>
           <p className="mt-3 chatcn-text-16 text-chatcn-fg-muted">
             Three commands from an empty box to a ranked patch list. The platform ships as signed
-            images on GitHub Container Registry; the agent is a single binary. Press <Kbd>⌘</Kbd>{" "}
-            <Kbd>K</Kbd> in the dashboard to jump anywhere.
+            images on GitHub Container Registry; each limpet (agent) is a single binary. Press{" "}
+            <Kbd>⌘</Kbd> <Kbd>K</Kbd> in the dashboard to jump anywhere.
           </p>
         </div>
 

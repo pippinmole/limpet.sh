@@ -11,15 +11,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/notify/render"
-	"github.com/pippinmole/upkeep.sh/server/internal/reports"
+	"github.com/pippinmole/limpet.sh/server/internal/notify/render"
+	"github.com/pippinmole/limpet.sh/server/internal/reports"
 )
 
 // Report emails are rendered by web (React Email) and sent from here
 // (docs/decisions/report-email-html.md): the worker POSTs the stored
 // snapshot to web's internal route and gets back {subject, html, text}.
 const (
-	// RenderPath is web's internal render route, under SW_WEB_INTERNAL_URL.
+	// RenderPath is web's internal render route, under LIMPET_WEB_INTERNAL_URL.
 	RenderPath = "/api/internal/render/report"
 	// RenderTimeout bounds one render request; with the SMTP Timeout it
 	// stays inside alert_deliver's one-minute job timeout.
@@ -35,13 +35,13 @@ const (
 // network), so the request deliberately does not go through netguard,
 // which only allows public https destinations.
 type ReportRenderer struct {
-	url    string // SW_WEB_INTERNAL_URL + RenderPath
-	secret string // SW_INTERNAL_RENDER_SECRET
+	url    string // LIMPET_WEB_INTERNAL_URL + RenderPath
+	secret string // LIMPET_INTERNAL_RENDER_SECRET
 	HTTP   *http.Client
 }
 
-// NewReportRenderer returns a renderer for web at baseURL (SW_WEB_INTERNAL_URL)
-// authenticated with secret (SW_INTERNAL_RENDER_SECRET), or nil when either
+// NewReportRenderer returns a renderer for web at baseURL (LIMPET_WEB_INTERNAL_URL)
+// authenticated with secret (LIMPET_INTERNAL_RENDER_SECRET), or nil when either
 // is empty: report emails are then sent as plain text.
 func NewReportRenderer(baseURL, secret string) *ReportRenderer {
 	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
@@ -69,7 +69,7 @@ type RenderedReport struct {
 }
 
 // Render renders a report email. reportURL is the report page link, ""
-// when SW_DASHBOARD_URL is unset. Every error is retryable (never
+// when LIMPET_DASHBOARD_URL is unset. Every error is retryable (never
 // notify.Permanent), whatever web answered: a failed render is retried
 // like a failed send.
 func (r *ReportRenderer) Render(ctx context.Context, snap *reports.Snapshot, reportURL string) (RenderedReport, error) {
@@ -164,5 +164,5 @@ func errorText(raw []byte) string {
 }
 
 // errRenderNotConfigured is only logged, never returned.
-var errRenderNotConfigured = errors.New("report emails are sent as plain text: set SW_WEB_INTERNAL_URL and " +
-	"SW_INTERNAL_RENDER_SECRET on the worker (and the same secret on web) for the HTML report email")
+var errRenderNotConfigured = errors.New("report emails are sent as plain text: set LIMPET_WEB_INTERNAL_URL and " +
+	"LIMPET_INTERNAL_RENDER_SECRET on the worker (and the same secret on web) for the HTML report email")

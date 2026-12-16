@@ -12,8 +12,8 @@ import (
 	"github.com/anchore/syft/syft/source/directorysource"
 	_ "modernc.org/sqlite" // Syft's rpm cataloger reads newer (sqlite) rpmdbs through database/sql
 
-	"github.com/pippinmole/upkeep.sh/server/internal/purl"
-	"github.com/pippinmole/upkeep.sh/server/internal/sbom"
+	"github.com/pippinmole/limpet.sh/server/internal/purl"
+	"github.com/pippinmole/limpet.sh/server/internal/sbom"
 )
 
 // ToolName is what server-side lists record as their generator

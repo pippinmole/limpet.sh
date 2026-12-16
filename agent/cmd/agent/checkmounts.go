@@ -6,14 +6,14 @@ import (
 	"io/fs"
 	"path"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/target"
+	"github.com/pippinmole/limpet.sh/agent/internal/target"
 )
 
 // checkMounts is `agent check-mounts`: a one-shot report of what the agent
 // can see through its mounts, for users and for CI
 // (.github/workflows/host-mount.yml). It needs no server or credentials:
 //
-//	docker compose run --rm upkeep-agent check-mounts
+//	docker compose run --rm limpet-agent check-mounts
 //
 // It exits 1 when a host unix socket is reachable under the host root (the
 // same check as the startup WARN and the host_mount collector), 0

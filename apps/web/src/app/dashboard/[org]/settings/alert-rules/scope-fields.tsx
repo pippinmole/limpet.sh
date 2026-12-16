@@ -42,7 +42,7 @@ export function ScopeFields({
       {scope === "selected" &&
         (hosts.length === 0 ? (
           <p className="text-chatcn-fg-muted text-sm">
-            Hosts appear here once an agent reports. See{" "}
+            Hosts appear here once a limpet reports. See{" "}
             <OrgLink
               href="/hosts"
               className="text-chatcn-fg font-medium underline underline-offset-4"

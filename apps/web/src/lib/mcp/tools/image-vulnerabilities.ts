@@ -28,7 +28,7 @@ import { SCAN_STATES, scanStateOf } from "./images";
 // with its origin (image-origin.ts: the image's OS packages, nearly always
 // from the base image, or application packages at their paths) and a
 // count per origin, so a client can tell "bump FROM" from "bump a
-// dependency". Which newer base tag to use is the client's call: upkeep.sh
+// dependency". Which newer base tag to use is the client's call: limpet.sh
 // doesn't suggest target tags.
 
 const PATHS_LISTED = 3;

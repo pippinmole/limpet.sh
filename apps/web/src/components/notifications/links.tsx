@@ -13,7 +13,7 @@ export const ALERT_RULES_URL = "/settings/alert-rules";
 export const REPORTS_URL = "/reports";
 
 // A stored report: the link target of report emails and ntfy (the worker
-// builds SW_DASHBOARD_URL + this path), so the shape is fixed.
+// builds LIMPET_DASHBOARD_URL + this path), so the shape is fixed.
 export function reportHref(reportId: string): string {
   return `${REPORTS_URL}/${reportId}`;
 }

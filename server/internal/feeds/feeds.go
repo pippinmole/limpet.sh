@@ -9,9 +9,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/cvefeeds"
-	"github.com/pippinmole/upkeep.sh/server/internal/osv"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/cvefeeds"
+	"github.com/pippinmole/limpet.sh/server/internal/osv"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 type Config struct {
@@ -60,7 +60,7 @@ type Syncer struct {
 }
 
 // userAgent identifies every feed request (OSV, KEV, EPSS).
-const userAgent = "upkeep.sh-worker/1 (self-hosted vulnerability feed sync; +https://upkeep.sh)"
+const userAgent = "limpet.sh-worker/1 (self-hosted vulnerability feed sync; +https://limpet.sh)"
 
 func (s *Syncer) osvClient() *osv.Client {
 	return &osv.Client{BaseURL: s.Cfg.OSVBaseURL, HTTP: s.httpClient(), UserAgent: userAgent}

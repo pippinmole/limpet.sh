@@ -88,7 +88,7 @@ export async function SystemOverview({
       <OverviewCard title="Needs restart" className="md:col-span-2">
         {!nr ? (
           <Muted>
-            Not reported (older agent, or the agent can&apos;t read this host&apos;s processes).
+            Not reported (older limpet, or the limpet can&apos;t read this host&apos;s processes).
           </Muted>
         ) : nr.processes.length === 0 ? (
           <Muted>No process is running a deleted (upgraded) shared library.</Muted>
@@ -118,7 +118,7 @@ export async function SystemOverview({
         {nr && nr.unreadable_processes > 0 && (
           <p className="text-chatcn-fg-muted mt-3 text-xs">
             {nr.unreadable_processes} processes owned by other users couldn&apos;t be checked (the
-            agent runs without ptrace access).
+            limpet runs without ptrace access).
           </p>
         )}
       </OverviewCard>

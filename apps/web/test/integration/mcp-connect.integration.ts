@@ -217,8 +217,8 @@ test("selection, concurrent consent, refresh and revocation stay with the chosen
   // Sign an otherwise identical legacy token without the organization claim.
   const payload = JSON.parse(Buffer.from(a.access_token.split(".")[1], "base64url").toString());
 
-  expect(payload.upkeep_org).toBe(alpha.id);
-  delete payload.upkeep_org;
+  expect(payload.limpet_org).toBe(alpha.id);
+  delete payload.limpet_org;
   const legacy = await authServer.api.signJWT({ body: { payload } });
   const refused = await hosts(legacy.token);
 

@@ -4,7 +4,7 @@ description: Why a vulnerability is ranked the way it is, and how to fix it.
 icon: Bug
 ---
 
-upkeep.sh ranks vulnerabilities by how likely they are to be exploited, then by what Debian or Ubuntu says about them. A
+limpet.sh ranks vulnerabilities by how likely they are to be exploited, then by what Debian or Ubuntu says about them. A
 high CVSS score alone doesn't make something urgent.
 
 The **Vulnerabilities** page covers all your hosts. Each host also has its own **Vulnerabilities** tab.
@@ -95,7 +95,7 @@ Other installed kernels are marked **not running · info only**. If the running 
   reboot into a fixed kernel also resolves it.
 - **Reopened:** it was resolved and came back. It's listed under **Open** with a "reopened" date.
 
-You can't close a finding by hand. It resolves shortly after the agent's next report. Agents report every 15 minutes by default.
+You can't close a finding by hand. It resolves shortly after the next report from the host's limpet (agent). Limpets report every 15 minutes by default.
 
 ## Export to CSV
 

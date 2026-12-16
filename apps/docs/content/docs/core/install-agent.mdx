@@ -1,24 +1,24 @@
 ---
 title: Add a host
-description: Install the agent on a server so it shows up in your dashboard.
+description: Install a limpet (agent) on a server so it shows up in your dashboard.
 icon: CirclePlus
 ---
 
-A small agent on each server reports to your upkeep.sh API. It only makes outbound connections, so you don't need to
-open any ports.
+A limpet is the limpet.sh agent: a small program that you install on each server you want to monitor. It reports to your
+limpet.sh API and only makes outbound connections, so you don't need to open any ports.
 
 You need a [running platform](/docs/core/install-platform) and a Debian or Ubuntu server on amd64 or arm64 that can
 reach your API URL.
 
 ## Choose a method
 
-Run the agent as a service on the host by default. Use the container if the host has no systemd or you deploy through a
+Run the limpet as a service on the host by default. Use the container if the host has no systemd or you deploy through a
 container panel.
 
-<Callout type="warn" title="Docker collection gives the agent root-equivalent access">
+<Callout type="warn" title="Docker collection gives the limpet root-equivalent access">
   Anything that can use the Docker socket can take over the host, and mounting the socket read-only doesn't change that.
 
-- **Host:** on by default if the server has a `docker` group. Add `UPKEEP_NO_DOCKER=1` to the command to turn it off.
+- **Host:** on by default if the server has a `docker` group. Add `LIMPET_NO_DOCKER=1` to the command to turn it off.
 - **Docker and Docker Compose:** off unless you mount the Docker socket.
 
 Without Docker collection, the host service can still read any file and other processes' memory. The container can read
@@ -26,20 +26,20 @@ files owned by root, including `/etc/shadow`.
 
 </Callout>
 
-## Install the agent
+## Install your limpet
 
 <Steps>
 <Step>
 
 ### Get the command
 
-In the dashboard, switch to the organization that will own the server. Open **Agents** and click **Install an agent**. Only admins see the button. Then click
+In the dashboard, switch to the organization that will own the server. Open **Limpets** and click **Install a limpet**. Only admins see the button. Then click
 **Generate install command**.
 
 The command contains a token that works once and expires after 1 hour. Keep the dialog open, because it won't show the
 token again.
 
-{/* IMAGE: the "Install the agent" dialog after generating a command, with the host command, "Run it as a container instead" and "Waiting for the agent to connect…" visible and the token blurred */}
+{/* IMAGE: the "Install the limpet" dialog after generating a command, with the host command, "Run it as a container instead" and "Waiting for the limpet to connect…" visible and the token blurred */}
 
 </Step>
 <Step>
@@ -52,14 +52,14 @@ token again.
 Copy the command under **Run this on the machine you want to monitor**. It looks like this:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/agent.sh | sudo \
-  UPKEEP_SERVER=https://api.upkeep.example.com \
-  UPKEEP_TOKEN=<token> \
-  UPKEEP_VERSION=<version> \
+curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/agent.sh | sudo \
+  LIMPET_SERVER=https://api.limpet.example.com \
+  LIMPET_TOKEN=<token> \
+  LIMPET_VERSION=<version> \
   sh
 ```
 
-To leave out Docker collection, add `UPKEEP_NO_DOCKER=1 \` on its own line before `sh`. Later upgrades keep that choice.
+To leave out Docker collection, add `LIMPET_NO_DOCKER=1 \` on its own line before `sh`. Later upgrades keep that choice.
 
 </Tab>
 <Tab value="Docker">
@@ -76,16 +76,16 @@ If the host has no systemd, delete the `--mount` line for `/run/systemd/system`,
 You need Docker Compose 2.30 or later. Download the example file, or paste its contents into your container panel:
 
 ```sh
-mkdir upkeep-agent && cd upkeep-agent
-curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/agent/docker-compose.example.yml \
+mkdir limpet-agent && cd limpet-agent
+curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/agent/docker-compose.example.yml \
   -o docker-compose.yml
 ```
 
 Set these two values. The token is under **Show token only** in the dialog:
 
 ```yaml
-SW_SERVER_URL: "https://api.upkeep.example.com"
-SW_ENROLLMENT_TOKEN: "<token>"
+LIMPET_SERVER_URL: "https://api.limpet.example.com"
+LIMPET_ENROLLMENT_TOKEN: "<token>"
 ```
 
 For Docker collection, uncomment the `- /var/run/docker.sock:/var/run/docker.sock` line. If the
@@ -103,34 +103,34 @@ docker compose up -d
 
 ### Check that it worked
 
-The agent sends its first report as soon as it starts. The dialog changes to **Connected**, usually within a minute, and
-**Open host** takes you to the [new host](/docs/core/hosts). After that, the agent reports every 15 minutes.
+The limpet sends its first report as soon as it starts. The dialog changes to **Connected**, usually within a minute, and
+**Open host** takes you to the [new host](/docs/core/hosts). After that, the limpet reports every 15 minutes.
 
 </Step>
 </Steps>
 
 ## If the host doesn't appear
 
-Check **Hosts** and **Agents** for refused snapshots. If the organization is at its server limit, archive or delete an
-existing server and wait for the next agent push. Keep each install command's `UPKEEP_SERVER` value pointed at the API
+Check **Hosts** and **Limpets** for refused snapshots. If the organization is at its server limit, archive or delete an
+existing server and wait for the next limpet push. Keep each install command's `LIMPET_SERVER` value pointed at the API
 for that dashboard.
 
-Look for `enrollment failed` or `push failed` in the agent's logs.
+Look for `enrollment failed` or `push failed` in the limpet's logs.
 
 <Tabs items={["Host", "Docker", "Docker Compose"]}>
 <Tab value="Host">
 
 ```sh
-sudo journalctl -u upkeep-agent -n 50
+sudo journalctl -u limpet-agent -n 50
 ```
 
 </Tab>
 <Tab value="Docker">
 
-This finds the newest container that uses the agent's volume, even if it has stopped:
+This finds the newest container that uses the limpet's volume, even if it has stopped:
 
 ```sh
-docker logs $(docker ps -lq --filter volume=upkeep-agent-data)
+docker logs $(docker ps -lq --filter volume=limpet-agent-data)
 ```
 
 </Tab>
@@ -139,7 +139,7 @@ docker logs $(docker ps -lq --filter volume=upkeep-agent-data)
 In the folder with the Compose file:
 
 ```sh
-docker compose logs upkeep-agent
+docker compose logs limpet-agent
 ```
 
 </Tab>
@@ -148,7 +148,7 @@ docker compose logs upkeep-agent
 If the token expired or was already used, close the dialog and generate a new one. Then:
 
 - **Host:** run the new command.
-- **Docker:** remove the old container with `docker rm -f $(docker ps -aq --filter volume=upkeep-agent-data)`, then run
+- **Docker:** remove the old container with `docker rm -f $(docker ps -aq --filter volume=limpet-agent-data)`, then run
   the new command. Otherwise both containers keep reporting.
 - **Docker Compose:** replace the token in the file and run `docker compose up -d` again.
 
@@ -156,6 +156,6 @@ For other errors, see [Troubleshooting](/docs/core/troubleshooting).
 
 ## Hosts you can't install on
 
-An agent you already run can read another host on its network over SSH. On the **Hosts** page, click **Add host** and
-choose **Reach it from an existing agent**. For these hosts you won't see Docker containers,
+A limpet you already run can read another host on its network over SSH. On the **Hosts** page, click **Add host** and
+choose **Reach it from an existing limpet**. For these hosts you won't see Docker containers,
 listening ports or which services are running. See [Hosts over SSH](/docs/core/remote-hosts) for the steps.

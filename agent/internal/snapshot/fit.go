@@ -3,7 +3,7 @@ package snapshot
 import (
 	"encoding/json"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/collector"
+	"github.com/pippinmole/limpet.sh/agent/internal/collector"
 )
 
 // MaxBytes is a soft budget. The API leaves another 8 MiB for packages.

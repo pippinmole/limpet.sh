@@ -3,8 +3,8 @@
 import * as React from "react";
 import { Dialog as SheetPrimitive } from "radix-ui";
 import { cva, type VariantProps } from "class-variance-authority";
-import { buttonVariants } from "@upkeep/ui/components/chatcn/button";
-import { XIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { buttonVariants } from "@limpet/ui/components/chatcn/button";
+import { XIcon } from "@limpet/ui/lib/chatcn-icons";
 import { cn } from "@/lib/utils";
 
 const Sheet = SheetPrimitive.Root;

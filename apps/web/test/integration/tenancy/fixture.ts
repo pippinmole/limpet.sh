@@ -3,7 +3,7 @@ import reportExample from "@/lib/report-snapshot.example.json";
 import { addMember, cleanup, createUser, createWorkspace, signIn, testPool } from "../harness";
 
 async function ownerCookie(user: Awaited<ReturnType<typeof createUser>>) {
-  if (process.env.SW_HOSTED !== "true") return signIn(user);
+  if (process.env.LIMPET_HOSTED !== "true") return signIn(user);
 
   const { authServer } = await import("@/lib/auth");
   const { headers } = await authServer.api.signInEmail({
@@ -34,7 +34,7 @@ async function seed(label: string) {
     email: marker + "-member@test.example",
   });
 
-  if (process.env.SW_HOSTED === "true") {
+  if (process.env.LIMPET_HOSTED === "true") {
     await testPool.query("UPDATE users SET email_verified=true WHERE id=ANY($1::uuid[])", [
       [owner.id, member.id],
     ]);
@@ -86,7 +86,7 @@ async function seed(label: string) {
     [agent, marker + "-refused"],
   );
   const remote = await one(
-    `SELECT substr(mgmt_add_remote_host($1,$2,'db-1',22,'upkeep',$3),4) AS id`,
+    `SELECT substr(mgmt_add_remote_host($1,$2,'db-1',22,'limpet',$3),4) AS id`,
     workspaceId,
     agent,
     marker,

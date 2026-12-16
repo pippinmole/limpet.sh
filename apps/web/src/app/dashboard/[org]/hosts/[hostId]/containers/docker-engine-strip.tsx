@@ -1,4 +1,4 @@
-import { LockIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { LockIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { Badge } from "@/components/ui/badge";
 import type { HostDockerEngine } from "@/lib/queries-docker";

@@ -4,11 +4,11 @@
 package notifiers
 
 import (
-	"github.com/pippinmole/upkeep.sh/server/internal/netguard"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify/email"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify/ntfy"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify/webhook"
+	"github.com/pippinmole/limpet.sh/server/internal/netguard"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/notify/email"
+	"github.com/pippinmole/limpet.sh/server/internal/notify/ntfy"
+	"github.com/pippinmole/limpet.sh/server/internal/notify/webhook"
 )
 
 // Registry returns every supported channel type, all making outbound

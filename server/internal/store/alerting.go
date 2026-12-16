@@ -19,9 +19,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/alerting"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
-	"github.com/pippinmole/upkeep.sh/server/internal/reports"
+	"github.com/pippinmole/limpet.sh/server/internal/alerting"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/reports"
 )
 
 // alertingLock serializes dispatch and digest flushing (digest items are
@@ -118,7 +118,7 @@ func (e eventRow) event() (notify.Event, error) {
 }
 
 // eventURL is the dashboard link for an event, in the organization with the
-// given slug; "" when base (SW_DASHBOARD_URL) is unset or the event names no
+// given slug; "" when base (LIMPET_DASHBOARD_URL) is unset or the event names no
 // host.
 func eventURL(base, slug string, ev notify.Event) string {
 	org := OrgURL(base, slug)
@@ -143,7 +143,7 @@ func eventURL(base, slug string, ev notify.Event) string {
 }
 
 // OrgURL is an organization's home in the dashboard, base
-// (SW_DASHBOARD_URL) + /dashboard/<slug>, as apps/web/src/lib/organizations/
+// (LIMPET_DASHBOARD_URL) + /dashboard/<slug>, as apps/web/src/lib/organizations/
 // path.ts builds it; "" when base is unset. Every dashboard link starts here.
 func OrgURL(base, slug string) string {
 	base = strings.TrimRight(base, "/")
@@ -510,7 +510,7 @@ type Delivery struct {
 
 // SetLinks builds the notification's links for sending: each event's page,
 // the report's page and the organization's root (Notification.OrgURL), from
-// base (SW_DASHBOARD_URL) and the workspace's current slug. They replace
+// base (LIMPET_DASHBOARD_URL) and the workspace's current slug. They replace
 // whatever the stored payload holds (old payloads carry links in a retired
 // address); with no base they are cleared.
 func (d *Delivery) SetLinks(base string) {

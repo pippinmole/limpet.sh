@@ -143,7 +143,7 @@ const ADMIN_ACTIONS: [name: string, run: Action][] = [
         agentId: b.agent,
         address: "10.0.0.5",
         port: 22,
-        username: "upkeep",
+        username: "limpet",
         label: "",
       }),
   ],
@@ -301,7 +301,7 @@ describe("one organization's address with another's id, by an administrator of b
       agentId: b.agent,
       address: "10.0.0.5",
       port: 22,
-      username: "upkeep",
+      username: "limpet",
       label: "",
     });
 

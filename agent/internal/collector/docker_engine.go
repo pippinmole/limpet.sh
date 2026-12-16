@@ -10,7 +10,7 @@ import (
 	"github.com/moby/moby/api/types/system"
 	"github.com/moby/moby/client"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/dockerapi"
+	"github.com/pippinmole/limpet.sh/agent/internal/dockerapi"
 )
 
 // DockerCallTimeout bounds each Docker Engine API call a collector makes.

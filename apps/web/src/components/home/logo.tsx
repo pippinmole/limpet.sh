@@ -1,13 +1,13 @@
 import { cn } from "@/lib/utils";
-import { UpkeepMark } from "@/components/brand";
+import { AnimatedLimpetMark, LimpetMark } from "@/components/brand";
 
-/** The upkeep.sh mark and wordmark. */
-export function Logo({ className }: { className?: string }) {
+/** The limpet.sh mark and wordmark. `animated` is for one prominent place per page. */
+export function Logo({ className, animated = false }: { className?: string; animated?: boolean }) {
   return (
     <span className={cn("inline-flex items-center gap-2", className)}>
-      <UpkeepMark className="size-6 text-chatcn-fg" />
+      {animated ? <AnimatedLimpetMark /> : <LimpetMark className="size-8" />}
       <span className="chatcn-text-18 font-semibold tracking-tight text-chatcn-fg">
-        upkeep<span className="text-chatcn-fg-subtle">.sh</span>
+        limpet<span className="text-chatcn-fg-subtle">.sh</span>
       </span>
     </span>
   );

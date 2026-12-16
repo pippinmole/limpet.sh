@@ -104,7 +104,7 @@ export const ACTION_CASES: Record<string, Case> = {
         agentId: a.ids.agent,
         address: "db-2",
         port: 22,
-        username: "upkeep",
+        username: "limpet",
         label: "db",
       }),
   },

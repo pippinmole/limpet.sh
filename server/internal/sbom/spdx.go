@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/purl"
+	"github.com/pippinmole/limpet.sh/server/internal/purl"
 )
 
 // SPDX 2.x JSON. Conventions seen in registry attestations (checked

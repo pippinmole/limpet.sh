@@ -1,4 +1,4 @@
-// Command agent is the upkeep host agent: a small, read-only,
+// Command agent is the limpet host agent: a small, read-only,
 // outbound-only fact collector. It never accepts inbound connections and
 // never executes commands on behalf of the server.
 package main
@@ -13,11 +13,11 @@ import (
 	"sort"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/collector"
-	"github.com/pippinmole/upkeep.sh/agent/internal/dockerapi"
-	"github.com/pippinmole/upkeep.sh/agent/internal/snapshot"
-	"github.com/pippinmole/upkeep.sh/agent/internal/target"
-	"github.com/pippinmole/upkeep.sh/agent/internal/transport"
+	"github.com/pippinmole/limpet.sh/agent/internal/collector"
+	"github.com/pippinmole/limpet.sh/agent/internal/dockerapi"
+	"github.com/pippinmole/limpet.sh/agent/internal/snapshot"
+	"github.com/pippinmole/limpet.sh/agent/internal/target"
+	"github.com/pippinmole/limpet.sh/agent/internal/transport"
 )
 
 // version is the agent build version, set at build time with
@@ -40,9 +40,9 @@ func main() {
 		os.Exit(checkMounts(os.Stdout))
 	}
 
-	serverURL := envOr("SW_SERVER_URL", "")
+	serverURL := envOr("LIMPET_SERVER_URL", "")
 	if serverURL == "" {
-		log.Fatal("SW_SERVER_URL is required")
+		log.Fatal("LIMPET_SERVER_URL is required")
 	}
 	// Before anything else, so it shows even if enrollment then fails.
 	local := localTarget()
@@ -51,7 +51,7 @@ func main() {
 	dataDir := resolveDataDir()
 	interval := 15 * time.Minute
 
-	if v := os.Getenv("SW_INTERVAL"); v != "" {
+	if v := os.Getenv("LIMPET_INTERVAL"); v != "" {
 		if d, err := time.ParseDuration(v); err == nil {
 			interval = d
 		}
@@ -82,7 +82,7 @@ func main() {
 	// machine.
 	var remote *remoteRunner
 
-	keyPath, keyFromEnv := os.LookupEnv("SW_SSH_KEY_FILE")
+	keyPath, keyFromEnv := os.LookupEnv("LIMPET_SSH_KEY_FILE")
 	if !keyFromEnv {
 		keyPath = filepath.Join(dataDir, "ssh", "id_ed25519")
 	}
@@ -181,22 +181,12 @@ func pushLocal(ctx context.Context, client *transport.Client, collect *snapshot.
 }
 
 // Data directory: credentials.json and the ssh key. It must be a
-// persistent, writable volume (docker: -v upkeep-agent-data:/var/lib/upkeep).
-const (
-	defaultDataDir = "/var/lib/upkeep"
-	// legacyDataDir is where agents from before the rename kept their
-	// credentials; still used when it holds them, so an upgraded agent
-	// whose volume is mounted there doesn't re-enroll.
-	legacyDataDir = "/var/lib/security-whatnot"
-)
+// persistent, writable volume (docker: -v limpet-agent-data:/var/lib/limpet).
+const defaultDataDir = "/var/lib/limpet"
 
 func resolveDataDir() string {
-	if v := os.Getenv("SW_DATA_DIR"); v != "" {
+	if v := os.Getenv("LIMPET_DATA_DIR"); v != "" {
 		return v
-	}
-
-	if _, err := os.Stat(filepath.Join(legacyDataDir, "credentials.json")); err == nil {
-		return legacyDataDir
 	}
 
 	return defaultDataDir
@@ -221,20 +211,20 @@ func logCollectorErrors(t target.Target, snap collector.Snapshot) {
 }
 
 // localTarget is the host the agent runs on, visible read-only under
-// SW_HOST_ROOT: in Docker the host's / bound non-recursively at /host,
+// LIMPET_HOST_ROOT: in Docker the host's / bound non-recursively at /host,
 // plus the few nested directories the collectors read bound under
-// SW_HOST_EXTRA_ROOT (agent/docker-compose.example.yml); "/" for a
+// LIMPET_HOST_EXTRA_ROOT (agent/docker-compose.example.yml); "/" for a
 // bare-metal install.
 func localTarget() *target.Local {
-	hostRoot := envOr("SW_HOST_ROOT", "/host")
+	hostRoot := envOr("LIMPET_HOST_ROOT", "/host")
 	if hostRoot == "/" {
 		return target.NewLocal(hostRoot, "/proc")
 	}
 
-	return target.NewLocalWithExtra(hostRoot, envOr("SW_HOST_EXTRA_ROOT", target.DefaultExtraRoot), "/proc")
+	return target.NewLocalWithExtra(hostRoot, envOr("LIMPET_HOST_EXTRA_ROOT", target.DefaultExtraRoot), "/proc")
 }
 
-func dockerSocket() string { return envOr("SW_DOCKER_SOCKET", dockerapi.DefaultSocket) }
+func dockerSocket() string { return envOr("LIMPET_DOCKER_SOCKET", dockerapi.DefaultSocket) }
 
 // warnReachableSockets is the startup self-check: host control sockets
 // (Docker, containerd, systemd, D-Bus...) must not be reachable under the

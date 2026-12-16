@@ -10,12 +10,12 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/feeds"
-	"github.com/pippinmole/upkeep.sh/server/internal/inventory"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
-	"github.com/pippinmole/upkeep.sh/server/internal/osv"
-	"github.com/pippinmole/upkeep.sh/server/internal/purl"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/feeds"
+	"github.com/pippinmole/limpet.sh/server/internal/inventory"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/osv"
+	"github.com/pippinmole/limpet.sh/server/internal/purl"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 // The image job chain end to end, on River: a package list written with
@@ -67,7 +67,7 @@ func TestImageFindingsPipeline(t *testing.T) {
 
 	client, err := NewClient(f.s.Pool, f.s, &feeds.Syncer{Store: f.s, Cfg: feeds.DefaultConfig()}, Config{
 		DisableMatcherSchedule: true, DisableAlertSchedule: true,
-		Alerting: AlertingConfig{Notifiers: notify.NewRegistry(fake), DashboardURL: "https://upkeep.example"},
+		Alerting: AlertingConfig{Notifiers: notify.NewRegistry(fake), DashboardURL: "https://limpet.example"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -111,7 +111,7 @@ func TestImageFindingsPipeline(t *testing.T) {
 	if ev.Finding == nil || ev.Finding.Kind != "vulnerable_image" || ev.Finding.VulnKey != cve ||
 		ev.Finding.ImageID != key.ImageID || !slices.Equal(ev.Finding.ImageRefs, []string{"nginx:1.27"}) ||
 		!slices.Equal(ev.Finding.Containers, []string{"web"}) ||
-		ev.URL != "https://upkeep.example/dashboard/"+f.tag+"/images/-/"+key.ImageID+
+		ev.URL != "https://limpet.example/dashboard/"+f.tag+"/images/-/"+key.ImageID+
 			"?host="+f.hostID+"&q="+cve+"&tab=vulnerabilities" {
 		t.Fatalf("image finding event: %+v / %+v", ev, ev.Finding)
 	}

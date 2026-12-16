@@ -1,10 +1,10 @@
 ---
 title: Introduction
-description: What upkeep.sh does, which servers it supports, and where to start.
+description: What limpet.sh does, which servers it supports, and where to start.
 icon: BookOpen
 ---
 
-upkeep.sh is a self-hosted security monitor for people who run a few Linux servers. It lists what is installed on
+limpet.sh is a self-hosted security monitor for people who run a few Linux servers. It lists what is installed on
 your hosts and in your container images, matches it to known vulnerabilities, and shows you which to fix first.
 
 ![The Vulnerabilities tab for one host, half in the light theme and half in the dark theme, listing host package and container image findings with their severity, KEV status and available fix](../../images/dashboard.png)
@@ -15,12 +15,12 @@ your hosts and in your container images, matches it to known vulnerabilities, an
   list, meaning attackers already use them, come first. The rest are ranked by [EPSS](https://www.first.org/epss/), the
   estimated chance of exploitation in the next 30 days, or your distribution's own priority, whichever is more serious.
   CVSS only breaks ties.
-- **What is listening.** You see each host's listening TCP and UDP ports and, where the agent can read it, the process
+- **What is listening.** You see each host's listening TCP and UDP ports and, where its limpet can read it, the process
   behind each one.
 - **What is in your containers.** You get the containers and images on each host, with known vulnerabilities in the
   packages inside those images. Docker access is optional, and private or locally built images are listed but not
   checked.
-- **Whether a patch took effect.** A host is flagged when it needs a reboot, or when the agent finds a process still
+- **Whether a patch took effect.** A host is flagged when it needs a reboot, or when the limpet finds a process still
   using a library that an upgrade replaced.
 
 You can also get alerts and scheduled reports by email, webhook or [ntfy](https://ntfy.sh).
@@ -30,13 +30,14 @@ You can also get alerts and scheduled reports by email, webhook or [ntfy](https:
 You run the **platform** once, on a server with Docker. It includes the dashboard, the API, a background worker and a
 Postgres database.
 
-Then you install a small **agent** on each server you want to monitor. It reads facts about the host and sends them to
-your platform every 15 minutes by default. It opens no ports and never runs commands sent by the platform.
+Then you install a **limpet** on each server you want to monitor. A limpet is our name for the agent: a small program
+that clings to its host. It reads facts about the host and sends them to your platform every 15 minutes by default. It
+opens no ports and never runs commands sent by the platform.
 
-Give the platform an HTTPS address so these reports are encrypted. The agent also asks [ipify](https://www.ipify.org),
+Give the platform an HTTPS address so these reports are encrypted. The limpet also asks [ipify](https://www.ipify.org),
 an outside service, for the host's public IP address.
 
-If you'd rather not install an agent on a server, an existing agent can read it over SSH. You still get its packages
+If you'd rather not install a limpet on a server, an existing limpet can read it over SSH. You still get its packages
 and vulnerabilities, but not its containers, listening ports or processes that need a restart.
 
 ## What it doesn't do
@@ -58,7 +59,7 @@ On other releases, the host's packages are listed but not checked. Its **Vulnera
 vulnerabilities", which doesn't mean the host is safe.
 
 <Callout type="warn">
-  upkeep.sh is early and pre-1.0. It runs on real servers today, but expect rough edges and database
+  limpet.sh is early and pre-1.0. It runs on real servers today, but expect rough edges and database
   schema changes between minor versions.
 </Callout>
 
@@ -72,6 +73,6 @@ vulnerabilities", which doesn't mean the host is safe.
     Put a reverse proxy in front of the platform.
   </Card>
   <Card title="Add a host" href="/docs/core/install-agent">
-    Install the agent on your first server.
+    Install a limpet (agent) on your first server.
   </Card>
 </Cards>

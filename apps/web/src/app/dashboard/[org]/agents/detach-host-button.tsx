@@ -34,10 +34,10 @@ function DetachHostButtonControl({ agent, host }: { agent: AgentWithHosts; host:
           <>
             <p>
               {agent.name} will no longer be listed as collecting {host.hostname}. The host, its
-              history and its other agents are not affected.
+              history and its other limpets are not affected.
             </p>
             <p>
-              If this agent starts reporting again, its next push is treated as a first push and
+              If this limpet starts reporting again, its next push is treated as a first push and
               attaches it to a host by machine identity again.
             </p>
           </>

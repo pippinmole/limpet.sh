@@ -1,4 +1,4 @@
-import { ArrowRightIcon, ServerIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { ArrowRightIcon, ServerIcon } from "@limpet/ui/lib/chatcn-icons";
 import { RadioTower } from "lucide-react";
 import type { Metadata } from "next";
 
@@ -14,7 +14,7 @@ import { AgentsTable } from "./agents-table";
 import { RegisterAgentDialog } from "./register-agent-dialog";
 
 export const metadata: Metadata = {
-  title: "Agents",
+  title: "Limpets",
 };
 
 // Agents, each with the hosts it collects underneath (DOMAIN_MODEL.md §4).
@@ -49,12 +49,12 @@ export default async function AgentsPage({
   return (
     <main className="flex min-h-0 flex-1 flex-col gap-6 p-4 sm:p-6">
       <PageHeader
-        title="Agents"
-        description="Collectors that report on your hosts. An agent reports its own machine and any machines it reaches over SSH."
+        title="Limpets"
+        description="Limpets (agents) report on your hosts. Each one covers its own machine and any machines it reaches over SSH."
         meta={
           !empty && (
             <span className="tabular-nums">
-              {agents.length} {agents.length === 1 ? "agent" : "agents"} · {hostCount}{" "}
+              {agents.length} {agents.length === 1 ? "limpet" : "limpets"} · {hostCount}{" "}
               {hostCount === 1 ? "host" : "hosts"}
             </span>
           )
@@ -68,8 +68,8 @@ export default async function AgentsPage({
         <EmptyState
           icon={RadioTower}
           size="page"
-          title="No agents yet"
-          description="Install the agent on a machine you want to monitor. You get a one-time token and a command to run there; the machine then shows up as a host."
+          title="No limpets yet"
+          description="Install the limpet on a machine you want to monitor. You get a one-time token and a command to run there; the machine then shows up as a host."
           action={install}
         >
           <AgentToHost />
@@ -87,7 +87,7 @@ function AgentToHost() {
     <p className="text-chatcn-fg-muted flex items-center gap-2 text-xs font-medium">
       <span className="inline-flex items-center gap-1">
         <RadioTower className="size-3.5" aria-hidden />
-        Agent
+        Limpet
       </span>
       <ArrowRightIcon className="size-3.5" aria-label="reports" />
       <span className="inline-flex items-center gap-1">

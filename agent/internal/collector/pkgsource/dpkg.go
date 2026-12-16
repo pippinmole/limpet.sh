@@ -7,9 +7,9 @@ import (
 	"io"
 	"strings"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/collector"
-	"github.com/pippinmole/upkeep.sh/agent/internal/detect"
-	"github.com/pippinmole/upkeep.sh/agent/internal/target"
+	"github.com/pippinmole/limpet.sh/agent/internal/collector"
+	"github.com/pippinmole/limpet.sh/agent/internal/detect"
+	"github.com/pippinmole/limpet.sh/agent/internal/target"
 )
 
 // dpkgStatusPath is the dpkg database, relative to the target's root.

@@ -1,6 +1,6 @@
 "use client";
 
-import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
+import { Spinner } from "@limpet/ui/components/chatcn/spinner";
 
 import { MIN_QUERY_LENGTH } from "@/lib/search/query";
 
@@ -33,7 +33,7 @@ export function SearchStatus({
   } else if (q.length < MIN_QUERY_LENGTH) {
     text = `Type at least ${MIN_QUERY_LENGTH} characters to search your data.`;
   } else if (empty) {
-    text = <>No hosts, vulnerabilities, packages, images, containers or agents match.</>;
+    text = <>No hosts, vulnerabilities, packages, images, containers or limpets match.</>;
   }
 
   if (!text) return null;

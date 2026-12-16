@@ -105,7 +105,7 @@ func childEnv(env []string) []string {
 	for _, kv := range env {
 		k, _, _ := strings.Cut(kv, "=")
 		switch {
-		case k == "GOMAXPROCS", k == "GOMEMLIMIT", k == "DATABASE_URL", strings.HasPrefix(k, "SW_"):
+		case k == "GOMAXPROCS", k == "GOMEMLIMIT", k == "DATABASE_URL", strings.HasPrefix(k, "LIMPET_"):
 			continue
 		}
 

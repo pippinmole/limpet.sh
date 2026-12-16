@@ -1,6 +1,6 @@
 // Package migrations holds the Postgres schema migrations
 // (golang-migrate's NNNN_name.up.sql / .down.sql) and runs them. The SQL is
-// embedded in the binaries, so the upkeep-server image carries its own
+// embedded in the binaries, so the limpet-server image carries its own
 // schema: cmd/migrate (/migrate in the image) applies it, and cmd/api and
 // cmd/worker refuse to start against a database it has not been applied
 // to (CheckSchema).
@@ -160,7 +160,7 @@ func CheckSchema(ctx context.Context, db Querier) (Schema, error) {
 		return s, fmt.Errorf("read schema version: %w", err)
 	}
 
-	const fix = "run the migrate service (/migrate in the upkeep-server image, with the same DATABASE_URL) and restart"
+	const fix = "run the migrate service (/migrate in the limpet-server image, with the same DATABASE_URL) and restart"
 
 	switch {
 	case s.Dirty:

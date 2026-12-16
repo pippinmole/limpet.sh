@@ -655,7 +655,7 @@ export const authServer = betterAuth({
           return org.id;
         },
       },
-      customAccessTokenClaims: ({ referenceId }) => ({ upkeep_org: referenceId }),
+      customAccessTokenClaims: ({ referenceId }) => ({ limpet_org: referenceId }),
       consentPage: "/oauth/consent",
       resource: mcpResourceUrl(),
       scopes: [...MCP_SCOPES],

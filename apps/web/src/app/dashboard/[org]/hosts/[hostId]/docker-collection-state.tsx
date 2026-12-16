@@ -1,4 +1,4 @@
-import { TriangleAlertIcon, NetworkIcon, type LucideIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { TriangleAlertIcon, NetworkIcon, type LucideIcon } from "@limpet/ui/lib/chatcn-icons";
 import { Boxes, PlugZap } from "lucide-react";
 
 import { RegisterAgentDialog } from "@/app/dashboard/[org]/agents/register-agent-dialog";
@@ -54,8 +54,8 @@ export async function DockerCollectionState({
   if (state.kind === "ok" && hasRows) {
     return state.truncated ? (
       <p className="text-chatcn-fg-muted text-xs">
-        The agent hit a size cap in the latest snapshot, so this list may be incomplete (entries are
-        only added, not removed, until a complete list arrives).
+        The limpet hit a size cap in the latest snapshot, so this list may be incomplete (entries
+        are only added, not removed, until a complete list arrives).
       </p>
     ) : null;
   }
@@ -98,7 +98,7 @@ export async function DockerCollectionState({
         state.kind === "remote" && (
           <RegisterAgentDialog
             serverUrl={serverUrl}
-            triggerLabel="Install the agent on this host"
+            triggerLabel="Install the limpet on this host"
             triggerVariant="outline"
             defaultWithDocker
           />
@@ -122,17 +122,17 @@ function describe(
 ): { icon: LucideIcon; title: string; body: React.ReactNode; warn?: boolean } {
   switch (state.kind) {
     case "remote": {
-      const by = agentNames(agents, true) ?? "another agent";
+      const by = agentNames(agents, true) ?? "another limpet";
       const mode = agents.find((a) => a.mode !== "local")?.mode ?? "ssh";
 
       return {
         icon: NetworkIcon,
-        title: "Docker data needs an agent on this host",
+        title: "Docker data needs a limpet on this host",
         body: (
           <>
             This host is collected over {mode.toUpperCase()} by{" "}
             <span className="text-chatcn-fg font-medium">{by}</span>, which can only read files.
-            Install the agent on the host itself to see its containers and images. The host install
+            Install the limpet on the host itself to see its containers and images. The host install
             collects Docker automatically when Docker is installed.
           </>
         ),
@@ -145,12 +145,12 @@ function describe(
       if (hostInstall) {
         return {
           icon: PlugZap,
-          title: "Docker collection isn't enabled on this agent",
+          title: "Docker collection isn't enabled on this limpet",
           body: (
             <p>
-              No Docker socket on this host, or the agent was installed with{" "}
-              <code>UPKEEP_NO_DOCKER=1</code>. After installing Docker, run the agent&apos;s install
-              command again.
+              No Docker socket on this host, or the limpet was installed with{" "}
+              <code>LIMPET_NO_DOCKER=1</code>. After installing Docker, run the limpet&apos;s
+              install command again.
             </p>
           ),
         };
@@ -158,7 +158,7 @@ function describe(
 
       return {
         icon: PlugZap,
-        title: "Docker collection isn't enabled on this agent",
+        title: "Docker collection isn't enabled on this limpet",
         body: (
           <div className="flex flex-col items-center gap-2">
             <p>
@@ -167,10 +167,10 @@ function describe(
                   <span className="text-chatcn-fg font-medium">{by}</span> has
                 </>
               ) : (
-                "The agent has"
+                "The limpet has"
               )}{" "}
               no Docker socket mounted. To collect containers and images, add this mount to the
-              agent&apos;s container and re-create it:
+              limpet&apos;s container and re-create it:
             </p>
             <pre className="bg-chatcn-fill text-chatcn-fg w-fit max-w-full overflow-x-auto rounded-md border px-3 py-2 text-left text-xs">
               {DOCKER_SOCKET_MOUNT}
@@ -194,8 +194,8 @@ function describe(
           <div className="flex flex-col items-center gap-2">
             <p>
               {hostInstall
-                ? "The agent has Docker access"
-                : "The agent has a Docker socket mounted"}{" "}
+                ? "The limpet has Docker access"
+                : "The limpet has a Docker socket mounted"}{" "}
               but couldn&apos;t use it in the latest snapshot
               {state.error ? ":" : "."}
             </p>
@@ -207,7 +207,7 @@ function describe(
             <p className="text-xs">
               Common causes: the engine isn&apos;t running,{" "}
               {hostInstall ? (
-                "Docker was installed after the agent (run the install command again)"
+                "Docker was installed after the limpet (run the install command again)"
               ) : (
                 <>
                   the socket isn&apos;t owned by root (add <code>--group-add</code> with the
@@ -241,7 +241,7 @@ function describe(
       return {
         icon: Boxes,
         title: "No Docker data reported",
-        body: "The agent collecting this host hasn't reported Docker collection. It needs an agent version with the Docker collectors; update the agent, and enable Docker collection if it isn't.",
+        body: "The limpet collecting this host hasn't reported Docker collection. It needs a limpet version with the Docker collectors; update the limpet, and enable Docker collection if it isn't.",
       };
     case "ok":
       return what === "containers"

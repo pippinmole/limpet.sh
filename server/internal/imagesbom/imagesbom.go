@@ -30,11 +30,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/imagescan"
-	"github.com/pippinmole/upkeep.sh/server/internal/purl"
-	"github.com/pippinmole/upkeep.sh/server/internal/registry"
-	"github.com/pippinmole/upkeep.sh/server/internal/sbom"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/imagescan"
+	"github.com/pippinmole/limpet.sh/server/internal/purl"
+	"github.com/pippinmole/limpet.sh/server/internal/registry"
+	"github.com/pippinmole/limpet.sh/server/internal/sbom"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 // Retry backoff defaults for status error: RetryBase * 2^attempts, capped.
@@ -45,7 +45,7 @@ const (
 
 // Config configures a Fetcher.
 type Config struct {
-	// Enabled: outbound image fetching (SW_IMAGE_FETCH_ENABLED, on by
+	// Enabled: outbound image fetching (LIMPET_IMAGE_FETCH_ENABLED, on by
 	// default). Off for air-gapped installs: every attempt records
 	// store.SBOMReasonFetchDisabled and nothing is contacted.
 	Enabled bool
@@ -54,7 +54,7 @@ type Config struct {
 		FetchSBOM(context.Context, registry.Ref, registry.Platform, string) (*registry.SBOM, error)
 	}
 	// Scanner pulls and scans images without an attestation (nil =
-	// server-side scanning off, SW_IMAGE_SCAN_ENABLED=false: such images
+	// server-side scanning off, LIMPET_IMAGE_SCAN_ENABLED=false: such images
 	// stay unavailable with store.SBOMReasonNoAttestation).
 	Scanner *imagescan.Scanner
 	// RetryBase / RetryMax: backoff for status error (0 = defaults).

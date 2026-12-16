@@ -1,7 +1,7 @@
 "use client";
 
-import { Kbd } from "@upkeep/ui/components/chatcn/kbd";
-import { SearchIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { Kbd } from "@limpet/ui/components/chatcn/kbd";
+import { SearchIcon } from "@limpet/ui/lib/chatcn-icons";
 import { useSyncExternalStore } from "react";
 
 import { cn } from "@/lib/utils";

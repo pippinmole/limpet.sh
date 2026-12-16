@@ -1,4 +1,4 @@
-import { type LucideIcon, MonitorIcon, ServerIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { type LucideIcon, MonitorIcon, ServerIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { osLabel, osName } from "@/lib/os";
 import { cn } from "@/lib/utils";

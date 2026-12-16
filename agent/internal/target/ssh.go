@@ -6,7 +6,7 @@ package target
 // command on the remote machine. The recommended authorized_keys entry
 // forces that on the remote side too:
 //
-//	restrict,command="/usr/lib/openssh/sftp-server -R" ssh-ed25519 AAAA... upkeep-agent
+//	restrict,command="/usr/lib/openssh/sftp-server -R" ssh-ed25519 AAAA... limpet-agent
 //
 // Host keys are pinned: DialSSH refuses any key but the one the user
 // confirmed in the dashboard. ProbeHostKey fetches the key a host presents

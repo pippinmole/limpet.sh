@@ -10,9 +10,9 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/collector"
-	"github.com/pippinmole/upkeep.sh/agent/internal/collector/pkgsource"
-	"github.com/pippinmole/upkeep.sh/agent/internal/target"
+	"github.com/pippinmole/limpet.sh/agent/internal/collector"
+	"github.com/pippinmole/limpet.sh/agent/internal/collector/pkgsource"
+	"github.com/pippinmole/limpet.sh/agent/internal/target"
 )
 
 func testCollector() *Collector {

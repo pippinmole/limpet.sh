@@ -1,20 +1,20 @@
-# Production stack for the security-whatnot platform itself (the
+# Production stack for the limpet platform itself (the
 # dashboard + API you deploy once, on your own box, e.g. via Dokploy).
 # This is separate from agent/docker-compose.example.yml, which is what
 # gets deployed on each *monitored* host.
-name: upkeep-sh
+name: limpet-sh
 services:
   postgres:
     image: postgres:19.0-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-swuser}
+      POSTGRES_USER: ${POSTGRES_USER:-limpet}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set a strong password}
-      POSTGRES_DB: ${POSTGRES_DB:-security_whatnot}
+      POSTGRES_DB: ${POSTGRES_DB:-limpet}
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-swuser}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-limpet}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -30,7 +30,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-swuser}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-security_whatnot}?sslmode=disable
+      DATABASE_URL: postgres://${POSTGRES_USER:-limpet}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-limpet}?sslmode=disable
     restart: "no"
   api:
     build:
@@ -40,9 +40,9 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-swuser}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-security_whatnot}?sslmode=disable
-      SW_LISTEN_ADDR: ":8080"
-      SW_MIN_PUSH_INTERVAL: "${SW_MIN_PUSH_INTERVAL:-10s}"
+      DATABASE_URL: postgres://${POSTGRES_USER:-limpet}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-limpet}?sslmode=disable
+      LIMPET_LISTEN_ADDR: ":8080"
+      LIMPET_MIN_PUSH_INTERVAL: "${LIMPET_MIN_PUSH_INTERVAL:-10s}"
     # In Dokploy, point a domain at this service (port 8080) instead of
     # publishing a host port here.
     expose:
@@ -63,25 +63,25 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
-      SW_HOSTED: "${SW_HOSTED:-false}"
-      SW_NOTIFY_ALLOW_PRIVATE_NETWORKS: "${SW_NOTIFY_ALLOW_PRIVATE_NETWORKS:-false}"
-      DATABASE_URL: postgres://${POSTGRES_USER:-swuser}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-security_whatnot}?sslmode=disable
-      SW_SECRETS_KEY: "${SW_SECRETS_KEY:-}"
-      SW_SECRETS_KEY_PREVIOUS: "${SW_SECRETS_KEY_PREVIOUS:-}"
-      SW_FEED_SYNC_ENABLED: ${SW_FEED_SYNC_ENABLED:-true}
+      LIMPET_HOSTED: "${LIMPET_HOSTED:-false}"
+      LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS: "${LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS:-false}"
+      DATABASE_URL: postgres://${POSTGRES_USER:-limpet}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-limpet}?sslmode=disable
+      LIMPET_SECRETS_KEY: "${LIMPET_SECRETS_KEY:-}"
+      LIMPET_SECRETS_KEY_PREVIOUS: "${LIMPET_SECRETS_KEY_PREVIOUS:-}"
+      LIMPET_FEED_SYNC_ENABLED: ${LIMPET_FEED_SYNC_ENABLED:-true}
       # Container images: registry SBOM attestations, else pull + Syft on
       # the server (docs/ARCHITECTURE.md "Server-side Syft"). A scan holds
-      # up to SW_IMAGE_SCAN_MAX_UNCOMPRESSED_BYTES (8 GiB) of disk in /tmp
-      # and SW_IMAGE_SCAN_MEMORY_BYTES (2 GiB) of memory while it runs.
-      SW_IMAGE_FETCH_ENABLED: ${SW_IMAGE_FETCH_ENABLED:-true}
-      SW_IMAGE_SCAN_ENABLED: ${SW_IMAGE_SCAN_ENABLED:-true}
+      # up to LIMPET_IMAGE_SCAN_MAX_UNCOMPRESSED_BYTES (8 GiB) of disk in /tmp
+      # and LIMPET_IMAGE_SCAN_MEMORY_BYTES (2 GiB) of memory while it runs.
+      LIMPET_IMAGE_FETCH_ENABLED: ${LIMPET_IMAGE_FETCH_ENABLED:-true}
+      LIMPET_IMAGE_SCAN_ENABLED: ${LIMPET_IMAGE_SCAN_ENABLED:-true}
       # Dashboard links in alert and report notifications.
-      SW_DASHBOARD_URL: ${PUBLIC_WEB_URL:-}
+      LIMPET_DASHBOARD_URL: ${PUBLIC_WEB_URL:-}
       # Report emails: the worker POSTs each report to web's internal render
       # route over the compose network (docs/ARCHITECTURE.md "Reports").
       # Same two values as on web below.
-      SW_WEB_INTERNAL_URL: ${SW_WEB_INTERNAL_URL:-http://web:3000}
-      SW_INTERNAL_RENDER_SECRET: "${SW_INTERNAL_RENDER_SECRET:?generate with 'openssl rand -base64 32'}"
+      LIMPET_WEB_INTERNAL_URL: ${LIMPET_WEB_INTERNAL_URL:-http://web:3000}
+      LIMPET_INTERNAL_RENDER_SECRET: "${LIMPET_INTERNAL_RENDER_SECRET:?generate with 'openssl rand -base64 32'}"
   web:
     build:
       context: .
@@ -90,9 +90,9 @@ services:
     depends_on:
       - api
     environment:
-      SW_HOSTED: "${SW_HOSTED:-false}"
-      SW_NOTIFY_ALLOW_PRIVATE_NETWORKS: "${SW_NOTIFY_ALLOW_PRIVATE_NETWORKS:-false}"
-      DATABASE_URL: postgres://${POSTGRES_USER:-swuser}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-security_whatnot}?sslmode=disable
+      LIMPET_HOSTED: "${LIMPET_HOSTED:-false}"
+      LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS: "${LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS:-false}"
+      DATABASE_URL: postgres://${POSTGRES_USER:-limpet}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-limpet}?sslmode=disable
       NEXT_PUBLIC_API_URL: "${PUBLIC_API_URL:?e.g. https://api.yourdomain.com}"
       # Better Auth. An .env from before Better Auth still works: the old
       # AUTH_SECRET is used when BETTER_AUTH_SECRET is unset.
@@ -101,20 +101,20 @@ services:
       # Auth requests are only accepted from PUBLIC_WEB_URL's origin. List
       # any other origins serving this app here, comma-separated.
       BETTER_AUTH_TRUSTED_ORIGINS: "${BETTER_AUTH_TRUSTED_ORIGINS:-}"
-      SW_SMTP_HOST: "${SW_SMTP_HOST:-}"
-      SW_SMTP_PORT: "${SW_SMTP_PORT:-}"
-      SW_SMTP_SECURITY: "${SW_SMTP_SECURITY:-}"
-      SW_SMTP_USERNAME: "${SW_SMTP_USERNAME:-}"
-      SW_SMTP_PASSWORD: "${SW_SMTP_PASSWORD:-}"
-      SW_SMTP_FROM: "${SW_SMTP_FROM:-}"
-      SW_SECRETS_KEY: "${SW_SECRETS_KEY:-}"
-      SW_SECRETS_KEY_PREVIOUS: "${SW_SECRETS_KEY_PREVIOUS:-}"
-      SW_TRUSTED_PROXIES: "${SW_TRUSTED_PROXIES:-}"
+      LIMPET_SMTP_HOST: "${LIMPET_SMTP_HOST:-}"
+      LIMPET_SMTP_PORT: "${LIMPET_SMTP_PORT:-}"
+      LIMPET_SMTP_SECURITY: "${LIMPET_SMTP_SECURITY:-}"
+      LIMPET_SMTP_USERNAME: "${LIMPET_SMTP_USERNAME:-}"
+      LIMPET_SMTP_PASSWORD: "${LIMPET_SMTP_PASSWORD:-}"
+      LIMPET_SMTP_FROM: "${LIMPET_SMTP_FROM:-}"
+      LIMPET_SECRETS_KEY: "${LIMPET_SECRETS_KEY:-}"
+      LIMPET_SECRETS_KEY_PREVIOUS: "${LIMPET_SECRETS_KEY_PREVIOUS:-}"
+      LIMPET_TRUSTED_PROXIES: "${LIMPET_TRUSTED_PROXIES:-}"
       # The report render route (/api/internal/render/report) only answers
       # requests addressed to this host, never the public domain, and with
       # the shared secret. Must match the worker's values above.
-      SW_WEB_INTERNAL_URL: ${SW_WEB_INTERNAL_URL:-http://web:3000}
-      SW_INTERNAL_RENDER_SECRET: "${SW_INTERNAL_RENDER_SECRET:?generate with 'openssl rand -base64 32'}"
+      LIMPET_WEB_INTERNAL_URL: ${LIMPET_WEB_INTERNAL_URL:-http://web:3000}
+      LIMPET_INTERNAL_RENDER_SECRET: "${LIMPET_INTERNAL_RENDER_SECRET:?generate with 'openssl rand -base64 32'}"
     # In Dokploy, point your primary domain at this service (port 3000).
     expose:
       - "3000"

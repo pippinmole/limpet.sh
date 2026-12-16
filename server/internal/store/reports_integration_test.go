@@ -1,7 +1,7 @@
 package store
 
 // Report inputs (store/reports.go) against a real database: skipped unless
-// SW_TEST_DATABASE_URL is set. Built on the inventory fixture (its own user
+// LIMPET_TEST_DATABASE_URL is set. Built on the inventory fixture (its own user
 // and host); the other hosts, agents, findings, Docker rows, schedule and
 // reports go with the user, the interned versions with the fixture's
 // distro, and the image keys are deleted here.
@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/reports"
+	"github.com/pippinmole/limpet.sh/server/internal/reports"
 )
 
 func TestReportInputs(t *testing.T) {

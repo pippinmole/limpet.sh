@@ -96,7 +96,7 @@ const HEADLINE: { key: ReportMetricKey; label: string; noun: string }[] = [
   { key: "total_open_findings", label: "Open findings", noun: "open findings" },
   { key: "opened_since_last", label: "Opened since last report", noun: "findings opened" },
   { key: "resolved_since_last", label: "Resolved since last report", noun: "findings resolved" },
-  { key: "stale_agents", label: "Agents not reporting", noun: "agents not reporting" },
+  { key: "stale_agents", label: "Limpets not reporting", noun: "limpets not reporting" },
 ];
 
 const TIER_LABEL: Record<ReportTier, string> = {
@@ -330,7 +330,7 @@ function coverageSection(s: ReportSnapshot, f: Fmt): Section {
   const cov = s.coverage;
   const items: Item[] = [
     ...cov.stale_agents.map((a) => ({
-      title: `Agent ${a.name} not reporting`,
+      title: `Limpet ${a.name} not reporting`,
       badges: [{ text: "Stale", tone: "warning" as Tone }],
       details: [
         a.last_seen_at ? `Last seen ${fmt(f.dateTime, a.last_seen_at)}` : "Never seen",
@@ -358,7 +358,7 @@ function coverageSection(s: ReportSnapshot, f: Fmt): Section {
   ];
   const n = items.length;
   const counts = [
-    plural(cov.stale_agents.length, "agent not reporting", "agents not reporting"),
+    plural(cov.stale_agents.length, "limpet not reporting", "limpets not reporting"),
     plural(
       cov.hosts_without_docker.length,
       "host without Docker collection",
@@ -376,7 +376,7 @@ function coverageSection(s: ReportSnapshot, f: Fmt): Section {
     more: Math.max(0, n - SECTION_CAP),
     empty:
       n === 0
-        ? "No coverage gaps: every agent is reporting, every host has Docker collection and every image is scored."
+        ? "No coverage gaps: every limpet is reporting, every host has Docker collection and every image is scored."
         : null,
   };
 }

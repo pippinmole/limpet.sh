@@ -15,7 +15,7 @@ docker compose -f docker-compose.dev.yml up -d --build
 
 echo "==> Waiting for postgres to report healthy..."
 for i in $(seq 1 30); do
-  status="$(docker inspect --format '{{.State.Health.Status}}' upkeep-sh-dev-postgres-1 2>/dev/null || echo "starting")"
+  status="$(docker inspect --format '{{.State.Health.Status}}' limpet-sh-dev-postgres-1 2>/dev/null || echo "starting")"
   if [ "$status" = "healthy" ]; then
     break
   fi
@@ -59,11 +59,11 @@ fi
 # Report emails: the dev worker (docker-compose.dev.yml) renders them through
 # this dev server with a fixed dev-only secret. A .env.local made before
 # reports existed lacks the pair, so add the values from .env.example.
-if ! grep -q '^SW_INTERNAL_RENDER_SECRET=' .env.local; then
-  echo "==> Adding the report render settings (SW_INTERNAL_RENDER_SECRET, SW_WEB_INTERNAL_URL) to apps/web/.env.local..."
+if ! grep -q '^LIMPET_INTERNAL_RENDER_SECRET=' .env.local; then
+  echo "==> Adding the report render settings (LIMPET_INTERNAL_RENDER_SECRET, LIMPET_WEB_INTERNAL_URL) to apps/web/.env.local..."
   {
     echo ""
-    grep -E '^SW_(INTERNAL_RENDER_SECRET|WEB_INTERNAL_URL)=' .env.example
+    grep -E '^LIMPET_(INTERNAL_RENDER_SECRET|WEB_INTERNAL_URL)=' .env.example
   } >> .env.local
 fi
 

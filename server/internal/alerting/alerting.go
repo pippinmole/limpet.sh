@@ -20,8 +20,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify/render"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/notify/render"
 )
 
 // MaxEventsPerNotification caps one notification; more events are split
@@ -78,7 +78,7 @@ func Chunk[T any](events []T) [][]T {
 // `3 firing, 1 resolved alerts on web-1 (1 critical, 1 KEV)`.
 func Summary(kind string, events []notify.Event) string {
 	if kind == notify.KindTest {
-		return "Test notification from upkeep.sh"
+		return "Test notification from limpet.sh"
 	}
 
 	if len(events) == 0 {

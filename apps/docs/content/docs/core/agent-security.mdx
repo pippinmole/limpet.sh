@@ -1,20 +1,21 @@
 ---
-title: Agent security
-description: What the agent sends, what it can reach on your server, and what happens if it's compromised.
+title: Limpet security
+description: What the limpet sends, what it can reach on your server, and what happens if it's compromised.
 icon: ShieldCheck
 ---
 
-The agent has far more access to your server than its reports need, so installing it means trusting its code.
+A limpet (the agent you install on each host) has far more access to your server than its reports need, so installing
+one means trusting its code.
 
-<Callout type="warn" title="With Docker collection on, the agent has root-equivalent access">
+<Callout type="warn" title="With Docker collection on, the limpet has root-equivalent access">
   Anything that can use the Docker socket can start a privileged container and take over the host.
-  Mounting the socket read-only doesn't change that. The agent only makes read calls because its
+  Mounting the socket read-only doesn't change that. The limpet only makes read calls because its
   code is written that way, not because Docker stops it.
 </Callout>
 
-## What the agent sends
+## What the limpet sends
 
-By default, the agent reports to your API every 15 minutes. Each report contains:
+By default, the limpet reports to your API every 15 minutes. Each report contains:
 
 | Collector             | What it sends                                                                                                        |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -37,9 +38,9 @@ By default, the agent reports to your API every 15 minutes. Each report contains
 | `docker_images`       | Images: ID, tags, digests, build date, platform, layer IDs and some labels                                           |
 | `docker_networks`     | Networks: name, driver, scope and subnets                                                                            |
 | `swarm_services`      | On Swarm managers: service name, image, mode, replicas, task counts, ports and some labels                           |
-| `host_mount`          | In a container, whether the agent can reach host sockets it shouldn't                                                |
+| `host_mount`          | In a container, whether the limpet can reach host sockets it shouldn't                                               |
 
-The agent also sends its version and interval, each collector's status and errors, its public SSH key, and the connection
+The limpet also sends its version and interval, each collector's status and errors, its public SSH key, and the connection
 status of any [remote hosts](/docs/core/remote-hosts).
 
 The labels are the ones Compose and Swarm set, plus `org.opencontainers.image.*`. They can include the paths of your
@@ -47,35 +48,35 @@ Compose and env files, but not what's in them.
 
 ### The public IP lookup
 
-To find the host's public IP, the agent asks `api.ipify.org` and `api6.ipify.org` for each report. ipify is a third
-party and sees that address, but the agent sends it nothing else.
+To find the host's public IP, the limpet asks `api.ipify.org` and `api6.ipify.org` for each report. ipify is a third
+party and sees that address, but the limpet sends it nothing else.
 
-You can't turn this off in the agent. If you block those two names in your network, the public IP stays empty and
+You can't turn this off in the limpet. If you block those two names in your network, the public IP stays empty and
 everything else still works.
 
 ## What it doesn't send or do
 
-- **No environment variables.** Docker returns them with a container's details, so they reach the agent's memory, but it
+- **No environment variables.** Docker returns them with a container's details, so they reach the limpet's memory, but it
   leaves them out of the report.
 - **No container commands or arguments, logs, or Swarm secrets.**
 - **No whole files.** It sends only the fields in the table, and doesn't read `/etc/shadow`.
-- **No commands.** The agent has no code that runs a program or a shell.
+- **No commands.** The limpet has no code that runs a program or a shell.
 - **No incoming connections.** It doesn't listen on any port.
 
 ## What it can reach
 
-These limits hold whatever the agent's code does, but only while Docker collection is off.
+These limits hold whatever the limpet's code does, but only while Docker collection is off.
 
 |           | On the host                                               | In a container                                                                                     |
 | --------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Runs as   | The `upkeep-agent` user                                   | Root in the container, with no Linux capabilities                                                  |
+| Runs as   | The `limpet-agent` user                                   | Root in the container, with no Linux capabilities                                                  |
 | Files     | Can read any file, including `/etc/shadow` and keys       | Can read files on the root filesystem that root owns or everyone can read, including `/etc/shadow` |
 | Processes | Can read any process's memory                             | Can list every process on the host                                                                 |
-| Writes    | Its data folder, `/var/lib/upkeep`, and temporary files   | Its data volume. The host's files are mounted read-only                                            |
+| Writes    | Its data folder, `/var/lib/limpet`, and temporary files   | Its data volume. The host's files are mounted read-only                                            |
 | Network   | Anything the host can reach                               | The same, because it uses the host's network                                                       |
 | Docker    | On if the server has a `docker` group, unless you opt out | Off unless you mount the socket                                                                    |
 
-## If the agent were compromised
+## If the limpet were compromised
 
 **With Docker collection on,** an attacker has root on the host.
 
@@ -85,10 +86,10 @@ to take over the server.
 **In a container without Docker,** they can still read password hashes and root's keys on the root filesystem.
 Treat those as stolen.
 
-In every case, they can also send false reports, reach your internal network, and use the agent's SSH key to read files on
+In every case, they can also send false reports, reach your internal network, and use the limpet's SSH key to read files on
 its remote hosts.
 
-A compromised platform can't run commands through the agent, but it can make the agent connect to other addresses over
+A compromised platform can't run commands through the limpet, but it can make the limpet connect to other addresses over
 SSH.
 
 To limit the damage, leave [Docker collection](/docs/core/docker-collection) off where you don't need it, and
@@ -100,7 +101,7 @@ The example Compose file keeps the host's sockets out of the container. If you c
 folder:
 
 ```sh
-docker compose run --rm upkeep-agent check-mounts
+docker compose run --rm limpet-agent check-mounts
 ```
 
 It should print:
@@ -109,5 +110,5 @@ It should print:
 host sockets reachable under the host root: none
 ```
 
-A line that starts with `FAIL:` means the agent can reach a host socket and may be able to take over the host. Copy the
+A line that starts with `FAIL:` means the limpet can reach a host socket and may be able to take over the host. Copy the
 volumes again from the example file in [Add a host](/docs/core/install-agent).

@@ -1,7 +1,7 @@
 "use client";
 
 import Form from "next/form";
-import { SearchIcon, XIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { SearchIcon, XIcon } from "@limpet/ui/lib/chatcn-icons";
 import { useRef } from "react";
 
 import { clearFiltersHref } from "@/components/inventory/no-matches";

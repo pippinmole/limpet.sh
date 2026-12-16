@@ -56,7 +56,7 @@ func Summary(s Snapshot) string {
 		parts = append(parts, count(n, "host not reporting", "hosts not reporting"))
 	} else if h.StaleAgents > 0 {
 		// Agents that never enrolled a host still leave the estate unwatched.
-		parts = append(parts, count(h.StaleAgents, "agent not reporting", "agents not reporting"))
+		parts = append(parts, count(h.StaleAgents, "limpet not reporting", "limpets not reporting"))
 	}
 
 	if len(parts) == 0 {
@@ -67,7 +67,7 @@ func Summary(s Snapshot) string {
 }
 
 // Title is "{schedule name}: {summary}": the ntfy title, the notification's
-// summary, and (with the "[upkeep.sh] " prefix) the email subject.
+// summary, and (with the "[limpet.sh] " prefix) the email subject.
 func Title(s Snapshot) string {
 	return s.Schedule.Name + ": " + Summary(s)
 }

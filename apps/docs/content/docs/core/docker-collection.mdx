@@ -1,55 +1,55 @@
 ---
 title: Docker and Podman
-description: What Docker collection lets the agent do, and how to turn it on or off.
+description: What Docker collection lets the limpet do, and how to turn it on or off.
 icon: Container
 ---
 
 <Callout type="warn" title="Docker access is root-equivalent">
   Anything that can use the Docker socket can start a privileged container and take over the host.
   Mounting the socket with `:ro` doesn't change that. Leave collection off if you don't want the
-  agent to have this access.
+  limpet to have this access.
 </Callout>
 
-Docker collection lets the agent list a host's containers, images and networks. It needs Docker Engine 20.10 or later.
+Docker collection lets the limpet list a host's containers, images and networks. It needs Docker Engine 20.10 or later.
 
-## What the agent reads
+## What the limpet reads
 
-The agent only makes read calls: engine version and info, containers, images and networks. It never reads logs or
-secrets, runs commands in containers, or changes anything. This is how the agent behaves, not a limit that Docker
+The limpet only makes read calls: engine version and info, containers, images and networks. It never reads logs or
+secrets, runs commands in containers, or changes anything. This is how the limpet behaves, not a limit that Docker
 enforces.
 
 It reports names, images, state, ports, networks, the paths of mounted host folders, and whether a container is
 privileged. It doesn't send environment variables or container commands.
 
-For everything else the agent can access, see [Agent security](/docs/core/agent-security).
+For everything else the limpet can access, see [Limpet security](/docs/core/agent-security).
 
 ## Turn it on or off
 
-If collection is off, the host's **Containers** tab says **Docker collection isn't enabled on this agent**.
+If collection is off, the host's **Containers** tab says **Docker collection isn't enabled on this limpet**.
 
 <Tabs items={["Host", "Docker", "Docker Compose"]}>
 <Tab value="Host">
 
-Collection is on if the server had a `docker` group when you installed the agent. If you installed Docker later, run the
-**on** command below.
+Collection is on if the server had a `docker` group when you installed the limpet (agent). If you installed Docker later,
+run the **on** command below.
 
-To turn it **off**, run the installer again with `UPKEEP_NO_DOCKER=1`. Later upgrades keep that choice:
+To turn it **off**, run the installer again with `LIMPET_NO_DOCKER=1`. Later upgrades keep that choice:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/agent.sh | sudo \
-  UPKEEP_NO_DOCKER=1 \
+curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/agent.sh | sudo \
+  LIMPET_NO_DOCKER=1 \
   sh
 ```
 
 To turn it back **on**, delete the saved choice and run the installer again:
 
 ```sh
-sudo sed -i '/^SW_DOCKER_SOCKET=/d' /etc/upkeep-agent/agent.env
-curl -fsSL https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install/agent.sh | sudo sh
+sudo sed -i '/^LIMPET_DOCKER_SOCKET=/d' /etc/limpet-agent/agent.env
+curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/agent.sh | sudo sh
 ```
 
-You don't need a new token. Either command may also upgrade the agent. To stay on your version, add
-`UPKEEP_VERSION=<version>` before `sh`.
+You don't need a new token. Either command may also upgrade the limpet. To stay on your version, add
+`LIMPET_VERSION=<version>` before `sh`.
 
 </Tab>
 <Tab value="Docker">
@@ -60,19 +60,19 @@ Collection is on if your `docker run` command has this line:
 -v /var/run/docker.sock:/var/run/docker.sock \
 ```
 
-To change it, remove the agent's container:
+To change it, remove the limpet's container:
 
 ```sh
-docker rm -f $(docker ps -aq --filter volume=upkeep-agent-data)
+docker rm -f $(docker ps -aq --filter volume=limpet-agent-data)
 ```
 
-Then run your original `docker run` command with that line added or removed. Keep the `upkeep-agent-data` volume, which
-holds the agent's credentials. The old token in the command no longer matters.
+Then run your original `docker run` command with that line added or removed. Keep the `limpet-agent-data` volume, which
+holds the limpet's credentials. The old token in the command no longer matters.
 
 </Tab>
 <Tab value="Docker Compose">
 
-Collection is on if the agent's `docker-compose.yml` has the socket under `volumes`:
+Collection is on if the limpet's `docker-compose.yml` has the socket under `volumes`:
 
 ```yaml
 volumes:
@@ -93,7 +93,7 @@ date.
 
 ## Rootless Docker and Podman
 
-Run the agent as a container for these. The host service can only use the standard Docker socket.
+Run the limpet as a container for these. The host service can only use the standard Docker socket.
 
 Mount your engine's socket in place of the Docker one. Change only the left side:
 
@@ -111,9 +111,9 @@ sudo systemctl enable --now podman.socket    # Podman
 systemctl --user enable --now podman.socket  # Rootless Podman
 ```
 
-### Give the agent the socket's group
+### Give the limpet the socket's group
 
-A rootless socket belongs to your user, so the agent can't open it by default. Find the socket's group ID:
+A rootless socket belongs to your user, so the limpet can't open it by default. Find the socket's group ID:
 
 ```sh
 stat -c %g /run/user/1000/docker.sock
@@ -123,7 +123,7 @@ Add that number to the Compose file, or pass `--group-add 1000` to `docker run`:
 
 ```yaml title="docker-compose.yml"
 services:
-  upkeep-agent:
+  limpet-agent:
     group_add: ["1000"]
     volumes:
       - /run/user/1000/docker.sock:/var/run/docker.sock
@@ -131,8 +131,8 @@ services:
 
 ## Docker Swarm
 
-Install an agent with Docker collection on at least one manager. The **Swarm** page gets its services, tasks and nodes
-only from managers. A locked manager reports no services.
+Install a limpet (agent) with Docker collection on at least one manager. The **Swarm** page gets its services, tasks and
+nodes only from managers. A locked manager reports no services.
 
 Install it on the workers too. The manager counts their running tasks, but you only see a worker's containers if it has
-its own agent.
+its own limpet.

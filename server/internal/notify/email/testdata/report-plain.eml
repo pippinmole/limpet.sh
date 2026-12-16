@@ -1,14 +1,14 @@
-From: "upkeep.sh" <alerts@example.com>
+From: "limpet.sh" <alerts@example.com>
 To: ops@example.com, oncall@example.org
-Subject: [upkeep.sh] Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting
+Subject: [limpet.sh] Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting
 Date: Sun, 27 Sep 2026 12:00:00 +0000
 Message-ID: <d-report@example.com>
 MIME-Version: 1.0
 Content-Type: text/plain; charset=utf-8
 Content-Transfer-Encoding: quoted-printable
 Auto-Submitted: auto-generated
-X-Upkeep-Kind: report
-X-Upkeep-Delivery: d-report
+X-Limpet-Kind: report
+X-Limpet-Delivery: d-report
 
 Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update=
 , 1 host not reporting
@@ -23,11 +23,11 @@ No fix available yet: 14 (+2, +16.7%)
 Open findings: 42 (+12, +40%)
 Opened since last report: 15 (+11)
 Resolved since last report: 3 (-3)
-Agents not reporting: 1 (no change)
+Limpets not reporting: 1 (no change)
 
 Changes since the previous report of 2026-09-21.
 
-Open in upkeep.sh: https://upkeep.example/acme/reports/r-1
+Open in limpet.sh: https://limpet.example/acme/reports/r-1
 
 --=20
-Sent by upkeep.sh. Change your reports under Reports in the dashboard.
+Sent by limpet.sh. Change your reports under Reports in the dashboard.

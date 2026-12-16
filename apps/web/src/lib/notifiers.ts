@@ -52,7 +52,7 @@ export function durationLabel(seconds: number): string {
 // Mirrors server/internal/netguard's URL shape rules (https, ports 443 /
 // 8443, no credentials, no literal private address). The worker re-checks
 // every delivery after DNS resolution; this only gives early feedback.
-// SW_NOTIFY_ALLOW_PRIVATE_NETWORKS relaxes both sides (dev only).
+// LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS relaxes both sides (dev only).
 function checkUrl(raw: string, allowPrivate: boolean): string | null {
   let u: URL;
 

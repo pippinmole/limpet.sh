@@ -5,25 +5,25 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/transport"
+	"github.com/pippinmole/limpet.sh/agent/internal/transport"
 )
 
 // loadOrEnroll returns existing credentials from disk, or performs
-// one-time enrollment using SW_ENROLLMENT_TOKEN and persists the result.
+// one-time enrollment using LIMPET_ENROLLMENT_TOKEN and persists the result.
 func loadOrEnroll(client *transport.Client, credPath string) (storedCredentials, error) {
 	if creds, ok := loadCredentials(credPath); ok {
 		return creds, nil
 	}
 
-	token := os.Getenv("SW_ENROLLMENT_TOKEN")
+	token := os.Getenv("LIMPET_ENROLLMENT_TOKEN")
 	if token == "" {
-		return storedCredentials{}, fmt.Errorf("no stored credentials at %s and SW_ENROLLMENT_TOKEN not set", credPath)
+		return storedCredentials{}, fmt.Errorf("no stored credentials at %s and LIMPET_ENROLLMENT_TOKEN not set", credPath)
 	}
 	// The token is one-time: check the credentials can be saved before
 	// spending it, or a read-only container without a data volume would
 	// burn the token and then fail on every restart.
 	if err := checkWritable(filepath.Dir(credPath)); err != nil {
-		return storedCredentials{}, fmt.Errorf("data directory %s is not writable (mount a persistent volume there, e.g. -v upkeep-agent-data:%s): %w",
+		return storedCredentials{}, fmt.Errorf("data directory %s is not writable (mount a persistent volume there, e.g. -v limpet-agent-data:%s): %w",
 			filepath.Dir(credPath), filepath.Dir(credPath), err)
 	}
 

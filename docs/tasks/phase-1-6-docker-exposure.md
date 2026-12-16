@@ -10,7 +10,7 @@ storage/UI, then firewall + exposure on top.
 - [x] Agent: Docker Engine API access through Docker's official Go client
       (`github.com/moby/moby/client`; decided 2026-09-28,
       [Docker collection](../decisions/docker-collection.md)) over the socket mounted into the
-      agent container (`SW_DOCKER_SOCKET`, default
+      agent container (`LIMPET_DOCKER_SOCKET`, default
       `/var/run/docker.sock`), with API version negotiation and a pinned
       minimum. Collectors use it only through a small internal interface
       holding the reads they need: ping, version, info, container

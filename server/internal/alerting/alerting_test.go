@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
 )
 
 func TestSends(t *testing.T) {
@@ -91,7 +91,7 @@ func TestSummary(t *testing.T) {
 			[]notify.Event{port(notify.EventAlertFiring, h), port(notify.EventAlertFiring, &notify.Host{Hostname: "db-1"})},
 			"2 firing alerts across 2 hosts",
 		},
-		{notify.KindTest, nil, "Test notification from upkeep.sh"},
+		{notify.KindTest, nil, "Test notification from limpet.sh"},
 		{notify.KindAlert, nil, "No events"},
 	}
 	for _, c := range cases {

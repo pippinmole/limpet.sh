@@ -6,10 +6,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/transport"
+	"github.com/pippinmole/limpet.sh/agent/internal/transport"
 )
 
-// storedCredentials is SW_DATA_DIR/credentials.json.
+// storedCredentials is LIMPET_DATA_DIR/credentials.json.
 type storedCredentials struct {
 	AgentID     string `json:"agent_id"`
 	AgentSecret string `json:"agent_secret"`

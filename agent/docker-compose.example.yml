@@ -5,7 +5,7 @@
 # no systemd.
 #
 # Copy this file into your Dokploy/Coolify compose app, set
-# SW_SERVER_URL and SW_ENROLLMENT_TOKEN (from the dashboard's
+# LIMPET_SERVER_URL and LIMPET_ENROLLMENT_TOKEN (from the dashboard's
 # "Add host" page), and deploy. The agent needs no inbound ports.
 #
 # pid: host + network_mode: host let the agent read the REAL host's
@@ -49,17 +49,17 @@
 # and silently mount recursively. Whatever the cause, the agent checks at
 # startup: if any host socket is reachable under /host it logs a WARN and
 # reports the host_mount collector as an error. To check a host by hand:
-#   docker compose run --rm upkeep-agent check-mounts
+#   docker compose run --rm limpet-agent check-mounts
 # (exit 1 if any socket is reachable).
 #
-# upkeep-agent-data is the agent's persistent data directory (a folder):
+# limpet-agent-data is the agent's persistent data directory (a folder):
 # credentials.json and the agent's SSH key for remote hosts (ssh/). Keep
 # it across upgrades and container re-creation; losing it means
 # re-enrolling and re-adding the SSH key on remote hosts. To use your own
-# key instead, mount it read-only and set SW_SSH_KEY_FILE to its path.
+# key instead, mount it read-only and set LIMPET_SSH_KEY_FILE to its path.
 services:
-  upkeep-agent:
-    image: ghcr.io/pippinmole/upkeep-agent:0.2.0
+  limpet-agent:
+    image: ghcr.io/pippinmole/limpet-agent:0.2.0
     restart: unless-stopped
     pid: host
     network_mode: host
@@ -102,7 +102,7 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      - upkeep-agent-data:/var/lib/upkeep
+      - limpet-agent-data:/var/lib/limpet
       # Optional: Docker containers and images (off by default).
       #
       # Uncomment the line below to let the agent inventory this host's
@@ -128,7 +128,7 @@ services:
       # enabled: `systemctl enable --now podman.socket` (rootful) or
       # `systemctl --user enable --now podman.socket` (rootless).
       # Keep the right side as is, or mount it elsewhere and set
-      # SW_DOCKER_SOCKET to that path in the container.
+      # LIMPET_DOCKER_SOCKET to that path in the container.
       #
       # Permissions: the agent runs as root (uid 0) in the container but
       # with cap_drop: ALL, so it can't bypass file permissions; it can
@@ -148,9 +148,9 @@ services:
       #
       # - /var/run/docker.sock:/var/run/docker.sock
     environment:
-      SW_SERVER_URL: "https://your-upkeep-instance.example.com"
-      SW_ENROLLMENT_TOKEN: "paste-one-time-token-here"
-      SW_INTERVAL: "15m"
+      LIMPET_SERVER_URL: "https://your-limpet-instance.example.com"
+      LIMPET_ENROLLMENT_TOKEN: "paste-one-time-token-here"
+      LIMPET_INTERVAL: "15m"
 
 volumes:
-  upkeep-agent-data:
+  limpet-agent-data:

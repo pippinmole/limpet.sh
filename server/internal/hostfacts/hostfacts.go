@@ -130,7 +130,7 @@ type Set struct {
 // which costs one idempotent full diff per host and kind. Changing the
 // row hash also closes and reopens every open range once, so prefer not
 // to.
-const hashVersion = "upkeep-hostfacts-v1"
+const hashVersion = "limpet-hostfacts-v1"
 
 // NewSet canonicalises rows (sorted by Key, duplicates dropped keeping the
 // first) and computes row and set hashes.

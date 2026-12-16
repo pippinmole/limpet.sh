@@ -89,7 +89,7 @@ Filtered by what the schema and data support today.
 
 | candidate | decision | why |
 |---|---|---|
-| Host sockets exposed through the host mount | **picked** | The agent already reports it (`host_mount` collector). It's the most severe misconfiguration upkeep can see (root on the host for anything in the agent container), and it's one JSON key on a query we already make. |
+| Host sockets exposed through the host mount | **picked** | The agent already reports it (`host_mount` collector). It's the most severe misconfiguration limpet can see (root on the host for anything in the agent container), and it's one JSON key on a query we already make. |
 | Critical vulnerabilities with a fix available | **picked** | The most actionable vulnerability number: an upgrade fixes it today. Uses existing columns and an existing vulnerabilities filter for the link. (KEV was already an item; it now also says how many have a fix.) |
 | OS release past / near end of life | **picked** | `distro_releases.eol_date` exists and hosts carry their OS. No security updates is a slow-burning risk nobody else surfaces. Two items: past (high), within 90 days (low). |
 | Failing collectors | **picked** | Silent data gaps: an erroring collector makes a section unknown, not empty, so vulnerability and alert results can be stale. The host header already shows it per host, but nothing showed it fleet-wide. |

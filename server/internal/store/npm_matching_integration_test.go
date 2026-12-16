@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/osv"
+	"github.com/pippinmole/limpet.sh/server/internal/osv"
 )
 
 // npm packages from an image list, matched against GHSA-style advisory

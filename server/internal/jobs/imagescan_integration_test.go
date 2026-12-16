@@ -16,11 +16,11 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/feeds"
-	"github.com/pippinmole/upkeep.sh/server/internal/imagesbom"
-	"github.com/pippinmole/upkeep.sh/server/internal/imagescan"
-	"github.com/pippinmole/upkeep.sh/server/internal/registry"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/feeds"
+	"github.com/pippinmole/limpet.sh/server/internal/imagesbom"
+	"github.com/pippinmole/limpet.sh/server/internal/imagescan"
+	"github.com/pippinmole/limpet.sh/server/internal/registry"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 // The test binary doubles as the scan's catalog child.
@@ -306,7 +306,7 @@ func (w *scanRecorder) Work(_ context.Context, job *river.Job[ImageScanArgs]) er
 func TestScansTakeTurns(t *testing.T) {
 	alpha, bravo := newImageFixture(t), newImageFixture(t)
 	ctx := t.Context()
-	queue := "scans_" + strings.TrimPrefix(alpha.tag, "swtest-")
+	queue := "scans_" + strings.TrimPrefix(alpha.tag, "limpettest-")
 
 	t.Cleanup(func() {
 		_, _ = alpha.s.Pool.Exec(context.Background(), `DELETE FROM river_job WHERE kind='image_scan' AND args->>'image_id'=ANY($1)`, append(alpha.images, bravo.images...))

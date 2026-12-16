@@ -6,7 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/purl"
+	"github.com/pippinmole/limpet.sh/server/internal/purl"
 )
 
 // ImageSBOMRef is one stored package list.

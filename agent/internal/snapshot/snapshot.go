@@ -15,11 +15,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/collector"
-	"github.com/pippinmole/upkeep.sh/agent/internal/collector/pkgsource"
-	"github.com/pippinmole/upkeep.sh/agent/internal/detect"
-	"github.com/pippinmole/upkeep.sh/agent/internal/dockerapi"
-	"github.com/pippinmole/upkeep.sh/agent/internal/target"
+	"github.com/pippinmole/limpet.sh/agent/internal/collector"
+	"github.com/pippinmole/limpet.sh/agent/internal/collector/pkgsource"
+	"github.com/pippinmole/limpet.sh/agent/internal/detect"
+	"github.com/pippinmole/limpet.sh/agent/internal/dockerapi"
+	"github.com/pippinmole/limpet.sh/agent/internal/target"
 )
 
 type Collector struct {
@@ -29,7 +29,7 @@ type Collector struct {
 	// tests can stub out the network; nil skips the lookup.
 	PublicIPs func(context.Context) (ipv4, ipv6 string)
 
-	// DockerSocket is the Docker Engine socket (SW_DOCKER_SOCKET). It is
+	// DockerSocket is the Docker Engine socket (LIMPET_DOCKER_SOCKET). It is
 	// only ever opened for the local target; empty disables Docker
 	// collection (reported like an unmounted socket).
 	DockerSocket string
@@ -318,7 +318,7 @@ func (c *Collector) hostMountStatus(t target.Target) collector.CollectorStatus {
 		return collector.Skipped("only meaningful for the local host")
 	case l.BareMetal():
 		// Protocol: the dashboard matches this reason to recognize a host install (docs/PROTOCOL.md).
-		return collector.Skipped("agent runs on the host (SW_HOST_ROOT=/)")
+		return collector.Skipped("agent runs on the host (LIMPET_HOST_ROOT=/)")
 	}
 
 	if socks := l.ReachableSockets(c.DockerSocket); len(socks) > 0 {

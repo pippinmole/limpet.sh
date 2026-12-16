@@ -1,20 +1,20 @@
 ---
 title: Configuration
-description: Settings for the platform, the agent and the install scripts, with their defaults and how to apply a change.
+description: Settings for the platform, the limpet and the install scripts, with their defaults and how to apply a change.
 icon: Settings
 ---
 
-Platform settings live in `/opt/upkeep/.env`, and each host agent has its own file. Alerts, reports and notification
+Platform settings live in `/opt/limpet/.env`, and each host limpet has its own file. Alerts, reports and notification
 channels are set up in the dashboard instead.
 
 Durations look like `30s`, `15m` or `1h30m`. There is no unit for days, so write a week as `168h`.
 
 ## Platform settings
 
-Edit `/opt/upkeep/.env`, then apply the change:
+Edit `/opt/limpet/.env`, then apply the change:
 
 ```sh
-cd /opt/upkeep
+cd /opt/limpet
 sudo docker compose up -d
 ```
 
@@ -24,13 +24,13 @@ Compose recreates only the containers whose settings changed.
 
 The install script fills these in.
 
-| Variable                    | What it sets                                                        |
-| --------------------------- | ------------------------------------------------------------------- |
-| `PUBLIC_WEB_URL`            | Dashboard address, used for sign-in and links in notifications      |
-| `PUBLIC_API_URL`            | API address shown in the dashboard's agent install commands         |
-| `POSTGRES_PASSWORD`         | Database password. Use only hex characters                          |
-| `BETTER_AUTH_SECRET`        | Signs session cookies. Changing it signs everyone out               |
-| `SW_INTERNAL_RENDER_SECRET` | Shared by the worker and dashboard to create the HTML report emails |
+| Variable                        | What it sets                                                        |
+| ------------------------------- | ------------------------------------------------------------------- |
+| `PUBLIC_WEB_URL`                | Dashboard address, used for sign-in and links in notifications      |
+| `PUBLIC_API_URL`                | API address shown in the dashboard's limpet install commands        |
+| `POSTGRES_PASSWORD`             | Database password. Use only hex characters                          |
+| `BETTER_AUTH_SECRET`            | Signs session cookies. Changing it signs everyone out               |
+| `LIMPET_INTERNAL_RENDER_SECRET` | Shared by the worker and dashboard to create the HTML report emails |
 
 <Callout type="warn" title="Don't change the database settings after the first start">
 
@@ -43,116 +43,116 @@ in `.env` locks the platform out.
 
 | Variable                      | Default                    | What it sets                                                             |
 | ----------------------------- | -------------------------- | ------------------------------------------------------------------------ |
-| `UPKEEP_VERSION`              | The Compose file's version | Platform version to run. See [Upgrade](/docs/core/upgrade) first         |
-| `UPKEEP_WEB_PORT`             | `3000`                     | Dashboard port on the server. Accepts an address: `127.0.0.1:3000`       |
-| `UPKEEP_API_PORT`             | `8080`                     | API port on the server. Accepts an address: `127.0.0.1:8080`             |
+| `LIMPET_VERSION`              | The Compose file's version | Platform version to run. See [Upgrade](/docs/core/upgrade) first         |
+| `LIMPET_WEB_PORT`             | `3000`                     | Dashboard port on the server. Accepts an address: `127.0.0.1:3000`       |
+| `LIMPET_API_PORT`             | `8080`                     | API port on the server. Accepts an address: `127.0.0.1:8080`             |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | None                       | Other `https://` origins that serve the dashboard, separated by commas   |
-| `SW_FEED_SYNC_ENABLED`        | `true`                     | Scheduled downloads of vulnerability data                                |
-| `SW_IMAGE_FETCH_ENABLED`      | `true`                     | Contact with image registries. `false` also turns off image scans        |
-| `SW_IMAGE_SCAN_ENABLED`       | `true`                     | Downloading and scanning images that don't publish a package list (SBOM) |
-| `POSTGRES_USER`               | `swuser`                   | Database user                                                            |
-| `POSTGRES_DB`                 | `security_whatnot`         | Database name                                                            |
+| `LIMPET_FEED_SYNC_ENABLED`    | `true`                     | Scheduled downloads of vulnerability data                                |
+| `LIMPET_IMAGE_FETCH_ENABLED`  | `true`                     | Contact with image registries. `false` also turns off image scans        |
+| `LIMPET_IMAGE_SCAN_ENABLED`   | `true`                     | Downloading and scanning images that don't publish a package list (SBOM) |
+| `POSTGRES_USER`               | `limpet`                   | Database user                                                            |
+| `POSTGRES_DB`                 | `limpet`                   | Database name                                                            |
 
 ### Organizations and hosted mode
 
-| Variable                           | Default | What it sets                                                                                                                                                                                     |
-| ---------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `SW_HOSTED`                        | `false` | Enables public email sign-up and verification, with limits of three owned organizations and five servers per new organization. Requires account SMTP, a channel secrets key and trusted proxies. |
-| `SW_TRUSTED_PROXIES`               | None    | Comma-separated IP addresses or CIDR ranges for trusted proxies. See [Reverse proxy](/docs/core/reverse-proxy#trusted-proxies).                                                                  |
-| `SW_SECRETS_KEY`                   | None    | Base64-encoded 32-byte key used by the dashboard and worker to encrypt channel credentials and private destinations. Required in hosted mode.                                                    |
-| `SW_NOTIFY_ALLOW_PRIVATE_NETWORKS` | `false` | Allows private destinations where supported by the worker. Keep off in hosted mode.                                                                                                              |
-| `SW_SECRETS_KEY_PREVIOUS`          | None    | Previous channel key during rotation, in the same format. Keep it until the worker has re-encrypted channel values.                                                                              |
-| `SW_MIN_PUSH_INTERVAL`             | `10s`   | Minimum time between snapshots for each agent and server pair. Set to `0` to disable it.                                                                                                         |
+| Variable                               | Default | What it sets                                                                                                                                                                                     |
+| -------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `LIMPET_HOSTED`                        | `false` | Enables public email sign-up and verification, with limits of three owned organizations and five servers per new organization. Requires account SMTP, a channel secrets key and trusted proxies. |
+| `LIMPET_TRUSTED_PROXIES`               | None    | Comma-separated IP addresses or CIDR ranges for trusted proxies. See [Reverse proxy](/docs/core/reverse-proxy#trusted-proxies).                                                                  |
+| `LIMPET_SECRETS_KEY`                   | None    | Base64-encoded 32-byte key used by the dashboard and worker to encrypt channel credentials and private destinations. Required in hosted mode.                                                    |
+| `LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS` | `false` | Allows private destinations where supported by the worker. Keep off in hosted mode.                                                                                                              |
+| `LIMPET_SECRETS_KEY_PREVIOUS`          | None    | Previous channel key during rotation, in the same format. Keep it until the worker has re-encrypted channel values.                                                                              |
+| `LIMPET_MIN_PUSH_INTERVAL`             | `10s`   | Minimum time between snapshots for each limpet and server pair. Set to `0` to disable it.                                                                                                        |
 
 ### Account email
 
 These web settings cover account verification, invitations and password recovery. The worker sends alerts and reports
 using [notification channel settings](/docs/core/notification-channels).
 
-| Variable           | Default    | What it sets                                                                                     |
-| ------------------ | ---------- | ------------------------------------------------------------------------------------------------ |
-| `SW_SMTP_HOST`     | None       | SMTP server for account email. Leave it empty to disable account email on a self-hosted install. |
-| `SW_SMTP_PORT`     | `587`      | Port on the account SMTP server.                                                                 |
-| `SW_SMTP_SECURITY` | `starttls` | Connection security. Use `tls` for implicit TLS or `none` for an unauthenticated local relay.    |
-| `SW_SMTP_USERNAME` | None       | SMTP username. Set it together with the password. Requires TLS.                                  |
-| `SW_SMTP_PASSWORD` | None       | SMTP password. Requires TLS.                                                                     |
-| `SW_SMTP_FROM`     | None       | Sender email address. Required when an SMTP host is configured.                                  |
+| Variable               | Default    | What it sets                                                                                     |
+| ---------------------- | ---------- | ------------------------------------------------------------------------------------------------ |
+| `LIMPET_SMTP_HOST`     | None       | SMTP server for account email. Leave it empty to disable account email on a self-hosted install. |
+| `LIMPET_SMTP_PORT`     | `587`      | Port on the account SMTP server.                                                                 |
+| `LIMPET_SMTP_SECURITY` | `starttls` | Connection security. Use `tls` for implicit TLS or `none` for an unauthenticated local relay.    |
+| `LIMPET_SMTP_USERNAME` | None       | SMTP username. Set it together with the password. Requires TLS.                                  |
+| `LIMPET_SMTP_PASSWORD` | None       | SMTP password. Requires TLS.                                                                     |
+| `LIMPET_SMTP_FROM`     | None       | Sender email address. Required when an SMTP host is configured.                                  |
 
 ## Settings that need an override
 
 The Compose file doesn't pass these to the containers, so adding them to `.env` alone does nothing. Set them in
-`/opt/upkeep/docker-compose.override.yml`, under the service that reads them. Upgrades leave that file alone.
+`/opt/limpet/docker-compose.override.yml`, under the service that reads them. Upgrades leave that file alone.
 
-This example signs in to Docker Hub and serves the agent image from your own registry. Keep only the parts you need:
+This example signs in to Docker Hub and serves the limpet image from your own registry. Keep only the parts you need:
 
-```yaml title="/opt/upkeep/docker-compose.override.yml"
+```yaml title="/opt/limpet/docker-compose.override.yml"
 services:
   worker:
     environment:
-      SW_DOCKERHUB_USERNAME: "your-username"
-      SW_DOCKERHUB_TOKEN: ${SW_DOCKERHUB_TOKEN:?}
+      LIMPET_DOCKERHUB_USERNAME: "your-username"
+      LIMPET_DOCKERHUB_TOKEN: ${LIMPET_DOCKERHUB_TOKEN:?}
   web:
     environment:
-      SW_AGENT_IMAGE: "registry.example.com/upkeep-agent:0.2.0"
+      LIMPET_AGENT_IMAGE: "registry.example.com/limpet-agent:0.2.0"
 ```
 
-Put the token itself in `.env` as `SW_DOCKERHUB_TOKEN=<token>`, then run `sudo docker compose up -d` in `/opt/upkeep`.
+Put the token itself in `.env` as `LIMPET_DOCKERHUB_TOKEN=<token>`, then run `sudo docker compose up -d` in `/opt/limpet`.
 
-| Service  | Variable                               | Default                                  | What it sets                                          |
-| -------- | -------------------------------------- | ---------------------------------------- | ----------------------------------------------------- |
-| `worker` | `SW_DOCKERHUB_USERNAME`                | None                                     | Docker Hub user, for a higher pull limit              |
-| `worker` | `SW_DOCKERHUB_TOKEN`                   | None                                     | Docker Hub access token for that user                 |
-| `worker` | `SW_OSV_ECOSYSTEMS`                    | `Debian,Ubuntu,Alpine,npm,PyPI,Go`       | Which vulnerability lists to download                 |
-| `worker` | `SW_OSV_SYNC_INTERVAL`                 | `1h`                                     | How often to check for new vulnerabilities            |
-| `worker` | `SW_OSV_FULL_SYNC_INTERVAL`            | `168h`                                   | How often to download the full lists again            |
-| `worker` | `SW_CVE_FEEDS_SYNC_INTERVAL`           | `24h`                                    | How often to update KEV and EPSS                      |
-| `worker` | `SW_OSV_BASE_URL`                      | Public source                            | Mirror for OSV data                                   |
-| `worker` | `SW_KEV_URL`                           | Public source, then its mirror           | KEV addresses, separated by commas and tried in order |
-| `worker` | `SW_EPSS_URL`                          | Public source                            | Mirror for EPSS data                                  |
-| `worker` | `SW_FEED_TMPDIR`                       | `/tmp`                                   | Container folder for full OSV downloads               |
-| `worker` | `SW_IMAGE_SCAN_DIR`                    | `/tmp/upkeep-image-scan`                 | Container folder for image scans. Don't share it      |
-| `worker` | `SW_IMAGE_SCAN_WORKERS`                | `1`                                      | Images scanned at the same time                       |
-| `worker` | `SW_IMAGE_SCAN_TIMEOUT`                | `20m`                                    | Time limit for one scan                               |
-| `worker` | `SW_IMAGE_SCAN_CPUS`                   | `1`                                      | CPU cores for one scan                                |
-| `worker` | `SW_IMAGE_SCAN_MEMORY_BYTES`           | `2147483648` (2 GiB)                     | Memory limit for one scan                             |
-| `worker` | `SW_IMAGE_SCAN_MAX_COMPRESSED_BYTES`   | `2147483648` (2 GiB)                     | Largest image download to scan                        |
-| `worker` | `SW_IMAGE_SCAN_MAX_UNCOMPRESSED_BYTES` | `8589934592` (8 GiB)                     | Largest unpacked image to scan                        |
-| `worker` | `SW_ALERT_INTERVAL`                    | `1m`                                     | How often alert rules are checked across all hosts    |
-| `api`    | `SW_CREDENTIAL_MAX_AGE`                | `2160h` (90 days)                        | Age at which an agent is asked to replace its secret  |
-| `api`    | `SW_CREDENTIAL_ROTATION_GRACE`         | `1h`                                     | How long the old secret can still work after that     |
-| `web`    | `SW_AGENT_IMAGE`                       | The agent image for the platform version | Image in the dashboard's `docker run` command         |
+| Service  | Variable                                   | Default                                   | What it sets                                          |
+| -------- | ------------------------------------------ | ----------------------------------------- | ----------------------------------------------------- |
+| `worker` | `LIMPET_DOCKERHUB_USERNAME`                | None                                      | Docker Hub user, for a higher pull limit              |
+| `worker` | `LIMPET_DOCKERHUB_TOKEN`                   | None                                      | Docker Hub access token for that user                 |
+| `worker` | `LIMPET_OSV_ECOSYSTEMS`                    | `Debian,Ubuntu,Alpine,npm,PyPI,Go`        | Which vulnerability lists to download                 |
+| `worker` | `LIMPET_OSV_SYNC_INTERVAL`                 | `1h`                                      | How often to check for new vulnerabilities            |
+| `worker` | `LIMPET_OSV_FULL_SYNC_INTERVAL`            | `168h`                                    | How often to download the full lists again            |
+| `worker` | `LIMPET_CVE_FEEDS_SYNC_INTERVAL`           | `24h`                                     | How often to update KEV and EPSS                      |
+| `worker` | `LIMPET_OSV_BASE_URL`                      | Public source                             | Mirror for OSV data                                   |
+| `worker` | `LIMPET_KEV_URL`                           | Public source, then its mirror            | KEV addresses, separated by commas and tried in order |
+| `worker` | `LIMPET_EPSS_URL`                          | Public source                             | Mirror for EPSS data                                  |
+| `worker` | `LIMPET_FEED_TMPDIR`                       | `/tmp`                                    | Container folder for full OSV downloads               |
+| `worker` | `LIMPET_IMAGE_SCAN_DIR`                    | `/tmp/limpet-image-scan`                  | Container folder for image scans. Don't share it      |
+| `worker` | `LIMPET_IMAGE_SCAN_WORKERS`                | `1`                                       | Images scanned at the same time                       |
+| `worker` | `LIMPET_IMAGE_SCAN_TIMEOUT`                | `20m`                                     | Time limit for one scan                               |
+| `worker` | `LIMPET_IMAGE_SCAN_CPUS`                   | `1`                                       | CPU cores for one scan                                |
+| `worker` | `LIMPET_IMAGE_SCAN_MEMORY_BYTES`           | `2147483648` (2 GiB)                      | Memory limit for one scan                             |
+| `worker` | `LIMPET_IMAGE_SCAN_MAX_COMPRESSED_BYTES`   | `2147483648` (2 GiB)                      | Largest image download to scan                        |
+| `worker` | `LIMPET_IMAGE_SCAN_MAX_UNCOMPRESSED_BYTES` | `8589934592` (8 GiB)                      | Largest unpacked image to scan                        |
+| `worker` | `LIMPET_ALERT_INTERVAL`                    | `1m`                                      | How often alert rules are checked across all hosts    |
+| `api`    | `LIMPET_CREDENTIAL_MAX_AGE`                | `2160h` (90 days)                         | Age at which a limpet is asked to replace its secret  |
+| `api`    | `LIMPET_CREDENTIAL_ROTATION_GRACE`         | `1h`                                      | How long the old secret can still work after that     |
+| `web`    | `LIMPET_AGENT_IMAGE`                       | The limpet image for the platform version | Image in the dashboard's `docker run` command         |
 
-## Agent settings
+## Limpet settings
 
-| Variable              | Default                          | What it sets                                                          |
-| --------------------- | -------------------------------- | --------------------------------------------------------------------- |
-| `SW_SERVER_URL`       | Required                         | Address of your upkeep.sh API                                         |
-| `SW_ENROLLMENT_TOKEN` | None                             | One-time token, needed only for the first start                       |
-| `SW_INTERVAL`         | `15m`                            | Time between reports. An invalid value is ignored                     |
-| `SW_DOCKER_SOCKET`    | `/var/run/docker.sock`           | Socket to read. See [Docker and Podman](/docs/core/docker-collection) |
-| `SW_SSH_KEY_FILE`     | `/var/lib/upkeep/ssh/id_ed25519` | Your own key for [hosts over SSH](/docs/core/remote-hosts)            |
+| Variable                  | Default                          | What it sets                                                          |
+| ------------------------- | -------------------------------- | --------------------------------------------------------------------- |
+| `LIMPET_SERVER_URL`       | Required                         | Address of your limpet.sh API                                         |
+| `LIMPET_ENROLLMENT_TOKEN` | None                             | One-time token, needed only for the first start                       |
+| `LIMPET_INTERVAL`         | `15m`                            | Time between reports. An invalid value is ignored                     |
+| `LIMPET_DOCKER_SOCKET`    | `/var/run/docker.sock`           | Socket to read. See [Docker and Podman](/docs/core/docker-collection) |
+| `LIMPET_SSH_KEY_FILE`     | `/var/lib/limpet/ssh/id_ed25519` | Your own key for [hosts over SSH](/docs/core/remote-hosts)            |
 
 <Tabs items={["Host", "Docker", "Docker Compose"]}>
 <Tab value="Host">
 
-Edit `/etc/upkeep-agent/agent.env` on the host, then restart the agent:
+Edit `/etc/limpet-agent/agent.env` on the host, then restart the limpet:
 
 ```sh
-sudo systemctl restart upkeep-agent
+sudo systemctl restart limpet-agent
 ```
 
-The installer also writes `SW_HOST_ROOT=/` there. Leave that line as it is. Your own lines survive upgrades.
+The installer also writes `LIMPET_HOST_ROOT=/` there. Leave that line as it is. Your own lines survive upgrades.
 
 </Tab>
 <Tab value="Docker">
 
-Remove the container, then run your `docker run` command again with the new `-e` value. Keep the `upkeep-agent-data`
+Remove the container, then run your `docker run` command again with the new `-e` value. Keep the `limpet-agent-data`
 volume so the host stays enrolled.
 
 </Tab>
 <Tab value="Docker Compose">
 
-Change the value under `environment` in the agent's `docker-compose.yml`, then run this in the same folder:
+Change the value under `environment` in the limpet's `docker-compose.yml`, then run this in the same folder:
 
 ```sh
 docker compose up -d
@@ -169,22 +169,22 @@ Pass each one as a variable after `sudo`, or as a flag after `sh -s --`. A flag 
 
 | Variable         | Flag        | Default                                       | What it sets                               |
 | ---------------- | ----------- | --------------------------------------------- | ------------------------------------------ |
-| `UPKEEP_URL`     | `--url`     | Asks you                                      | Dashboard address                          |
-| `UPKEEP_API_URL` | `--api-url` | Asks you, and suggests one from the dashboard | API address                                |
-| `UPKEEP_DIR`     | `--dir`     | `/opt/upkeep`                                 | Install folder. Set it again on later runs |
-| `UPKEEP_VERSION` | `--version` | The script's own version                      | Version to install                         |
+| `LIMPET_URL`     | `--url`     | Asks you                                      | Dashboard address                          |
+| `LIMPET_API_URL` | `--api-url` | Asks you, and suggests one from the dashboard | API address                                |
+| `LIMPET_DIR`     | `--dir`     | `/opt/limpet`                                 | Install folder. Set it again on later runs |
+| `LIMPET_VERSION` | `--version` | The script's own version                      | Version to install                         |
 
 On later runs, the script keeps the URLs already in `.env`. Change them there.
 
-### Agent script
+### Limpet script
 
-| Variable             | Flag          | Default                  | What it sets                                         |
-| -------------------- | ------------- | ------------------------ | ---------------------------------------------------- |
-| `UPKEEP_SERVER`      | `--server`    | Required at first        | API address. Later runs remember it                  |
-| `UPKEEP_TOKEN`       | `--token`     | Required at first        | One-time token from the dashboard                    |
-| `UPKEEP_NO_DOCKER=1` | `--no-docker` | Off                      | Leaves out Docker collection. Later runs remember it |
-| `UPKEEP_VERSION`     | `--version`   | The script's own version | Version to install                                   |
-| None                 | `--uninstall` | Off                      | Removes the agent. See [Upgrade](/docs/core/upgrade) |
+| Variable             | Flag          | Default                  | What it sets                                          |
+| -------------------- | ------------- | ------------------------ | ----------------------------------------------------- |
+| `LIMPET_SERVER`      | `--server`    | Required at first        | API address. Later runs remember it                   |
+| `LIMPET_TOKEN`       | `--token`     | Required at first        | One-time token from the dashboard                     |
+| `LIMPET_NO_DOCKER=1` | `--no-docker` | Off                      | Leaves out Docker collection. Later runs remember it  |
+| `LIMPET_VERSION`     | `--version`   | The script's own version | Version to install                                    |
+| None                 | `--uninstall` | Off                      | Removes the limpet. See [Upgrade](/docs/core/upgrade) |
 
 ## Outbound connections
 
@@ -192,21 +192,21 @@ If you restrict outbound traffic, allow these hosts. All use HTTPS unless noted.
 
 | From      | Connects to                                                               | Why                                          | Turn it off                                            |
 | --------- | ------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------ |
-| Worker    | `osv-vulnerabilities.storage.googleapis.com`                              | Known vulnerabilities                        | `SW_FEED_SYNC_ENABLED=false`                           |
-| Worker    | `www.cisa.gov`, or `raw.githubusercontent.com` if that fails              | KEV list                                     | `SW_FEED_SYNC_ENABLED=false`                           |
-| Worker    | `epss.empiricalsecurity.com`                                              | EPSS scores                                  | `SW_FEED_SYNC_ENABLED=false`                           |
-| Worker    | Your images' registries, and the sign-in and download hosts they point to | Package lists and image scans                | `SW_IMAGE_FETCH_ENABLED=false`                         |
+| Worker    | `osv-vulnerabilities.storage.googleapis.com`                              | Known vulnerabilities                        | `LIMPET_FEED_SYNC_ENABLED=false`                       |
+| Worker    | `www.cisa.gov`, or `raw.githubusercontent.com` if that fails              | KEV list                                     | `LIMPET_FEED_SYNC_ENABLED=false`                       |
+| Worker    | `epss.empiricalsecurity.com`                                              | EPSS scores                                  | `LIMPET_FEED_SYNC_ENABLED=false`                       |
+| Worker    | Your images' registries, and the sign-in and download hosts they point to | Package lists and image scans                | `LIMPET_IMAGE_FETCH_ENABLED=false`                     |
 | Worker    | Your email, webhook and ntfy servers                                      | Alerts and reports. Email uses SMTP          | Remove the [channel](/docs/core/notification-channels) |
 | Dashboard | `claude.ai`                                                               | Identifies Claude Code when someone signs in | No setting                                             |
-| Agent     | Your API address                                                          | Reports                                      | Needed                                                 |
-| Agent     | `api.ipify.org` and `api6.ipify.org`                                      | Looks up the host's public IP address        | No setting                                             |
-| Agent     | Hosts you add over SSH                                                    | Reads them over SFTP                         | Remove the [host](/docs/core/remote-hosts)             |
+| Limpet    | Your API address                                                          | Reports                                      | Needed                                                 |
+| Limpet    | `api.ipify.org` and `api6.ipify.org`                                      | Looks up the host's public IP address        | No setting                                             |
+| Limpet    | Hosts you add over SSH                                                    | Reads them over SFTP                         | Remove the [host](/docs/core/remote-hosts)             |
 
 For Docker Hub, the registry and sign-in hosts are `registry-1.docker.io` and `auth.docker.io`.
 
 You can block the two ipify hosts. Reports still arrive, without a public IP address.
 
 <Callout type="warn">
-  With `SW_FEED_SYNC_ENABLED=false`, upkeep.sh stops learning about new vulnerabilities. A host with
-  nothing new listed may still be at risk.
+  With `LIMPET_FEED_SYNC_ENABLED=false`, limpet.sh stops learning about new vulnerabilities. A host
+  with nothing new listed may still be at risk.
 </Callout>

@@ -27,8 +27,8 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/reports"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/reports"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 // ReportDueArgs runs the report schedules that are due.

@@ -1,7 +1,7 @@
 "use client";
 
-import { MenuTrigger } from "@upkeep/ui/components/chatcn/menu";
-import { EllipsisIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { MenuTrigger } from "@limpet/ui/components/chatcn/menu";
+import { EllipsisIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { Button } from "@/components/ui/button";
 

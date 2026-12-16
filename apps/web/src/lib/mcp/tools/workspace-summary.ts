@@ -133,7 +133,7 @@ function render(s: Summary): string {
   const hf = s.host_findings;
   const imf = s.image_findings;
   const lines = [
-    `upkeep.sh workspace summary (${s.dashboard_url})`,
+    `limpet.sh workspace summary (${s.dashboard_url})`,
     `Hosts: ${h.total} (KEV ${h.by_state.kev}, critical ${h.by_state.critical}, reboot ${h.by_state.reboot}, ` +
       `stale ${h.by_state.stale}, waiting ${h.by_state.waiting}, ok ${h.by_state.ok}); ` +
       `${h.reboot_pending} need a reboot.`,
@@ -166,7 +166,7 @@ export const getWorkspaceSummary = defineTool({
   name: "get_workspace_summary",
   title: "Workspace summary",
   description:
-    "Summary of the upkeep.sh workspace: hosts by health state (KEV, critical, reboot, stale, waiting, ok), " +
+    "Summary of the limpet.sh workspace: hosts by health state (KEV, critical, reboot, stale, waiting, ok), " +
     "open host package and container image findings by severity, KEV counts, hosts needing a reboot, " +
     "image scan states, the top 'Needs attention' items and the latest report. Start here.",
   input: z.object({}),

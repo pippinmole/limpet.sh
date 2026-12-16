@@ -1,4 +1,4 @@
-# Operating upkeep.sh
+# Operating limpet.sh
 
 ## Suspending an organization
 
@@ -58,4 +58,4 @@ UPDATE users SET disabled_at = NULL WHERE id = '00000000-0000-0000-0000-00000000
 - Publish an abuse contact and make sure someone monitors it.
 - Take backups and test restoring them.
 - Configure an SMTP provider and verify the sending domain. Test verification, invitation and recovery email delivery.
-- Review hosted configuration and complete the hosted and self-hosted tenancy checks before enabling `SW_HOSTED`.
+- Review hosted configuration and complete the hosted and self-hosted tenancy checks before enabling `LIMPET_HOSTED`.

@@ -1,5 +1,5 @@
-import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
-import { ShieldCheckIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { Spinner } from "@limpet/ui/components/chatcn/spinner";
+import { ShieldCheckIcon } from "@limpet/ui/lib/chatcn-icons";
 import { Container, Radar } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -48,13 +48,13 @@ function Intro({ title, children }: { title: ReactNode; children: ReactNode }) {
 const STEPS = [
   {
     icon: Container,
-    title: "Install an agent",
+    title: "Install a limpet",
     body: "A small service that reads the machine and reports read-only facts, outbound only. Nothing listens on the host.",
   },
   {
     icon: Radar,
     title: "It reports its host",
-    body: "The agent sends its first snapshot within a minute of starting.",
+    body: "The limpet sends its first snapshot within a minute of starting.",
   },
   {
     icon: ShieldCheckIcon,
@@ -75,7 +75,8 @@ export function ConnectFirstServer({
   return (
     <OverBlankTrends>
       <Intro title="Let's connect your first server">
-        upkeep watches your servers through a lightweight agent. Three steps and you&apos;re set.
+        limpet.sh watches your servers through limpets: small agents you install on them. Three
+        steps and you&apos;re set.
       </Intro>
       <ol className="flex flex-col gap-4">
         {STEPS.map((s, i) => (
@@ -96,7 +97,7 @@ export function ConnectFirstServer({
       <div className="flex flex-wrap items-center gap-2">
         <AddHostDialog serverUrl={serverUrl} agents={agents} limitMessage={limitMessage} />
         <Button asChild variant="ghost">
-          <OrgLink href="/agents">What&apos;s an agent?</OrgLink>
+          <OrgLink href="/agents">What&apos;s a limpet?</OrgLink>
         </Button>
       </div>
     </OverBlankTrends>
@@ -108,7 +109,7 @@ export function ConnectFirstServer({
 export function WaitingForFirstReport({ names }: { names: string[] }) {
   const who =
     names.length === 0
-      ? "your agent"
+      ? "your limpet"
       : names.length <= 2
         ? names.join(" and ")
         : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
@@ -119,12 +120,12 @@ export function WaitingForFirstReport({ names }: { names: string[] }) {
       <div role="status" className="flex flex-col gap-4">
         <Spinner />
         <Intro title={`Waiting for the first report from ${who}`}>
-          Agents report within a minute of starting. This page updates by itself when the first
+          Limpets report within a minute of starting. This page updates by itself when the first
           report arrives.
         </Intro>
       </div>
       <Button asChild variant="outline" className="self-start">
-        <OrgLink href="/agents">Check agents</OrgLink>
+        <OrgLink href="/agents">Check limpets</OrgLink>
       </Button>
     </OverBlankTrends>
   );

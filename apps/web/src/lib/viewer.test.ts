@@ -205,7 +205,7 @@ describe("getMcpViewer", () => {
   const claims = {
     sub: USER,
     azp: CLIENT,
-    upkeep_org: WORKSPACE,
+    limpet_org: WORKSPACE,
     scope: "mcp:read offline_access",
   };
 
@@ -246,7 +246,7 @@ describe("getMcpViewer", () => {
   test("null for claims without a uuid subject or a client", async () => {
     expect(await getMcpViewer({ ...claims, sub: "not-a-uuid" })).toBeNull();
     expect(await getMcpViewer({ ...claims, sub: undefined })).toBeNull();
-    expect(await getMcpViewer({ ...claims, upkeep_org: undefined })).toBeNull();
+    expect(await getMcpViewer({ ...claims, limpet_org: undefined })).toBeNull();
     expect(await getMcpViewer({ ...claims, azp: undefined })).toBeNull();
   });
 });

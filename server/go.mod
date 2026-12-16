@@ -1,4 +1,4 @@
-module github.com/pippinmole/upkeep.sh/server
+module github.com/pippinmole/limpet.sh/server
 
 go 1.27.1
 

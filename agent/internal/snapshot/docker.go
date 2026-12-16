@@ -5,9 +5,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/collector"
-	"github.com/pippinmole/upkeep.sh/agent/internal/dockerapi"
-	"github.com/pippinmole/upkeep.sh/agent/internal/target"
+	"github.com/pippinmole/limpet.sh/agent/internal/collector"
+	"github.com/pippinmole/limpet.sh/agent/internal/dockerapi"
+	"github.com/pippinmole/limpet.sh/agent/internal/target"
 )
 
 // Docker collector status reasons. The dashboard keys on these exact
@@ -19,7 +19,7 @@ const (
 	// SFTP access can't reach the target's Docker socket.
 	ReasonRemoteHost = "remote host"
 	// ReasonDockerSocketNotMounted: Docker collection isn't enabled on
-	// this agent (nothing at SW_DOCKER_SOCKET), or the host has no Docker.
+	// this agent (nothing at LIMPET_DOCKER_SOCKET), or the host has no Docker.
 	ReasonDockerSocketNotMounted = "docker socket not mounted"
 	// ReasonDockerEngineUnavailable: something is at the socket but the
 	// engine couldn't be used (docker_engine carries the error). Reported

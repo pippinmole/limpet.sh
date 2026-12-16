@@ -7,8 +7,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/netguard"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/netguard"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
 )
 
 var update = flag.Bool("update", false, "rewrite the dashboard's notifier schema file")

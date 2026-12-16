@@ -1,6 +1,6 @@
 ---
 title: Webhook reference
-description: What upkeep.sh sends to a webhook, how it retries, and how to check that a request is genuine.
+description: What limpet.sh sends to a webhook, how it retries, and how to check that a request is genuine.
 icon: Webhook
 ---
 
@@ -12,11 +12,11 @@ its signing secret, see [Notification channels](/docs/core/notification-channels
 | Header               | Value                                         |
 | -------------------- | --------------------------------------------- |
 | `Content-Type`       | `application/json`                            |
-| `User-Agent`         | `upkeep.sh-webhook/1`                         |
-| `X-Upkeep-Kind`      | `alert`, `digest`, `report` or `test`         |
-| `X-Upkeep-Delivery`  | The delivery's ID, the same on every retry    |
-| `X-Upkeep-Timestamp` | When this attempt was signed, in Unix seconds |
-| `X-Upkeep-Signature` | `v1=` followed by an HMAC-SHA256 in hex       |
+| `User-Agent`         | `limpet.sh-webhook/1`                         |
+| `X-Limpet-Kind`      | `alert`, `digest`, `report` or `test`         |
+| `X-Limpet-Delivery`  | The delivery's ID, the same on every retry    |
+| `X-Limpet-Timestamp` | When this attempt was signed, in Unix seconds |
+| `X-Limpet-Signature` | `v1=` followed by an HMAC-SHA256 in hex       |
 
 ## Check the signature
 
@@ -33,18 +33,18 @@ minutes out, so your server's clock needs to be right. They have no dependencies
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 
-const secret = process.env.UPKEEP_WEBHOOK_SECRET;
-if (!secret) throw new Error("Set UPKEEP_WEBHOOK_SECRET");
+const secret = process.env.LIMPET_WEBHOOK_SECRET;
+if (!secret) throw new Error("Set LIMPET_WEBHOOK_SECRET");
 
 function isGenuine(headers, body) {
-  const timestamp = headers["x-upkeep-timestamp"] ?? "";
+  const timestamp = headers["x-limpet-timestamp"] ?? "";
   const age = Math.abs(Date.now() / 1000 - Number(timestamp));
   if (!(age <= 300)) return false; // older than 5 minutes, or not a number
 
   const expected = Buffer.from(
     "v1=" + createHmac("sha256", secret).update(`${timestamp}.`).update(body).digest("hex"),
   );
-  const received = Buffer.from(headers["x-upkeep-signature"] ?? "");
+  const received = Buffer.from(headers["x-limpet-signature"] ?? "");
   return received.length === expected.length && timingSafeEqual(received, expected);
 }
 
@@ -65,7 +65,7 @@ createServer(async (req, res) => {
 ```
 
 ```sh
-UPKEEP_WEBHOOK_SECRET='whsec_...' node webhook.mjs
+LIMPET_WEBHOOK_SECRET='whsec_...' node webhook.mjs
 ```
 
 </Tab>
@@ -79,11 +79,11 @@ import os
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-SECRET = os.environ["UPKEEP_WEBHOOK_SECRET"].encode()
+SECRET = os.environ["LIMPET_WEBHOOK_SECRET"].encode()
 
 
 def is_genuine(headers, body):
-    timestamp = headers.get("X-Upkeep-Timestamp", "")
+    timestamp = headers.get("X-Limpet-Timestamp", "")
     try:
         age = abs(time.time() - int(timestamp))
     except ValueError:
@@ -93,7 +93,7 @@ def is_genuine(headers, body):
 
     signed = timestamp.encode() + b"." + body
     expected = "v1=" + hmac.new(SECRET, signed, hashlib.sha256).hexdigest()
-    received = headers.get("X-Upkeep-Signature", "")
+    received = headers.get("X-Limpet-Signature", "")
     return hmac.compare_digest(received.encode(), expected.encode())
 
 
@@ -117,14 +117,14 @@ HTTPServer(("127.0.0.1", 9000), Webhook).serve_forever()
 ```
 
 ```sh
-UPKEEP_WEBHOOK_SECRET='whsec_...' python3 webhook.py
+LIMPET_WEBHOOK_SECRET='whsec_...' python3 webhook.py
 ```
 
 </Tab>
 </Tabs>
 
 They listen on `127.0.0.1:9000`. Put your HTTPS proxy in front, then use **Send test** on the channel. The receiver
-should print `test Test notification from upkeep.sh`.
+should print `test Test notification from limpet.sh`.
 
 ## Responses and retries
 
@@ -143,7 +143,7 @@ delivery fails. A test is sent once.
 Use the final URL in the channel, not one that redirects. After a `301`, `302` or `303` on the same host, the request
 arrives without its body.
 
-The same delivery can arrive twice, for example if your reply was too slow. Store `X-Upkeep-Delivery` and skip IDs
+The same delivery can arrive twice, for example if your reply was too slow. Store `X-Limpet-Delivery` and skip IDs
 you've already handled.
 
 ## Payload
@@ -154,8 +154,8 @@ Every body has these fields. Times are in RFC 3339 format.
 | ------------- | -------------- | ------------------------------------------------------------ |
 | `version`     | number         | Currently `2`                                                |
 | `id`          | string         | The notification, shared by every channel it went to         |
-| `delivery_id` | string         | Same as `X-Upkeep-Delivery`                                  |
-| `kind`        | string         | Same as `X-Upkeep-Kind`                                      |
+| `delivery_id` | string         | Same as `X-Limpet-Delivery`                                  |
+| `kind`        | string         | Same as `X-Limpet-Kind`                                      |
 | `created_at`  | string         | When the notification was created                            |
 | `rule`        | object or null | The alert rule's `id` and `name`. Null for reports and tests |
 | `summary`     | string         | One readable line                                            |
@@ -198,7 +198,7 @@ notifications.
         }
       },
       "host": { "id": "5c1e8d70-3b92-4f6a-b1c4-9e8f7a6b5c4d", "hostname": "web-1" },
-      "url": "https://upkeep.example.com/dashboard/acme/alerts?host=5c1e8d70-3b92-4f6a-b1c4-9e8f7a6b5c4d"
+      "url": "https://limpet.example.com/dashboard/acme/alerts?host=5c1e8d70-3b92-4f6a-b1c4-9e8f7a6b5c4d"
     }
   ]
 }
@@ -242,7 +242,7 @@ Resolved events are sent only if the [alert rule](/docs/core/alerts) asks for th
 ```json title="The report field"
 {
   "id": "e1f2a3b4-c5d6-4e7f-8091-a2b3c4d5e6f7",
-  "url": "https://upkeep.example.com/dashboard/acme/reports/e1f2a3b4-c5d6-4e7f-8091-a2b3c4d5e6f7",
+  "url": "https://limpet.example.com/dashboard/acme/reports/e1f2a3b4-c5d6-4e7f-8091-a2b3c4d5e6f7",
   "snapshot": {
     "schema_version": 1,
     "generated_at": "2026-09-28T08:00:00Z",
@@ -258,17 +258,17 @@ Resolved events are sent only if the [alert rule](/docs/core/alerts) asks for th
 }
 ```
 
-| `snapshot` field                | What's in it                                                       |
-| ------------------------------- | ------------------------------------------------------------------ |
-| `trigger`                       | `scheduled`, or `manual` for **Send now**                          |
-| `estate`                        | How many hosts, containers and images it covers                    |
-| `headline`                      | The numbers at the top of the report                               |
-| `host_actions`, `image_actions` | Every upgrade to make, most urgent first                           |
-| `reboots_required`              | Hosts waiting for a restart                                        |
-| `no_fix`                        | Findings without a fix                                             |
-| `coverage`                      | Agents not reporting, hosts without Docker data, images not scored |
-| `hosts`                         | Counts per host                                                    |
-| `changes`                       | Comparison with the last report. Null for a schedule's first one   |
+| `snapshot` field                | What's in it                                                        |
+| ------------------------------- | ------------------------------------------------------------------- |
+| `trigger`                       | `scheduled`, or `manual` for **Send now**                           |
+| `estate`                        | How many hosts, containers and images it covers                     |
+| `headline`                      | The numbers at the top of the report                                |
+| `host_actions`, `image_actions` | Every upgrade to make, most urgent first                            |
+| `reboots_required`              | Hosts waiting for a restart                                         |
+| `no_fix`                        | Findings without a fix                                              |
+| `coverage`                      | Limpets not reporting, hosts without Docker data, images not scored |
+| `hosts`                         | Counts per host                                                     |
+| `changes`                       | Comparison with the last report. Null for a schedule's first one    |
 
 Lists aren't cut short, so a report body can be large. [Scheduled reports](/docs/core/reports) explains what the numbers
 mean.

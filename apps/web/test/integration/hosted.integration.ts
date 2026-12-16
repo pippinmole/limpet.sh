@@ -1,5 +1,5 @@
 import { afterEach, expect, mock, test } from "bun:test";
-import type { AccountEmail } from "@upkeep/emails";
+import type { AccountEmail } from "@limpet/emails";
 import {
   actAs,
   addMember,
@@ -26,7 +26,7 @@ const emails: string[] = [];
 const slugs: string[] = [];
 
 afterEach(async () => {
-  delete process.env.SW_HOSTED;
+  delete process.env.LIMPET_HOSTED;
   await testPool.query("DELETE FROM users WHERE email = ANY($1)", [emails.splice(0)]);
   await testPool.query("DELETE FROM workspaces WHERE slug = ANY($1)", [slugs.splice(0)]);
   mail.length = 0;
@@ -46,7 +46,7 @@ test("hosted sign-ups receive mail without creating a seeded membership or discl
   const email = `new-${crypto.randomUUID()}@test.example`;
 
   emails.push(email);
-  process.env.SW_HOSTED = "true";
+  process.env.LIMPET_HOSTED = "true";
   const response = await signUp({ error: null }, signUpForm(email));
 
   expect(response.error).toBeNull();
@@ -81,7 +81,7 @@ test("hosted gates revoke access for an existing unverified session", async () =
 
   await addMember(workspace.id, user.id, "owner");
   actAs(await signIn(user));
-  process.env.SW_HOSTED = "true";
+  process.env.LIMPET_HOSTED = "true";
   await expect(requireAccount()).rejects.toThrow("NEXT_REDIRECT");
   await expect(requireActionViewer(workspace.slug)).rejects.toThrow(/verify/i);
   expect(await viewerForMembership(user.id, { slug: workspace.slug })).toBeNull();
@@ -102,7 +102,7 @@ test("hosted organization creation counts ownership atomically and applies the s
     emailVerified: true,
   };
 
-  process.env.SW_HOSTED = "true";
+  process.env.LIMPET_HOSTED = "true";
   const options = Array.from({ length: 4 }, () => {
     const slug = "test-" + crypto.randomUUID().slice(0, 12);
 
@@ -149,7 +149,7 @@ test("hosted owner promotion and invitation acceptance enforce the same ownershi
   const { resetPassword, setAccountDisabled, deleteAccount, createAccount } =
     await import("@/lib/organizations/accounts");
 
-  process.env.SW_HOSTED = "true";
+  process.env.LIMPET_HOSTED = "true";
   const viewer = (await viewerForMembership(actor.id, { slug: managing.slug }))!;
   const account = {
     userId: user.id,
@@ -194,7 +194,7 @@ test("hosted owner promotion and invitation acceptance enforce the same ownershi
 test("hosted accepts email credentials and declines username credentials", async () => {
   const user = await createUser();
 
-  process.env.SW_HOSTED = "true";
+  process.env.LIMPET_HOSTED = "true";
   const { authServer } = await import("@/lib/auth");
 
   await expect(signIn(user)).rejects.toThrow("Sign in with your email address");
@@ -210,10 +210,10 @@ test("the built hosted app requires configuration and verifies existing sessions
 
   await expect(
     startApp({
-      SW_HOSTED: "true",
-      SW_SMTP_HOST: "",
-      SW_TRUSTED_PROXIES: "",
-      SW_SECRETS_KEY: "",
+      LIMPET_HOSTED: "true",
+      LIMPET_SMTP_HOST: "",
+      LIMPET_TRUSTED_PROXIES: "",
+      LIMPET_SECRETS_KEY: "",
     }),
   ).rejects.toThrow("The app exited");
   const user = await createUser();
@@ -222,12 +222,12 @@ test("the built hosted app requires configuration and verifies existing sessions
 
   await addMember(workspace.id, user.id, "owner");
   const app = await startApp({
-    SW_HOSTED: "true",
-    SW_SMTP_HOST: "127.0.0.1",
-    SW_SMTP_FROM: "test@test.example",
-    SW_SMTP_SECURITY: "none",
-    SW_TRUSTED_PROXIES: "127.0.0.1",
-    SW_SECRETS_KEY: Buffer.alloc(32, 42).toString("base64"),
+    LIMPET_HOSTED: "true",
+    LIMPET_SMTP_HOST: "127.0.0.1",
+    LIMPET_SMTP_FROM: "test@test.example",
+    LIMPET_SMTP_SECURITY: "none",
+    LIMPET_TRUSTED_PROXIES: "127.0.0.1",
+    LIMPET_SECRETS_KEY: Buffer.alloc(32, 42).toString("base64"),
   });
 
   try {

@@ -79,9 +79,9 @@ delivery, then the email template, then the dashboard.
       2026-09-28; `@react-email/components` is deprecated). Report
       template in `apps/web/src/emails/`. Internal route (e.g.
       `POST /api/internal/render/report`), authenticated with a shared
-      secret (`SW_INTERNAL_RENDER_SECRET` in both web and worker;
+      secret (`LIMPET_INTERNAL_RENDER_SECRET` in both web and worker;
       constant-time compare) and refused on the public host; the worker
-      reaches it at `SW_WEB_INTERNAL_URL`. Returns `{subject, html,
+      reaches it at `LIMPET_WEB_INTERNAL_URL`. Returns `{subject, html,
       text}`. The email channel gains an HTML part
       (`multipart/alternative`) for `report` notifications only; alert
       emails stay plain text. A render failure (web down, 5xx) is
@@ -115,6 +115,6 @@ delivery, then the email template, then the dashboard.
       PR #19.)
 - [x] Docs: ARCHITECTURE.md "Reports" section (flow, ownership rows,
       the web ↔ worker render dependency), README feature list, deploy
-      env vars (`SW_WEB_INTERNAL_URL`, `SW_INTERNAL_RENDER_SECRET`) in
+      env vars (`LIMPET_WEB_INTERNAL_URL`, `LIMPET_INTERNAL_RENDER_SECRET`) in
       the compose files. (Done 2026-09-28, PR #19;
-      `SW_INTERNAL_RENDER_SECRET` is required in `docker-compose.yml`.)
+      `LIMPET_INTERNAL_RENDER_SECRET` is required in `docker-compose.yml`.)

@@ -16,8 +16,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/collector"
-	"github.com/pippinmole/upkeep.sh/agent/internal/snapshot"
+	"github.com/pippinmole/limpet.sh/agent/internal/collector"
+	"github.com/pippinmole/limpet.sh/agent/internal/snapshot"
 )
 
 type Client struct {
@@ -81,7 +81,7 @@ func (c *Client) Enroll(in EnrollRequest) (*EnrollResponse, error) {
 
 // RotateHeader on a push response asks the agent to rotate its credential
 // (PROTOCOL.md "Credential rotation").
-const RotateHeader = "X-Upkeep-Rotate-Credentials"
+const RotateHeader = "X-Limpet-Rotate-Credentials"
 
 // PushResult is what the server said about an accepted push.
 type PushResult struct {
@@ -167,7 +167,7 @@ func (c *Client) post(path, agentID, agentSecret string, body []byte, ref string
 	}
 
 	if ref != "" {
-		req.Header.Set("X-Upkeep-Host-Ref", ref)
+		req.Header.Set("X-Limpet-Host-Ref", ref)
 	}
 
 	if body != nil {

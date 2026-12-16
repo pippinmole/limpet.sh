@@ -7,7 +7,7 @@ import {
   MegaphoneIcon,
   RotateCwIcon,
   ShieldAlertIcon,
-} from "@upkeep/ui/lib/chatcn-icons";
+} from "@limpet/ui/lib/chatcn-icons";
 import { BellOff, CalendarX, Container, Flame, PlugZap, ScanSearch, WifiOff } from "lucide-react";
 
 import type { AttentionIcon as IconKey, AttentionTone } from "@/lib/attention/types";

@@ -92,7 +92,7 @@ Not `github.com/docker/go-sdk` (considered 2026-09-28): that is a v0.x
 convenience layer over the same client that resolves Docker contexts,
 `DOCKER_HOST` and `~/.docker/config.json` and adds pull/run helpers,
 none of which a read-only collector needs, and the discovery conflicts
-with the rule that the agent only ever dials `SW_DOCKER_SOCKET`.
+with the rule that the agent only ever dials `LIMPET_DOCKER_SOCKET`.
 
 **Docker is collected only on hosts with their own agent.** Remote (SSH)
 hosts get `skipped`: their key is pinned to read-only SFTP, and SFTP

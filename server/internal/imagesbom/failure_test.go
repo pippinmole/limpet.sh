@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/registry"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/registry"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 func TestClassifyAndWorst(t *testing.T) {

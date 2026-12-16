@@ -56,15 +56,15 @@ export function ImageScoreCell({
   switch (st.kind) {
     case "not_inspected":
       body = (
-        <Muted title="The platform isn't known until the agent inspects the image">
+        <Muted title="The platform isn't known until the limpet inspects the image">
           Not inspected
         </Muted>
       );
       break;
     case "none":
       body = st.local ? (
-        <Muted title="Built locally or loaded (no repo digest): the server can't fetch its package list; the agent will send it">
-          Local image, needs the agent
+        <Muted title="Built locally or loaded (no repo digest): the server can't fetch its package list; the limpet will send it">
+          Local image, needs the limpet
         </Muted>
       ) : (
         <Muted title="The server hasn't fetched this image's package list yet">
@@ -73,7 +73,11 @@ export function ImageScoreCell({
       );
       break;
     case "unavailable":
-      body = <Muted title={st.reason}>{st.needsAgent ? "Needs the agent" : st.reason}</Muted>;
+      body = (
+        <Muted title={st.needsAgent ? "Private or local image" : st.reason}>
+          {st.needsAgent ? "Needs the limpet" : st.reason}
+        </Muted>
+      );
       break;
     case "error":
       body = <Muted title={st.reason}>Fetch failed, retrying</Muted>;

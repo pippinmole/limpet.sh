@@ -20,9 +20,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/collector"
-	"github.com/pippinmole/upkeep.sh/agent/internal/detect"
-	"github.com/pippinmole/upkeep.sh/agent/internal/target"
+	"github.com/pippinmole/limpet.sh/agent/internal/collector"
+	"github.com/pippinmole/limpet.sh/agent/internal/detect"
+	"github.com/pippinmole/limpet.sh/agent/internal/target"
 )
 
 // Source reads one package ecosystem's installed-package database.

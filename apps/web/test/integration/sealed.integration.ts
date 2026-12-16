@@ -15,7 +15,7 @@ const { getChannels } = await import("@/lib/queries-notifications");
 
 afterAll(cleanup);
 test("channels encrypt all secrets and admin-visible endpoints; blank edits keep secrets", async () => {
-  process.env.SW_SECRETS_KEY = Buffer.alloc(32, 3).toString("base64");
+  process.env.LIMPET_SECRETS_KEY = Buffer.alloc(32, 3).toString("base64");
   const user = await createUser();
   const w = await createWorkspace();
 

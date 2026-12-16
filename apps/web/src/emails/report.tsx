@@ -34,7 +34,7 @@ import {
 
 export type ReportEmailProps = {
   snapshot: ReportSnapshot;
-  /** Absolute link to the report page; null when SW_DASHBOARD_URL is unset. */
+  /** Absolute link to the report page; null when LIMPET_DASHBOARD_URL is unset. */
   reportUrl: string | null;
 };
 
@@ -207,7 +207,7 @@ export default function ReportEmail({ snapshot, reportUrl }: ReportEmailProps) {
 
           <Hr style={s.hr} />
           <Text style={s.muted}>
-            Sent by upkeep.sh. Change or stop this report under Reports in the dashboard.
+            Sent by limpet.sh. Change or stop this report under Reports in the dashboard.
           </Text>
         </Container>
       </Body>

@@ -1,4 +1,4 @@
-import { SettingsIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { SettingsIcon } from "@limpet/ui/lib/chatcn-icons";
 import type { Metadata } from "next";
 
 import { hostTitle, requireHost } from "@/lib/host-page";
@@ -45,7 +45,7 @@ export default async function HostServicesPage({ params }: { params: Params }) {
           <FactEmptyState
             icon={SettingsIcon}
             title="No services"
-            description="The agent found no systemd services on this host."
+            description="The limpet found no systemd services on this host."
             collectors={["systemd_services"]}
             collectorStatus={host.latestSnapshot?.collectorStatus}
           />

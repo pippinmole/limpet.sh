@@ -92,7 +92,7 @@ type Snapshot struct {
 type Agent struct {
 	Version         string `json:"version"`                    // build version, "dev" when unset
 	Platform        string `json:"platform"`                   // runtime GOOS/GOARCH, "linux/amd64"
-	IntervalSeconds int    `json:"interval_seconds,omitempty"` // push interval (SW_INTERVAL)
+	IntervalSeconds int    `json:"interval_seconds,omitempty"` // push interval (LIMPET_INTERVAL)
 }
 
 // Host identifies the collected host (DOMAIN_MODEL.md §4.3–4.4).

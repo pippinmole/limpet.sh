@@ -5,17 +5,17 @@ icon: Lock
 ---
 
 The platform serves plain HTTP on two ports. A reverse proxy in front of them handles HTTPS. This page assumes the
-platform is [already installed](/docs/core/install-platform) in `/opt/upkeep`, with the proxy on the same server.
+platform is [already installed](/docs/core/install-platform) in `/opt/limpet`, with the proxy on the same server.
 
 ## Point two DNS names at the server
 
 Create an A record for each name, plus AAAA if the server has IPv6. Use the names you gave the installer. If you
 gave it an IP address or an `http://` URL, or now want different names, also follow "Change the URLs later" below.
 
-| Name                     | Used by              | Forwards to      |
-| ------------------------ | -------------------- | ---------------- |
-| `upkeep.example.com`     | Browsers             | `127.0.0.1:3000` |
-| `api.upkeep.example.com` | Agents on your hosts | `127.0.0.1:8080` |
+| Name                     | Used by               | Forwards to      |
+| ------------------------ | --------------------- | ---------------- |
+| `limpet.example.com`     | Browsers              | `127.0.0.1:3000` |
+| `api.limpet.example.com` | Limpets on your hosts | `127.0.0.1:8080` |
 
 ## Configure the proxy
 
@@ -28,11 +28,11 @@ internet.
 With Caddy installed, add this to `/etc/caddy/Caddyfile`:
 
 ```txt title="/etc/caddy/Caddyfile"
-upkeep.example.com {
+limpet.example.com {
 	reverse_proxy 127.0.0.1:3000
 }
 
-api.upkeep.example.com {
+api.limpet.example.com {
 	reverse_proxy 127.0.0.1:8080
 }
 ```
@@ -52,26 +52,26 @@ the certificate's folder after it:
 ```sh
 sudo apt update
 sudo apt install nginx certbot python3-certbot-nginx
-sudo certbot certonly --nginx -d upkeep.example.com -d api.upkeep.example.com
+sudo certbot certonly --nginx -d limpet.example.com -d api.limpet.example.com
 ```
 
 Once you have the certificate, create this file:
 
-```nginx title="/etc/nginx/conf.d/upkeep.conf"
+```nginx title="/etc/nginx/conf.d/limpet.conf"
 server {
     listen 80;
     listen [::]:80;
-    server_name upkeep.example.com api.upkeep.example.com;
+    server_name limpet.example.com api.limpet.example.com;
     return 301 https://$host$request_uri;
 }
 
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
-    server_name upkeep.example.com;
+    server_name limpet.example.com;
 
-    ssl_certificate /etc/letsencrypt/live/upkeep.example.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/upkeep.example.com/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/limpet.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/limpet.example.com/privkey.pem;
 
     location / {
         proxy_pass http://127.0.0.1:3000;
@@ -85,10 +85,10 @@ server {
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
-    server_name api.upkeep.example.com;
+    server_name api.limpet.example.com;
 
-    ssl_certificate /etc/letsencrypt/live/upkeep.example.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/upkeep.example.com/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/limpet.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/limpet.example.com/privkey.pem;
 
     # The 1 MB default can reject a large agent report.
     client_max_body_size 32m;
@@ -108,7 +108,7 @@ Check the file and reload:
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-The API records the first address in `X-Forwarded-For` as the agent's IP. Keep `$remote_addr` there, so a client can't
+The API records the first address in `X-Forwarded-For` as the limpet's IP. Keep `$remote_addr` there, so a client can't
 send a false one.
 
 </Tab>
@@ -122,11 +122,11 @@ localhost so that only the proxy can connect.
 <Steps>
 <Step>
 
-Add these lines to `/opt/upkeep/.env`:
+Add these lines to `/opt/limpet/.env`:
 
-```sh title="/opt/upkeep/.env"
-UPKEEP_WEB_PORT=127.0.0.1:3000
-UPKEEP_API_PORT=127.0.0.1:8080
+```sh title="/opt/limpet/.env"
+LIMPET_WEB_PORT=127.0.0.1:3000
+LIMPET_API_PORT=127.0.0.1:8080
 ```
 
 </Step>
@@ -135,7 +135,7 @@ UPKEEP_API_PORT=127.0.0.1:8080
 Apply the change:
 
 ```sh
-cd /opt/upkeep
+cd /opt/limpet
 sudo docker compose up -d
 ```
 
@@ -145,14 +145,14 @@ sudo docker compose up -d
 <Callout type="warn" title="Is your proxy in a container?">
 
 Inside a container, `127.0.0.1` is the container itself, so the addresses above won't work. Connect the proxy to the
-`upkeep-sh_default` Docker network and forward to `web:3000` and `api:8080` instead. You can still bind the ports to
+`limpet-sh_default` Docker network and forward to `web:3000` and `api:8080` instead. You can still bind the ports to
 localhost.
 
 </Callout>
 
 ## Trusted proxies
 
-For IP-based account rate limits, set `SW_TRUSTED_PROXIES` to the addresses or CIDR ranges of the trusted proxies in
+For IP-based account rate limits, set `LIMPET_TRUSTED_PROXIES` to the addresses or CIDR ranges of the trusted proxies in
 front of the dashboard. The outermost proxy must append the client address to `X-Forwarded-For` or replace that header
 with the client address. Keep the dashboard's published port reachable only by your proxy. The dashboard uses the
 rightmost address in the forwarded chain that falls outside your trusted proxy ranges. Avoid ranges that also contain
@@ -166,10 +166,10 @@ limits still apply by email address.
 Ask the API for its health endpoint. You should see a `200` status and an empty body:
 
 ```sh
-curl -i https://api.upkeep.example.com/healthz
+curl -i https://api.limpet.example.com/healthz
 ```
 
-Open `https://upkeep.example.com` in a browser to check that the dashboard loads. Then, from another machine, try a
+Open `https://limpet.example.com` in a browser to check that the dashboard loads. Then, from another machine, try a
 direct port using your server's address. The connection should fail:
 
 ```sh
@@ -178,24 +178,24 @@ curl -m 5 http://SERVER_IP:3000
 
 ## Change the URLs later
 
-Edit these values in `/opt/upkeep/.env`. Include `https://` and leave off any path.
+Edit these values in `/opt/limpet/.env`. Include `https://` and leave off any path.
 
 | Variable         | What it sets                                                                  |
 | ---------------- | ----------------------------------------------------------------------------- |
 | `PUBLIC_WEB_URL` | The dashboard's address, used for sign-in and for links in alerts and reports |
 | `PUBLIC_API_URL` | The API address in the install commands the dashboard gives you               |
 
-Update DNS and the proxy to match, then run `sudo docker compose up -d` in `/opt/upkeep`.
+Update DNS and the proxy to match, then run `sudo docker compose up -d` in `/opt/limpet`.
 
-A new API URL doesn't reach agents you have already installed. Keep the old address working until you've changed
-`SW_SERVER_URL` in `/etc/upkeep-agent/agent.env` on each host and restarted the agent:
+A new API URL doesn't reach limpets (agents) you have already installed. Keep the old address working until you've changed
+`LIMPET_SERVER_URL` in `/etc/limpet-agent/agent.env` on each host and restarted the limpet:
 
 ```sh
-sudo systemctl restart upkeep-agent
+sudo systemctl restart limpet-agent
 ```
 
-If the agent runs in a container, recreate it with the new `SW_SERVER_URL`. Hosts stay enrolled as long as you keep the
-agent's data volume.
+If the limpet runs in a container, recreate it with the new `LIMPET_SERVER_URL`. Hosts stay enrolled as long as you keep the
+limpet's data volume.
 
 ## Next step
 

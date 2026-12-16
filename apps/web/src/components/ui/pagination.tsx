@@ -1,7 +1,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { ChevronLeftIcon, ChevronRightIcon, EllipsisIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { ChevronLeftIcon, ChevronRightIcon, EllipsisIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { buttonVariants, type Button } from "@/components/ui/button";
 

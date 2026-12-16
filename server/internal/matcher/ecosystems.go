@@ -3,11 +3,11 @@ package matcher
 import (
 	"fmt"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/apkversion"
-	"github.com/pippinmole/upkeep.sh/server/internal/debversion"
-	"github.com/pippinmole/upkeep.sh/server/internal/goversion"
-	"github.com/pippinmole/upkeep.sh/server/internal/npmversion"
-	"github.com/pippinmole/upkeep.sh/server/internal/pep440"
+	"github.com/pippinmole/limpet.sh/server/internal/apkversion"
+	"github.com/pippinmole/limpet.sh/server/internal/debversion"
+	"github.com/pippinmole/limpet.sh/server/internal/goversion"
+	"github.com/pippinmole/limpet.sh/server/internal/npmversion"
+	"github.com/pippinmole/limpet.sh/server/internal/pep440"
 )
 
 // Comparator orders the versions of one package ecosystem. Advisory

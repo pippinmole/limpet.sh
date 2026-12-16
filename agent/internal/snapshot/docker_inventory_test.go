@@ -17,9 +17,9 @@ import (
 	"github.com/moby/moby/api/types/swarm"
 	"github.com/moby/moby/client"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/collector"
-	"github.com/pippinmole/upkeep.sh/agent/internal/dockerapi"
-	"github.com/pippinmole/upkeep.sh/agent/internal/dockerapi/dockerapitest"
+	"github.com/pippinmole/limpet.sh/agent/internal/collector"
+	"github.com/pippinmole/limpet.sh/agent/internal/dockerapi"
+	"github.com/pippinmole/limpet.sh/agent/internal/dockerapi/dockerapitest"
 )
 
 // inventoryFake is an engine with one container, one image and one

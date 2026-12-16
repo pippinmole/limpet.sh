@@ -1,18 +1,18 @@
-name: upkeep-sh-dev
+name: limpet-sh-dev
 
 services:
   postgres:
     image: postgres:19.0-alpine
     environment:
-      POSTGRES_USER: swuser
-      POSTGRES_PASSWORD: swpass
-      POSTGRES_DB: security_whatnot
+      POSTGRES_USER: limpet
+      POSTGRES_PASSWORD: limpet
+      POSTGRES_DB: limpet
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U swuser"]
+      test: ["CMD-SHELL", "pg_isready -U limpet"]
       interval: 3s
       timeout: 3s
       retries: 10
@@ -27,7 +27,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://swuser:swpass@postgres:5432/security_whatnot?sslmode=disable
+      DATABASE_URL: postgres://limpet:limpet@postgres:5432/limpet?sslmode=disable
     restart: "no"
 
   api:
@@ -37,15 +37,15 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
-      DATABASE_URL: postgres://swuser:swpass@postgres:5432/security_whatnot?sslmode=disable
-      SW_LISTEN_ADDR: ":8080"
+      DATABASE_URL: postgres://limpet:limpet@postgres:5432/limpet?sslmode=disable
+      LIMPET_LISTEN_ADDR: ":8080"
     ports:
       - "8080:8080"
 
   # Background jobs (River): OSV Debian/Ubuntu advisory sync, CISA KEV and
   # FIRST EPSS. Same image as api, different entrypoint. The first start
   # downloads ~870 MB of OSV data and takes a few minutes; set
-  # SW_FEED_SYNC_ENABLED=false in your shell to skip scheduled syncs (jobs
+  # LIMPET_FEED_SYNC_ENABLED=false in your shell to skip scheduled syncs (jobs
   # can still be run by hand: `docker compose -f docker-compose.dev.yml
   # run --rm worker sync osv Debian`).
   worker:
@@ -56,19 +56,19 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
-      DATABASE_URL: postgres://swuser:swpass@postgres:5432/security_whatnot?sslmode=disable
-      SW_FEED_SYNC_ENABLED: ${SW_FEED_SYNC_ENABLED:-true}
-      SW_DASHBOARD_URL: http://localhost:3000
+      DATABASE_URL: postgres://limpet:limpet@postgres:5432/limpet?sslmode=disable
+      LIMPET_FEED_SYNC_ENABLED: ${LIMPET_FEED_SYNC_ENABLED:-true}
+      LIMPET_DASHBOARD_URL: http://localhost:3000
       # Dev only: lets notification channels reach http:// and private /
       # loopback receivers (docs/WEBHOOKS.md). Set it in apps/web/.env.local too.
-      SW_NOTIFY_ALLOW_PRIVATE_NETWORKS: ${SW_NOTIFY_ALLOW_PRIVATE_NETWORKS:-false}
+      LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS: ${LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS:-false}
       # Report emails: rendered by the Next.js dev server, which runs on the
       # host (see below), so the worker reaches it through
       # host.docker.internal. apps/web/.env.example (and start-dev's up.sh, for an
       # existing apps/web/.env.local) sets the same two values on the web side.
       # A throwaway secret, like the DB credentials above.
-      SW_WEB_INTERNAL_URL: http://host.docker.internal:3000
-      SW_INTERNAL_RENDER_SECRET: dev-only-render-secret-not-for-production
+      LIMPET_WEB_INTERNAL_URL: http://host.docker.internal:3000
+      LIMPET_INTERNAL_RENDER_SECRET: dev-only-render-secret-not-for-production
     # Docker Desktop resolves host.docker.internal by itself; native Linux
     # Docker needs this.
     extra_hosts:

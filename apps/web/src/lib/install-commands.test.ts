@@ -12,7 +12,7 @@ import {
   PLATFORM_INSTALL_COMMAND,
 } from "./install-commands";
 
-const RAW = "https://raw.githubusercontent.com/pippinmole/upkeep.sh/main/install";
+const RAW = "https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install";
 
 describe("install commands", () => {
   test("platform command", () => {
@@ -20,12 +20,12 @@ describe("install commands", () => {
   });
   test("agent command", () => {
     expect(agentInstallCommand("https://api.example.com", "-tok_1", "1.2.3")).toBe(
-      `curl -fsSL ${RAW}/agent.sh | sudo \\\n  UPKEEP_SERVER=https://api.example.com \\\n  UPKEEP_TOKEN=-tok_1 \\\n  UPKEEP_VERSION=1.2.3 \\\n  sh`,
+      `curl -fsSL ${RAW}/agent.sh | sudo \\\n  LIMPET_SERVER=https://api.example.com \\\n  LIMPET_TOKEN=-tok_1 \\\n  LIMPET_VERSION=1.2.3 \\\n  sh`,
     );
   });
   test("agent command pins the dashboard's release by default", () => {
     expect(agentInstallCommand("https://a.example", "t")).toMatch(
-      /UPKEEP_VERSION=\d+\.\d+\.\d+\S* \\\n {2}sh$/,
+      /LIMPET_VERSION=\d+\.\d+\.\d+\S* \\\n {2}sh$/,
     );
   });
   test("shellQuote", () => {
@@ -36,7 +36,7 @@ describe("install commands", () => {
   });
   test("agent example ends in the token placeholder", () => {
     expect(AGENT_INSTALL_EXAMPLE).toBe(
-      `curl -fsSL ${RAW}/agent.sh | sudo UPKEEP_SERVER=URL UPKEEP_TOKEN=… sh`,
+      `curl -fsSL ${RAW}/agent.sh | sudo LIMPET_SERVER=URL LIMPET_TOKEN=… sh`,
     );
   });
   test("the README has the section AGENT_ACCESS_URL links to", () => {

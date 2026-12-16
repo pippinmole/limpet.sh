@@ -1,4 +1,4 @@
-import { BellRingIcon, RotateCwIcon, ShieldCheckIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { BellRingIcon, RotateCwIcon, ShieldCheckIcon } from "@limpet/ui/lib/chatcn-icons";
 import { Fragment, type ReactNode } from "react";
 
 import { OsLogo } from "@/components/brand";
@@ -65,7 +65,7 @@ export default async function HostLayout({
         <span
           key="kernel"
           className="underline decoration-dashed underline-offset-4"
-          title="The agent didn't report the running kernel (older agent, or the collector failed). Kernel vulnerabilities are raised for every installed kernel until it does."
+          title="The limpet didn't report the running kernel (older limpet, or the collector failed). Kernel vulnerabilities are raised for every installed kernel until it does."
         >
           Running kernel unknown
         </span>

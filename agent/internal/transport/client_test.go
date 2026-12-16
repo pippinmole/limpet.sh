@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/collector"
+	"github.com/pippinmole/limpet.sh/agent/internal/collector"
 )
 
 func TestPushSnapshotRotateSignal(t *testing.T) {
@@ -19,7 +19,7 @@ func TestPushSnapshotRotateSignal(t *testing.T) {
 			return
 		}
 
-		if r.Header.Get("X-Upkeep-Host-Ref") != "local" {
+		if r.Header.Get("X-Limpet-Host-Ref") != "local" {
 			t.Error("missing host ref")
 		}
 

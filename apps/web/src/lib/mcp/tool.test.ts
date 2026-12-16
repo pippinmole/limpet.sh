@@ -39,7 +39,7 @@ const viewer: McpViewer = {
 
 const ctx = (over: Partial<McpViewer> = {}): ToolContext => ({
   viewer: { ...viewer, ...over },
-  dashboardUrl: (p) => `https://upkeep.example.com${p}`,
+  dashboardUrl: (p) => `https://limpet.example.com${p}`,
 });
 
 function deps(limit = 100) {
@@ -94,8 +94,8 @@ describe("defineTool", () => {
     expect(res.isError).toBeUndefined();
     expect(res.structuredContent).toEqual({
       items: [
-        { name: "host-0", dashboard_url: "https://upkeep.example.com/hosts/0" },
-        { name: "host-1", dashboard_url: "https://upkeep.example.com/hosts/1" },
+        { name: "host-0", dashboard_url: "https://limpet.example.com/hosts/0" },
+        { name: "host-1", dashboard_url: "https://limpet.example.com/hosts/1" },
       ],
       truncated: false,
     });

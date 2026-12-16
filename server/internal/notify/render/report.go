@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/reports"
+	"github.com/pippinmole/limpet.sh/server/internal/reports"
 )
 
 // reportLines are the headline numbers a report's text lists, in order:
@@ -19,7 +19,7 @@ var reportLines = []struct{ label, key string }{
 	{"Open findings", "total_open_findings"},
 	{"Opened since last report", "opened_since_last"},
 	{"Resolved since last report", "resolved_since_last"},
-	{"Agents not reporting", "stale_agents"},
+	{"Limpets not reporting", "stale_agents"},
 }
 
 func headlineValue(h reports.Headline, key string) int {

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/purl"
+	"github.com/pippinmole/limpet.sh/server/internal/purl"
 )
 
 // predicate reads the SBOM out of a testdata in-toto statement (real

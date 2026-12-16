@@ -1,4 +1,4 @@
-import { DownloadIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { DownloadIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { Button } from "@/components/ui/button";
 

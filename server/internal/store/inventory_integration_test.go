@@ -1,9 +1,9 @@
 package store
 
 // Integration tests against a real, fully migrated Postgres. Skipped unless
-// SW_TEST_DATABASE_URL is set, e.g. for the dev stack:
+// LIMPET_TEST_DATABASE_URL is set, e.g. for the dev stack:
 //
-//	SW_TEST_DATABASE_URL=postgres://swuser:swpass@localhost:5432/security_whatnot?sslmode=disable go test ./...
+//	LIMPET_TEST_DATABASE_URL=postgres://limpet:limpet@localhost:5432/limpet?sslmode=disable go test ./...
 //
 // Each test creates its own user + host and interns versions under a
 // unique distro name, and deletes all of it afterwards.
@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/inventory"
+	"github.com/pippinmole/limpet.sh/server/internal/inventory"
 )
 
 type fixture struct {
@@ -32,9 +32,9 @@ type fixture struct {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 
-	dsn := os.Getenv("SW_TEST_DATABASE_URL")
+	dsn := os.Getenv("LIMPET_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("SW_TEST_DATABASE_URL not set")
+		t.Skip("LIMPET_TEST_DATABASE_URL not set")
 	}
 
 	ctx := context.Background()
@@ -46,7 +46,7 @@ func newFixture(t *testing.T) *fixture {
 
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
-	tag := "swtest-" + hex.EncodeToString(b)
+	tag := "limpettest-" + hex.EncodeToString(b)
 
 	f := &fixture{t: t, s: s, distro: tag, t0: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { BanIcon, KeyRoundIcon, EllipsisIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { BanIcon, KeyRoundIcon, EllipsisIcon } from "@limpet/ui/lib/chatcn-icons";
 import { useState } from "react";
 
 import { requestAgentRotation, revokeAgent } from "@/app/dashboard/[org]/manage-actions";
@@ -14,7 +14,7 @@ import {
   MenuLabel,
   MenuSeparator,
   MenuTrigger,
-} from "@upkeep/ui/components/chatcn/menu";
+} from "@limpet/ui/components/chatcn/menu";
 import type { AgentWithHosts } from "@/lib/queries";
 import { formatDate } from "@/lib/time";
 import { adminOnly, useViewer } from "@/components/viewer-context";
@@ -60,7 +60,7 @@ function AgentRowActionsControl({ agent }: { agent: AgentWithHosts }) {
             className="text-chatcn-red data-[highlighted]:text-chatcn-red [&>svg]:text-chatcn-red!"
           >
             <BanIcon />
-            Revoke agent
+            Revoke limpet
           </MenuItem>
         </MenuContent>
       </Menu>
@@ -72,12 +72,12 @@ function AgentRowActionsControl({ agent }: { agent: AgentWithHosts }) {
         description={
           <>
             <p>
-              The agent gets a new secret the next time it reports in
+              The limpet gets a new secret the next time it reports in
               {agent.pushIntervalSeconds
                 ? ` (every ${Math.round(agent.pushIntervalSeconds / 60) || 1} min)`
                 : ""}
               , and saves it to its <code>credentials.json</code>. Nothing on the host is executed:
-              the agent asks for the new secret itself.
+              the limpet asks for the new secret itself.
             </p>
             <p>
               The old secret stops working once the new one is used, or an hour after the rotation
@@ -85,7 +85,7 @@ function AgentRowActionsControl({ agent }: { agent: AgentWithHosts }) {
               {agent.credentialIssuedAt &&
                 ` The current secret was issued on ${formatDate(agent.credentialIssuedAt)}.`}
             </p>
-            <p>Agents older than this feature ignore the request; it stays pending.</p>
+            <p>Limpets older than this feature ignore the request; it stays pending.</p>
           </>
         }
         actionLabel="Rotate on next push"
@@ -98,16 +98,16 @@ function AgentRowActionsControl({ agent }: { agent: AgentWithHosts }) {
         description={
           <>
             <p>
-              The agent&apos;s credential is refused from now on: its pushes are rejected and its
+              The limpet&apos;s credential is refused from now on: its pushes are rejected and its
               hosts stop updating. This can&apos;t be undone; to monitor the machine again, register
-              a new agent on it (it re-attaches to the existing host and its history).
+              a new limpet on it (it re-attaches to the existing host and its history).
             </p>
             <p>
-              Hosts and their history are kept. Stop or uninstall the agent on the host yourself.
+              Hosts and their history are kept. Stop or uninstall the limpet on the host yourself.
             </p>
           </>
         }
-        actionLabel="Revoke agent"
+        actionLabel="Revoke limpet"
         destructive
         run={() => revokeAgent(slug, agent.id)}
       />

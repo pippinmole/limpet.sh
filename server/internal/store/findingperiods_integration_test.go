@@ -1,7 +1,7 @@
 package store
 
 // finding_periods (store/findingperiods.go) against a real database:
-// skipped unless SW_TEST_DATABASE_URL is set.
+// skipped unless LIMPET_TEST_DATABASE_URL is set.
 
 import (
 	"context"
@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/findings"
-	"github.com/pippinmole/upkeep.sh/server/internal/inventory"
-	"github.com/pippinmole/upkeep.sh/server/internal/osv"
+	"github.com/pippinmole/limpet.sh/server/internal/findings"
+	"github.com/pippinmole/limpet.sh/server/internal/inventory"
+	"github.com/pippinmole/limpet.sh/server/internal/osv"
 )
 
 type periodRow struct {

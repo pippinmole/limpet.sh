@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRingIcon, RotateCwIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { BellRingIcon, RotateCwIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { OsLogo } from "@/components/brand";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
@@ -90,7 +90,7 @@ export const hostColumns = col.columns([
   }),
   col.accessor((h) => h.agents.map((a) => a.name).join(", "), {
     id: "agents",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Agents" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Limpets" />,
     cell: ({ row }) => {
       const agents = row.original.agents;
 

@@ -1,4 +1,4 @@
-import { KeyRoundIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { KeyRoundIcon } from "@limpet/ui/lib/chatcn-icons";
 import type { Metadata } from "next";
 
 import { EmptyState } from "@/components/empty-state";

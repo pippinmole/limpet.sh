@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { ChartBackdrop } from "@/components/backdrop/chart-backdrop";
-import { UpkeepMark } from "@/components/brand";
+import { AnimatedLimpetMark } from "@/components/brand";
 import {
   Card,
   CardContent,
@@ -18,8 +18,8 @@ import { cn } from "@/lib/utils";
 export function BrandMark() {
   return (
     <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-      <UpkeepMark className="size-6" />
-      upkeep.sh
+      <AnimatedLimpetMark />
+      limpet.sh
     </Link>
   );
 }

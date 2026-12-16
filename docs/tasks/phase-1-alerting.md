@@ -15,7 +15,7 @@ external scanner is deferred to Phase 2+ ([Port exposure](../decisions/port-expo
       HMAC-SHA256-signed JSON POST ([WEBHOOKS.md](../WEBHOOKS.md)), SSRF guard
       `internal/netguard` (https, ports 443/8443, public IPs checked at dial
       time, same-origin redirects; dev escape hatch
-      `SW_NOTIFY_ALLOW_PRIVATE_NETWORKS`; a separate SMTP policy for the
+      `LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS`; a separate SMTP policy for the
       email channel, see below).
 - [x] Dashboard: delivery log with attempts under
       `/dashboard/alerts/log` (rules moved to Settings → Alert rules in 0024); channels (form rendered from the type's schema,
@@ -50,7 +50,7 @@ external scanner is deferred to Phase 2+ ([Port exposure](../decisions/port-expo
   most chat tools).
 - [ ] Encrypt channel secrets at rest (`notification_channels.secrets` is
       plaintext today; the worker needs the webhook secret to sign, so it
-      would need a key shared by web + worker, e.g. `SW_SECRETS_KEY`).
+      would need a key shared by web + worker, e.g. `LIMPET_SECRETS_KEY`).
 - [x] Archived hosts don't alert: no finding events for them, and they're
       left out of agent events' `host_ids` / payload (`store/alerting.go`).
 - [ ] Alerting: per-user rate limit / circuit breaker for a channel that

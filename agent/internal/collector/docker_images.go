@@ -10,7 +10,7 @@ import (
 
 	"github.com/moby/moby/api/types/image"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/dockerapi"
+	"github.com/pippinmole/limpet.sh/agent/internal/dockerapi"
 )
 
 // CollectDockerImages lists the engine's images (GET /images/json),

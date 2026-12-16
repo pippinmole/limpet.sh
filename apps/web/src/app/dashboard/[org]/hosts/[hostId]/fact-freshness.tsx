@@ -1,4 +1,4 @@
-import { TriangleAlertIcon, HourglassIcon, type LucideIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { TriangleAlertIcon, HourglassIcon, type LucideIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { EmptyState } from "@/components/empty-state";
 import { collectorLabel } from "@/lib/host-page";
@@ -22,7 +22,7 @@ export function FactFreshnessNote({
         icon={HourglassIcon}
         className="mt-3"
         title={`No ${label} reported yet`}
-        description="This needs an agent version with this collector, and the collector must succeed (see the collector notes above)."
+        description="This needs a limpet version with this collector, and the collector must succeed (see the collector notes above)."
       />
     );
   }

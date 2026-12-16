@@ -87,9 +87,9 @@ export default async function ImagePage({
           <ScanSearch className="size-4" />
           <AlertTitle>Not inspected on any host yet</AlertTitle>
           <AlertDescription>
-            The agent lists this image but hasn&apos;t inspected it successfully, so its platform
+            The limpet lists this image but hasn&apos;t inspected it successfully, so its platform
             isn&apos;t known and no package list can be looked up. It&apos;s retried on the
-            agent&apos;s next push.
+            limpet&apos;s next push.
           </AlertDescription>
         </Alert>
       </main>

@@ -3,7 +3,7 @@ package reports
 import (
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/severity"
+	"github.com/pippinmole/limpet.sh/server/internal/severity"
 )
 
 // Inputs is the raw state of one user's estate that Build turns into a

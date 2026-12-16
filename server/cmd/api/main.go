@@ -1,4 +1,4 @@
-// Command api is the security-whatnot ingest + platform API: agent
+// Command api is the limpet ingest + platform API: agent
 // enrollment and snapshot ingest. Background work (vulnerability matching,
 // findings, feed syncs) runs in cmd/worker; ingest only enqueues it.
 package main
@@ -12,10 +12,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/ingest"
-	"github.com/pippinmole/upkeep.sh/server/internal/jobs"
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
-	"github.com/pippinmole/upkeep.sh/server/migrations"
+	"github.com/pippinmole/limpet.sh/server/internal/ingest"
+	"github.com/pippinmole/limpet.sh/server/internal/jobs"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/migrations"
 )
 
 // version is the build version, set at build time with
@@ -51,7 +51,7 @@ func main() {
 		log.Fatal("DATABASE_URL is required")
 	}
 
-	addr := envOr("SW_LISTEN_ADDR", ":8080")
+	addr := envOr("LIMPET_LISTEN_ADDR", ":8080")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -80,17 +80,17 @@ func main() {
 		log.Fatalf("river client: %v", err)
 	}
 
-	interval := envDuration("SW_MIN_PUSH_INTERVAL", 10*time.Second)
+	interval := envDuration("LIMPET_MIN_PUSH_INTERVAL", 10*time.Second)
 	if interval < 0 {
-		log.Fatal("SW_MIN_PUSH_INTERVAL cannot be negative")
+		log.Fatal("LIMPET_MIN_PUSH_INTERVAL cannot be negative")
 	}
 
 	h := &ingest.Handler{
 		MinPushInterval:  interval,
 		Store:            db,
 		Jobs:             inserter,
-		RotationGrace:    envDuration("SW_CREDENTIAL_ROTATION_GRACE", ingest.DefaultRotationGrace),
-		CredentialMaxAge: envDuration("SW_CREDENTIAL_MAX_AGE", ingest.DefaultCredentialMaxAge),
+		RotationGrace:    envDuration("LIMPET_CREDENTIAL_ROTATION_GRACE", ingest.DefaultRotationGrace),
+		CredentialMaxAge: envDuration("LIMPET_CREDENTIAL_MAX_AGE", ingest.DefaultCredentialMaxAge),
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/enroll", h.Enroll)

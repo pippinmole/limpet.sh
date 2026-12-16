@@ -1,4 +1,4 @@
-import { TriangleAlertIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { TriangleAlertIcon } from "@limpet/ui/lib/chatcn-icons";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import type { Refusal } from "@/lib/queries-limits";
 import { formatDateTime } from "@/lib/time";
@@ -6,7 +6,8 @@ import { formatDateTime } from "@/lib/time";
 const advice = {
   host_limit: "Server limit reached. Archive or delete a server to make room for this one.",
   host_archived: "This server is archived. Unarchive it to collect reports again.",
-  too_large: "The snapshot exceeded 16 MiB. Check the agent logs and upgrade the agent if needed.",
+  too_large:
+    "The snapshot exceeded 16 MiB. Check the limpet logs and upgrade the limpet if needed.",
 };
 
 export function RefusalNotice({ refusals }: { refusals: Refusal[] }) {

@@ -1,4 +1,4 @@
-import { BanIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { BanIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { Badge } from "@/components/ui/badge";
 import type { AccountRow } from "@/lib/queries-members";

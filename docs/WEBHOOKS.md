@@ -15,11 +15,11 @@ have their own body shape, see [Report notifications](#report-notifications).
 ```text
 POST /your/path HTTP/1.1
 Content-Type: application/json
-User-Agent: upkeep.sh-webhook/1
-X-Upkeep-Kind: alert                       # alert | digest | test | report
-X-Upkeep-Delivery: 4b579242-c8a0-...       # same value on every retry of this delivery
-X-Upkeep-Timestamp: 1790512453             # unix seconds, when this attempt was signed
-X-Upkeep-Signature: v1=5d41402abc4b2a76... # see "Verifying the signature"
+User-Agent: limpet.sh-webhook/1
+X-Limpet-Kind: alert                       # alert | digest | test | report
+X-Limpet-Delivery: 4b579242-c8a0-...       # same value on every retry of this delivery
+X-Limpet-Timestamp: 1790512453             # unix seconds, when this attempt was signed
+X-Limpet-Signature: v1=5d41402abc4b2a76... # see "Verifying the signature"
 ```
 
 Respond with any `2xx` within **10 seconds** to acknowledge. The body of
@@ -33,7 +33,7 @@ your response is ignored (its first 1 KB is kept in the delivery log).
 | `3xx` | redirects are followed only to the same scheme, host and port (at most 3); anything else fails, not retried |
 
 Deliveries are **at least once**: a retry after a timeout can repeat a
-notification you already processed. De-duplicate on `X-Upkeep-Delivery`
+notification you already processed. De-duplicate on `X-Limpet-Delivery`
 (or the body's `delivery_id`).
 
 ### Destination rules (SSRF protection)
@@ -58,7 +58,7 @@ applies the same address rules to its SMTP server, on the mail ports 25,
 465, 587 and 2525 instead of https ports — see
 [ARCHITECTURE.md § Email (SMTP) channel](ARCHITECTURE.md#email-smtp-channel).)
 
-**Dev only:** `SW_NOTIFY_ALLOW_PRIVATE_NETWORKS=true` on the worker (and on
+**Dev only:** `LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS=true` on the worker (and on
 the web app, for form validation) allows plain `http`, any port and private
 or loopback addresses (for SMTP too), so you can point a channel at a
 receiver on your own machine. It is off by default, the worker logs a warning when it is on, and
@@ -80,7 +80,7 @@ it must never be set in production.
       "id": 1042,
       "type": "alert.firing",
       "occurred_at": "2026-09-27T12:34:12Z",
-      "url": "https://upkeep.example.com/dashboard/acme/hosts/5c1e…/vulnerabilities?v=CVE-2024-6387",
+      "url": "https://limpet.example.com/dashboard/acme/hosts/5c1e…/vulnerabilities?v=CVE-2024-6387",
       "alert": {
         "id": "c2d9…",
         "property": "vulnerability",
@@ -118,7 +118,7 @@ it must never be set in production.
 | `kind` | `alert`: transitions of one rule's alerts from one evaluation pass (usually one event, more when a host reports many changes at once or a new rule matches many things). `digest`: a rule's transitions over its digest interval. `test`: "Send test"; `rule` is `null` and `events` is empty. `report`: a scheduled estate report ([below](#report-notifications)); `rule` is `null`, `events` is empty and `report` is set. |
 | `summary` | One human-readable line. |
 | `events` | At most 200 per notification (larger batches are split into several). |
-| `events[].url` | The event's page, `<SW_DASHBOARD_URL>/dashboard/<organization slug>/…`. Built when the delivery is sent, so it follows a renamed organization. Present only when the worker has `SW_DASHBOARD_URL` set. |
+| `events[].url` | The event's page, `<LIMPET_DASHBOARD_URL>/dashboard/<organization slug>/…`. Built when the delivery is sent, so it follows a renamed organization. Present only when the worker has `LIMPET_DASHBOARD_URL` set. |
 
 Events are transitions of alert instances ([ALERTING.md](ALERTING.md)): an
 alert rule's condition started or stopped matching on a host. Each alert
@@ -170,7 +170,7 @@ and signature as an alert, with `kind: "report"` and the stored report in
 |---|---|
 | `summary` | `"{schedule name}: {summary}"`, e.g. `Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting` (`all clear` when there is nothing). The same line titles the ntfy push and the email. |
 | `report.id` | The stored report. Every retry of a delivery sends the same report. |
-| `report.url` | The report's dashboard page, `<SW_DASHBOARD_URL>/dashboard/<organization slug>/reports/<id>`. Present only when the worker has `SW_DASHBOARD_URL` set. |
+| `report.url` | The report's dashboard page, `<LIMPET_DASHBOARD_URL>/dashboard/<organization slug>/reports/<id>`. Present only when the worker has `LIMPET_DASHBOARD_URL` set. |
 | `report.snapshot` | The full report, exactly as stored. |
 
 ```json
@@ -185,7 +185,7 @@ and signature as an alert, with `kind: "report"` and the stored report in
   "events": [],
   "report": {
     "id": "e5f6a7b8-…",
-    "url": "https://upkeep.example.com/dashboard/acme/reports/e5f6a7b8-…",
+    "url": "https://limpet.example.com/dashboard/acme/reports/e5f6a7b8-…",
     "snapshot": {
       "schema_version": 1,
       "ranking_version": 1,
@@ -306,12 +306,12 @@ Each channel has a signing secret (`whsec_…`), generated by the server and
 shown once when the channel is created or its secret rotated.
 
 ```text
-signed_payload = X-Upkeep-Timestamp + "." + raw request body
+signed_payload = X-Limpet-Timestamp + "." + raw request body
 signature      = "v1=" + hex( HMAC-SHA256(key = secret, message = signed_payload) )
 ```
 
 1. Read the **raw** body bytes; don't re-serialize parsed JSON.
-2. Compute the signature and compare it to `X-Upkeep-Signature` in constant
+2. Compute the signature and compare it to `X-Limpet-Signature` in constant
    time. (The header may carry several comma-separated values in future;
    accept if any matches.)
 3. Reject timestamps more than 5 minutes from your clock, to stop replays.
@@ -322,11 +322,11 @@ Python:
 import hashlib, hmac, time
 
 def verify(secret: str, headers, body: bytes, tolerance=300) -> bool:
-    ts = headers["X-Upkeep-Timestamp"]
+    ts = headers["X-Limpet-Timestamp"]
     if abs(time.time() - int(ts)) > tolerance:
         return False
     want = "v1=" + hmac.new(secret.encode(), ts.encode() + b"." + body, hashlib.sha256).hexdigest()
-    return any(hmac.compare_digest(want, s.strip()) for s in headers["X-Upkeep-Signature"].split(","))
+    return any(hmac.compare_digest(want, s.strip()) for s in headers["X-Limpet-Signature"].split(","))
 ```
 
 Node.js:
@@ -335,12 +335,12 @@ Node.js:
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export function verify(secret, headers, rawBody, toleranceSec = 300) {
-  const ts = headers["x-upkeep-timestamp"];
+  const ts = headers["x-limpet-timestamp"];
   if (Math.abs(Date.now() / 1000 - Number(ts)) > toleranceSec) return false;
   const want = Buffer.from(
     "v1=" + createHmac("sha256", secret).update(`${ts}.`).update(rawBody).digest("hex"),
   );
-  return headers["x-upkeep-signature"].split(",").some((s) => {
+  return headers["x-limpet-signature"].split(",").some((s) => {
     const got = Buffer.from(s.trim());
     return got.length === want.length && timingSafeEqual(got, want);
   });

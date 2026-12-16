@@ -1,7 +1,7 @@
 package store
 
 // MCP call log retention (migration 0026, PruneAlerting). Skipped unless
-// SW_TEST_DATABASE_URL is set; see inventory_integration_test.go.
+// LIMPET_TEST_DATABASE_URL is set; see inventory_integration_test.go.
 
 import (
 	"context"

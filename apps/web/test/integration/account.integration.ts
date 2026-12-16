@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { afterEach, expect, mock, test } from "bun:test";
-import type { AccountEmail } from "@upkeep/emails";
+import type { AccountEmail } from "@limpet/emails";
 import {
   actAs,
   addMember,
@@ -248,7 +248,7 @@ test("no membership needed for profile changes, direct mutation endpoints closed
   await expect(leave(null, form({ slug: org.slug }))).rejects.toThrow("NEXT_REDIRECT");
   expect((await updateProfile(null, form({ name: " Jo " }))).ok).toBe(true);
   expect((await profile(user)).name).toBe("Jo");
-  const app = await startApp({ SW_SMTP_HOST: "" });
+  const app = await startApp({ LIMPET_SMTP_HOST: "" });
 
   try {
     expect((await app.get("/account", cookie)).status).toBe(200);
@@ -309,7 +309,7 @@ test("the page sits in the last-used organization's dashboard, or alone in none"
   const lastUsed = async () =>
     (await testPool.query("SELECT last_workspace_id FROM users WHERE id=$1", [user.id])).rows[0]
       .last_workspace_id;
-  const app = await startApp({ SW_SMTP_HOST: "" });
+  const app = await startApp({ LIMPET_SMTP_HOST: "" });
 
   try {
     const page = async () => {

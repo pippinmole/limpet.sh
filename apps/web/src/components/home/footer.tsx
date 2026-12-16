@@ -11,7 +11,7 @@ export function Footer() {
           <ul className="flex gap-5 chatcn-text-13 text-chatcn-fg-muted">
             <li>
               <a
-                href="https://github.com/pippinmole/upkeep.sh/tree/main/docs"
+                href="https://github.com/pippinmole/limpet.sh/tree/main/docs"
                 className="rounded-chatcn-xs chatcn-focus hover:text-chatcn-fg"
               >
                 Docs
@@ -19,7 +19,7 @@ export function Footer() {
             </li>
             <li>
               <a
-                href="https://github.com/pippinmole/upkeep.sh"
+                href="https://github.com/pippinmole/limpet.sh"
                 className="rounded-chatcn-xs chatcn-focus hover:text-chatcn-fg"
               >
                 GitHub
@@ -27,7 +27,7 @@ export function Footer() {
             </li>
             <li>
               <a
-                href="https://github.com/pippinmole/upkeep.sh/security/advisories/new"
+                href="https://github.com/pippinmole/limpet.sh/security/advisories/new"
                 className="rounded-chatcn-xs chatcn-focus hover:text-chatcn-fg"
               >
                 Report a vulnerability

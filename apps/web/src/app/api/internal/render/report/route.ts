@@ -2,13 +2,13 @@
 // snapshot here and sends the result over SMTP (docs/decisions/
 // report-email-html.md). Not part of the public site:
 //
-//   - SW_INTERNAL_RENDER_SECRET unset or empty -> 404 (feature off).
+//   - LIMPET_INTERNAL_RENDER_SECRET unset or empty -> 404 (feature off).
 //   - Only answered on the internal host: the request's Host must be the
-//     host of SW_WEB_INTERNAL_URL (the same variable the worker uses, e.g.
+//     host of LIMPET_WEB_INTERNAL_URL (the same variable the worker uses, e.g.
 //     http://web:3000 on the compose network), and an X-Forwarded-Host, which
 //     the public reverse proxy adds, must match it too. Anything else -> 404,
 //     so the route doesn't exist as far as the public domain is concerned.
-//     If SW_WEB_INTERNAL_URL is unset or names the public host
+//     If LIMPET_WEB_INTERNAL_URL is unset or names the public host
 //     (BETTER_AUTH_URL), nothing is accepted.
 //   - Authorization: Bearer <secret>, compared in constant time -> 401.
 //   - Body {"snapshot": <ReportSnapshot>, "report_url": string | null} -> 400
@@ -49,7 +49,7 @@ function normaliseHost(value: string, protocol: string): string | null {
 }
 
 function onInternalHost(request: Request): boolean {
-  const internal = hostOf(process.env.SW_WEB_INTERNAL_URL);
+  const internal = hostOf(process.env.LIMPET_WEB_INTERNAL_URL);
 
   if (!internal) return false;
 
@@ -109,7 +109,7 @@ function parseBody(body: unknown): RenderRequest | null {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const secret = process.env.SW_INTERNAL_RENDER_SECRET;
+  const secret = process.env.LIMPET_INTERNAL_RENDER_SECRET;
 
   if (!secret) return notFound();
 

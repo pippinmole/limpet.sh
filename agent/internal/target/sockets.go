@@ -47,7 +47,7 @@ const (
 // bind-recursive=disabled, or a socket sits on the root filesystem itself.
 //
 // optIn is the Docker socket path the agent was deliberately given
-// (SW_DOCKER_SOCKET, a container path); it is not reported. Bare metal
+// (LIMPET_DOCKER_SOCKET, a container path); it is not reported. Bare metal
 // (host root "/") returns nil: the agent then runs as a host process and
 // the check means nothing.
 func (l *Local) ReachableSockets(optIn string) []string {

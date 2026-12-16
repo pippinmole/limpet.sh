@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/inventory"
+	"github.com/pippinmole/limpet.sh/server/internal/inventory"
 )
 
 // DefaultEcosystem is assumed for packages without an ecosystem field.

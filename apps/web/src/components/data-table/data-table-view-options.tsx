@@ -2,7 +2,7 @@
 "use no memo";
 
 import type { ReactTable } from "@tanstack/react-table";
-import { Settings2Icon } from "@upkeep/ui/lib/chatcn-icons";
+import { Settings2Icon } from "@limpet/ui/lib/chatcn-icons";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +13,7 @@ import {
   MenuLabel,
   MenuSeparator,
   MenuTrigger,
-} from "@upkeep/ui/components/chatcn/menu";
+} from "@limpet/ui/components/chatcn/menu";
 
 import type { DataTableFeatures } from "./features";
 

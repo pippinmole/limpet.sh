@@ -21,7 +21,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   owner: "Full access, plus the organization's name, address and owners.",
-  admin: "Full access: hosts, agents, channels, alerts, reports and members.",
+  admin: "Full access: hosts, limpets, channels, alerts, reports and members.",
   member: "Read-only: sees everything, changes nothing.",
 };
 

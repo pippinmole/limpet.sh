@@ -1,4 +1,4 @@
-import { PackageIcon, PlusIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { PackageIcon, PlusIcon } from "@limpet/ui/lib/chatcn-icons";
 import type { Metadata } from "next";
 
 import { EcosystemIcon } from "@/components/brand";
@@ -70,7 +70,7 @@ export default async function FleetPackagesPage({
           size="page"
           icon={PackageIcon}
           title="No package inventory yet"
-          description="Each host's agent reports its installed packages with every snapshot. Add a host to see them here."
+          description="Each host's limpet reports its installed packages with every snapshot. Add a host to see them here."
           action={
             <Button asChild>
               <OrgLink href="/hosts">

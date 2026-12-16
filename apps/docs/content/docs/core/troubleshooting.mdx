@@ -11,27 +11,27 @@ icon: Wrench
 See which services are running, then read the log of the one that isn't:
 
 ```sh
-cd /opt/upkeep
+cd /opt/limpet
 sudo docker compose ps -a
 sudo docker compose logs --tail 50 api
 ```
 
 The services are `web`, `api`, `worker`, `postgres` and `migrate`. `migrate` normally exits with code 0.
 
-### Agent
+### Limpet
 
 <Tabs items={["Host", "Docker", "Docker Compose"]}>
 <Tab value="Host">
 
 ```sh
-sudo journalctl -u upkeep-agent -n 50
+sudo journalctl -u limpet-agent -n 50
 ```
 
 </Tab>
 <Tab value="Docker">
 
 ```sh
-docker logs --tail 50 $(docker ps -aq --filter volume=upkeep-agent-data | head -n 1)
+docker logs --tail 50 $(docker ps -aq --filter volume=limpet-agent-data | head -n 1)
 ```
 
 </Tab>
@@ -40,7 +40,7 @@ docker logs --tail 50 $(docker ps -aq --filter volume=upkeep-agent-data | head -
 In the folder with the Compose file:
 
 ```sh
-docker compose logs --tail 50 upkeep-agent
+docker compose logs --tail 50 limpet-agent
 ```
 
 </Tab>
@@ -48,7 +48,7 @@ docker compose logs --tail 50 upkeep-agent
 
 ## The dashboard doesn't load
 
-If another program already uses port 3000 or 8080, set `UPKEEP_WEB_PORT` or `UPKEEP_API_PORT` in `/opt/upkeep/.env`, then
+If another program already uses port 3000 or 8080, set `LIMPET_WEB_PORT` or `LIMPET_API_PORT` in `/opt/limpet/.env`, then
 run `sudo docker compose up -d`.
 
 If `web` is running and its log shows no errors, check your DNS and [reverse proxy](/docs/core/reverse-proxy).
@@ -62,12 +62,12 @@ TypeError: MCP resource URL must use HTTPS, except for localhost or loopback IP 
 ```
 
 `PUBLIC_WEB_URL` is an `http://` address, which only works for localhost. Set up
-[a domain with HTTPS](/docs/core/reverse-proxy), change `PUBLIC_WEB_URL` in `/opt/upkeep/.env` to its `https://` address,
+[a domain with HTTPS](/docs/core/reverse-proxy), change `PUBLIC_WEB_URL` in `/opt/limpet/.env` to its `https://` address,
 then run `sudo docker compose up -d`.
 
 ## "a previous install's database ... exists"
 
-The installer found an old database but no `.env` file with its password. Put the old `.env` back in `/opt/upkeep`, or
+The installer found an old database but no `.env` file with its password. Put the old `.env` back in `/opt/limpet`, or
 pass `--dir` with the folder that holds it.
 
 If `migrate` logs `connect to postgres` with a password error, `POSTGRES_PASSWORD` no longer matches the database. Put
@@ -80,9 +80,9 @@ drops the sign-in cookie. Use the exact `PUBLIC_WEB_URL` address.
 
 ## A server's snapshot was refused
 
-Check **Hosts** or **Agents** for the reason. If the organization is at its server limit, archive or delete a server to
+Check **Hosts** or **Limpets** for the reason. If the organization is at its server limit, archive or delete a server to
 free a slot. If the server is archived, unarchive it before collecting again. If its snapshot is too large, upgrade the
-agent so it can trim optional sections before sending. upkeep.sh keeps the last successful snapshot.
+limpet so it can trim optional sections before sending. limpet.sh keeps the last successful snapshot.
 
 ## Verification, invitations or password reset emails do not arrive
 
@@ -91,15 +91,15 @@ Check your spam folder and confirm that you used the intended address. If you ru
 
 ## "invalid or expired enrollment token"
 
-Each token works once and expires after 1 hour. Open **Agents > Install an agent** and click
+Each token works once and expires after 1 hour. Open **Limpets > Install a limpet** and click
 **Generate install command** for a new one.
 
 ## "enrollment failed" or "push failed"
 
-From the agent's server, test your API URL:
+From the limpet's server, test your API URL:
 
 ```sh
-curl -i https://api.upkeep.example.com/healthz
+curl -i https://api.limpet.example.com/healthz
 ```
 
 You should get a 200 with an empty body. If not, fix DNS, the certificate or the
@@ -107,56 +107,56 @@ You should get a 200 with an empty body. If not, fix DNS, the certificate or the
 
 | The line contains                        | Fix                                                                  |
 | ---------------------------------------- | -------------------------------------------------------------------- |
-| `404`                                    | Use the API URL for `SW_SERVER_URL`, not the dashboard URL.          |
+| `404`                                    | Use the API URL for `LIMPET_SERVER_URL`, not the dashboard URL.      |
 | `413`                                    | Raise the [body size limit](/docs/core/reverse-proxy) in your proxy. |
-| `agent revoked` or `invalid credentials` | Enroll the agent again, as described next.                           |
+| `agent revoked` or `invalid credentials` | Enroll the limpet again, as described next.                          |
 
 ## "agent revoked" or "invalid credentials"
 
-An admin revoked the agent, or you moved it to a new platform.
+An admin revoked the limpet, or you moved it to a new platform.
 
 On a host install, delete the credentials, then run a newly generated install command:
 
 ```sh
-sudo rm /var/lib/upkeep/credentials.json
+sudo rm /var/lib/limpet/credentials.json
 ```
 
-For a container, stop it, delete `credentials.json` from its `upkeep-agent-data` volume, and start it with a new token.
+For a container, stop it, delete `credentials.json` from its `limpet-agent-data` volume, and start it with a new token.
 
 <Callout type="warn">
-  Don't delete the whole volume or folder if this agent reads [remote
+  Don't delete the whole volume or folder if this limpet reads [remote
   hosts](/docs/core/remote-hosts). It also holds the SSH key those hosts trust.
 </Callout>
 
 ## A host is Stale
 
-The agent has been silent for 45 minutes, by default. If the server is on, restart the agent and read its
+The limpet has been silent for 45 minutes, by default. If the server is on, restart the limpet and read its
 log. On a host install:
 
 ```sh
-sudo systemctl restart upkeep-agent
+sudo systemctl restart limpet-agent
 ```
 
 ## Containers or images are missing
 
 The host's **Containers** tab says why. The usual messages are:
 
-- **Docker collection isn't enabled on this agent:** if you installed Docker after the agent, run the install command
-  again. A container agent needs the Docker socket mounted.
+- **Docker collection isn't enabled on this limpet:** if you installed Docker after the limpet (agent), run the install command
+  again. A container limpet needs the Docker socket mounted.
 - **The Docker engine isn't reachable:** check that Docker is running, then read the error below the title.
 
 Docker access is root-equivalent, so read [Docker collection](/docs/core/docker-collection) first.
 
 ## "host unix sockets reachable under /host"
 
-The agent's container can reach the host's sockets, which can give it root access. The dashboard
-calls this collector **Agent host mount**.
+The limpet's container can reach the host's sockets, which can give it root access. The dashboard
+calls this collector **Limpet host mount**.
 
 Mount `/` as the [current install command or Compose file](/docs/core/install-agent) does, and re-create the container.
 With Compose, check that this finds no sockets:
 
 ```sh
-docker compose run --rm upkeep-agent check-mounts
+docker compose run --rm limpet-agent check-mounts
 ```
 
 ## A new host shows no vulnerabilities
@@ -165,17 +165,17 @@ On a new platform, the first advisory download takes several minutes. Until then
 **No open vulnerabilities**. Look for a finished sync for your distribution:
 
 ```sh
-cd /opt/upkeep
+cd /opt/limpet
 sudo docker compose logs worker | grep "osv sync"
 ```
 
-If there is none, check the `worker` log, internet access and free disk space (about 1 GB). `SW_FEED_SYNC_ENABLED` in
+If there is none, check the `worker` log, internet access and free disk space (about 1 GB). `LIMPET_FEED_SYNC_ENABLED` in
 `.env` must not be `false`. Packages on an [unsupported release](/docs/core/vulnerabilities) aren't checked.
 
 ## A notification didn't arrive
 
 1. Open **Settings > Channels**, then choose **Send test** from the channel's menu.
-2. **Failed:** read the error. `destination not allowed` means upkeep.sh blocks that address or port. See
+2. **Failed:** read the error. `destination not allowed` means limpet.sh blocks that address or port. See
    [Notification channels](/docs/core/notification-channels).
 3. **Still pending (is the worker running?):** check the `worker` log.
 4. **Delivered:** look in **Alerts > Delivery log**. If the alert isn't there, check that its

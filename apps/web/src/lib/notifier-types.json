@@ -108,7 +108,7 @@
           "label": "Topic",
           "type": "text",
           "help": "Letters, digits, - and _ only. Topics on ntfy.sh are public to anyone who knows the name, so pick a hard-to-guess one or use an access token.",
-          "placeholder": "upkeep-alerts-7f3k9q",
+          "placeholder": "limpet-alerts-7f3k9q",
           "required": true,
           "sealed": true,
           "maxLength": 64
@@ -167,7 +167,7 @@
           "label": "URL",
           "type": "url",
           "help": "Public https endpoint (port 443 or 8443). Private and internal addresses are refused.",
-          "placeholder": "https://example.com/hooks/upkeep",
+          "placeholder": "https://example.com/hooks/limpet",
           "required": true,
           "sealed": true,
           "maxLength": 2048
@@ -176,7 +176,7 @@
           "key": "secret",
           "label": "Signing secret",
           "type": "secret",
-          "help": "Generated for you and shown once. Verify the X-Upkeep-Signature header with it (docs/WEBHOOKS.md).",
+          "help": "Generated for you and shown once. Verify the X-Limpet-Signature header with it (docs/WEBHOOKS.md).",
           "secret": true,
           "generated": true
         }

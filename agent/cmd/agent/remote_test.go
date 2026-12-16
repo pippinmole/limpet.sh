@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/snapshot"
-	"github.com/pippinmole/upkeep.sh/agent/internal/target"
-	"github.com/pippinmole/upkeep.sh/agent/internal/transport"
+	"github.com/pippinmole/limpet.sh/agent/internal/snapshot"
+	"github.com/pippinmole/limpet.sh/agent/internal/target"
+	"github.com/pippinmole/limpet.sh/agent/internal/transport"
 )
 
 func TestBackoff(t *testing.T) {
@@ -77,7 +77,7 @@ func TestRemoteRunner(t *testing.T) {
 	ln.Close()
 
 	fs := &fakeServer{cfg: transport.AgentConfig{Version: "v1", Targets: []transport.RemoteTarget{
-		{Ref: "h1", Mode: "ssh", Address: "127.0.0.1", Port: closedPort, Username: "upkeep"},
+		{Ref: "h1", Mode: "ssh", Address: "127.0.0.1", Port: closedPort, Username: "limpet"},
 		{Ref: "w1", Mode: "winrm", Address: "10.0.0.9", Port: 5986, Username: "x"},
 	}}}
 
@@ -106,7 +106,7 @@ func TestRemoteRunner(t *testing.T) {
 	}
 
 	rep := fs.reports[0]
-	if !strings.HasPrefix(rep.SSHPublicKey, "ssh-ed25519 ") || !strings.HasSuffix(rep.SSHPublicKey, " upkeep-agent") {
+	if !strings.HasPrefix(rep.SSHPublicKey, "ssh-ed25519 ") || !strings.HasSuffix(rep.SSHPublicKey, " limpet-agent") {
 		t.Errorf("public key: %q", rep.SSHPublicKey)
 	}
 

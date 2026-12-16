@@ -1,4 +1,4 @@
-module github.com/pippinmole/upkeep.sh/agent
+module github.com/pippinmole/limpet.sh/agent
 
 go 1.27.1
 

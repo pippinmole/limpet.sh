@@ -1,5 +1,5 @@
 {
-  "name": "upkeep-sh",
+  "name": "limpet-sh",
   "private": true,
   "packageManager": "bun@1.4.1",
   "workspaces": [

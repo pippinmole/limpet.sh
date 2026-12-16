@@ -1,11 +1,11 @@
-import { buttonVariants } from "@upkeep/ui/components/chatcn/button";
+import { buttonVariants } from "@limpet/ui/components/chatcn/button";
 import { cn } from "@/lib/utils";
-import { CheckIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { CheckIcon } from "@limpet/ui/lib/chatcn-icons";
 
 const hostedTier = {
   name: "Hosted",
   price: "Free, 5 servers per organization",
-  blurb: "Create an account and connect your servers to upkeep.sh.",
+  blurb: "Create an account and connect your servers to limpet.sh.",
   features: [
     "Own up to 3 organizations",
     "Invite teammates to your organizations",
@@ -27,7 +27,7 @@ const selfHostedTier = {
     "Alerts, reports and the MCP server",
     "Signed images with SBOM and provenance",
   ],
-  cta: "Install upkeep.sh",
+  cta: "Install limpet.sh",
   href: "#cli",
 };
 
@@ -48,10 +48,10 @@ export function Pricing({ hosted }: { hosted: boolean }) {
             id="pricing-heading"
             className="chatcn-text-40 font-semibold tracking-tight text-chatcn-fg"
           >
-            {hosted ? "Choose how you run upkeep.sh" : "Free, and yours to run"}
+            {hosted ? "Choose how you run limpet.sh" : "Free, and yours to run"}
           </h2>
           <p className="mt-3 chatcn-text-16 text-chatcn-fg-muted">
-            upkeep.sh is open source under the MIT license.
+            limpet.sh is open source under the MIT license.
           </p>
         </div>
         <ul

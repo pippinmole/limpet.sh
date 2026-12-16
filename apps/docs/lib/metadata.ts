@@ -18,7 +18,7 @@ export function getPageSection(page: DocsPage) {
 export function getPageMetadata(page: DocsPage): Metadata {
   const { title } = page.data;
   const description = page.data.description ?? site.description;
-  const socialTitle = `${title} | Upkeep`;
+  const socialTitle = `${title} | Limpet`;
   const image = {
     url: getPageImage(page).url,
     ...ogImageSize,

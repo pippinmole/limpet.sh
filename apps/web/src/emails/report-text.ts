@@ -50,7 +50,7 @@ export function reportEmailText(m: ReportEmailModel): string {
   out.push(
     "",
     "--",
-    "Sent by upkeep.sh. Change or stop this report under Reports in the dashboard.",
+    "Sent by limpet.sh. Change or stop this report under Reports in the dashboard.",
   );
 
   return `${out.join("\n")}\n`;

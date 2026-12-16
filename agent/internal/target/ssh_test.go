@@ -172,14 +172,14 @@ func pathDir(p string) string {
 func TestSSHTarget(t *testing.T) {
 	ctx := context.Background()
 	agentKey := newSigner(t)
-	srv := startSSHServer(t, "upkeep", agentKey.PublicKey())
-	srv.seed(t, "upkeep", agentKey, map[string]string{
+	srv := startSSHServer(t, "limpet", agentKey.PublicKey())
+	srv.seed(t, "limpet", agentKey, map[string]string{
 		"/etc/os-release":            "ID=ubuntu\nVERSION_ID=\"22.04\"\nVERSION_CODENAME=jammy\n",
 		"/etc/hostname":              "db-1\n",
 		"/proc/sys/kernel/osrelease": "6.8.0-45-generic\n",
 	}, map[string]string{"/etc/alias-release": "/etc/os-release"})
 
-	cfg := SSHConfig{Ref: "r1", Address: srv.addr, Port: srv.port, Username: "upkeep", Signer: agentKey, Timeout: 5 * time.Second}
+	cfg := SSHConfig{Ref: "r1", Address: srv.addr, Port: srv.port, Username: "limpet", Signer: agentKey, Timeout: 5 * time.Second}
 
 	// Probe: the key the host presents, without authenticating.
 	key, err := ProbeHostKey(ctx, cfg)

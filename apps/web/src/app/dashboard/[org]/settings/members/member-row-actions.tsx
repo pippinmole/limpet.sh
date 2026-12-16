@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, MenuContent, MenuItem, MenuSeparator } from "@upkeep/ui/components/chatcn/menu";
+import { Menu, MenuContent, MenuItem, MenuSeparator } from "@limpet/ui/components/chatcn/menu";
 import { useState } from "react";
 
 import { ActionDialog } from "@/components/action-dialog";
@@ -108,7 +108,7 @@ export function MemberRowActions({
         open={dialog === "remove"}
         onOpenChange={close}
         title={`Remove ${who} from this organization?`}
-        description="They lose access to it, and their API tokens and connected apps stop working. Their account and password stay, but only an owner can add them back. Hosts, agents and everything else they set up stay too."
+        description="They lose access to it, and their API tokens and connected apps stop working. Their account and password stay, but only an owner can add them back. Hosts, limpets and everything else they set up stay too."
         actionLabel="Remove from organization"
         destructive
         confirmText={who}

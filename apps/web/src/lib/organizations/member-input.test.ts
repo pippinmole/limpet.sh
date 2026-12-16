@@ -79,13 +79,13 @@ describe("firstInvalidField", () => {
 });
 
 describe("signInDetailsText", () => {
-  const d = { loginUrl: "https://upkeep.example/login", username: "alice", password: "Xy7kPq" };
+  const d = { loginUrl: "https://limpet.example/login", username: "alice", password: "Xy7kPq" };
 
   test("lists the page, username and temporary password", () => {
     expect(signInDetailsText(d)).toBe(
       [
-        "Sign in to upkeep.sh",
-        "Page: https://upkeep.example/login",
+        "Sign in to limpet.sh",
+        "Page: https://limpet.example/login",
         "Username: alice",
         "Temporary password: Xy7kPq",
         "You'll choose your own password when you first sign in.",

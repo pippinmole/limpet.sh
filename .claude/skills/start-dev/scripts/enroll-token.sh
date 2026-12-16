@@ -6,28 +6,28 @@
 # Hosts belong to the install's workspace (migrations/0023_members: the
 # oldest row, as apps/web/src/lib/auth.ts joinSeededWorkspace() picks it); the
 # user is only recorded as the token's issuer (created_by, then the
-# agent's enrolled_by). That user is SW_TEST_USER_EMAIL if set; otherwise
+# agent's enrolled_by). That user is LIMPET_TEST_USER_EMAIL if set; otherwise
 # the only user, if there is exactly one. With several users and no email
 # it fails and lists them rather than guessing.
 #
 # Usage: enroll-token.sh [agent name]   (run by test-agent-*.sh; prints the token)
 set -euo pipefail
 
-PSQL=(docker exec -i upkeep-sh-dev-postgres-1 psql -U swuser -d security_whatnot -Atq)
+PSQL=(docker exec -i limpet-sh-dev-postgres-1 psql -U limpet -d limpet -Atq)
 
-if [ -n "${SW_TEST_USER_EMAIL:-}" ]; then
+if [ -n "${LIMPET_TEST_USER_EMAIL:-}" ]; then
   # Via stdin: psql only interpolates :'email' in script input, not -c.
   USER_ID="$(echo "SELECT id FROM users WHERE email = lower(:'email')" |
-    "${PSQL[@]}" -v email="$SW_TEST_USER_EMAIL")"
+    "${PSQL[@]}" -v email="$LIMPET_TEST_USER_EMAIL")"
   if [ -z "$USER_ID" ]; then
-    echo "No user with email $SW_TEST_USER_EMAIL. Users:" >&2
+    echo "No user with email $LIMPET_TEST_USER_EMAIL. Users:" >&2
     "${PSQL[@]}" -c "SELECT '  ' || email FROM users ORDER BY created_at" >&2
     exit 1
   fi
 else
   COUNT="$("${PSQL[@]}" -c "SELECT count(*) FROM users")"
   if [ "$COUNT" != "1" ]; then
-    echo "The dev DB has $COUNT users; set SW_TEST_USER_EMAIL to the account you sign in with:" >&2
+    echo "The dev DB has $COUNT users; set LIMPET_TEST_USER_EMAIL to the account you sign in with:" >&2
     "${PSQL[@]}" -c "SELECT '  ' || email FROM users ORDER BY created_at" >&2
     exit 1
   fi

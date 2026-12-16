@@ -1,4 +1,4 @@
-// Integration tests against a real, migrated Postgres (SW_TEST_DATABASE_URL).
+// Integration tests against a real, migrated Postgres (LIMPET_TEST_DATABASE_URL).
 // Import this module first: it points the app's pool at the test database and
 // mocks next/headers before any app module loads.
 import { randomUUID } from "node:crypto";
@@ -8,9 +8,9 @@ import { Client, Pool } from "pg";
 
 import type { Role } from "@/lib/roles";
 
-const url = process.env.SW_TEST_DATABASE_URL;
+const url = process.env.LIMPET_TEST_DATABASE_URL;
 
-if (!url) throw new Error("SW_TEST_DATABASE_URL is required");
+if (!url) throw new Error("LIMPET_TEST_DATABASE_URL is required");
 
 process.env.DATABASE_URL = url;
 process.env.BETTER_AUTH_SECRET ??= "integration-test-secret-not-for-production";

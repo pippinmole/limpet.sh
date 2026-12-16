@@ -1,6 +1,6 @@
 export function emailChanged(newEmail: string) {
   return {
-    subject: "Your upkeep.sh email address was changed",
+    subject: "Your limpet.sh email address was changed",
     body: `Your new email address is ${newEmail}. If you didn't make this change, contact your administrator immediately.`,
   };
 }

@@ -28,7 +28,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/registry"
+	"github.com/pippinmole/limpet.sh/server/internal/registry"
 )
 
 // Defaults for Config's zero values.
@@ -71,7 +71,7 @@ type Config struct {
 const CatalogCommand = "syft-catalog"
 
 // DefaultDir is where scans go by default.
-func DefaultDir() string { return filepath.Join(os.TempDir(), "upkeep-image-scan") }
+func DefaultDir() string { return filepath.Join(os.TempDir(), "limpet-image-scan") }
 
 // Scanner scans images. Safe for concurrent use.
 type Scanner struct{ cfg Config }

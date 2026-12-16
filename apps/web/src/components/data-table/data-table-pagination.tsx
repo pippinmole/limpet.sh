@@ -8,7 +8,7 @@ import {
   ChevronRightIcon,
   ChevronsLeftIcon,
   ChevronsRightIcon,
-} from "@upkeep/ui/lib/chatcn-icons";
+} from "@limpet/ui/lib/chatcn-icons";
 
 import { Button } from "@/components/ui/button";
 import {

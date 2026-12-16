@@ -10,7 +10,7 @@ describe("isHostInstall", () => {
       isHostInstall({
         host_mount: {
           status: "skipped",
-          reason: "agent runs on the host (SW_HOST_ROOT=/)",
+          reason: "agent runs on the host (LIMPET_HOST_ROOT=/)",
         },
       }),
     ).toBe(true);

@@ -1,6 +1,6 @@
 "use client";
 
-import { Tooltip } from "@upkeep/ui/components/chatcn/tooltip";
+import { Tooltip } from "@limpet/ui/components/chatcn/tooltip";
 
 import { Search, Shortcut } from "@/components/search";
 import { ThemeSwitch } from "@/components/theme-switch";

@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/hostfacts"
+	"github.com/pippinmole/limpet.sh/server/internal/hostfacts"
 )
 
 // Server-side row caps per kind. The agent caps lower and flags

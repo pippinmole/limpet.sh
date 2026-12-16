@@ -27,10 +27,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/netguard"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
-	"github.com/pippinmole/upkeep.sh/server/internal/notify/render"
-	"github.com/pippinmole/upkeep.sh/server/internal/reports"
+	"github.com/pippinmole/limpet.sh/server/internal/netguard"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/notify/render"
+	"github.com/pippinmole/limpet.sh/server/internal/reports"
 )
 
 const (
@@ -38,7 +38,7 @@ const (
 
 	// DefaultServer is used when the server URL field is left blank.
 	DefaultServer = "https://ntfy.sh"
-	UserAgent     = "upkeep.sh-ntfy/1"
+	UserAgent     = "limpet.sh-ntfy/1"
 
 	// Timeout bounds one attempt, including reading the response.
 	Timeout = 10 * time.Second
@@ -95,7 +95,7 @@ func (n *Notifier) Spec() notify.Spec {
 			},
 			{
 				Key: "topic", Sealed: true, Label: "Topic", Type: notify.FieldText, Required: true, MaxLength: 64,
-				Placeholder: "upkeep-alerts-7f3k9q",
+				Placeholder: "limpet-alerts-7f3k9q",
 				Help: "Letters, digits, - and _ only. Topics on ntfy.sh are public to anyone who " +
 					"knows the name, so pick a hard-to-guess one or use an access token.",
 			},
@@ -175,7 +175,7 @@ func Render(topic, priority string, n notify.Notification) Message {
 	case n.Kind == notify.KindTest:
 		m.Title = n.Summary
 		if m.Title == "" {
-			m.Title = "Test notification from upkeep.sh"
+			m.Title = "Test notification from limpet.sh"
 		}
 
 		m.Message = "Your ntfy channel works. Alerts matching your rules will arrive here."

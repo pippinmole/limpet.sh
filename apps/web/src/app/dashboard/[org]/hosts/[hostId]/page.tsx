@@ -66,7 +66,7 @@ export default async function HostOverviewPage({ params }: { params: Params }) {
         linkLabel={vulns.open > 0 ? `All ${vulns.open}` : "View"}
       >
         {host.inventory.length === 0 ? (
-          <Muted>Matched once the agent reports a package inventory.</Muted>
+          <Muted>Matched once the limpet reports a package inventory.</Muted>
         ) : vulns.open === 0 ? (
           <Muted>No open vulnerabilities in host packages.</Muted>
         ) : (

@@ -1,4 +1,4 @@
-import { InfoIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { InfoIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import type { DockerCoverage } from "@/lib/queries-docker-fleet";
 
@@ -13,7 +13,7 @@ function explain(status: string, reason: string | null, n: number): string {
   const hosts = hostsWord(n);
 
   if (status === "missing") {
-    return `${hosts}: the agent doesn't report Docker (an older agent build, or no report yet).`;
+    return `${hosts}: the limpet doesn't report Docker (an older limpet build, or no report yet).`;
   }
 
   if (status === "error") {
@@ -22,11 +22,11 @@ function explain(status: string, reason: string | null, n: number): string {
 
   switch (reason) {
     case "remote host":
-      return `${hosts}: collected over SSH, which can only read files, not the Docker socket. Docker data needs an agent on the host itself.`;
+      return `${hosts}: collected over SSH, which can only read files, not the Docker socket. Docker data needs a limpet on the host itself.`;
     case "docker socket not mounted":
-      return `${hosts}: Docker isn't available to the agent (no Docker, or collection is turned off).`;
+      return `${hosts}: Docker isn't available to the limpet (no Docker, or collection is turned off).`;
     case "docker engine unavailable":
-      return `${hosts}: the agent has a Docker socket but the engine couldn't be used (refused, permission denied or too old an API).`;
+      return `${hosts}: the limpet has a Docker socket but the engine couldn't be used (refused, permission denied or too old an API).`;
     default:
       return `${hosts}: Docker collection skipped${reason ? ` (${reason})` : ""}.`;
   }

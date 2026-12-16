@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/netguard"
+	"github.com/pippinmole/limpet.sh/server/internal/netguard"
 )
 
 // fakeRegistry is an OCI registry over TLS with the anonymous token flow,

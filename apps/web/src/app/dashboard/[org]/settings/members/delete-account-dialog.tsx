@@ -25,7 +25,7 @@ export function DeleteAccountDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`Delete ${who}'s account?`}
-      description="Their account, password and API tokens are deleted for good, so they can't be added back. Hosts, agents and everything else they set up stay."
+      description="Their account, password and API tokens are deleted for good, so they can't be added back. Hosts, limpets and everything else they set up stay."
       actionLabel="Delete account"
       destructive
       confirmText={who}

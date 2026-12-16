@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRightIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { ChevronRightIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { dataTableColumnHelper } from "@/components/data-table/features";
@@ -65,7 +65,7 @@ export const agentColumns = col.columns([
     ),
   }),
   col.accessor("name", {
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Agent" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Limpet" />,
     enableHiding: false,
     cell: ({ row }) => <span className="font-medium">{row.original.name}</span>,
   }),
@@ -83,7 +83,7 @@ export const agentColumns = col.columns([
             <Badge
               variant="dashed"
               className="whitespace-nowrap"
-              title="Credential rotation requested; the agent rotates on its next push"
+              title="Credential rotation requested; the limpet rotates on its next push"
             >
               Rotation pending
             </Badge>

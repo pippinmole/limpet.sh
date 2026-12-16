@@ -6,8 +6,8 @@ import {
   EllipsisIcon,
   PlusIcon,
   CircleXIcon,
-} from "@upkeep/ui/lib/chatcn-icons";
-import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
+} from "@limpet/ui/lib/chatcn-icons";
+import { Spinner } from "@limpet/ui/components/chatcn/spinner";
 import { useState, useTransition } from "react";
 
 import { ActionDialog } from "@/components/action-dialog";
@@ -31,7 +31,7 @@ import {
   MenuItem,
   MenuSeparator,
   MenuTrigger,
-} from "@upkeep/ui/components/chatcn/menu";
+} from "@limpet/ui/components/chatcn/menu";
 import { CHANNEL_TYPES, channelTarget, channelType } from "@/lib/notifiers";
 import type { ChannelRow } from "@/lib/queries-notifications";
 import { relativeTime } from "@/lib/time";

@@ -1,5 +1,5 @@
 # Release: builds, publishes, attests and signs the three images
-#   ghcr.io/pippinmole/upkeep-agent, -server, -web
+#   ghcr.io/pippinmole/limpet-agent, -server, -web
 # from a vX.Y.Z tag on main, then creates the GitHub release with the
 # static agent binaries and a cosign-signed SHA256SUMS. See
 # docs/RELEASING.md.
@@ -146,10 +146,10 @@ jobs:
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ghcr.io/pippinmole/upkeep-${{ matrix.image }}
+          images: ghcr.io/pippinmole/limpet-${{ matrix.image }}
           flavor: latest=false
           tags: type=sha,prefix=sha-,format=short
-          labels: org.opencontainers.image.title=upkeep-${{ matrix.image }}
+          labels: org.opencontainers.image.title=limpet-${{ matrix.image }}
 
       - name: 🚀 Build multi-arch images (no push)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -205,7 +205,7 @@ jobs:
       matrix:
         image: [agent, server, web]
     env:
-      IMAGE: ghcr.io/pippinmole/upkeep-${{ matrix.image }}
+      IMAGE: ghcr.io/pippinmole/limpet-${{ matrix.image }}
       DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
     steps:
       - name: 🚚 Check out the repository
@@ -242,7 +242,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}},enable=${{ needs.guard.outputs.prerelease == 'false' }}
             type=sha,prefix=sha-,format=short
             type=raw,value=latest,enable=${{ needs.guard.outputs.prerelease == 'false' }}
-          labels: org.opencontainers.image.title=upkeep-${{ matrix.image }}
+          labels: org.opencontainers.image.title=limpet-${{ matrix.image }}
 
       - name: 🚀 Build and push multi-arch images
         id: build
@@ -391,4 +391,4 @@ jobs:
           flags=(--verify-tag --generate-notes)
           if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
           gh release create "v$VERSION" "${flags[@]}" \
-            upkeep-agent_linux_amd64 upkeep-agent_linux_arm64 SHA256SUMS SHA256SUMS.sigstore.json
+            limpet-agent_linux_amd64 limpet-agent_linux_arm64 SHA256SUMS SHA256SUMS.sigstore.json

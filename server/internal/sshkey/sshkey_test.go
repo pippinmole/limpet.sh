@@ -8,7 +8,7 @@ const ed = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDOgzQA+0gYe3bNWRpmy4dc9UnFnDWFN
 func TestNormalize(t *testing.T) {
 	ok := map[string]string{
 		ed:                          ed,
-		ed + " upkeep-agent@web-1":  ed,
+		ed + " limpet-agent@web-1":  ed,
 		"  " + ed + "  \n":          ed,
 		ed + " comment with spaces": ed,
 	}

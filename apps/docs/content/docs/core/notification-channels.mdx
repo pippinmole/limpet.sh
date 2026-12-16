@@ -4,7 +4,7 @@ description: Send alerts and reports by email, ntfy or webhook, and find out why
 icon: Send
 ---
 
-A channel is a place upkeep.sh can send messages. [Alert rules](/docs/core/alerts) and
+A channel is a place limpet.sh can send messages. [Alert rules](/docs/core/alerts) and
 [report schedules](/docs/core/reports) choose which channels they use, so a new channel gets nothing until one of them
 picks it.
 
@@ -21,7 +21,7 @@ You need to be an administrator.
 <Tab value="Email">
 
 Email goes through your own SMTP server or mail provider. Channel credentials are separate from
-[account SMTP](/docs/core/configuration#account-email). With `SW_SECRETS_KEY` set on the dashboard and worker, channel
+[account SMTP](/docs/core/configuration#account-email). With `LIMPET_SECRETS_KEY` set on the dashboard and worker, channel
 credentials and private destinations are encrypted in Postgres. Hosted mode requires that key.
 
 | Field                             | Example                  | Notes                                                                  |
@@ -43,7 +43,7 @@ The server's TLS certificate must be valid. You can't turn that check off.
 | Field            | Example                   | Notes                                   |
 | ---------------- | ------------------------- | --------------------------------------- |
 | **Server URL**   | Blank                     | Blank means `https://ntfy.sh`           |
-| **Topic**        | `upkeep-alerts-7f3k9q`    | Up to 64 letters, digits, `-` and `_`   |
+| **Topic**        | `limpet-alerts-7f3k9q`    | Up to 64 letters, digits, `-` and `_`   |
 | **Access token** | Blank                     | For a protected topic                   |
 | **Priority**     | `Automatic (by severity)` | Or one fixed priority for every message |
 
@@ -61,7 +61,7 @@ access token.
 
 | Field              | Example                            | Notes                                       |
 | ------------------ | ---------------------------------- | ------------------------------------------- |
-| **URL**            | `https://example.com/hooks/upkeep` | Must be public, on port 443 or 8443         |
+| **URL**            | `https://example.com/hooks/limpet` | Must be public, on port 443 or 8443         |
 | **Signing secret** | Generated                          | Shown once, right after you add the channel |
 
 Copy the secret before you close the dialog. If you lose it, open **Edit** and click **Rotate**. The old secret stops
@@ -87,7 +87,7 @@ The form catches some of these mistakes. Others, such as a host name that resolv
 
 This means a mail server, ntfy server or webhook receiver on your LAN won't work directly. Use a hosted service, or
 publish yours on a public address with a valid certificate. The name must also resolve to that public address from the
-upkeep.sh server, which can fail if your own DNS returns the LAN address.
+limpet.sh server, which can fail if your own DNS returns the LAN address.
 
 ## See what was sent
 

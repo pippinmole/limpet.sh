@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/pippinmole/upkeep.sh/agent/internal/debversion"
+	"github.com/pippinmole/limpet.sh/agent/internal/debversion"
 )
 
 // kernelImagePrefixes name the packages holding one kernel release:

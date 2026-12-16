@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/severity"
+	"github.com/pippinmole/limpet.sh/server/internal/severity"
 )
 
 func TestBuildImageKeysAndKernels(t *testing.T) {

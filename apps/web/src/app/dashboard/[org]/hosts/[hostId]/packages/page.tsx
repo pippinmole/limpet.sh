@@ -1,4 +1,4 @@
-import { HistoryIcon, InfoIcon, PackageIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { HistoryIcon, InfoIcon, PackageIcon } from "@limpet/ui/lib/chatcn-icons";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -226,7 +226,7 @@ export default async function HostPackagesPage({
       <EmptyState
         icon={PackageIcon}
         title="No package inventory yet"
-        description="Installed packages appear here once the agent reports its first inventory. If it has reported, check the collector notes above for a failed package source."
+        description="Installed packages appear here once the limpet reports its first inventory. If it has reported, check the collector notes above for a failed package source."
       />
     );
   }

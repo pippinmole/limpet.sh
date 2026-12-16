@@ -5,7 +5,7 @@ import {
   PackageIcon,
   ServerIcon,
   ShieldAlertIcon,
-} from "@upkeep/ui/lib/chatcn-icons";
+} from "@limpet/ui/lib/chatcn-icons";
 import { Boxes, Container, FileChartColumn, RadioTower } from "lucide-react";
 
 import type { NavBadgeKey, NavBadgeTone, NavCounts, NavGroup } from "./types";
@@ -90,7 +90,7 @@ export const navConfig: NavConfigGroup[] = [
         keywords: ["schedules", "patch list"],
       },
       {
-        title: "Agents",
+        title: "Limpets",
         url: "/agents",
         icon: RadioTower,
         keywords: ["collectors", "enroll", "install"],

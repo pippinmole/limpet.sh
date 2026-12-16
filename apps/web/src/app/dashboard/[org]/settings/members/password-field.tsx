@@ -1,8 +1,8 @@
 "use client";
 
-import { RefreshCwIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { RefreshCwIcon } from "@limpet/ui/lib/chatcn-icons";
 
-import { CopyButton } from "@upkeep/ui/components/chatcn/copy-button";
+import { CopyButton } from "@limpet/ui/components/chatcn/copy-button";
 import { FieldError } from "@/components/notifications/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

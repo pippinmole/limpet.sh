@@ -1,4 +1,4 @@
-import { renderEmail, type AccountEmail } from "@upkeep/emails";
+import { renderEmail, type AccountEmail } from "@limpet/emails";
 import { after } from "next/server";
 import { createTransport } from "nodemailer";
 import { smtpConfig } from "./smtp-config";

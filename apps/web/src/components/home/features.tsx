@@ -5,7 +5,7 @@ import {
   NetworkIcon,
   RefreshCwIcon,
   ShieldAlertIcon,
-} from "@upkeep/ui/lib/chatcn-icons";
+} from "@limpet/ui/lib/chatcn-icons";
 
 import {
   AskPreview,
@@ -70,7 +70,7 @@ export function Features() {
           The answers a small fleet needs
         </h2>
         <p className="mt-3 chatcn-text-16 text-chatcn-fg-muted">
-          Built for developers running a handful of VPSes, not for a security team. upkeep.sh reads,
+          Built for developers running a handful of VPSes, not for a security team. limpet.sh reads,
           ranks and tells you. It never patches or runs commands on your hosts.
         </p>
       </div>

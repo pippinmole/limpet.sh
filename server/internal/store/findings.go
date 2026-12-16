@@ -9,7 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/findings"
+	"github.com/pippinmole/limpet.sh/server/internal/findings"
 )
 
 // ErrUnevaluated is returned by ReconcileHostFindings when the host

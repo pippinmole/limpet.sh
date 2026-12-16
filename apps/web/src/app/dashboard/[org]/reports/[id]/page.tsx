@@ -1,4 +1,4 @@
-import { TriangleAlertIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { TriangleAlertIcon } from "@limpet/ui/lib/chatcn-icons";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -140,7 +140,7 @@ export default async function ReportPage({ params }: { params: Params }) {
           <AlertTitle>This report can&apos;t be shown</AlertTitle>
           <AlertDescription>
             It was stored in report format version {String(s?.schema_version ?? "unknown")}, and
-            this version of upkeep.sh reads version {REPORT_SCHEMA_VERSION}. Its deliveries are
+            this version of limpet.sh reads version {REPORT_SCHEMA_VERSION}. Its deliveries are
             below.
           </AlertDescription>
         </Alert>

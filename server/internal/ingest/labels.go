@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/hostfacts"
+	"github.com/pippinmole/limpet.sh/server/internal/hostfacts"
 )
 
 // Docker label allowlist, re-applied on ingest as defense in depth: an

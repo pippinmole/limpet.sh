@@ -1,4 +1,4 @@
-import { CpuIcon, InfoIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { CpuIcon, InfoIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import { OrgLink } from "@/components/org-link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -47,7 +47,7 @@ export function KernelPanel({
       <AlertDescription className="flex flex-col gap-2">
         <p>
           {unknown
-            ? "This agent hasn't reported which kernel is running (it predates the kernel collector, or the collector failed), so vulnerabilities are raised for every installed kernel below. Update the agent to narrow them to the running one."
+            ? "This limpet hasn't reported which kernel is running (it predates the kernel collector, or the collector failed), so vulnerabilities are raised for every installed kernel below. Update the limpet to narrow them to the running one."
             : "Kernel vulnerabilities are raised only for the running kernel. Other installed kernels are listed for information: their matches apply if the host boots into them."}
         </p>
         {releases.size > 0 && (

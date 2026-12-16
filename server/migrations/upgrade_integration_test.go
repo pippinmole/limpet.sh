@@ -1,6 +1,6 @@
 package migrations
 
-// Upgrade test against a real Postgres. Skipped unless SW_TEST_DATABASE_URL
+// Upgrade test against a real Postgres. Skipped unless LIMPET_TEST_DATABASE_URL
 // is set. Each test creates its own empty database next to the test one,
 // migrates it to 28, seeds it, and drops it afterwards.
 
@@ -19,7 +19,7 @@ import (
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/store"
+	"github.com/pippinmole/limpet.sh/server/internal/store"
 )
 
 // newDatabaseAt28 creates an empty database next to the test one, migrates
@@ -27,9 +27,9 @@ import (
 func newDatabaseAt28(t *testing.T) (*pgx.Conn, string) {
 	t.Helper()
 
-	base := os.Getenv("SW_TEST_DATABASE_URL")
+	base := os.Getenv("LIMPET_TEST_DATABASE_URL")
 	if base == "" {
-		t.Skip("SW_TEST_DATABASE_URL not set")
+		t.Skip("LIMPET_TEST_DATABASE_URL not set")
 	}
 
 	ctx := context.Background()
@@ -42,7 +42,7 @@ func newDatabaseAt28(t *testing.T) (*pgx.Conn, string) {
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
 
-	name := "swtest_upgrade_" + hex.EncodeToString(b)
+	name := "limpettest_upgrade_" + hex.EncodeToString(b)
 	if _, err := admin.Exec(ctx, `CREATE DATABASE `+name); err != nil {
 		_ = admin.Close(ctx)
 

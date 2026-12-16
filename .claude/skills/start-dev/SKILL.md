@@ -1,6 +1,6 @@
 ---
 name: start-dev
-description: Starts the security-whatnot local dev environment (Postgres + API in Docker, Next.js dev server natively) and/or spins up a real test agent against it, on Windows (via WSL2) or macOS (via a real-Ubuntu Docker image). Use this whenever the user asks to start/run/spin up the dev environment or dev stack for this project, wants to test the agent locally, register/enroll a test agent, verify a change to the agent or ingest pipeline end-to-end, or debug why a host isn't reporting in — even if they just say "fire up the dev environment" or "let's test this agent change" without naming Docker, WSL, or any script directly.
+description: Starts the limpet local dev environment (Postgres + API in Docker, Next.js dev server natively) and/or spins up a real test agent against it, on Windows (via WSL2) or macOS (via a real-Ubuntu Docker image). Use this whenever the user asks to start/run/spin up the dev environment or dev stack for this project, wants to test the agent locally, register/enroll a test agent, verify a change to the agent or ingest pipeline end-to-end, or debug why a host isn't reporting in — even if they just say "fire up the dev environment" or "let's test this agent change" without naming Docker, WSL, or any script directly.
 ---
 
 # start-dev
@@ -26,7 +26,8 @@ server changes are picked up; without it compose reuses stale images whenever th
 makes it quick when nothing changed), waits for Postgres to report healthy and the API to answer on `:8080`, creates
 `apps/web/.env.local` from `apps/web/.env.example` with a freshly generated `BETTER_AUTH_SECRET` if it doesn't exist yet
 (renames the Auth.js-era `AUTH_SECRET` / `NEXTAUTH_URL` in an older one, and adds the report-email render settings,
-`SW_INTERNAL_RENDER_SECRET` / `SW_WEB_INTERNAL_URL`, to an older one that lacks them; they match the dev worker's values
+`LIMPET_INTERNAL_RENDER_SECRET` / `LIMPET_WEB_INTERNAL_URL`, to an older one that lacks them; they match the
+dev worker's values
 in `docker-compose.dev.yml`), runs `bun install`, then execs `bun run dev` in the foreground.
 
 **Why `web` isn't started in Docker**: it used to be, but Turbopack's dev filesystem cache
@@ -79,7 +80,7 @@ bash .claude/skills/start-dev/scripts/test-agent-mac.sh [interval]
 `scripts/test-agent.Dockerfile` builds the agent binary the same way the production Dockerfile does, but lands it in a
 real Ubuntu image with a baked-in `/host -> /` symlink — so the container has its own genuine dpkg database and
 `/etc/os-release`, no bind mount needed at all. It runs with normal bridge networking and
-`SW_SERVER_URL=http://host.docker.internal:8080` (plus `--add-host` for portability to native Linux Docker, where
+`LIMPET_SERVER_URL=http://host.docker.internal:8080` (plus `--add-host` for portability to native Linux Docker, where
 `host.docker.internal` isn't automatic) rather than `--network host`, since host networking isn't reliably supported on
 Docker Desktop for Mac.
 
@@ -92,18 +93,19 @@ time you run one of these, not an update to a previous test host.
 
 Hosts belong to the install's one workspace (migration 0023), so every signed-in member sees them; the account only
 matters as the token's issuer (`created_by`, then the agent's `enrolled_by`). Both scripts get the token from
-`scripts/enroll-token.sh`, which uses `SW_TEST_USER_EMAIL` if set, else the only user if there is exactly one, and
+`scripts/enroll-token.sh`, which uses `LIMPET_TEST_USER_EMAIL` if set, else the only user if there is exactly one, and
 otherwise **stops and lists the users** instead of guessing. An optional first argument sets the agent's name. Ask the
 user which account they sign in with, or read it from the dev DB, then run e.g.:
 
 ```text
-SW_TEST_USER_EMAIL=admin@admin.com bash .claude/skills/start-dev/scripts/test-agent-mac.sh
+LIMPET_TEST_USER_EMAIL=admin@admin.com bash .claude/skills/start-dev/scripts/test-agent-mac.sh
 ```
 
 ### Docker data (macOS script)
 
 `test-agent-mac.sh` mounts the Docker socket read-only by default, so the agent's Docker collectors report Docker
-Desktop's real containers and images; the Images pages and image vulnerabilities need them. `SW_TEST_DOCKER=0` turns it
+Desktop's real containers and images; the Images pages and image vulnerabilities need them.
+`LIMPET_TEST_DOCKER=0` turns it
 off. The socket is root on the Docker VM, which is fine for a local test agent only. Without it the agent reports
 "Docker not enabled" and the Images page stays empty.
 
@@ -114,7 +116,7 @@ Query the DB directly rather than guessing from the agent's log output alone —
 well-formed (the `snapshots.reboot_packages` `NOT NULL` constraint has bitten this exact flow before). Something like:
 
 ```text
-docker exec upkeep-sh-dev-postgres-1 psql -U swuser -d security_whatnot -c \
+docker exec limpet-sh-dev-postgres-1 psql -U limpet -d limpet -c \
   "SELECT h.hostname, h.last_seen_at, s.os_id, s.os_version_id, s.public_ipv4, s.public_ipv6 FROM hosts h JOIN snapshots s ON s.host_id = h.id ORDER BY s.collected_at DESC LIMIT 5;"
 ```
 

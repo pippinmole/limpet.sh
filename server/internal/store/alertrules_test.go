@@ -3,7 +3,7 @@ package store
 import (
 	"testing"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/alerting"
+	"github.com/pippinmole/limpet.sh/server/internal/alerting"
 )
 
 // Adding a property to the catalog needs an evaluator here (and the

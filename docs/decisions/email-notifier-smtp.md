@@ -1,7 +1,7 @@
 # Email notifier: SMTP settings per channel, not platform config
 
 Considered: one platform-wide SMTP server (operator config, e.g.
-`SW_SMTP_*`) that every user's email channel sends through, versus each
+`LIMPET_SMTP_*`) that every user's email channel sends through, versus each
 channel carrying its own SMTP server.
 
 **Decided: per channel.** The user enters host, port, security,
@@ -25,7 +25,7 @@ only) — see [ARCHITECTURE.md § Email (SMTP) channel](../ARCHITECTURE.md#email
 ## Account emails
 
 The web app sends account emails through a separate, install-wide SMTP server
-configured with `SW_SMTP_*`. Leaving `SW_SMTP_HOST` empty disables account
+configured with `LIMPET_SMTP_*`. Leaving `LIMPET_SMTP_HOST` empty disables account
 emails on self-hosted installs. Hosted mode requires them. Account SMTP handles verification, invitations,
 password recovery and security notices. Alert and report delivery continues to use each notification
 channel's settings. The web app schedules account delivery after sending its response, so recovery

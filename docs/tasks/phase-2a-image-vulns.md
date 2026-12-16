@@ -42,7 +42,7 @@ first (no agent upgrade needed), then more ecosystems, then the agent.
       image" (server-side Syft's work list, `store.SBOMReasonNoAttestation`),
       "private or local image, needs the agent" (401/403/404, private
       address), "image fetching disabled on this server"
-      (`SW_IMAGE_FETCH_ENABLED=false`); `error` + backoff 30 min × 2ⁿ,
+      (`LIMPET_IMAGE_FETCH_ENABLED=false`); `error` + backoff 30 min × 2ⁿ,
       capped 24 h, Retry-After respected. The image id must equal the
       index, platform manifest or config digest, so an agent can't attach
       another image's list to a key. Live-checked on Docker Hub:
@@ -157,7 +157,7 @@ first (no agent upgrade needed), then more ecosystems, then the agent.
       delete pulled layers after cataloguing. (Done 2026-09-29, no
       migration; ARCHITECTURE.md "Server-side Syft", DOMAIN_MODEL.md
       §4.5. `image_sbom` hands a no-attestation key over to a new
-      `image_scan` job (own queue, `SW_IMAGE_SCAN_WORKERS`, default 1)
+      `image_scan` job (own queue, `LIMPET_IMAGE_SCAN_WORKERS`, default 1)
       without counting an attempt; the sweep also queues the existing
       work-list rows. `internal/imagescan`: our registry client resolves
       the platform manifest (same image-id check) and streams each layer
@@ -169,11 +169,11 @@ first (no agent upgrade needed), then more ecosystems, then the agent.
       GOMEMLIMIT, killed at the deadline, RSS watchdog + Pdeathsig on
       Linux; `sbom.FromEntries` feeds the same purl.Map ->
       WriteImageSBOM -> match/score path with source `server-syft`.
-      Bounds: `SW_IMAGE_SCAN_MAX_COMPRESSED_BYTES` 2 GiB,
-      `…_MAX_UNCOMPRESSED_BYTES` 8 GiB, `SW_IMAGE_SCAN_TIMEOUT` 20 min,
-      `SW_IMAGE_SCAN_CPUS` 1, `SW_IMAGE_SCAN_MEMORY_BYTES` 2 GiB,
-      `SW_IMAGE_SCAN_DIR`; `SW_IMAGE_SCAN_ENABLED` and
-      `SW_IMAGE_FETCH_ENABLED=false` turn it off. Live on the dev data:
+      Bounds: `LIMPET_IMAGE_SCAN_MAX_COMPRESSED_BYTES` 2 GiB,
+      `…_MAX_UNCOMPRESSED_BYTES` 8 GiB, `LIMPET_IMAGE_SCAN_TIMEOUT` 20 min,
+      `LIMPET_IMAGE_SCAN_CPUS` 1, `LIMPET_IMAGE_SCAN_MEMORY_BYTES` 2 GiB,
+      `LIMPET_IMAGE_SCAN_DIR`; `LIMPET_IMAGE_SCAN_ENABLED` and
+      `LIMPET_IMAGE_FETCH_ENABLED=false` turn it off. Live on the dev data:
       the 5 no-attestation arm64 images became ok server-syft lists
       (pgadmin4 9.9: 203 packages, 9.18: 196, migrate v4.20.1: 122,
       pgadmin4-docker-extension ×2: 26), scored; `debian:buster`
@@ -185,7 +185,7 @@ first (no agent upgrade needed), then more ecosystems, then the agent.
       GOMEMLIMIT and the timeout apply); an opaque whiteout doesn't
       empty a lower layer's copy of a directory the same layer merged
       into earlier in its tar (rare ordering); a lock so two worker
-      processes can't share `SW_IMAGE_SCAN_DIR` (the start sweep would
+      processes can't share `LIMPET_IMAGE_SCAN_DIR` (the start sweep would
       delete the other's scans).
 - [x] Alpine: OSV `Alpine` ecosystem in `feeds.OSVEcosystems`, apk
       version comparator, `distro_releases` rows. Many official images

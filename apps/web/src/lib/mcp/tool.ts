@@ -66,14 +66,14 @@ export type McpTool = {
 };
 
 export const TEMPORARY_PASSWORD_MESSAGE =
-  "An administrator set a temporary password for this account. Sign in to the upkeep.sh dashboard, " +
+  "An administrator set a temporary password for this account. Sign in to the limpet.sh dashboard, " +
   "choose a new password, then try again.";
 
 export const RATE_LIMITED_MESSAGE =
-  "Too many upkeep.sh tool calls in the last minute. Wait a minute, then try again.";
+  "Too many limpet.sh tool calls in the last minute. Wait a minute, then try again.";
 
 const INTERNAL_ERROR_MESSAGE =
-  "upkeep.sh hit an internal error running this tool. Try again later.";
+  "limpet.sh hit an internal error running this tool. Try again later.";
 
 function errorResult(message: string): CallToolResult {
   return { isError: true, content: [{ type: "text", text: message }] };

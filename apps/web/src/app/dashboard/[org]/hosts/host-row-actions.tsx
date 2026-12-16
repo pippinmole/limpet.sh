@@ -7,8 +7,8 @@ import {
   PencilIcon,
   Columns2Icon,
   Trash2Icon,
-} from "@upkeep/ui/lib/chatcn-icons";
-import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
+} from "@limpet/ui/lib/chatcn-icons";
+import { Spinner } from "@limpet/ui/components/chatcn/spinner";
 import { ArchiveRestore, Combine } from "lucide-react";
 import { useState, useTransition } from "react";
 
@@ -38,7 +38,7 @@ import {
   MenuLabel,
   MenuSeparator,
   MenuTrigger,
-} from "@upkeep/ui/components/chatcn/menu";
+} from "@limpet/ui/components/chatcn/menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { HostListRow } from "@/lib/queries";
@@ -136,7 +136,7 @@ function HostRowActionsControl({ host }: { host: HostListRow }) {
               <p>
                 {activeAgents.map((a) => a.name).join(", ")} still{" "}
                 {activeAgents.length === 1 ? "collects" : "collect"} it: new pushes keep being
-                recorded without unarchiving it. Revoke the agent to stop collection.
+                recorded without unarchiving it. Revoke the limpet to stop collection.
               </p>
             )}
           </>
@@ -162,9 +162,10 @@ function HostRowActionsControl({ host }: { host: HostListRow }) {
             description={
               <>
                 <p>
-                  Use this when both are the same machine (typically the agent was reinstalled while
-                  the old one was still reporting). The agents collecting {host.hostname} move to{" "}
-                  {host.duplicateOf.hostname}: their next pushes continue its history and inventory.
+                  Use this when both are the same machine (typically the limpet was reinstalled
+                  while the old one was still reporting). The limpets collecting {host.hostname}{" "}
+                  move to {host.duplicateOf.hostname}: their next pushes continue its history and
+                  inventory.
                 </p>
                 <p>
                   This host&apos;s own snapshots and findings are not moved: it is archived as
@@ -201,14 +202,14 @@ function HostRowActionsControl({ host }: { host: HostListRow }) {
           <>
             <p>
               Permanently deletes the host with all its snapshots, package history and findings. Its
-              agents are not deleted. This can&apos;t be undone; archive the host instead to keep
+              limpets are not deleted. This can&apos;t be undone; archive the host instead to keep
               its history.
             </p>
             {activeAgents.length > 0 && (
               <p className="text-chatcn-fg font-medium">
                 {activeAgents.map((a) => a.name).join(", ")} still{" "}
                 {activeAgents.length === 1 ? "reports" : "report"} this host, so it will be
-                re-created on the next push. Revoke the agent first to remove it for good.
+                re-created on the next push. Revoke the limpet first to remove it for good.
               </p>
             )}
           </>
@@ -262,7 +263,7 @@ function RenameDialog({
           <DialogHeader>
             <DialogTitle>Rename {host.hostname}</DialogTitle>
             <DialogDescription>
-              A display name shown next to the hostname. The hostname itself is what the agent
+              A display name shown next to the hostname. The hostname itself is what the limpet
               reports and updates on every push. Leave empty to show only the hostname.
             </DialogDescription>
           </DialogHeader>

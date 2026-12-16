@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "upkeep-sh",
+      "name": "limpet-sh",
       "devDependencies": {
         "@stylistic/eslint-plugin": "^6.1.0",
         "turbo": "2.11.14",
@@ -48,8 +48,8 @@
         "@better-auth/oauth-provider": "1.7.7",
         "@modelcontextprotocol/server": "2.3.0",
         "@tanstack/react-table": "^9.2.4",
-        "@upkeep/emails": "workspace:*",
-        "@upkeep/ui": "workspace:*",
+        "@limpet/emails": "workspace:*",
+        "@limpet/ui": "workspace:*",
         "bcryptjs": "^3.0.3",
         "better-auth": "1.7.7",
         "class-variance-authority": "^0.7.1",
@@ -89,7 +89,7 @@
       },
     },
     "packages/emails": {
-      "name": "@upkeep/emails",
+      "name": "@limpet/emails",
       "version": "0.0.0",
       "dependencies": {
         "react": "19.3.0",
@@ -106,7 +106,7 @@
       },
     },
     "packages/ui": {
-      "name": "@upkeep/ui",
+      "name": "@limpet/ui",
       "version": "0.0.0",
       "dependencies": {
         "@base-ui/react": "1.9.0",
@@ -787,9 +787,9 @@
 
     "@ungap/structured-clone": ["@ungap/structured-clone@1.4.0", "", {}, "sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ=="],
 
-    "@upkeep/emails": ["@upkeep/emails@workspace:packages/emails"],
+    "@limpet/emails": ["@limpet/emails@workspace:packages/emails"],
 
-    "@upkeep/ui": ["@upkeep/ui@workspace:packages/ui"],
+    "@limpet/ui": ["@limpet/ui@workspace:packages/ui"],
 
     "abbrev": ["abbrev@5.0.0", "", {}, "sha512-/XrFJgzQQQHpti1raDJC6m4ws6aNktmjBlhk8Fdlk7LwCEuDoieEJJY9OFHjfiFJFFRM2tK+Ky/IsfbbmlMu1w=="],
 

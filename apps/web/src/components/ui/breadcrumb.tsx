@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Slot as SlotPrimitive } from "radix-ui";
-import { ChevronRightIcon, EllipsisIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { ChevronRightIcon, EllipsisIcon } from "@limpet/ui/lib/chatcn-icons";
 import { cn } from "@/lib/utils";
 
 function Breadcrumb({ ...props }: React.ComponentProps<"nav">) {

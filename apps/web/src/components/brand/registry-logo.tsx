@@ -1,4 +1,4 @@
-import { BoxIcon, type LucideIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { BoxIcon, type LucideIcon } from "@limpet/ui/lib/chatcn-icons";
 import { Container } from "lucide-react";
 
 import { registryOf } from "@/lib/image-key";

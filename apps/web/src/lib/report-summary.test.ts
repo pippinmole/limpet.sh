@@ -43,7 +43,7 @@ describe("report summary", () => {
       "Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting",
     );
     expect(reportEmailSubject(fixture)).toBe(
-      "[upkeep.sh] Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting",
+      "[limpet.sh] Monday patch list: 1 urgent action, 2 to patch this week, 1 image to update, 1 host not reporting",
     );
   });
 
@@ -69,8 +69,8 @@ describe("report summary", () => {
   });
 
   test("stale agents with no hosts fall back to agents", () => {
-    expect(reportSummary(withHeadline({ stale_agents: 1 }, [[]]))).toBe("1 agent not reporting");
-    expect(reportSummary(withHeadline({ stale_agents: 3 }))).toBe("3 agents not reporting");
+    expect(reportSummary(withHeadline({ stale_agents: 1 }, [[]]))).toBe("1 limpet not reporting");
+    expect(reportSummary(withHeadline({ stale_agents: 3 }))).toBe("3 limpets not reporting");
   });
 
   test("skips zero parts", () => {

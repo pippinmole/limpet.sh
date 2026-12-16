@@ -1,4 +1,4 @@
-# upkeep.sh
+# limpet.sh
 
 ## Tooling and git hooks
 
@@ -24,7 +24,7 @@ silencing them; a `//nolint` must name the linter and give a reason (`//nolint:g
 ## CI
 
 Before pushing, verify locally: `go vet ./...` and `go test ./...` in `server/` and
-`agent/` (integration tests: `-tags integration` with `SW_TEST_DATABASE_URL` pointing at a migrated, throwaway
+`agent/` (integration tests: `-tags integration` with `LIMPET_TEST_DATABASE_URL` pointing at a migrated, throwaway
 database), plus `bun run typecheck`, `lint`, `format:check`, `test` and `build` from the repo root.
 
 ## Layout

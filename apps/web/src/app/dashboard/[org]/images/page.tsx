@@ -1,4 +1,4 @@
-import { PlusIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { PlusIcon } from "@limpet/ui/lib/chatcn-icons";
 import { Container } from "lucide-react";
 import type { Metadata } from "next";
 
@@ -116,7 +116,7 @@ export default async function FleetImagesPage({
             size="page"
             icon={Container}
             title="No hosts yet"
-            description="Images are reported by the agent on each Docker host. Add a host to start."
+            description="Images are reported by the limpet on each Docker host. Add a host to start."
             action={
               <Button asChild>
                 <OrgLink href="/hosts">
@@ -133,8 +133,8 @@ export default async function FleetImagesPage({
             title="No Docker images reported"
             description={
               <>
-                Docker collection works per agent, on the Docker host itself. The host install
-                collects it when Docker is installed; a container agent needs{" "}
+                Docker collection works per limpet, on the Docker host itself. The host install
+                collects it when Docker is installed; a container limpet needs{" "}
                 <code className="font-mono text-xs">/var/run/docker.sock</code> mounted. Images
                 appear after its next report.
               </>

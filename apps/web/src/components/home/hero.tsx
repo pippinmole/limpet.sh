@@ -1,6 +1,6 @@
-import { buttonVariants } from "@upkeep/ui/components/chatcn/button";
-import { CopyButton } from "@upkeep/ui/components/chatcn/copy-button";
-import { ArrowRightIcon, GithubIcon } from "@upkeep/ui/lib/chatcn-icons";
+import { buttonVariants } from "@limpet/ui/components/chatcn/button";
+import { CopyButton } from "@limpet/ui/components/chatcn/copy-button";
+import { ArrowRightIcon, GithubIcon } from "@limpet/ui/lib/chatcn-icons";
 import { BrandMark, type BrandMarkName } from "@/components/brand";
 import { AnimatedTerminal, type TerminalScript } from "@/components/home/animated-terminal";
 import { AgentStack } from "@/components/home/agent-stack";
@@ -9,7 +9,7 @@ import { PLATFORM_INSTALL_COMMAND } from "@/lib/install-commands";
 
 const E = "\u001b[";
 const agentScript: TerminalScript = [
-  [`${E}2m→ Enrolling with https://api.upkeep.example.com…${E}0m`, 500],
+  [`${E}2m→ Enrolling with https://api.limpet.example.com…${E}0m`, 500],
   [`${E}32m✔${E}0m Enrolled as ${E}1mweb-01${E}0m ${E}2m(token exchanged, key stored)${E}0m`, 900],
   [`${E}2m→ Collecting facts (read-only)…${E}0m`, 500],
   [`${E}32m✔${E}0m 612 packages ${E}2m(dpkg)${E}0m`, 700],
@@ -19,7 +19,7 @@ const agentScript: TerminalScript = [
   [`${E}32m✔${E}0m Report sent ${E}2m(38 KB, outbound only)${E}0m`, 900],
   ["", 300],
   [`${E}1mweb-01 is reporting.${E}0m Next report in 15m.`, 200],
-  [`  ${E}36mhttps://upkeep.example.com/dashboard/acme/hosts/web-01${E}0m`, 150],
+  [`  ${E}36mhttps://limpet.example.com/dashboard/acme/hosts/web-01${E}0m`, 150],
 ];
 // Matched against OSV: Debian and Ubuntu hosts, plus the OS and language
 // packages inside Docker images.
@@ -52,7 +52,7 @@ export function Hero({ hosted }: { hosted: boolean }) {
           </h1>
           <p className="max-w-xl chatcn-text-18 text-pretty text-chatcn-fg-muted">
             See what to patch first, across every host and container.{" "}
-            {hosted ? "Use upkeep.sh online or run it yourself." : "Self-hosted and open source."}
+            {hosted ? "Use limpet.sh online or run it yourself." : "Self-hosted and open source."}
           </p>
           <div className="flex flex-wrap gap-2">
             <a
@@ -63,7 +63,7 @@ export function Hero({ hosted }: { hosted: boolean }) {
               <ArrowRightIcon aria-hidden="true" />
             </a>
             <a
-              href="https://github.com/pippinmole/upkeep.sh"
+              href="https://github.com/pippinmole/limpet.sh"
               className={buttonVariants({ variant: "outline", size: "lg" })}
             >
               <GithubIcon aria-hidden="true" />
@@ -95,7 +95,7 @@ export function Hero({ hosted }: { hosted: boolean }) {
 
         <AnimatedTerminal
           script={agentScript}
-          command="journalctl -fu upkeep-agent"
+          command="journalctl -fu limpet-agent"
           cwd="root@web-01"
         />
       </section>

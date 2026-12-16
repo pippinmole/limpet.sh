@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pippinmole/upkeep.sh/server/internal/notify"
-	"github.com/pippinmole/upkeep.sh/server/internal/sealed"
+	"github.com/pippinmole/limpet.sh/server/internal/notify"
+	"github.com/pippinmole/limpet.sh/server/internal/sealed"
 )
 
 func TestChannelSecretRotation(t *testing.T) {

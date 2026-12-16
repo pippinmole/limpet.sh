@@ -4,7 +4,7 @@
 #
 #   scripts/build-agent-binaries.sh VERSION OUTDIR
 #
-# Writes OUTDIR/upkeep-agent_linux_{amd64,arm64} and OUTDIR/SHA256SUMS (bare
+# Writes OUTDIR/limpet-agent_linux_{amd64,arm64} and OUTDIR/SHA256SUMS (bare
 # file names, so `sha256sum -c` works from inside OUTDIR). See
 # docs/RELEASING.md.
 set -euo pipefail
@@ -20,6 +20,6 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 
 for arch in amd64 arm64; do
   (cd "$root/agent" && CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath \
-    -ldflags="-s -w -X main.version=$version" -o "$out/upkeep-agent_linux_$arch" ./cmd/agent)
+    -ldflags="-s -w -X main.version=$version" -o "$out/limpet-agent_linux_$arch" ./cmd/agent)
 done
-(cd "$out" && sha256sum upkeep-agent_linux_amd64 upkeep-agent_linux_arm64 > SHA256SUMS)
+(cd "$out" && sha256sum limpet-agent_linux_amd64 limpet-agent_linux_arm64 > SHA256SUMS)

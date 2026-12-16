@@ -34,7 +34,7 @@ const isUuid = (v: unknown): v is string => typeof v === "string" && UUID_RE.tes
 // every statement.
 const allowPrivate = () =>
   ["1", "true", "t", "yes"].includes(
-    (process.env.SW_NOTIFY_ALLOW_PRIVATE_NETWORKS ?? "").toLowerCase(),
+    (process.env.LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS ?? "").toLowerCase(),
   );
 
 function cleanName(v: unknown): string | null {
@@ -272,7 +272,7 @@ export async function sendTestNotification(
     }
 
     const n = await client.query<{ id: string }>(
-      `INSERT INTO notifications (workspace_id, kind, summary) VALUES ($1, 'test', 'Test notification from upkeep.sh') RETURNING id`,
+      `INSERT INTO notifications (workspace_id, kind, summary) VALUES ($1, 'test', 'Test notification from limpet.sh') RETURNING id`,
       [workspaceId],
     );
     const d = await client.query<{ id: string }>(

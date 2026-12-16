@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Spinner } from "@upkeep/ui/components/chatcn/spinner";
-import { StreamingCaret } from "@upkeep/ui/components/chatcn/streaming-caret";
+import { Spinner } from "@limpet/ui/components/chatcn/spinner";
+import { StreamingCaret } from "@limpet/ui/components/chatcn/streaming-caret";
 import { cn } from "@/lib/utils";
 
 type Tone = "strong" | "muted" | "subtle" | "faint" | "amber" | "green" | "red";
@@ -100,7 +100,7 @@ const CONVERSATIONS: Conversation[] = [
     ],
     offer: [
       "Want me to patch db-01 first?",
-      "I'll run the upgrades over SSH with you approving each command, then check upkeep.sh until the findings clear.",
+      "I'll run the upgrades over SSH with you approving each command, then check limpet.sh until the findings clear.",
     ],
   },
   {
@@ -185,7 +185,7 @@ const CONVERSATIONS: Conversation[] = [
     ],
     offer: [
       "It runs in the api and edge containers.",
-      "Want me to bump FROM in both Dockerfiles and open a PR, then check upkeep.sh after the next deploy?",
+      "Want me to bump FROM in both Dockerfiles and open a PR, then check limpet.sh after the next deploy?",
     ],
   },
   {
@@ -225,7 +225,7 @@ const CONVERSATIONS: Conversation[] = [
     ],
     offer: [
       "Want me to change both compose files?",
-      "I'll show you the diff first, then check upkeep.sh until both ports are closed.",
+      "I'll show you the diff first, then check limpet.sh until both ports are closed.",
     ],
   },
 ];
@@ -343,7 +343,7 @@ function Transcript({ c, tl, t }: { c: Conversation; tl: (typeof TIMELINES)[numb
                 }
               />
               <span>
-                <span className="font-semibold">upkeep</span>
+                <span className="font-semibold">limpet</span>
                 <span className="text-chatcn-fg-subtle"> · </span>
                 {tool.name}
                 <span className="text-chatcn-fg-muted">{tool.args}</span>
@@ -473,7 +473,7 @@ export function AgentSession() {
   return (
     <figure
       ref={ref}
-      aria-label="Example coding-agent session using the upkeep MCP server"
+      aria-label="Example coding-agent session using the limpet MCP server"
       className="overflow-hidden rounded-chatcn-xl border border-chatcn-border bg-chatcn-inset font-mono chatcn-text-13 text-chatcn-fg shadow-chatcn-xl"
     >
       <div
@@ -518,12 +518,12 @@ export function AgentSession() {
         <div className="mt-2 flex items-center justify-between gap-4 px-1 chatcn-text-12 text-chatcn-fg-subtle">
           <span className="flex items-center gap-2">
             <span className="size-1.5 rounded-full bg-chatcn-green" />
-            upkeep MCP · read-only
+            limpet MCP · read-only
           </span>
           {busy ? (
             <span className="flex items-center gap-2">
               <Spinner className="size-3" />
-              {t < tl.writingAt ? "Querying upkeep…" : "Writing…"}
+              {t < tl.writingAt ? "Querying limpet…" : "Writing…"}
             </span>
           ) : (
             <span className="text-chatcn-fg-faint">you approve every command</span>
