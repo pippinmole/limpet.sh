@@ -25,6 +25,15 @@ die() {
   exit 1
 }
 
+# up.sh opts in. Keep check.sh's compact report and the final READY line
+# unchanged for callers that consume them.
+progress_start=
+progress() {
+  [ -n "$progress_start" ] || return 0
+  local elapsed=$((SECONDS - progress_start))
+  printf '  %02d:%02d  %s%-10s%s %s\n' "$((elapsed / 60))" "$((elapsed % 60))" "$accent" "$1" "$reset" "$2"
+}
+
 port_free() {
   ! (exec 3<>"/dev/tcp/localhost/$1") 2>/dev/null
 }
@@ -114,9 +123,12 @@ dev_server_running() {
 start_dev_server() {
   local app="$1" port="$2" pid
   shift 2
-  if dev_server_running "$app"; then return; fi
+  if dev_server_running "$app"; then
+    progress "$app" "Reusing Next.js on port $port"
+    return
+  fi
 
-  echo "Starting the $app Next.js dev server..."
+  progress "$app" "Starting Next.js on port $port (.dev/$app.log)"
   pid="$(cd "apps/$app" && PORT="$port" node -e '
     const log = require("fs").openSync(process.argv[1], "w");
     const child = require("child_process").spawn("bun", process.argv.slice(2), {
@@ -164,6 +176,7 @@ wait_http() {
 # The limit is long because the dev server compiles a page on first request.
 check_page() {
   local code
+  progress "${1%% *}" "Checking ${1#* }"
   code="$(curl -sL -o /dev/null -w '%{http_code}' --max-time 90 "$2")" || true
   if [ "$code" = 200 ]; then
     echo "  ok    $1"
@@ -180,10 +193,12 @@ run_checks() {
   local failed="" web_failed="" docs_failed="" running service path log
 
   echo "Checks ($PROJECT):"
+  progress api "Waiting for /healthz"
   wait_http "$API_URL/healthz" 30 api_running || true
   check_page "api /healthz" "$API_URL/healthz" || failed="api"
 
   if [ "${1:-}" != --no-web ]; then
+    progress web "Waiting for /login (first request compiles the page)"
     if wait_http "$WEB_URL/login" 90 dev_server_running web; then
       # Signed out, the dashboard pages redirect to sign-in, but they still
       # have to compile first.
@@ -195,6 +210,7 @@ run_checks() {
       web_failed=1
     fi
 
+    progress docs "Waiting for / (first request compiles the page)"
     if dev_server_running docs && [ "$DEV_PID_PORT" = "$LIMPET_DEV_DOCS_PORT" ] &&
       wait_http "$DOCS_URL/" 90 dev_server_running docs; then
       check_page "docs /" "$DOCS_URL/" || docs_failed=1
@@ -205,6 +221,7 @@ run_checks() {
   fi
 
   # Last, so a worker that crashes soon after starting is caught.
+  progress docker "Checking postgres, api and worker containers"
   running="$(dc ps --status running --services)"
   for service in postgres api worker; do
     if grep -qx "$service" <<<"$running"; then
@@ -233,6 +250,7 @@ run_checks() {
     return 1
   fi
 
+  progress stack "All checks passed"
   echo "READY"
   if [ "${1:-}" != --no-web ]; then
     echo "  web       $WEB_URL  (log: .dev/web.log)"
