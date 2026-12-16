@@ -25,7 +25,7 @@ export function Navbar({ canSignUp }: { canSignUp: boolean }) {
           aria-label="limpet.sh home"
           className="justify-self-start rounded-chatcn-sm chatcn-focus"
         >
-          <Logo />
+          <Logo animated />
         </a>
 
         <ul className="hidden items-center gap-1 md:flex">

@@ -1,3 +1,4 @@
+import { LIMPET_COLORS, LIMPET_PIXELS } from "@/components/limpet-pixels";
 import { Logo } from "@/components/logo";
 import { site } from "@/lib/site";
 
@@ -147,7 +148,7 @@ export function OgImage({
         }}
       >
         <div style={{ display: "flex", alignItems: "center" }}>
-          <Logo width={38} height={38} color={color.foreground} />
+          <Logo width={48} height={48} />
           <div style={{ marginLeft: 16 }}>{site.name}</div>
         </div>
         <div style={{ color: color.subtle }}>{new URL(site.docsUrl).host}</div>
@@ -157,7 +158,7 @@ export function OgImage({
 }
 
 const CELL = 14;
-const MARK = { x: 59, y: 8, cells: 22 };
+const MARK = { x: 49, y: 3, scale: 2 }; // in cells; scale is cells per pixel of the mark
 
 /** The home page's field of pixels, with the pixels that fall inside the limpet.sh mark lit up. */
 function PixelMark() {
@@ -167,10 +168,11 @@ function PixelMark() {
   for (let row = 0; row * CELL < height; row++) {
     for (let col = 0; col * CELL < width; col++) {
       const noise = random(col, row);
-      const lit = insideMark(
-        ((col - MARK.x + 0.5) / MARK.cells) * 32,
-        ((row - MARK.y + 0.5) / MARK.cells) * 32,
-      );
+      const key =
+        LIMPET_PIXELS[Math.floor((row - MARK.y) / MARK.scale)]?.[
+          Math.floor((col - MARK.x) / MARK.scale)
+        ] ?? ".";
+      const lit = LIMPET_COLORS[key];
       // The field fades out to the left, behind the text.
       const fade = Math.max(0, (col * CELL) / width - 0.45);
       const opacity = lit ? 0.45 + noise * 0.55 : fade * (0.15 + noise * 0.35);
@@ -186,7 +188,7 @@ function PixelMark() {
           y={row * CELL + (CELL - size) / 2}
           width={size}
           height={size}
-          fill={color.foreground}
+          fill={lit ?? color.foreground}
           fillOpacity={opacity.toFixed(2)}
         />,
       );
@@ -202,24 +204,6 @@ function PixelMark() {
     >
       {pixels}
     </svg>
-  );
-}
-
-/** Whether a point is in the mark, in the 32x32 units of components/logo.tsx. */
-function insideMark(x: number, y: number) {
-  const inRoundedRect = (left: number, top: number, w: number, h: number, r: number) => {
-    if (x < left || x > left + w || y < top || y > top + h) return false;
-
-    const dx = Math.max(left + r - x, 0, x - (left + w - r));
-    const dy = Math.max(top + r - y, 0, y - (top + h - r));
-
-    return Math.hypot(dx, dy) <= r;
-  };
-
-  return (
-    inRoundedRect(1, 1, 30, 30, 8) &&
-    !inRoundedRect(10, 14, 5, 9, 2.5) &&
-    !inRoundedRect(17, 8, 5, 15, 2.5)
   );
 }
 

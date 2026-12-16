@@ -1,13 +1,18 @@
 import type { SVGProps } from "react";
 
-/** The limpet.sh mark, the same shape as apps/web's LimpetMark. */
+import { LIMPET_COLORS, LIMPET_PIXELS } from "@/components/limpet-pixels";
+
+/** The limpet.sh mark, the same as apps/web's LimpetMark. 16 pixels square, so it's sharpest at multiples of 16. */
 export function Logo(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true" {...props}>
-      <path
-        fillRule="evenodd"
-        d="M9 1h14a8 8 0 0 1 8 8v14a8 8 0 0 1-8 8H9a8 8 0 0 1-8-8V9a8 8 0 0 1 8-8zM10 16.5a2.5 2.5 0 0 1 5 0v4a2.5 2.5 0 0 1-5 0zM17 10.5a2.5 2.5 0 0 1 5 0v10a2.5 2.5 0 0 1-5 0z"
-      />
+    <svg viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true" {...props}>
+      {LIMPET_PIXELS.flatMap((row, y) =>
+        [...row].map((key, x) =>
+          key === "." ? null : (
+            <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill={LIMPET_COLORS[key]} />
+          ),
+        ),
+      )}
     </svg>
   );
 }

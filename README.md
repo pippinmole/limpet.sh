@@ -1,5 +1,7 @@
 <div align="center">
 
+<img alt="" src="apps/web/public/brand/limpet-animated.gif" width="192">
+
 # limpet.sh
 
 **Lightweight, self-hosted security monitoring for the servers you actually run.**
