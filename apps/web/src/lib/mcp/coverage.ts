@@ -31,7 +31,7 @@ export const TABLE_COVERAGE: Record<string, TableCoverage> = {
   host_software: { covered: ["find_package", "get_finding_status"] },
   software_versions: { covered: ["find_package", "get_finding_status"] },
   host_listeners: { covered: ["list_listening_ports"] },
-  host_services: { pending: 98 },
+  host_services: { covered: ["list_services"] },
   host_users: { pending: 99 },
   host_identities: { excluded: "machine ids, used only to recognize a host that enrolls again" },
   listening_sockets: {

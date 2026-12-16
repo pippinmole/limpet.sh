@@ -112,6 +112,9 @@ export const LISTENING_PORT_SOURCES = [
 // What the containers of a host and their inspect details depend on.
 export const CONTAINER_SOURCES = ["containers:docker"] as const satisfies readonly DataSource[];
 
+// What the systemd services of a host depend on.
+export const SERVICE_SOURCES = ["services:systemd"] as const satisfies readonly DataSource[];
+
 export const GAP_REASONS = [
   "remote_host",
   "not_enabled",

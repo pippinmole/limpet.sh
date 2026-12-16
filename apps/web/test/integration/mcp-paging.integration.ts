@@ -136,6 +136,16 @@ beforeAll(async () => {
           unnest(ARRAY['created', 'running', 'paused', 'restarting', 'exited', 'dead']) s`,
     [hosts],
   );
+  // The same unit name on every host, sorting first, in each real start mode and state.
+  await testPool.query(
+    `INSERT INTO host_services (host_id, manager, name, start_mode, state, run_as, row_key, row_hash,
+                                first_seen_at)
+     SELECT h, 'systemd', 'aaa.service', m, st, 'root', 'aaa-' || m || '-' || st || '-' || h, 'x', now()
+     FROM unnest($1::uuid[]) h,
+          unnest(ARRAY['auto', 'manual', 'disabled', 'static', 'masked']) m,
+          unnest(ARRAY['running', 'stopped']) st`,
+    [hosts],
+  );
 }, 30_000);
 
 afterAll(async () => {
@@ -190,6 +200,9 @@ const CASES: Case[] = [
   { tool: "list_listening_ports", args: { port: 1 }, lists: ["ports"] },
   { tool: "list_containers", args: {}, lists: ["containers"] },
   { tool: "list_containers", args: { state: "exited" }, lists: ["containers"] },
+  { tool: "list_services", args: {}, lists: ["services"] },
+  { tool: "list_services", args: { state: "running" }, lists: ["services"] },
+  { tool: "list_services", args: { start_mode: "manual" }, lists: ["services"] },
 ];
 
 // find_package puts its two lists in one array, hosts first.
@@ -264,4 +277,21 @@ test.each(CASES)("$tool $args: refuses a cursor from another call", async (c) =>
     expect(res.isError).toBe(true);
     expect(resultText(res)).toContain("This cursor belongs to a different call");
   }
+});
+
+test("list_services pages through the tied services that sort first", async () => {
+  const whole = (await read("list_services", { limit: 100 })) as Out & {
+    services: { name: { text: string } | null; start_mode: string | null; state: string | null }[];
+  };
+  const tied = whole.services.filter((s) => s.name?.text === "aaa.service");
+
+  // Every host, each start mode and state.
+  expect(tied).toHaveLength(5 * 5 * 2);
+  expect(new Set(tied.map((s) => s.start_mode))).toEqual(
+    new Set(["auto", "manual", "disabled", "static", "masked"]),
+  );
+  expect(new Set(tied.map((s) => s.state))).toEqual(new Set(["running", "stopped"]));
+  expect(whole.services.slice(0, tied.length).every((s) => s.name?.text === "aaa.service")).toBe(
+    true,
+  );
 });
