@@ -376,8 +376,8 @@ describe("list_top_vulnerabilities results", () => {
     await call({ host: "web-01", kind: "image" }, f);
 
     expect(f.asked).toEqual([
-      [["packages:host", "images:docker", "containers:docker"], null],
-      [["packages:host"], null],
+      [["packages:host", "advisories:host", "images:docker", "containers:docker"], null],
+      [["packages:host", "advisories:host"], null],
       [["images:docker", "containers:docker"], [HOST.id]],
     ]);
     // Host packages only: images don't matter.

@@ -1,7 +1,8 @@
 import * as z from "zod";
 
 import { getAttentionItems } from "@/lib/attention";
-import { getEstateHealth, getLatestReport, type HostHealthState } from "@/lib/queries-overview";
+import { getEstateHealth, getLatestReport } from "@/lib/queries-overview";
+import { countUnassessedImages } from "@/lib/queries-image-list";
 import { getImageOverviewStats } from "@/lib/queries-overview-images";
 import { getFleetVulnCounts } from "@/lib/queries-vuln-list";
 import { getOverviewStats } from "@/lib/queries-vulns";
@@ -9,26 +10,21 @@ import type { SeverityCounts } from "@/lib/severity";
 
 import {
   dataStatusField,
-  getDataStatus,
+  getHostDataStatus,
+  HOST_VULN_SOURCES,
   IMAGE_USE_SOURCES,
+  imagesNotAssessedField,
   renderDataStatus,
 } from "../data-status";
+import { HOST_STATES, hostStateOf, stateRank, vulnCount, type HostState } from "../host-state";
 import { defineTool } from "../tool";
 import { attentionItem, mapAttentionItem } from "./attention";
 
 // get_workspace_summary (docs/MCP.md#tools): the Overview page as data.
-// Built only from the Overview's own queries, so its numbers match the
-// dashboard. Host package and container image findings stay apart, never
-// summed (DOMAIN_MODEL.md §3.6).
-
-const HOST_STATES = [
-  "kev",
-  "critical",
-  "reboot",
-  "stale",
-  "waiting",
-  "ok",
-] as const satisfies readonly HostHealthState[];
+// Built from the Overview's own queries, so its numbers match the dashboard,
+// except that hosts with nothing wrong but data missing are "unknown", as in
+// list_hosts, where the dashboard has them under "ok". Host package and
+// container image findings stay apart, never summed (DOMAIN_MODEL.md §3.6).
 
 // Hosts not "ok" listed by name, worst first, capped so a large estate stays
 // a summary.
@@ -48,12 +44,17 @@ const output = z.object({
   data_status: dataStatusField,
   hosts: z.object({
     total: z.number(),
-    by_state: z.object(
-      Object.fromEntries(HOST_STATES.map((s) => [s, z.number()])) as Record<
-        HostHealthState,
-        z.ZodNumber
-      >,
-    ),
+    by_state: z
+      .object(
+        Object.fromEntries(HOST_STATES.map((s) => [s, z.number()])) as Record<
+          HostState,
+          z.ZodNumber
+        >,
+      )
+      .describe(
+        "As in list_hosts. unknown: nothing wrong in the data limpet.sh has, but some is missing " +
+          "or out of date, so don't count these as ok",
+      ),
     reboot_pending: z.number(),
     stale: z.number(),
     with_open_findings: z.number(),
@@ -64,8 +65,11 @@ const output = z.object({
           id: z.string(),
           name: z.string(),
           state: z.enum(HOST_STATES),
-          kev_findings: z.number(),
-          critical_findings: z.number(),
+          kev_findings: z
+            .number()
+            .nullable()
+            .describe("Null when the host's vulnerabilities aren't known"),
+          critical_findings: z.number().nullable().describe("Null like kev_findings"),
           dashboard_url: z.string(),
         }),
       )
@@ -83,6 +87,7 @@ const output = z.object({
       dashboard_url: z.string(),
     })
     .describe("Open vulnerable package findings on hosts"),
+  images_not_assessed: imagesNotAssessedField,
   images: z.object({
     in_use: z.number().describe("Distinct images used by current containers or present on hosts"),
     inspected: z.number(),
@@ -143,12 +148,13 @@ function render(s: Summary): string {
     ...renderDataStatus(s.data_status),
     `limpet.sh workspace summary (${s.dashboard_url})`,
     `Hosts: ${h.total} (KEV ${h.by_state.kev}, critical ${h.by_state.critical}, reboot ${h.by_state.reboot}, ` +
-      `stale ${h.by_state.stale}, waiting ${h.by_state.waiting}, ok ${h.by_state.ok}); ` +
+      `stale ${h.by_state.stale}, waiting ${h.by_state.waiting}, unknown ${h.by_state.unknown}, ok ${h.by_state.ok}); ` +
       `${h.reboot_pending} need a reboot.`,
     `Host package findings: ${hf.open} open (critical ${hf.by_severity.critical}, high ${hf.by_severity.high}, ` +
       `medium ${hf.by_severity.medium}, low ${hf.by_severity.low}), ${hf.kev} KEV, ${hf.fixable} fixable, ` +
       `${hf.distinct_vulnerabilities} distinct vulnerabilities.`,
-    `Images: ${s.images.in_use} in use, ${s.images.vulnerable} vulnerable, ${s.images.pending} pending. ` +
+    `Images: ${s.images.in_use} in use, ${s.images.vulnerable} vulnerable, ${s.images.pending} pending, ` +
+      `${s.images_not_assessed} not assessed (their vulnerabilities aren't known). ` +
       `Image findings: ${imf.open} open (critical ${imf.by_severity.critical}, high ${imf.by_severity.high}), ` +
       `${imf.kev} KEV.`,
     `Needs attention: ${s.needs_attention.count} item(s).`,
@@ -174,7 +180,8 @@ export const getWorkspaceSummary = defineTool({
   name: "get_workspace_summary",
   title: "Workspace summary",
   description:
-    "Summary of the limpet.sh workspace: hosts by health state (KEV, critical, reboot, stale, waiting, ok), " +
+    "Summary of the limpet.sh workspace: hosts by health state (KEV, critical, reboot, stale, waiting, " +
+    "unknown for lack of data, ok), " +
     "open host package and container image findings by severity, KEV counts, hosts needing a reboot, " +
     "image scan states, the top 'Needs attention' items and the latest report. Start here.",
   questions: [
@@ -187,30 +194,40 @@ export const getWorkspaceSummary = defineTool({
   async run(_args, ctx) {
     const { viewer, dashboardUrl } = ctx;
     const ws = viewer.workspaceId;
-    const [estate, stats, counts, images, report, dataStatus] = await Promise.all([
+    const [estate, stats, counts, images, report, data, notAssessed] = await Promise.all([
       getEstateHealth(ws),
       getOverviewStats(ws),
       getFleetVulnCounts(ws),
       getImageOverviewStats(ws, 0),
       getLatestReport(ws),
-      getDataStatus(ctx, ["packages:host", "reboot:host", ...IMAGE_USE_SOURCES]),
+      getHostDataStatus(ctx, [...HOST_VULN_SOURCES, "reboot:host", ...IMAGE_USE_SOURCES]),
+      countUnassessedImages(ws, null),
     ]);
     const attention = await getAttentionItems(ws, estate);
 
-    const byState = Object.fromEntries(HOST_STATES.map((s) => [s, 0])) as Record<
-      HostHealthState,
-      number
-    >;
+    const byState = Object.fromEntries(HOST_STATES.map((s) => [s, 0])) as Record<HostState, number>;
+    const hosts = estate.hosts.map((host) => {
+      // As list_hosts decides it: missing images don't change a host's state.
+      const missing = (data.missing.get(host.id) ?? []).filter(
+        (m) => !IMAGE_USE_SOURCES.some((s) => s === m.source),
+      );
 
-    for (const host of estate.hosts) byState[host.state]++;
+      return {
+        ...host,
+        state: hostStateOf(host.state, missing),
+        kev: vulnCount(host.kev, missing),
+        critical: vulnCount(host.critical, missing),
+      };
+    });
 
-    const rank = (s: HostHealthState) => HOST_STATES.indexOf(s);
-    const notOk = estate.hosts
+    for (const host of hosts) byState[host.state]++;
+
+    const notOk = hosts
       .filter((host) => host.state !== "ok")
-      .toSorted((a, b) => rank(a.state) - rank(b.state));
+      .toSorted((a, b) => stateRank(a.state) - stateRank(b.state));
 
     return {
-      data_status: dataStatus,
+      data_status: data.status,
       hosts: {
         total: estate.hosts.length,
         by_state: byState,
@@ -237,6 +254,7 @@ export const getWorkspaceSummary = defineTool({
         distinct_vulnerabilities: stats.distinctOpenVulns,
         dashboard_url: dashboardUrl("/vulnerabilities?kind=package"),
       },
+      images_not_assessed: notAssessed,
       images: {
         in_use: estate.signals.images,
         inspected: images.images,

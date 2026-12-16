@@ -191,7 +191,10 @@ describe("list_resolved results", () => {
     const text = resultText((await call({ host: "web-01" }, f)).res);
 
     expect(f.asked).toEqual([
-      [["packages:host", "images:docker", "containers:docker"], [expect.any(String)]],
+      [
+        ["packages:host", "advisories:host", "images:docker", "containers:docker"],
+        [expect.any(String)],
+      ],
     ]);
     expect(text).toStartWith("Missing or out-of-date data");
     expect(text).toContain(

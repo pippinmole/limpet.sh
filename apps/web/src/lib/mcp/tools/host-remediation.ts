@@ -20,6 +20,7 @@ import {
 import {
   dataStatusField,
   getDataStatus,
+  HOST_VULN_SOURCES,
   renderDataStatus,
   type GetDataStatus,
 } from "../data-status";
@@ -282,7 +283,7 @@ export function hostRemediationTool(
       const f = remediationFilters(args);
       const [plan, dataStatus] = await Promise.all([
         deps.getHostRemediation(ctx.viewer.workspaceId, host.id, f),
-        deps.getDataStatus(ctx, ["packages:host"], [host.id]),
+        deps.getDataStatus(ctx, HOST_VULN_SOURCES, [host.id]),
       ]);
       const findings = [...plan.upgrades, ...plan.noFix].reduce((n, p) => n + p.cves.length, 0);
 

@@ -8,6 +8,7 @@ import { cursorArg, limitArg, nextCursor } from "../args";
 import {
   dataStatusField,
   getDataStatus,
+  HOST_VULN_SOURCES,
   IMAGE_USE_SOURCES,
   imagesNotAssessedField,
   renderDataStatus,
@@ -89,7 +90,7 @@ export function attentionTool(
       const { viewer, dashboardUrl } = ctx;
       const [estate, dataStatus, notAssessed] = await Promise.all([
         deps.getEstateHealth(viewer.workspaceId),
-        deps.getDataStatus(ctx, ["packages:host", "reboot:host", ...IMAGE_USE_SOURCES]),
+        deps.getDataStatus(ctx, [...HOST_VULN_SOURCES, "reboot:host", ...IMAGE_USE_SOURCES]),
         deps.countUnassessedImages(viewer.workspaceId, null),
       ]);
       const items = await deps.getAttentionItems(viewer.workspaceId, estate);

@@ -1,3 +1,4 @@
+import { assessedSql } from "./assessed";
 import { pool } from "./db";
 import { MY_CLUSTERS_CTE } from "./queries-docker-fleet";
 import type { CollectorStatus } from "./queries-inventory";
@@ -38,6 +39,9 @@ export type HostFacts = {
   // The host's newest snapshot, whichever agent sent it: the one the
   // dashboard and the tools read facts from that are only on snapshots.
   latest: AgentReport | null;
+  // Whether limpet.sh has advisories for the deb packages of that snapshot's
+  // OS release (assessedSql). Null without a snapshot.
+  releaseAssessed: boolean | null;
   // By fact kind: "packages:deb", and the kinds of host_fact_state.
   stored: Record<string, StoredFact>;
 };
@@ -82,6 +86,9 @@ export async function getHostFacts(
      ),
      latest AS (
        SELECT h.id AS host_id,
+              coalesce(
+                ${assessedSql("'deb'", "s.os_id", "s.os_codename", "dr.supported")}, false
+              ) AS release_assessed,
               json_build_object(
                 'remote', coalesce(ag.mode <> 'local', false),
                 'collectors', s.collector_status,
@@ -90,10 +97,12 @@ export async function getHostFacts(
               ) AS latest
        FROM h
        CROSS JOIN LATERAL (
-         SELECT sn.agent_id, sn.collected_at, sn.collector_status FROM snapshots sn
+         SELECT sn.agent_id, sn.collected_at, sn.collector_status, sn.os_id, sn.os_codename
+         FROM snapshots sn
          WHERE sn.host_id = h.id
          ORDER BY sn.collected_at DESC LIMIT 1
        ) s
+       LEFT JOIN distro_releases dr ON dr.distro = s.os_id AND dr.codename = s.os_codename
        LEFT JOIN agents a ON a.id = s.agent_id
        LEFT JOIN ag ON ag.agent_id = s.agent_id AND ag.host_id = h.id
      ),
@@ -121,7 +130,8 @@ export async function getHostFacts(
        GROUP BY st.host_id
      )
      SELECT h.id, h.hostname, h.label,
-            coalesce(r.reports, '[]') AS reports, l.latest, coalesce(s.stored, '{}') AS stored
+            coalesce(r.reports, '[]') AS reports, l.latest,
+            l.release_assessed AS "releaseAssessed", coalesce(s.stored, '{}') AS stored
      FROM h
      LEFT JOIN reports r ON r.host_id = h.id
      LEFT JOIN latest l ON l.host_id = h.id
@@ -170,20 +180,24 @@ export async function getSwarmFacts(workspaceId: string): Promise<SwarmFacts[]> 
   return rows;
 }
 
-// The hosts running a task of a Swarm service that no manager in the
-// workspace has reported, so they are in a Swarm limpet.sh doesn't know.
-export async function getUnknownSwarmHosts(workspaceId: string): Promise<string[]> {
-  const { rows } = await pool.query<{ id: string }>(
-    `SELECT DISTINCT c.host_id::text AS id
+// A host running tasks of Swarm services that no manager in the workspace
+// has reported, and since when. Either its Swarm isn't known, or the service
+// is newer than its managers' last list: swarmSourceFacts tells them apart.
+export type UnknownServiceHost = { id: string; since: string };
+
+export async function getUnknownServiceHosts(workspaceId: string): Promise<UnknownServiceHost[]> {
+  const { rows } = await pool.query<{ id: string; since: Date }>(
+    `SELECT c.host_id::text AS id, min(c.first_seen_at) AS since
      FROM host_containers c
      JOIN hosts h ON h.id = c.host_id AND h.workspace_id = $1
      WHERE c.removed_at IS NULL AND c.swarm_service_id IS NOT NULL
        AND NOT EXISTS (
          SELECT 1 FROM swarm_services s
          WHERE s.workspace_id = $1 AND s.service_id = c.swarm_service_id
-       )`,
+       )
+     GROUP BY c.host_id`,
     [workspaceId],
   );
 
-  return rows.map((r) => r.id);
+  return rows.map((r) => ({ id: r.id, since: r.since.toISOString() }));
 }

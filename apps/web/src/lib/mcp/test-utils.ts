@@ -133,6 +133,7 @@ export const fakeResolveImage = (workspaceId: string, ref: string, platform: str
       return MULTI.filter((m) => !p || (m.key.arch === p.arch && m.key.variant === p.variant));
     },
     whyMissing: async () => null,
+    uninspected: async () => [],
   });
 
 // Each image tool's image argument: one image resolves, an unknown or
@@ -175,6 +176,7 @@ export function fakeDataStatus(reason?: GapReason, hostId = "unread") {
                 label: null,
                 reports: [],
                 latest: null,
+                releaseAssessed: null,
                 stored: {},
               },
               clusterId: null,

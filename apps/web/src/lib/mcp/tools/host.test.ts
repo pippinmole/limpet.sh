@@ -93,7 +93,7 @@ function deps(over: Partial<HostDeps> = {}): HostDeps {
 
   return {
     resolveHost: fakeResolveHost,
-    getDataStatus: fakeDataStatus().getDataStatus,
+    getHostDataStatus: fakeDataStatus().getHostDataStatus,
     getHost: async (ws, id) => (ok(ws, id), detail),
     getHostSystem: async (ws, id) => (ok(ws, id), system),
     getHostKernels: async (ws, id) => (
@@ -238,15 +238,36 @@ describe("get_host", () => {
     } as HostDetail;
     const { out, res } = await call(
       { host: "web-01" },
-      deps({ getDataStatus: status.getDataStatus, getHost: async () => unchecked }),
+      deps({ getHostDataStatus: status.getHostDataStatus, getHost: async () => unchecked }),
     );
 
     expect(status.asked).toEqual([
-      [["packages:host", "reboot:host", "images:docker", "containers:docker"], [HOST.id]],
+      [
+        ["packages:host", "advisories:host", "reboot:host", "images:docker", "containers:docker"],
+        [HOST.id],
+      ],
     ]);
     expect(out).toMatchObject({ reboot: { pending: null } });
     expect(resultText(res)).toStartWith("Missing or out-of-date data");
     expect(resultText(res)).toContain("Reboot pending: not known.");
+  });
+
+  test("no known findings, on a host that can't be assessed: null, never 0", async () => {
+    const none = async () => summary({ resolved: 2 });
+    const status = fakeDataStatus("no_advisories", HOST.id);
+    const { out, res } = await call(
+      { host: "web-01" },
+      deps({
+        getHostDataStatus: status.getHostDataStatus,
+        getHostVulnSummary: none,
+        getHostImageVulnSummary: none,
+      }),
+    );
+    const unknown = { open: null, kev: null, by_severity: null, fixable: null, resolved: 2 };
+
+    expect(out).toMatchObject({ host_findings: unknown, image_findings: unknown });
+    expect(resultText(res)).toContain("not known; 2 resolved");
+    expect(resultText(res)).not.toContain("0 open");
   });
 
   test("no reboot pending, when the collector says so", async () => {

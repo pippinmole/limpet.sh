@@ -109,7 +109,10 @@ describe("list_attention_items", () => {
     const unread = resultText(await tool([], status).call({}, testCtx, deps));
 
     expect(status.asked).toEqual([
-      [["packages:host", "reboot:host", "images:docker", "containers:docker"], null],
+      [
+        ["packages:host", "advisories:host", "reboot:host", "images:docker", "containers:docker"],
+        null,
+      ],
     ]);
     expect(unread).toStartWith("Missing or out-of-date data");
     expect(unread).toContain("Nothing needs attention in the data limpet.sh has");

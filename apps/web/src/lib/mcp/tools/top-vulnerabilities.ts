@@ -29,6 +29,7 @@ import {
   renderDataStatus,
   renderImagesNotAssessed,
   type GetDataStatus,
+  HOST_VULN_SOURCES,
   IMAGE_USE_SOURCES,
   type DataSource,
 } from "../data-status";
@@ -313,9 +314,9 @@ function render(r: Result): string {
 }
 
 const SOURCES = {
-  host: ["packages:host"],
+  host: HOST_VULN_SOURCES,
   image: IMAGE_USE_SOURCES,
-  all: ["packages:host", ...IMAGE_USE_SOURCES],
+  all: [...HOST_VULN_SOURCES, ...IMAGE_USE_SOURCES],
 } satisfies Record<string, readonly DataSource[]>;
 
 export type TopVulnDeps = {

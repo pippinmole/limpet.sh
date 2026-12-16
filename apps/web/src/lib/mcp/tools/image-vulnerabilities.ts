@@ -20,7 +20,15 @@ import {
 } from "../args";
 import { ORIGIN_HELP, ORIGINS, originOf, type Origin } from "../image-origin";
 import { renderNext } from "../paging";
-import { imageRef, imageRefOf, refLabel, type ResolvedImage } from "../resolve";
+import {
+  imageRef,
+  imageRefOf,
+  notInspectedField,
+  notInspectedOf,
+  refLabel,
+  renderNotInspected,
+  type FoundImage,
+} from "../resolve";
 import { findImage } from "../resolve-image";
 import { defineTool, ToolError, type ToolContext } from "../tool";
 import { renderUntrusted, untrusted, untrustedText } from "../untrusted";
@@ -75,6 +83,7 @@ const originCount = z.object({
 
 const output = z.object({
   image: imageRef,
+  image_not_inspected_on: notInspectedField,
   scan_state: z.enum(SCAN_STATES),
   scan_note: untrustedText.nullable(),
   base_os: z
@@ -111,7 +120,7 @@ function fixOf(channel: string | null): "standard" | "ubuntu-pro" | "none" {
   return channel === "standard" || channel === "ubuntu-pro" ? channel : "none";
 }
 
-function vulnOf(r: ImageVulnRow, im: ResolvedImage, ctx: ToolContext): z.input<typeof vuln> {
+function vulnOf(r: ImageVulnRow, im: FoundImage, ctx: ToolContext): z.input<typeof vuln> {
   return {
     id: r.vulnKey,
     package: r.sourcePackage,
@@ -143,6 +152,7 @@ function render(r: Result): string {
 
   if (r.scan_state !== "vulnerable" && r.total === 0) {
     const lines = [
+      ...renderNotInspected(r.image_not_inspected_on),
       `${name}${os}: no vulnerabilities to list (scan state: ${r.scan_state}). ${r.dashboard_url}`,
     ];
 
@@ -157,6 +167,7 @@ function render(r: Result): string {
       ? `${o[k].vulnerabilities} from ${label} (${o[k].fixable} fixable${o[k].kev ? `, ${o[k].kev} KEV` : ""})`
       : null;
   const lines = [
+    ...renderNotInspected(r.image_not_inspected_on),
     `${name}${os}: ${r.total} vulnerabilities match. ${r.dashboard_url}`,
     `By origin: ${[part("os", "OS packages"), part("application", "application packages")].filter(Boolean).join("; ") || "none"}.`,
   ];
@@ -191,7 +202,7 @@ function render(r: Result): string {
 }
 
 export type ImageVulnerabilitiesDeps = {
-  resolveImage: (ws: string, ref: string, platform: string | null) => Promise<ResolvedImage>;
+  resolveImage: (ws: string, ref: string, platform: string | null) => Promise<FoundImage>;
   getImageOverview: typeof getImageOverview;
   getImageVulns: typeof getImageVulns;
   getImageVulnEcosystems: typeof getImageVulnEcosystems;
@@ -270,6 +281,7 @@ export function imageVulnerabilitiesTool(
 
       return {
         image: imageRefOf(im, ctx, "vulnerabilities"),
+        image_not_inspected_on: notInspectedOf(im, ctx),
         scan_state: scanStateOf(state),
         scan_note:
           state.kind === "unavailable" || state.kind === "error"

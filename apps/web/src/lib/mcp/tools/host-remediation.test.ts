@@ -268,7 +268,7 @@ describe("get_host_remediation results", () => {
       { ...f, deps: { ...f.deps, getDataStatus: status.getDataStatus } },
     );
 
-    expect(status.asked).toEqual([[["packages:host"], [HOST.id]]]);
+    expect(status.asked).toEqual([[["packages:host", "advisories:host"], [HOST.id]]]);
     expect(resultText(res)).toStartWith("Missing or out-of-date data");
     expect(resultText(res)).toContain("match these filters in the data limpet.sh has");
   });

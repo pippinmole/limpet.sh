@@ -4,7 +4,8 @@ import { imageHref } from "@/lib/image-key";
 import {
   getFindingStatus,
   getImageFindingStatus,
-  type ImageScan,
+  type FindingStatus,
+  type ImageFindingStatus,
 } from "@/lib/queries-finding-status";
 import { isSeverity } from "@/lib/severity";
 
@@ -19,9 +20,13 @@ import {
 } from "../args";
 import {
   dataStatusField,
-  getDataStatus,
+  getHostDataStatus,
+  HOST_VULN_SOURCES,
+  hostVulnsUnknown,
+  neverRead,
   renderDataStatus,
-  type GetDataStatus,
+  type GetHostDataStatus,
+  type MissingData,
 } from "../data-status";
 import { ORIGIN_HELP, ORIGINS, originOf } from "../image-origin";
 import { renderNext, type Page } from "../paging";
@@ -33,8 +38,11 @@ import {
   imageRefOf,
   refLabel,
   resolveHost,
+  notInspectedField,
+  notInspectedOf,
+  renderNotInspected,
+  type FoundImage,
   type ResolvedHost,
-  type ResolvedImage,
 } from "../resolve";
 import { findImage } from "../resolve-image";
 import { defineTool, type ToolContext } from "../tool";
@@ -95,6 +103,7 @@ const output = z.object({
   ),
   host: hostRef.nullable().describe("The host asked about; null for an image"),
   image: imageRef.nullable().describe("The image asked about; null for a host"),
+  image_not_inspected_on: notInspectedField,
   package: z.string().nullable(),
   vulnerability: z.string().nullable(),
   status: z
@@ -103,8 +112,10 @@ const output = z.object({
       "Host: open: every matching finding is open; resolved: all resolved; partly_resolved: some " +
         "of each; no_findings: none ever raised for this on the host. Image: open: the image has " +
         "it; no_findings: its scanned package list doesn't; not_scanned: no current scan, see " +
-        "latest_scan; not_assessed: its scanned list doesn't have it, but limpet.sh has no " +
-        "advisories for the image's distro release, so it can still be affected",
+        "latest_scan. Both: not_assessed: none is open, but limpet.sh can't tell, so it can still " +
+        "be affected: the host's packages were never read, or the package (for a vulnerability " +
+        "alone: some package it could be in) isn't compared with advisories, because limpet.sh " +
+        "has none for its OS release or its ecosystem",
     ),
   open: z.number(),
   open_without_fix: z
@@ -125,6 +136,9 @@ const output = z.object({
         source_package: z.string().nullable(),
         source_version: z.string().nullable(),
         installed_since: z.string().nullable(),
+        assessed: z
+          .boolean()
+          .describe("False when limpet.sh has no vulnerability data to compare it with"),
       }),
     )
     .describe(
@@ -157,6 +171,9 @@ const output = z.object({
       list_generated_at: z.string().nullable(),
       scored: z.boolean().describe("The list has been matched against the advisories"),
       scored_at: z.string().nullable(),
+      packages_not_assessed: z
+        .number()
+        .describe("Packages in the list that limpet.sh has no vulnerability data for"),
     })
     .nullable()
     .describe("Image: its package list and when it was matched; null for a host"),
@@ -212,6 +229,21 @@ function statusOf(open: number, resolved: number): Result["status"] {
   return open === 0 ? "resolved" : "partly_resolved";
 }
 
+// Nothing open only means that for packages that could be matched. Findings
+// also resolve when a release loses its advisories, so "resolved" doesn't
+// count either then.
+function hostStatusOf(
+  s: FindingStatus,
+  missing: MissingData,
+  byPackage: boolean,
+): Result["status"] {
+  const unknown = byPackage
+    ? neverRead(missing, "packages:host") || s.installed.some((p) => !p.assessed)
+    : hostVulnsUnknown(missing);
+
+  return s.open === 0 && unknown ? "not_assessed" : statusOf(s.open, s.total - s.open);
+}
+
 function renderHost(r: Result, host: NonNullable<Result["host"]>): string {
   const what = [r.package, r.vulnerability].filter(Boolean).join(" / ");
   const name = hostName(host);
@@ -226,7 +258,11 @@ function renderHost(r: Result, host: NonNullable<Result["host"]>): string {
       resolved: `${what} on ${name}: resolved (${r.resolved} finding(s)), as of ${snap}.`,
       partly_resolved: `${what} on ${name}: ${r.open} open, ${r.resolved} resolved, as of ${snap}.`,
       not_scanned: `${what} on ${name}: no data yet.`,
-      not_assessed: `${what}: not assessed.`,
+      not_assessed:
+        `${what} on ${name}: not known. None open, as of ${snap}, but limpet.sh ` +
+        (r.installed_now.some((p) => !p.assessed)
+          ? "has no vulnerability data for the installed package."
+          : "can't tell: see the missing data above."),
     }[r.status] + ` ${r.dashboard_url}`,
   ];
 
@@ -273,17 +309,26 @@ function renderImage(r: Result, image: NonNullable<Result["image"]>): string {
   const what = [r.package, r.vulnerability].filter(Boolean).join(" / ");
   const name = `${refLabel(image.refs, image.id)} (${image.platform})`;
   const scan = r.latest_scan;
+  const unassessed = scan?.packages_not_assessed ?? 0;
   const asOf = `as of the scan matched at ${scan?.scored_at}`;
   const list = scan?.list_status
     ? ` (package list ${scan.list_status}${scan.list_status === "ok" ? ", being matched" : ""})`
     : "";
   const lines = [
+    ...renderNotInspected(r.image_not_inspected_on),
     {
-      no_findings: `${what} in ${name}: not present, ${asOf}.`,
+      no_findings:
+        `${what} in ${name}: ` +
+        `${r.installed_now.length ? "no known vulnerabilities match" : "not present"}, ${asOf}.`,
       open: `${what} in ${name}: present (${r.open} vulnerability(ies)), ${asOf}.`,
       not_assessed:
-        `${what} in ${name}: not known. No match, ${asOf}, but limpet.sh has no advisories for ` +
-        "the image's distro release.",
+        `${what} in ${name}: not known. No match, ${asOf}, but limpet.sh has no ` +
+        "vulnerability data for " +
+        (r.installed_now.length
+          ? "the installed package."
+          : unassessed
+            ? `${unassessed} package(s) in the image, which can have it.`
+            : "the image's distro release."),
       not_scanned: `${what} in ${name}: not known yet, the image has no current scan${list}.`,
       resolved: `${what} in ${name}: resolved.`,
       partly_resolved: `${what} in ${name}: partly resolved.`,
@@ -329,10 +374,10 @@ function render(r: Result): string {
 
 export type FindingStatusDeps = {
   getFindingStatus: typeof getFindingStatus;
-  getDataStatus: GetDataStatus;
+  getHostDataStatus: GetHostDataStatus;
   getImageFindingStatus: typeof getImageFindingStatus;
   resolveHost: (workspaceId: string, ref: string) => Promise<ResolvedHost>;
-  resolveImage: (ws: string, ref: string, platform: string | null) => Promise<ResolvedImage>;
+  resolveImage: (ws: string, ref: string, platform: string | null) => Promise<FoundImage>;
 };
 
 async function hostStatus(
@@ -343,14 +388,14 @@ async function hostStatus(
   page: Page,
 ): Promise<z.input<typeof output>> {
   const host = await deps.resolveHost(ctx.viewer.workspaceId, hostRefArg);
-  const [s, dataStatus] = await Promise.all([
+  const [s, data] = await Promise.all([
     deps.getFindingStatus(ctx.viewer.workspaceId, host.id, {
       package: args.package ?? null,
       vulnKey: args.vulnerability ?? null,
       limit: args.limit,
       offset: page.offset,
     }),
-    deps.getDataStatus(ctx, ["packages:host"], [host.id]),
+    deps.getHostDataStatus(ctx, HOST_VULN_SOURCES, [host.id]),
   ]);
   const installedVersions = new Set(
     s.installed.flatMap((p) => [p.version, ...(p.sourceVersion ? [p.sourceVersion] : [])]),
@@ -368,12 +413,13 @@ async function hostStatus(
   else if (args.vulnerability) qs.set("q", args.vulnerability);
 
   return {
-    data_status: dataStatus,
+    data_status: data.status,
     host: hostRefOf(host, ctx),
     image: null,
+    image_not_inspected_on: null,
     package: args.package ?? null,
     vulnerability: args.vulnerability ?? null,
-    status: statusOf(s.open, s.total - s.open),
+    status: hostStatusOf(s, data.missing.get(host.id) ?? [], args.package !== undefined),
     open: s.open,
     open_without_fix: s.openUnfixed,
     resolved: s.total - s.open,
@@ -406,6 +452,7 @@ async function hostStatus(
       source_package: p.sourceName,
       source_version: p.sourceVersion,
       installed_since: p.since,
+      assessed: p.assessed,
     })),
     awaiting_rematch:
       args.package !== undefined &&
@@ -421,12 +468,18 @@ async function hostStatus(
   };
 }
 
-function imageStatusOf(scan: ImageScan, found: number): z.input<typeof output>["status"] {
-  if (!scan.scored) return "not_scanned";
+// A package that isn't in the list isn't in the image. A vulnerability can be
+// in any package of it that isn't compared with advisories.
+function imageStatusOf(s: ImageFindingStatus, byPackage: boolean): Result["status"] {
+  if (!s.scan.scored) return "not_scanned";
 
-  if (found > 0) return "open";
+  if (s.total > 0) return "open";
 
-  return scan.releaseAssessed ? "no_findings" : "not_assessed";
+  const assessed = byPackage
+    ? s.installed.every((p) => p.assessed)
+    : s.scan.releaseAssessed && s.scan.packagesNotAssessed === 0;
+
+  return assessed ? "no_findings" : "not_assessed";
 }
 
 async function imageStatus(
@@ -448,9 +501,10 @@ async function imageStatus(
     data_status: [],
     host: null,
     image: imageRefOf(im, ctx, "vulnerabilities"),
+    image_not_inspected_on: notInspectedOf(im, ctx),
     package: args.package ?? null,
     vulnerability: args.vulnerability ?? null,
-    status: imageStatusOf(s.scan, s.total),
+    status: imageStatusOf(s, args.package !== undefined),
     open: s.total,
     open_without_fix: s.unfixed,
     resolved: 0,
@@ -484,6 +538,7 @@ async function imageStatus(
       source_package: null,
       source_version: null,
       installed_since: null,
+      assessed: p.assessed,
     })),
     awaiting_rematch: false,
     latest_snapshot: null,
@@ -494,6 +549,7 @@ async function imageStatus(
       list_generated_at: s.scan.listGeneratedAt,
       scored: s.scan.scored,
       scored_at: s.scan.scoredAt,
+      packages_not_assessed: s.scan.packagesNotAssessed,
     },
     dashboard_url: ctx.dashboardUrl(
       imageHref(im.key.imageId, {
@@ -508,7 +564,7 @@ async function imageStatus(
 export function findingStatusTool(
   deps: FindingStatusDeps = {
     getFindingStatus,
-    getDataStatus,
+    getHostDataStatus,
     getImageFindingStatus,
     resolveHost,
     resolveImage: findImage,

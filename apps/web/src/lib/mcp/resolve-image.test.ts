@@ -12,6 +12,7 @@ const unread = (hostname: string): HostFacts => ({
   label: null,
   reports: [],
   latest: null,
+  releaseAssessed: null,
   stored: {},
 });
 
@@ -25,7 +26,15 @@ test("on a host where it wasn't inspected: says where, and that it isn't clean",
   const why = await whyImageMissing(
     "ws",
     "app:1",
-    deps({ lookupUninspected: async () => [{ hostname: "web-01", label: null }] }),
+    deps({
+      lookupUninspected: async () =>
+        ["sha256:a", "sha256:b"].map((imageId) => ({
+          id: "h1",
+          hostname: "web-01",
+          label: null,
+          imageId,
+        })),
+    }),
   );
 
   expect(why).toMatchObject({ onHosts: true });

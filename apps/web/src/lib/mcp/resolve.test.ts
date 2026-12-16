@@ -3,7 +3,10 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  notInspectedField,
+  notInspectedOf,
   parseImageRef,
+  renderNotInspected,
   repoForms,
   resolveHost,
   resolveImage,
@@ -11,6 +14,7 @@ import {
   type ResolvedHost,
   type ResolvedImage,
 } from "./resolve";
+import { testCtx } from "./test-utils";
 import { ToolError } from "./tool";
 
 const web = (id: string, label: string | null = null): ResolvedHost => ({
@@ -49,7 +53,14 @@ const img = (arch: string, refs = ["app:1"]): ResolvedImage => ({
 const deps = (
   lookup: ImageDeps["lookup"],
   whyMissing: ImageDeps["whyMissing"] = async () => null,
-): ImageDeps => ({ lookup, whyMissing });
+  uninspected: ImageDeps["uninspected"] = async () => [],
+): ImageDeps => ({ lookup, whyMissing, uninspected });
+
+const uninspected: ImageDeps["uninspected"] = async () => [
+  { ...web("a"), imageId: "sha256:abc" },
+  { ...web("b", "eu"), imageId: "sha256:def" },
+  { ...web("b", "eu"), imageId: "sha256:123" },
+];
 
 describe("resolveImage", () => {
   test("one match: that image; the platform reaches the lookup", async () => {
@@ -65,8 +76,40 @@ describe("resolveImage", () => {
       }),
     );
 
-    expect(found).toEqual(img("arm64"));
+    expect(found).toEqual({ ...img("arm64"), notInspectedOn: [] });
     expect(seen).toEqual({ os: "linux", arch: "arm64", variant: "" });
+  });
+
+  test("also another image elsewhere, not inspected: names those hosts", async () => {
+    const found = await resolveImage(
+      "ws",
+      "app:1",
+      null,
+      deps(async () => [img("amd64")], undefined, uninspected),
+    );
+
+    // Host a has the image that was found.
+    expect(found.notInspectedOn).toEqual([web("b", "eu")]);
+
+    const field = notInspectedOf(found, testCtx);
+
+    expect(field).toMatchObject({ hosts: [{ id: "b", label: "eu" }], more_hosts: 0 });
+    expect(renderNotInspected(notInspectedField.parse(field))[0]).toStartWith(
+      "The same reference is a different image on web-01 (eu), which hasn't been inspected",
+    );
+  });
+
+  test("several, and one that wasn't inspected: the error says so", async () => {
+    const err = await resolveImage(
+      "ws",
+      "app:1",
+      null,
+      deps(async () => [img("amd64"), img("arm64")], undefined, uninspected),
+    ).catch((e: unknown) => e);
+
+    expect((err as Error).message).toEndWith(
+      "It also matches an image that hasn't been inspected on web-01 (eu).",
+    );
   });
 
   test("no match: a tool error naming the reference and pointing at list_images", async () => {

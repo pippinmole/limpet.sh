@@ -52,11 +52,11 @@ async function host(hostname: string, ws = workspaceId): Promise<string> {
 async function agent(
   hostId: string,
   collectors: Collectors | null,
-  { mode = "local", minutesAgo = 1, interval = 900, revoked = false } = {},
+  { mode = "local", minutesAgo = 1, interval = 900, revoked = false, codename = "noble" } = {},
 ): Promise<string> {
   const id = await one(
-    `INSERT INTO agents (workspace_id, name, push_interval_seconds, revoked_at)
-     SELECT workspace_id, 'a', $2, CASE WHEN $3 THEN now() END FROM hosts WHERE id = $1
+    `INSERT INTO agents (workspace_id, name, push_interval_seconds, last_seen_at, revoked_at)
+     SELECT workspace_id, 'a', $2, now(), CASE WHEN $3 THEN now() END FROM hosts WHERE id = $1
      RETURNING id`,
     hostId,
     interval,
@@ -72,12 +72,13 @@ async function agent(
 
   return one(
     `INSERT INTO snapshots (host_id, agent_id, schema_version, collected_at, os_id, os_version_id,
-                            collector_status)
-     VALUES ($1, $2, 1, now() - make_interval(mins => $3), 'ubuntu', '24.04', $4) RETURNING id`,
+                            os_codename, collector_status)
+     VALUES ($1, $2, 1, now() - make_interval(mins => $3), 'ubuntu', '24.04', $5, $4) RETURNING id`,
     hostId,
     id,
     minutesAgo,
     collectors && JSON.stringify(collectors),
+    codename,
   );
 }
 
@@ -264,21 +265,27 @@ test("a Swarm with a current manager has no gap, nor its worker", async () => {
   });
 });
 
-async function container(hostId: string, imageId: string, swarmService: string | null = null) {
+async function container(
+  hostId: string,
+  imageId: string,
+  swarmService: string | null = null,
+  minutesAgo = 0,
+) {
   const id = randomUUID();
 
   await testPool.query(
     `INSERT INTO host_containers (host_id, container_id, name, image_id, state, swarm_service_id,
                                   row_key, row_hash, detail_hash, live_hash, first_seen_at)
-     VALUES ($1, $2, 'c', $3, 'running', $4, $2, 'a', 'a', 'a', now())`,
-    [hostId, id, imageId, swarmService],
+     VALUES ($1, $2, 'c', $3, 'running', $4, $2, 'a', 'a', 'a',
+             now() - make_interval(mins => $5))`,
+    [hostId, id, imageId, swarmService, minutesAgo],
   );
 
   return () => testPool.query(`DELETE FROM host_containers WHERE container_id = $1`, [id]);
 }
 
 test("a worker in a Swarm nobody reports is a gap, next to a known Swarm", async () => {
-  const remove = await container(ids.cut, inspected, "service-" + tag);
+  const remove = await container(ids.cut, inspected, "service-" + tag, 60);
 
   try {
     const gap = { gaps: ["null: not_reported"], not_applicable: 0 };
@@ -290,11 +297,32 @@ test("a worker in a Swarm nobody reports is a gap, next to a known Swarm", async
   }
 });
 
+test("a service deployed since the manager's last list isn't an unknown Swarm", async () => {
+  await testPool.query(
+    `UPDATE swarm_clusters SET confirmed_at = now() - interval '5 minutes' WHERE cluster_id = $1`,
+    [cluster],
+  );
+  const remove = await container(ids.cut, inspected, "service-" + tag);
+
+  try {
+    expect(await status("services:swarm", [ids.good, ids.cut])).toEqual({
+      current: 1,
+      not_applicable: 0,
+      gaps: [],
+    });
+  } finally {
+    await remove();
+    await testPool.query(`UPDATE swarm_clusters SET confirmed_at = now() WHERE cluster_id = $1`, [
+      cluster,
+    ]);
+  }
+});
+
 test("a pending reboot is judged on the newest snapshot, the one the tools read", async () => {
   const { rows } = await testPool.query<{ id: string }>(
     `INSERT INTO snapshots (host_id, agent_id, schema_version, collected_at, os_id, os_version_id,
-                            collector_status)
-     SELECT host_id, agent_id, 1, now(), 'ubuntu', '24.04', $2 FROM agent_hosts WHERE host_id = $1 AND mode = 'ssh'
+                            os_codename, collector_status)
+     SELECT host_id, agent_id, 1, now(), 'ubuntu', '24.04', 'noble', $2 FROM agent_hosts WHERE host_id = $1 AND mode = 'ssh'
      RETURNING id`,
     [ids.good, JSON.stringify({ reboot_required: skipped("remote host") })],
   );
@@ -407,6 +435,137 @@ test("list_hosts has null, not 0 or false, for an unread host", async () => {
   ]);
 });
 
+test("a host on a release without advisories is never clean", async () => {
+  const old = await host("old");
+  const name = "pkg-old-" + tag;
+  const software = await one(
+    `INSERT INTO software_versions (ecosystem, distro, release, name, version, arch)
+     VALUES ('deb', 'ubuntu', 'focal', $1, '1.0', 'amd64') RETURNING id`,
+    name,
+  );
+
+  try {
+    const snap = await agent(old, { deb_packages: ok, reboot_required: ok }, { codename: "focal" });
+
+    await packages(old, snap);
+    await testPool.query(
+      `INSERT INTO host_software (host_id, software_id, first_seen_at) VALUES ($1, $2, now())`,
+      [old, software],
+    );
+
+    expect(await status("packages:host", [old])).toMatchObject({ current: 1, gaps: [] });
+    expect(await status("advisories:host", [old, ids.good, ids.bare])).toEqual({
+      current: 1,
+      not_applicable: 1,
+      gaps: ["old: no_advisories"],
+    });
+    expect((await call("list_hosts", { query: "old" })).out.hosts).toMatchObject([
+      {
+        state: "unknown",
+        open_vulnerabilities: null,
+        kev_findings: null,
+        missing_data: [{ source: "advisories:host", reason: "no_advisories" }],
+      },
+    ]);
+    expect((await call("get_host", { host: "old" })).out).toMatchObject({
+      host_findings: { open: null },
+    });
+
+    for (const args of [{ package: name }, { vulnerability: "CVE-2024-3094" }])
+      expect((await call("get_finding_status", { host: "old", ...args })).out).toMatchObject({
+        status: "not_assessed",
+      });
+
+    // Read, and not there.
+    expect(
+      (await call("get_finding_status", { host: "old", package: "nothing-" + tag })).out,
+    ).toMatchObject({ status: "no_findings" });
+  } finally {
+    await testPool.query(`DELETE FROM hosts WHERE id = $1`, [old]);
+    await testPool.query(`DELETE FROM software_versions WHERE id = $1`, [software]);
+  }
+});
+
+test("get_workspace_summary and list_hosts agree on every host's state", async () => {
+  const { out, text } = await call("get_workspace_summary", {});
+  const listed = (await call("list_hosts", {})).out.hosts as { id: string; state: string }[];
+  const summary = out.hosts as {
+    total: number;
+    by_state: Record<string, number>;
+    needing_attention: { id: string; state: string; kev_findings: number | null }[];
+  };
+
+  for (const [state, n] of Object.entries(summary.by_state))
+    expect([state, n]).toEqual([state, listed.filter((h) => h.state === state).length]);
+
+  expect(summary.by_state.unknown).toBeGreaterThan(0);
+  expect(summary.needing_attention).toContainEqual(
+    expect.objectContaining({ id: ids.bare, kev_findings: null }),
+  );
+  expect(text).toContain(`unknown ${summary.by_state.unknown}, ok ${summary.by_state.ok}`);
+});
+
+test("the same tag on another host is an image that wasn't inspected: both tools say so", async () => {
+  const sbom = await one(
+    `INSERT INTO image_sbom_state (image_id, os, arch, variant, status, source, generated_at,
+                                   distro, release, updated_at)
+     VALUES ($1, 'linux', 'amd64', '', 'ok', 'attestation', now(), 'debian', 'bookworm',
+             now() - interval '1 minute')
+     RETURNING id`,
+    inspected,
+  );
+  const software = await one(
+    `INSERT INTO software_versions (ecosystem, distro, release, name, version, arch)
+     VALUES ('maven', '', '', $1, '1.0', '') RETURNING id`,
+    "pkg-" + tag,
+  );
+
+  await testPool.query(`INSERT INTO image_software (sbom_id, software_id) VALUES ($1, $2)`, [
+    sbom,
+    software,
+  ]);
+  await testPool.query(
+    `INSERT INTO image_sbom_scores (sbom_id, package_count, not_assessed_count, vuln_count,
+                                    matcher_version)
+     VALUES ($1, 1, 1, 0, 1)`,
+    [sbom],
+  );
+  await testPool.query(
+    `INSERT INTO host_images (host_id, image_id, repo_tags, row_key, row_hash, detail_hash,
+                              live_hash, first_seen_at)
+     VALUES ($1, $2, ARRAY['acme/seen:1'], 'b', 'b', 'b', 'b', now())`,
+    [ids.cut, uninspected],
+  );
+
+  try {
+    const image = "acme/seen:1";
+    const on = { image_not_inspected_on: { hosts: [{ id: ids.cut }], more_hosts: 0 } };
+    const vulns = await call("get_image_vulnerabilities", { image });
+
+    expect(vulns.out).toMatchObject(on);
+    expect(vulns.text).toStartWith("The same reference is a different image on cut");
+
+    // A Maven package, on a release that has advisories.
+    const found = await call("get_finding_status", { image, package: "pkg-" + tag });
+
+    expect(found.out).toMatchObject({ ...on, status: "not_assessed" });
+    expect((await call("get_finding_status", { image, package: "no-" + tag })).out).toMatchObject({
+      status: "no_findings",
+    });
+    expect(
+      (await call("get_finding_status", { image, vulnerability: "CVE-2024-3094" })).out,
+    ).toMatchObject({ status: "not_assessed", latest_scan: { packages_not_assessed: 1 } });
+    // By id there is only one image.
+    expect((await call("get_image_vulnerabilities", { image: inspected })).out).toMatchObject({
+      image_not_inspected_on: null,
+    });
+  } finally {
+    await testPool.query(`DELETE FROM host_images WHERE host_id = $1`, [ids.cut]);
+    await testPool.query(`DELETE FROM image_sbom_state WHERE image_id = $1`, [inspected]);
+    await testPool.query(`DELETE FROM software_versions WHERE id = $1`, [software]);
+  }
+});
+
 test.each(["get_image_vulnerabilities", "get_finding_status"])(
   "%s: an image that wasn't inspected, or that no read host has",
   async (name) => {
@@ -455,11 +614,12 @@ test("images without known vulnerabilities are counted until they're assessed", 
       ["list_top_vulnerabilities", { host: "good" }],
       ["get_host", { host: "good" }],
       ["list_attention_items", {}],
+      ["get_workspace_summary", {}],
     ] as const) {
       const { out, text } = await call(tool, args);
 
       expect(out).toMatchObject({ images_not_assessed: 2 });
-      expect(text).toContain("2 images aren't assessed");
+      expect(text).toMatch(/2 images aren't assessed|2 not assessed/);
     }
 
     const sbom = await one(

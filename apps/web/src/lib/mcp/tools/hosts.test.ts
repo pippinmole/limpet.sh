@@ -198,6 +198,7 @@ describe("list_hosts", () => {
       critical_findings: null,
       missing_data: [
         { source: "packages:host", reason: "remote_host", last_confirmed_at: null },
+        { source: "advisories:host", reason: "remote_host", last_confirmed_at: null },
         { source: "reboot:host", reason: "remote_host", last_confirmed_at: null },
       ],
     });
@@ -211,7 +212,7 @@ describe("list_hosts", () => {
     expect(out!.hosts[0]).toMatchObject({
       state: "kev",
       open_vulnerabilities: 7,
-      missing_data: [{ reason: "stale" }, { reason: "stale" }],
+      missing_data: [{ reason: "stale" }, { reason: "stale" }, { reason: "stale" }],
     });
   });
 
@@ -230,7 +231,7 @@ describe("list_hosts", () => {
     const status = fakeDataStatus("stale");
     const { res } = await call({ state: "stale", query: "no-such-host" }, status);
 
-    expect(status.asked).toEqual([[["packages:host", "reboot:host"], []]]);
+    expect(status.asked).toEqual([[["packages:host", "advisories:host", "reboot:host"], []]]);
     expect(resultText(res)).toStartWith("Missing or out-of-date data");
     expect(resultText(res)).toContain("No hosts match in the data limpet.sh has");
   });

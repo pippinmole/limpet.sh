@@ -8,11 +8,12 @@ import {
 import {
   getHostFacts,
   getSwarmFacts,
-  getUnknownSwarmHosts,
+  getUnknownServiceHosts,
   type AgentReport,
   type HostFacts,
   type StoredFact,
   type SwarmFacts,
+  type UnknownServiceHost,
 } from "@/lib/queries-data-status";
 
 import { hostName, hostRef, hostRefOf } from "./resolve";
@@ -27,8 +28,10 @@ import { renderUntrusted, untrusted, untrustedText } from "./untrusted";
 //   - render: start with renderDataStatus(r.data_status), and only say there
 //     is none of something when that has no lines.
 // A tool with a row per host uses getHostDataStatus and missingDataField,
-// and gives null instead of 0 or false where neverRead. One that counts or
-// lists vulnerabilities of images also has imagesNotAssessedField.
+// and gives null instead of 0 or false where neverRead. One about
+// vulnerabilities of host packages asks for HOST_VULN_SOURCES (and gives null
+// where hostVulnsUnknown); one about those of images has
+// imagesNotAssessedField.
 
 type Source = {
   // The agent's collector, in snapshots.collector_status.
@@ -72,10 +75,24 @@ const SWARM_SOURCE = fact("swarm_services", null, {
 });
 const SWARM_WORKER = "not a swarm manager";
 
-export type HostSource = keyof typeof HOST_SOURCES;
+// Not collected: whether limpet.sh has advisories for the host's OS release.
+// Without them its packages match nothing, however well they were read.
+const ADVISORIES = "advisories:host";
+
+export type HostSource = keyof typeof HOST_SOURCES | typeof ADVISORIES;
 export type DataSource = HostSource | typeof SWARM;
 
-const DATA_SOURCES = [...(Object.keys(HOST_SOURCES) as HostSource[]), SWARM] as const;
+const DATA_SOURCES = [
+  ...(Object.keys(HOST_SOURCES) as (keyof typeof HOST_SOURCES)[]),
+  ADVISORIES,
+  SWARM,
+] as const;
+
+// What the vulnerabilities of a host's own packages depend on.
+export const HOST_VULN_SOURCES = [
+  "packages:host",
+  ADVISORIES,
+] as const satisfies readonly DataSource[];
 
 // What image findings and "which images run where" depend on.
 export const IMAGE_USE_SOURCES = [
@@ -91,6 +108,7 @@ export const GAP_REASONS = [
   "not_reported",
   "incomplete",
   "stale",
+  "no_advisories",
 ] as const;
 
 export type GapReason = (typeof GAP_REASONS)[number];
@@ -103,6 +121,7 @@ const REASON_TEXT: Record<GapReason, string> = {
   not_reported: "no agent has reported it",
   incomplete: "the list hit a size limit, so only part of it is known",
   stale: "out of date: the last known data is still used",
+  no_advisories: "limpet.sh has no vulnerability data for the host's OS release",
 };
 
 export const GAPS_LISTED = 20;
@@ -132,7 +151,10 @@ const sourceStatus = z.object({
     .describe("Hosts (Swarm clusters for services:swarm) with complete, up-to-date data"),
   not_applicable: z
     .number()
-    .describe("Hosts that can't have this data, such as one outside a Swarm. Not a gap"),
+    .describe(
+      "Hosts that can't have this data, such as one outside a Swarm, or for advisories:host one " +
+        "whose OS isn't known yet (a gap in packages:host). Not a gap",
+    ),
   gaps: z
     .array(gap)
     .describe(`Where the data is missing, partial or out of date (at most ${GAPS_LISTED})`),
@@ -255,8 +277,24 @@ function add(
 }
 
 export function hostSourceFacts(name: HostSource, hosts: HostFacts[]): SourceFacts {
-  const source: Source = HOST_SOURCES[name];
   const out: SourceFacts = { source: name, current: 0, notApplicable: 0, gaps: [] };
+
+  if (name === ADVISORIES) {
+    for (const host of hosts) {
+      const { releaseAssessed } = host;
+      const verdict = releaseAssessed ? "current" : "no_advisories";
+
+      add(
+        out,
+        { verdict: releaseAssessed === null ? "not_applicable" : verdict, detail: null },
+        { host, clusterId: null, confirmedAt: null },
+      );
+    }
+
+    return out;
+  }
+
+  const source: Source = HOST_SOURCES[name];
 
   for (const host of hosts) {
     if (source.stored) {
@@ -284,16 +322,28 @@ export function hostSourceFacts(name: HostSource, hosts: HostFacts[]): SourceFac
   return out;
 }
 
+// The hosts in a Swarm that no manager here reports. A service that is newer
+// than its cluster's last list looks the same, so a container only counts
+// when every known cluster has listed its services in full since it was
+// first seen; the worker doesn't say which of them it is in.
+function inUnknownSwarm(clusters: SwarmFacts[], hosts: UnknownServiceHost[]): Set<string> {
+  const listed = clusters.map((c) => (c.stored?.complete ? Date.parse(c.stored.confirmedAt) : 0));
+
+  return new Set(
+    hosts.filter((h) => listed.every((at) => Date.parse(h.since) <= at)).map((h) => h.id),
+  );
+}
+
 // Services come from managers only, so a cluster with one that reports is
 // current, and a worker is never a gap: it has nothing to add. `hosts` are
 // the ones asked about, `all` also has every cluster's managers, and
-// `unknownSwarm` the hosts running a service that no cluster here has.
+// `unknownServices` the hosts running a service that no cluster here has.
 export function swarmSourceFacts(
   hosts: HostFacts[],
   clusters: SwarmFacts[],
   all: HostFacts[] = hosts,
   everyHost = true,
-  unknownSwarm: string[] = [],
+  unknownServices: UnknownServiceHost[] = [],
 ): SourceFacts {
   const out: SourceFacts = { source: SWARM, current: 0, notApplicable: 0, gaps: [] };
   const byId = new Map(all.map((h) => [h.id, h]));
@@ -302,9 +352,10 @@ export function swarmSourceFacts(
     h.reports.some((r) => r.collectors?.[SWARM_SOURCE.collector]?.reason === SWARM_WORKER);
   // Workers don't report which cluster they are in. One running a service
   // of no known cluster is in another one; without any, it can be in each.
+  const unknownSwarm = inUnknownSwarm(clusters, unknownServices);
   const strays = hosts.filter((h) => !inCluster.has(h.id) && isWorker(h));
-  const elsewhere = strays.some((h) => unknownSwarm.includes(h.id));
-  const strayWorker = strays.some((h) => !unknownSwarm.includes(h.id));
+  const elsewhere = strays.some((h) => unknownSwarm.has(h.id));
+  const strayWorker = strays.some((h) => !unknownSwarm.has(h.id));
   const asked = clusters.filter(
     (c) => everyHost || strayWorker || hosts.some((h) => c.nodeIds.includes(h.id)),
   );
@@ -361,8 +412,8 @@ async function getSourceFacts(
   hostIds: string[] | null,
 ): Promise<SourceFacts[]> {
   const ws = ctx.viewer.workspaceId;
-  const [clusters, unknownSwarm] = sources.includes(SWARM)
-    ? await Promise.all([getSwarmFacts(ws), getUnknownSwarmHosts(ws)])
+  const [clusters, unknownServices] = sources.includes(SWARM)
+    ? await Promise.all([getSwarmFacts(ws), getUnknownServiceHosts(ws)])
     : [[], []];
   const all = await getHostFacts(
     ws,
@@ -372,7 +423,7 @@ async function getSourceFacts(
 
   return sources.map((s) =>
     s === SWARM
-      ? swarmSourceFacts(hosts, clusters, all, hostIds === null, unknownSwarm)
+      ? swarmSourceFacts(hosts, clusters, all, hostIds === null, unknownServices)
       : hostSourceFacts(s, hosts),
   );
 }
@@ -439,6 +490,11 @@ export type GetHostDataStatus = typeof getHostDataStatus;
 // True when the data was never read, so a count of 0 or a "no" says nothing.
 export const neverRead = (missing: MissingData, source: DataSource) =>
   missing.some((m) => m.source === source && m.last_confirmed_at === null);
+
+// True when no known vulnerability of the host's packages doesn't mean it has
+// none. For a tool that asked for HOST_VULN_SOURCES.
+export const hostVulnsUnknown = (missing: MissingData) =>
+  HOST_VULN_SOURCES.some((s) => neverRead(missing, s));
 
 export const renderMissingData = (missing: MissingData) =>
   missing

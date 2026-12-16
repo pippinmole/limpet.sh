@@ -2,20 +2,21 @@ import * as z from "zod";
 
 import { osLabel } from "@/lib/os";
 import { getHosts } from "@/lib/queries";
-import { getEstateHealth, type HostHealthState } from "@/lib/queries-overview";
+import { getEstateHealth } from "@/lib/queries-overview";
 import { isSeverity } from "@/lib/severity";
 
 import { cursorArg, limitArg, nextCursor, severityEnum } from "../args";
 import {
   dataStatusField,
   getHostDataStatus,
+  HOST_VULN_SOURCES,
   missingDataField,
-  neverRead,
   renderDataStatus,
   renderMissingData,
   type GetHostDataStatus,
   type MissingData,
 } from "../data-status";
+import { HOST_STATES, hostStateOf, stateRank, vulnCount } from "../host-state";
 import { renderNext } from "../paging";
 import { hostName } from "../resolve";
 import { defineTool } from "../tool";
@@ -25,19 +26,7 @@ import { defineTool } from "../tool";
 // (getEstateHealth: KEV, critical, reboot, stale, waiting, ok); OS, kernel,
 // finding counts, agents and last seen come from the Hosts page's own
 // query (getHosts). Archived hosts are left out, as on both pages. Unlike the
-// dashboard's "ok", this one needs both kinds of data to have been read.
-
-export const HOST_STATES = [
-  "kev",
-  "critical",
-  "reboot",
-  "stale",
-  "waiting",
-  "unknown",
-  "ok",
-] as const satisfies readonly (HostHealthState | "unknown")[];
-
-type HostState = (typeof HOST_STATES)[number];
+// dashboard's "ok", this one needs the data to be there (host-state.ts).
 
 const STATE_HELP =
   "kev: open KEV findings; critical: open critical findings; reboot: a reboot is pending; " +
@@ -60,7 +49,10 @@ const host = z.object({
   open_vulnerabilities: z
     .number()
     .nullable()
-    .describe("Open host package findings; null when the host's packages were never read"),
+    .describe(
+      "Open host package findings; null when none are known, but the host's packages were never " +
+        "read or limpet.sh has no vulnerability data for its OS release",
+    ),
   kev_findings: z.number().nullable().describe("Null like open_vulnerabilities"),
   critical_findings: z.number().nullable().describe("Null like open_vulnerabilities"),
   top_severity: severityEnum.nullable(),
@@ -147,11 +139,7 @@ export type HostsDeps = {
 
 const NOTHING_MISSING: MissingData = [];
 
-// A count of 0 and a "no" only mean that when the data was read. Findings
-// and a pending reboot that are known stay, next to what is missing.
-const countOr = (n: number, missing: MissingData) =>
-  n === 0 && neverRead(missing, "packages:host") ? null : n;
-
+// A "no" only means that when the data was read.
 function rebootOf(pending: boolean, missing: MissingData): boolean | null {
   if (pending) return true;
 
@@ -177,7 +165,6 @@ export function hostsTool(deps: HostsDeps = { getEstateHealth, getHosts, getHost
       const ws = ctx.viewer.workspaceId;
       const [estate, hosts] = await Promise.all([deps.getEstateHealth(ws), deps.getHosts(ws)]);
       const byId = new Map(hosts.map((h) => [h.id, h]));
-      const rank = (s: HostState) => HOST_STATES.indexOf(s);
       const q = args.query?.toLowerCase();
       // Estate health is already non-archived and in name order; a stable
       // sort keeps that order within a state.
@@ -196,18 +183,17 @@ export function hostsTool(deps: HostsDeps = { getEstateHealth, getHosts, getHost
       // Not narrowed by state: missing data can be why a host isn't in it.
       const data = await deps.getHostDataStatus(
         ctx,
-        ["packages:host", "reboot:host"],
+        [...HOST_VULN_SOURCES, "reboot:host"],
         named.map(({ h }) => h.id),
       );
       const matching = named
         .map(({ e, h }) => {
           const missing = data.missing.get(h.id) ?? NOTHING_MISSING;
-          const state: HostState = e.state === "ok" && missing.length ? "unknown" : e.state;
 
-          return { e, h, missing, state };
+          return { e, h, missing, state: hostStateOf(e.state, missing) };
         })
         .filter(({ state }) => !args.state || state === args.state)
-        .toSorted((a, b) => rank(a.state) - rank(b.state));
+        .toSorted((a, b) => stateRank(a.state) - stateRank(b.state));
 
       return {
         data_status: data.status,
@@ -223,9 +209,9 @@ export function hostsTool(deps: HostsDeps = { getEstateHealth, getHosts, getHost
             kernel: h.kernel,
             reboot_pending: rebootOf(e.reboot, missing),
             stale: e.stale,
-            open_vulnerabilities: countOr(h.openVulns, missing),
-            kev_findings: countOr(e.kev, missing),
-            critical_findings: countOr(e.critical, missing),
+            open_vulnerabilities: vulnCount(h.openVulns, missing),
+            kev_findings: vulnCount(e.kev, missing),
+            critical_findings: vulnCount(e.critical, missing),
             top_severity: isSeverity(h.topVulnSeverity) ? h.topVulnSeverity : null,
             missing_data: missing,
             last_seen_at: h.lastSeenAt,

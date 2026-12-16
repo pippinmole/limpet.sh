@@ -9,6 +9,7 @@ import {
   GAPS_LISTED,
   gapsByHost,
   hostSourceFacts,
+  hostVulnsUnknown,
   listGaps,
   renderDataStatus,
   swarmSourceFacts,
@@ -16,6 +17,9 @@ import {
 import { testCtx } from "./test-utils";
 
 const AT = "2026-10-04T10:00:00.000Z";
+const BEFORE = "2026-10-04T09:00:00.000Z";
+const BETWEEN = "2026-10-04T10:05:00.000Z";
+const AFTER = "2026-10-04T10:10:00.000Z";
 
 type Status = NonNullable<AgentReport["collectors"]>[string];
 
@@ -37,6 +41,7 @@ const host = (id: string, reports: AgentReport[], facts: HostFacts["stored"] = {
   label: null,
   reports,
   latest: reports[0] ?? null, // newest first, as the query returns them
+  releaseAssessed: reports.length ? true : null,
   stored: facts,
 });
 
@@ -51,6 +56,17 @@ function outcome(s: { current: number; notApplicable: number; gaps: { reason: st
 
   return s.notApplicable ? "not_applicable" : s.gaps[0].reason;
 }
+
+test.each([
+  [true, "current"],
+  [false, "no_advisories"],
+  [null, "not_applicable"], // no snapshot: a gap in packages:host
+] as const)("advisories for the host's release: %p is %s", (releaseAssessed, expected) => {
+  const s = hostSourceFacts("advisories:host", [{ ...host("a", []), releaseAssessed }]);
+
+  expect(outcome(s)).toBe(expected);
+  expect(hostVulnsUnknown(gapsByHost([s]).get("a") ?? [])).toBe(releaseAssessed === false);
+});
 
 describe("a source on a host", () => {
   const TCP = "listeners:tcp";
@@ -231,7 +247,9 @@ describe("Swarm services, per cluster", () => {
 
   test("a worker in a Swarm nobody reports, next to a known cluster: a gap of its own", () => {
     const stray = { ...worker, id: "w9" };
-    const s = swarmSourceFacts([manager, worker, stray], [cluster()], undefined, true, ["w9"]);
+    const s = swarmSourceFacts([manager, worker, stray], [cluster()], undefined, true, [
+      { id: "w9", since: BEFORE },
+    ]);
 
     expect(s.current).toBe(1);
     expect(s.gaps).toEqual([
@@ -241,10 +259,35 @@ describe("Swarm services, per cluster", () => {
 
   test("asked about that worker alone: not the known cluster's answer", () => {
     const stray = { ...worker, id: "w9" };
-    const s = swarmSourceFacts([stray], [cluster()], [stray, manager], false, ["w9"]);
+    const s = swarmSourceFacts([stray], [cluster()], [stray, manager], false, [
+      { id: "w9", since: BEFORE },
+    ]);
 
     expect(s.current).toBe(0);
     expect(s.gaps).toHaveLength(1);
+  });
+
+  // The container of a service that is newer than the managers' last list, or
+  // that a manager never listed, doesn't show an unknown Swarm.
+  test.each([
+    ["first seen after the last list", [cluster()], AFTER],
+    ["no list from the manager", [cluster({ stored: null })], BEFORE],
+    ["only part of a list", [cluster({ stored: stored({ complete: false }) })], BEFORE],
+    [
+      "newer than one of two lists",
+      [
+        cluster({ stored: stored({ confirmedAt: AFTER }) }),
+        cluster({ clusterId: "c2", managerIds: [], nodeIds: [] }),
+      ],
+      BETWEEN,
+    ],
+  ])("a service no manager lists, %s: no gap for its host", (_, clusters, since) => {
+    const stray = { ...worker, id: "w9" };
+    const s = swarmSourceFacts([manager, worker, stray], clusters, undefined, true, [
+      { id: "w9", since },
+    ]);
+
+    expect(s.gaps.filter((g) => g.clusterId === null)).toEqual([]);
   });
 
   test("asked about one host, only its cluster counts", () => {

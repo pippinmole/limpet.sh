@@ -158,22 +158,31 @@ works by table, so a new column in a covered table isn't caught.
 | `failed` | Collecting it failed in the latest snapshot |
 | `not_reported` | No agent has reported it |
 | `incomplete` | The list hit a size limit, so only part of it is known |
+| `no_advisories` | limpet.sh has no vulnerability data for the host's OS release (`advisories:host`) |
 | `stale` | Last confirmed longer ago than the dashboard's silent-agent rule allows: three push intervals, and at least two minutes. The last known data is still returned |
 
 The text rendering states the gaps before the results. When several agents read a host, the best one decides, except
 for facts that are only on snapshots (a pending reboot): the host's newest snapshot decides, since that is the one the
 tools read. A Swarm worker whose service no manager has reported is a gap without a cluster id, even when other
-clusters are known. A new tool uses the helper in `apps/web/src/lib/mcp/data-status.ts`, whose first comment says how.
+clusters are known, unless the service can be newer than the last list of one of them or one never sent a full list.
+A new tool uses the helper in `apps/web/src/lib/mcp/data-status.ts`, whose first comment says how.
+
+The vulnerabilities of a host's own packages depend on two sources, `HOST_VULN_SOURCES`: the package list
+(`packages:host`) and advisories for its OS release (`advisories:host`). Without either, no finding means nothing.
 
 The same rule holds inside the results:
 
 - A row per host (`list_hosts`) has its own `missing_data`, also for hosts past the 20 listed gaps. What nobody read is
   null, never 0 or false, and a host with nothing wrong but data missing is `unknown`, not `ok`.
+  `get_workspace_summary` counts hosts by the same states (`host-state.ts`), so its `ok` can be lower than the
+  dashboard's, which includes those hosts.
 - `images_not_assessed` counts the images that containers use but whose vulnerabilities aren't known: not inspected,
   without a package list, not scored yet, or on a distro release without advisories. They have no findings to list.
-- A package or image that isn't assessed has `vulnerable: null` or the status `not_assessed`.
+- A package or image that isn't assessed has `vulnerable: null` or the status `not_assessed`. A package is judged by
+  its own ecosystem and release; a vulnerability alone, by every package it could be in.
 - Image tools look images up with `findImage` (`resolve-image.ts`). Its error says when the image is on a host but
-  wasn't inspected there, and which hosts' images weren't read.
+  wasn't inspected there, and which hosts' images weren't read. When the reference is also a
+  different, uninspected image on other hosts, the answer names them in `image_not_inspected_on`.
 
 **Reference:** every tool, with example questions, arguments and result fields, is in
 [apps/docs/content/docs/core/mcp-tools](../apps/docs/content/docs/core/mcp-tools/index.mdx), published at

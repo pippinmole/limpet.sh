@@ -8,6 +8,7 @@ import { cursorArg, hostArg, kindOf, limitArg, nextCursor, severityEnum } from "
 import {
   dataStatusField,
   getDataStatus,
+  HOST_VULN_SOURCES,
   IMAGE_USE_SOURCES,
   renderDataStatus,
   type GetDataStatus,
@@ -146,7 +147,7 @@ export function resolvedTool(
           offset: page.offset,
         }),
         // Findings resolve when a new list is read, so an old one hides it.
-        deps.getDataStatus(ctx, ["packages:host", ...IMAGE_USE_SOURCES], host && [host.id]),
+        deps.getDataStatus(ctx, [...HOST_VULN_SOURCES, ...IMAGE_USE_SOURCES], host && [host.id]),
       ]);
       const list = host
         ? `/hosts/${host.id}/vulnerabilities?status=resolved`
