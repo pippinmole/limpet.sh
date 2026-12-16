@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Mints a one-time enrollment token in the dev DB and prints it. Same INSERT
-# the dashboard's "Register agent" button runs (apps/web/src/app/dashboard/
-# actions.ts issueEnrollmentToken()), not a bypass.
+# Mints a one-time enrollment token in this worktree's dev DB and prints it.
+# Same INSERT the dashboard's "Register agent" button runs (apps/web/src/app/
+# dashboard/actions.ts issueEnrollmentToken()), not a bypass.
 #
 # Hosts belong to the install's workspace (migrations/0023_members: the
 # oldest row, as apps/web/src/lib/auth.ts joinSeededWorkspace() picks it); the
@@ -13,7 +13,10 @@
 # Usage: enroll-token.sh [agent name]   (run by test-agent-*.sh; prints the token)
 set -euo pipefail
 
-PSQL=(docker exec -i limpet-sh-dev-postgres-1 psql -U limpet -d limpet -Atq)
+# shellcheck source=lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+PSQL=(dc exec -T postgres psql -U limpet -d limpet -Atq)
 
 if [ -n "${LIMPET_TEST_USER_EMAIL:-}" ]; then
   # Via stdin: psql only interpolates :'email' in script input, not -c.

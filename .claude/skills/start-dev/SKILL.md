@@ -13,7 +13,7 @@ Two independent jobs, use either or both depending on what's asked:
 
 Both are backed by scripts in `scripts/` — read them before running if you want the exact commands, but the summaries
 below are enough to drive them correctly. Run all scripts from Bash (Git Bash on Windows, the normal shell on macOS)
-from anywhere in the repo — they resolve the repo root themselves via `git rev-parse --show-toplevel`.
+from anywhere — each script acts on the worktree it is in.
 
 ## 1. Starting the dev stack
 
@@ -21,14 +21,40 @@ from anywhere in the repo — they resolve the repo root themselves via `git rev
 bash .claude/skills/start-dev/scripts/up.sh
 ```
 
-This brings up `postgres`/`migrate`/`api` via `docker compose -f docker-compose.dev.yml up -d --build` (`--build` so
-server changes are picked up; without it compose reuses stale images whenever they already exist, and the build cache
-makes it quick when nothing changed), waits for Postgres to report healthy and the API to answer on `:8080`, creates
-`apps/web/.env.local` from `apps/web/.env.example` with a freshly generated `BETTER_AUTH_SECRET` if it doesn't exist yet
-(renames the Auth.js-era `AUTH_SECRET` / `NEXTAUTH_URL` in an older one, and adds the report-email render settings,
-`LIMPET_INTERNAL_RENDER_SECRET` / `LIMPET_WEB_INTERNAL_URL`, to an older one that lacks them; they match the
-dev worker's values
-in `docker-compose.dev.yml`), runs `bun install`, then execs `bun run dev` in the foreground.
+Give the Bash call a 600000 ms timeout: the first build in a worktree takes a few minutes, later runs a few seconds. The
+script starts everything, runs the health checks, prints the URLs and exits, leaving the web server running in the
+background.
+
+**Trust its result.** `READY` and exit code 0 mean the API, the main web pages, sign-in's backend and the worker were
+all checked, so don't follow up with your own `curl` or `docker ps`; just pass on the URLs it printed. On a failure it
+prints which check failed with the end of that service's log, and exits 1.
+
+| Script | What it does |
+| --- | --- |
+| `up.sh [--no-web]` | Start or update the stack, then check it. Run it again after changing `server/`: it rebuilds the images and keeps a running web server. `--no-web` is Postgres, API and worker only, enough for a test agent |
+| `check.sh [--no-web]` | Only the health checks, for "is it still up?" |
+| `down.sh [--volumes]` | Stop this worktree's stack. `--volumes` also deletes its database and images, so only pass it when asked to |
+| `compose.sh <args>` | `docker compose` for this worktree's stack, e.g. `compose.sh logs --tail 50 worker` |
+
+The web server's output is in `.dev/web.log`.
+
+### One stack per worktree
+
+The main checkout uses the Compose project `limpet-sh-dev` on ports 3000, 8080 and 5432. Any other worktree gets its own
+project, database, auth secret, session cookie name and random free ports, so several stacks run side by side. The ports
+are picked on the first run and kept in `.dev/env` (gitignored), so URLs stay the same. If another program has since taken
+one, `up.sh` names it and stops instead of moving.
+
+- **Never assume a port**, and never run `docker compose -f docker-compose.dev.yml` directly in a worktree: that acts on
+  the main checkout's stack. Use `compose.sh`.
+- A new worktree has an empty database. The first account is created at `/signup`.
+- Each new database makes the worker download about 870 MB of advisory data, which also takes space on Docker's disk. If
+  vulnerabilities don't matter for the task, set `LIMPET_FEED_SYNC_ENABLED=false`: in the shell for one run, or in
+  `.dev/env` to keep it.
+- Before a worktree is removed, run `down.sh --volumes` in it, or its containers and database stay behind.
+
+`up.sh` also writes `apps/web/.env.local`: it creates it from `.env.example` with a fresh `BETTER_AUTH_SECRET`, and in an
+existing one only updates the ports of local URLs and the cookie prefix.
 
 **Why `web` isn't started in Docker**: it used to be, but Turbopack's dev filesystem cache
 (`experimental.turbopackFileSystemCacheForDev`, on by default since Next 16.1) was found to serve stale compiled output
@@ -38,13 +64,6 @@ still hot-reload. Because of this history, `web` was also removed entirely from 
 running it natively, which sidesteps a *separate*, since-superseded theory about Docker bind-mount file watching that
 turned out not to be the real cause. If you're asked to "just run it in Docker like before," push back gently and point
 at this — it was tried and is why things are the way they are now, not an oversight.
-
-Since `up.sh` ends by `exec`-ing the dev server, it blocks in the foreground. Run it with the Bash tool's
-`run_in_background: true` if you need the shell back — the dev server logs (including Turbopack recompiles) land in that
-background task's output.
-
-If you only need Postgres/API up (e.g. to run a test agent) without touching the web dev server, just run
-`docker compose -f docker-compose.dev.yml up -d --build` directly instead of the whole script.
 
 ## 2. Running a test agent
 
@@ -68,7 +87,7 @@ This builds the agent image fresh (so it picks up local source changes), extract
 ensures a `/host -> /` symlink exists there (one-time per distro, the script checks first), mints a fresh one-time
 enrollment token by inserting directly into the `enrollment_tokens` table — this is not a workaround or a bypass, it's
 the literal same `INSERT` that `apps/web/src/app/dashboard/actions.ts`'s `createEnrollmentToken()` runs server-side when
-someone clicks "Register agent" in the dashboard — and runs the agent binary against `http://localhost:8080`.
+someone clicks "Register agent" in the dashboard — and runs the agent binary against this worktree's API.
 
 **macOS** (or any Docker host, including native Linux) — via a dedicated Docker image built from a real `ubuntu:22.04`
 base instead of the production `agent/Dockerfile`'s `FROM scratch`:
@@ -80,7 +99,7 @@ bash .claude/skills/start-dev/scripts/test-agent-mac.sh [interval]
 `scripts/test-agent.Dockerfile` builds the agent binary the same way the production Dockerfile does, but lands it in a
 real Ubuntu image with a baked-in `/host -> /` symlink — so the container has its own genuine dpkg database and
 `/etc/os-release`, no bind mount needed at all. It runs with normal bridge networking and
-`LIMPET_SERVER_URL=http://host.docker.internal:8080` (plus `--add-host` for portability to native Linux Docker, where
+`LIMPET_SERVER_URL=http://host.docker.internal:<API port>` (plus `--add-host` for portability to native Linux Docker, where
 `host.docker.internal` isn't automatic) rather than `--network host`, since host networking isn't reliably supported on
 Docker Desktop for Mac.
 
@@ -116,7 +135,7 @@ Query the DB directly rather than guessing from the agent's log output alone —
 well-formed (the `snapshots.reboot_packages` `NOT NULL` constraint has bitten this exact flow before). Something like:
 
 ```text
-docker exec limpet-sh-dev-postgres-1 psql -U limpet -d limpet -c \
+bash .claude/skills/start-dev/scripts/compose.sh exec -T postgres psql -U limpet -d limpet -c \
   "SELECT h.hostname, h.last_seen_at, s.os_id, s.os_version_id, s.public_ipv4, s.public_ipv6 FROM hosts h JOIN snapshots s ON s.host_id = h.id ORDER BY s.collected_at DESC LIMIT 5;"
 ```
 

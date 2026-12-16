@@ -18,4 +18,5 @@
 *.exe
 *.test
 /.agent-test-binary
+/.dev
 **/*.credentials.json
