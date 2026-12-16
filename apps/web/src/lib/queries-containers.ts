@@ -88,7 +88,7 @@ export async function getContainers(workspaceId: string, q: ContainersQuery) {
   const countsQuery = pool.query<{ unknown_privileged: string; unknown_state: string }>(
     `${BASE}
      SELECT count(*) FILTER (WHERE $6::boolean IS NOT NULL AND priv IS NULL
-                               AND ($7::text IS NULL OR state = $7)) AS unknown_privileged,
+                               AND ($7::text IS NULL OR state = $7 OR NOT state_known)) AS unknown_privileged,
             count(*) FILTER (WHERE $7::text IS NOT NULL AND NOT state_known
                                AND ($6::boolean IS NULL OR priv = $6)) AS unknown_state
      FROM base`,
@@ -122,7 +122,7 @@ export async function getContainers(workspaceId: string, q: ContainersQuery) {
     `${BASE}
      SELECT host_id, hostname, label, container_id, name, image, image_id, state, started_at,
             compose_project, compose_service, swarm_stack, swarm_service_name, labels, ports,
-            networks, network_mode, priv AS privileged, restart_policy, mounts, inspect_error,
+            networks, network_mode, privileged, restart_policy, mounts, inspect_error,
             first_seen_at, count(*) OVER () AS total
      FROM base
      WHERE ($6::text IS NULL OR state = $6) AND ($7::boolean IS NULL OR priv = $7)

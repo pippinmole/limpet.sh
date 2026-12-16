@@ -75,7 +75,12 @@ const container = z.object({
       "Whether limpet.sh has the container's details. False for one that was never inspected: " +
         "its ports, networks, mounts, privileged and restart policy are then null, not empty",
     ),
-  inspect_error: untrustedText.nullable().describe("Why the details are missing, when it is known"),
+  inspect_error: untrustedText
+    .nullable()
+    .describe(
+      "Why the latest inspect failed, when it did. Details from an earlier inspect may still be " +
+        "shown, and may be out of date",
+    ),
   published_ports: z
     .array(publishedPort)
     .nullable()
@@ -95,7 +100,9 @@ const container = z.object({
   privileged: z
     .boolean()
     .nullable()
-    .describe("null means unknown: never inspected, or the host's Docker data has a gap"),
+    .describe(
+      "null means unknown: never inspected, the latest inspect failed, or the host's Docker data has a gap",
+    ),
   restart_policy: untrustedText.nullable(),
   compose_project: untrustedText.nullable(),
   compose_service: untrustedText.nullable(),
@@ -282,7 +289,7 @@ function renderItem(it: Item): string[] {
 
   if (grouped.length) lines.push(`    ${grouped.join("; ")}`);
 
-  if (it.inspect_error)
+  if (it.inspect_error && it.inspected)
     lines.push(
       `    details may be out of date: the latest inspect failed (${q(it.inspect_error)}), ` +
         "so what is shown was last read earlier",
@@ -372,7 +379,7 @@ export function containersTool(
     title: "Containers",
     description:
       "The Docker containers on the workspace's hosts, or on one host, running or not: name, " +
-      "image, state, when it started and when it was first seen in this state, published ports, " +
+      "image, state, when it started and since when it has been unchanged, published ports, " +
       "networks, mounts (with the host path of bind mounts), privileged, restart policy, Compose " +
       "project and service, Swarm stack and service, and labels. Filter by host, text in the " +
       "name, image, Compose or Swarm service, state, or privileged. A container that was never " +

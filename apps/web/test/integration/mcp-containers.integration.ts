@@ -198,7 +198,7 @@ beforeAll(async () => {
   // Its latest inspect failed: the old details stay, but may be out of date.
   await container(web, "failed-inspect", "running", { privileged: false, error: "boom" });
   // No state was reported.
-  await container(web, "no-state", null);
+  await container(web, "no-state", null, BLIND);
 
   // two-agents: the older agent's read failed, the newer one's was fine.
   const twin = await host(ws.id, "twin-01");
@@ -440,14 +440,14 @@ test("privileged filters count the containers whose value is unknown", async () 
   expect(names(yes)).toEqual(["db", "paused-one"]);
   // blind: never inspected; failed-inspect: its false can't be trusted;
   // unread: on a host with no Docker data.
-  expect(yes.unknown_matches.privileged).toBe(3);
+  expect(yes.unknown_matches.privileged).toBe(4);
 
   const no = await read({ privileged: false });
 
   expect(names(no)).not.toContain("failed-inspect");
   expect(names(no)).not.toContain("unread");
   expect(names(no)).not.toContain("blind");
-  expect(no.unknown_matches.privileged).toBe(3);
+  expect(no.unknown_matches.privileged).toBe(4);
 
   const none = await read({ privileged: true, host: "unread-01" });
 
@@ -466,4 +466,17 @@ test("a state filter counts the containers without a known state", async () => {
   expect(
     (await read({ state: "running", host: "web-01", query: "db" })).unknown_matches.state,
   ).toBe(0);
+});
+
+test("a container unknown on both filters is counted once", async () => {
+  // no-state is never inspected and has no state: counted under privileged only, with blind and failed-inspect.
+  const both = await read({ privileged: true, state: "running", host: "web-01" });
+
+  expect(both.unknown_matches).toEqual({ privileged: 3, state: 0 });
+  expect(both.containers.map((c) => c.name)).not.toContain("no-state");
+
+  const text = resultText(await run({ privileged: false, state: "paused", host: "web-01" }));
+
+  expect(text).toContain("unknown");
+  expect(text).not.toContain("No containers match");
 });

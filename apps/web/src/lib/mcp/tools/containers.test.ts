@@ -131,6 +131,27 @@ describe("list_containers", () => {
     expect(resultText(res)).not.toContain("mounts: none");
   });
 
+  test("a never-inspected container with an error names the error once", async () => {
+    const { out, res } = await call(
+      {},
+      fakes([
+        row({
+          ports: null,
+          mounts: null,
+          networks: null,
+          privileged: null,
+          inspectError: "denied",
+        }),
+      ]),
+    );
+    const text = resultText(res);
+
+    expect(out!.containers[0]!.inspected).toBe(false);
+    expect(text).toContain("details not read");
+    expect(text).not.toContain("last read earlier");
+    expect(text.split("denied")).toHaveLength(2);
+  });
+
   test("hosts with a gap are passed to the query", async () => {
     const { f } = await call({ privileged: false }, fakes([row()], { gap: "stale" }));
 
