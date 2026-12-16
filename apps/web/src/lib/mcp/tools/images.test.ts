@@ -5,7 +5,8 @@ import { describe, expect, test } from "bun:test";
 import type { ImageScore } from "@/lib/image-score";
 import type { ImageListQuery, ImageListRow } from "@/lib/queries-image-list";
 
-import { BASE, resultText, testCtx, testDeps, WORKSPACE } from "../test-utils";
+import type { GapReason } from "../data-status";
+import { BASE, fakeDataStatus, resultText, testCtx, testDeps, WORKSPACE } from "../test-utils";
 import { imagesTool } from "./images";
 
 const ok = (over: Partial<ImageScore> = {}): ImageScore => ({
@@ -42,12 +43,24 @@ function row(id: string, over: Partial<ImageListRow> = {}): ImageListRow {
   };
 }
 
-function fakes(rows: ImageListRow[] = []) {
+function fakes(
+  rows: ImageListRow[] = [],
+  { gap, left = 0 }: { gap?: GapReason; left?: number } = {},
+) {
+  const uninspected: (string | null)[] = [];
   const calls: ImageListQuery[] = [];
 
   return {
     calls,
+    uninspected,
     deps: {
+      getDataStatus: fakeDataStatus(gap).getDataStatus,
+      countUninspectedImages: async (ws: string, q: string | null) => {
+        expect(ws).toBe(WORKSPACE);
+        uninspected.push(q);
+
+        return left;
+      },
       getImageList: async (ws: string, q: ImageListQuery) => {
         expect(ws).toBe(WORKSPACE);
         calls.push(q);
@@ -200,5 +213,25 @@ describe("list_images", () => {
     const none = await call({ query: "zzz" });
 
     expect(resultText(none.res)).toStartWith("No images match");
+  });
+
+  test("images left out because they weren't inspected are counted", async () => {
+    const f = fakes([row("a")], { left: 4 });
+    const { out, res } = await call({ query: "a" }, f);
+
+    expect(f.uninspected).toEqual(["a"]);
+    expect(out).toMatchObject({ total: 1, images_not_inspected: 4 });
+    expect(resultText(res)).toStartWith("4 matching image(s) left out");
+    const none = resultText((await call({ query: "a" }, fakes([], { left: 4 }))).res);
+
+    expect(none).toContain("4 matching image(s) left out");
+    expect(none).toContain("No images match in the data limpet.sh has");
+  });
+
+  test("hosts whose images weren't read come first", async () => {
+    const { res } = await call({}, fakes([], { gap: "not_enabled" }));
+
+    expect(resultText(res)).toStartWith("Missing or out-of-date data");
+    expect(resultText(res)).toContain("host unread-01: not_enabled");
   });
 });

@@ -6,6 +6,12 @@ import { getEstateHealth, type HostHealthState } from "@/lib/queries-overview";
 import { isSeverity } from "@/lib/severity";
 
 import { cursorArg, limitArg, nextCursor, severityEnum } from "../args";
+import {
+  dataStatusField,
+  getDataStatus,
+  renderDataStatus,
+  type GetDataStatus,
+} from "../data-status";
 import { renderNext } from "../paging";
 import { hostName } from "../resolve";
 import { defineTool } from "../tool";
@@ -36,9 +42,13 @@ const host = z.object({
   state: z.enum(HOST_STATES).describe(`The worst that applies. ${STATE_HELP}`),
   os: z.string().nullable().describe('e.g. "Ubuntu 24.04 (noble)"; null before the first snapshot'),
   kernel: z.string().nullable(),
-  reboot_pending: z.boolean(),
+  reboot_pending: z
+    .boolean()
+    .describe("False also when it isn't known: see reboot:host in data_status"),
   stale: z.boolean(),
-  open_vulnerabilities: z.number().describe("Open host package findings"),
+  open_vulnerabilities: z
+    .number()
+    .describe("Open host package findings; 0 also when packages:host in data_status has a gap"),
   kev_findings: z.number(),
   critical_findings: z.number(),
   top_severity: severityEnum.nullable(),
@@ -54,6 +64,7 @@ const host = z.object({
 });
 
 const output = z.object({
+  data_status: dataStatusField,
   hosts: z.array(host),
   total: z.number().describe("Hosts matching the filters"),
   next_cursor: nextCursor,
@@ -76,9 +87,18 @@ const input = z.object({
 });
 
 function render(r: Result): string {
-  if (r.total === 0) return `No hosts match (${r.dashboard_url}).`;
+  const missing = renderDataStatus(r.data_status);
+
+  if (r.total === 0)
+    return [
+      ...missing,
+      missing.length
+        ? `No hosts match in the data limpet.sh has (${r.dashboard_url}).`
+        : `No hosts match (${r.dashboard_url}).`,
+    ].join("\n");
 
   const lines = [
+    ...missing,
     `Hosts, worst state first: ${r.hosts.length} of ${r.total} on this page (${r.dashboard_url}).`,
   ];
 
@@ -105,9 +125,10 @@ function render(r: Result): string {
 export type HostsDeps = {
   getEstateHealth: typeof getEstateHealth;
   getHosts: typeof getHosts;
+  getDataStatus: GetDataStatus;
 };
 
-export function hostsTool(deps: HostsDeps = { getEstateHealth, getHosts }) {
+export function hostsTool(deps: HostsDeps = { getEstateHealth, getHosts, getDataStatus }) {
   return defineTool({
     name: "list_hosts",
     title: "Hosts",
@@ -130,22 +151,29 @@ export function hostsTool(deps: HostsDeps = { getEstateHealth, getHosts }) {
       const q = args.query?.toLowerCase();
       // Estate health is already non-archived and in name order; a stable
       // sort keeps that order within a state.
-      const matching = estate.hosts
+      const named = estate.hosts
         .flatMap((e) => {
           const h = byId.get(e.id);
 
           return h && !h.archivedAt ? [{ e, h }] : [];
         })
-        .filter(({ e }) => !args.state || e.state === args.state)
         .filter(
           ({ h }) =>
             !q ||
             h.hostname.toLowerCase().includes(q) ||
             (h.label?.toLowerCase().includes(q) ?? false),
-        )
+        );
+      const matching = named
+        .filter(({ e }) => !args.state || e.state === args.state)
         .toSorted((a, b) => rank(a.e.state) - rank(b.e.state));
 
       return {
+        // Not narrowed by state: missing data can be why a host isn't in it.
+        data_status: await deps.getDataStatus(
+          ctx,
+          ["packages:host", "reboot:host"],
+          named.map(({ h }) => h.id),
+        ),
         hosts: page.slice(matching).map(({ e, h }) => {
           const os = osLabel(h.osId, h.osVersion);
 

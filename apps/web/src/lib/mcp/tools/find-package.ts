@@ -7,9 +7,17 @@ import {
   type ImagePackageMatchRow,
   type PackageInstallRow,
 } from "@/lib/queries-package-search";
+import { countImagesWithoutPackages } from "@/lib/queries-image-list";
 import { isSeverity } from "@/lib/severity";
 
 import { cursorArg, kindArg, limitArg, nextCursor, severityEnum } from "../args";
+import {
+  dataStatusField,
+  getDataStatus,
+  renderDataStatus,
+  type GetDataStatus,
+  type DataSource,
+} from "../data-status";
 import { ORIGIN_HELP, ORIGINS, originOf } from "../image-origin";
 import { renderNext } from "../paging";
 import { hostName, hostRef, hostRefOf, imageRef, imageRefOf, refLabel } from "../resolve";
@@ -66,8 +74,16 @@ const imageMatch = z.object({
 const match = z.discriminatedUnion("kind", [hostMatch, imageMatch]);
 
 const output = z.object({
+  data_status: dataStatusField,
+  images_without_packages: z
+    .number()
+    .describe(
+      "Images not searched, because they weren't inspected or have no package list; list_images " +
+        'has the scan state of the inspected ones. 0 with kind "host"',
+    ),
   name: z.string(),
   version: z.string().nullable(),
+  kind: kindArg.unwrap().describe("What was searched"),
   matches: z
     .array(match)
     .describe("Host installs, then image packages; vulnerable ones first within each"),
@@ -137,11 +153,31 @@ function renderMatch(m: Match): string {
 function render(r: Result): string {
   const what = `${r.name}${r.version ? ` ${r.version}*` : ""}`;
 
-  if (r.total === 0)
-    return `${what} is not installed on any host or in any image on them (${r.dashboard_url}).`;
+  const missing = [
+    ...renderDataStatus(r.data_status),
+    ...(r.images_without_packages
+      ? [`${r.images_without_packages} image(s) weren't searched: their packages aren't known.`]
+      : []),
+  ];
+
+  if (r.total === 0) {
+    const where = {
+      host: "on any host",
+      image: "in any image on the hosts",
+      all: "on any host or in any image on them",
+    }[r.kind];
+
+    return [
+      ...missing,
+      missing.length
+        ? `${what} wasn't found in the data limpet.sh has, which doesn't mean it isn't installed (${r.dashboard_url}).`
+        : `${what} is not installed ${where} (${r.dashboard_url}).`,
+    ].join("\n");
+  }
 
   const vulnerable = r.matches.filter((m) => m.vulnerable).length;
   const lines = [
+    ...missing,
     `${what} is on ${r.hosts} host(s) and in ${r.images} image(s): ${r.matches.length} of ` +
       `${r.total} match(es) on this page, ${vulnerable} vulnerable among them (${r.dashboard_url}).`,
     ...r.matches.map(renderMatch),
@@ -206,10 +242,23 @@ const NONE = { rows: [], total: 0, hosts: 0, images: 0 };
 export type FindPackageDeps = {
   findPackageOnHosts: typeof findPackageOnHosts;
   findPackageInImages: typeof findPackageInImages;
+  countImagesWithoutPackages: typeof countImagesWithoutPackages;
+  getDataStatus: GetDataStatus;
 };
 
+const SOURCES = {
+  host: ["packages:host"],
+  image: ["images:docker"],
+  all: ["packages:host", "images:docker"],
+} satisfies Record<string, DataSource[]>;
+
 export function findPackageTool(
-  deps: FindPackageDeps = { findPackageOnHosts, findPackageInImages },
+  deps: FindPackageDeps = {
+    findPackageOnHosts,
+    findPackageInImages,
+    countImagesWithoutPackages,
+    getDataStatus,
+  },
 ) {
   return defineTool({
     name: "find_package",
@@ -234,14 +283,19 @@ export function findPackageTool(
         limit: args.limit,
         offset: page.offset,
       };
-      const [onHosts, inImages] = await Promise.all([
+      const [onHosts, inImages, imagesWithoutPackages, dataStatus] = await Promise.all([
         args.kind === "image" ? NONE : deps.findPackageOnHosts(ws, q),
         args.kind === "host" ? NONE : deps.findPackageInImages(ws, q),
+        args.kind === "host" ? 0 : deps.countImagesWithoutPackages(ws),
+        deps.getDataStatus(ctx, SOURCES[args.kind]),
       ]);
 
       return {
+        data_status: dataStatus,
+        images_without_packages: imagesWithoutPackages,
         name: args.name,
         version: args.version ?? null,
+        kind: args.kind,
         matches: [
           ...onHosts.rows.map((r) => hostMatchOf(r, ctx)),
           ...inImages.rows.map((r) => imageMatchOf(r, ctx)),

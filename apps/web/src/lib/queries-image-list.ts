@@ -128,6 +128,58 @@ export async function getImageList(
   };
 }
 
+// Images getImageList leaves out for the same q: no host has inspected them,
+// so their platform and contents aren't known.
+export async function countUninspectedImages(
+  workspaceId: string,
+  q: string | null,
+): Promise<number> {
+  const { rows } = await pool.query<{ n: string }>(
+    `WITH cur AS (
+       SELECT hi.image_id, hi.os, hi.repo_tags || hi.repo_digests AS refs
+       FROM hosts h
+       JOIN host_images hi ON hi.host_id = h.id AND hi.removed_at IS NULL
+       WHERE h.workspace_id = $1 AND h.archived_at IS NULL
+     )
+     SELECT count(DISTINCT cur.image_id) AS n
+     FROM cur
+     WHERE NOT EXISTS (SELECT 1 FROM cur i WHERE i.image_id = cur.image_id AND i.os IS NOT NULL)
+       AND ($2::text IS NULL
+            OR strpos(cur.image_id, lower($2)) > 0
+            OR EXISTS (SELECT 1 FROM unnest(cur.refs) r
+                       WHERE r NOT IN ('<none>:<none>', '<none>@<none>')
+                         AND strpos(lower(r), lower($2)) > 0))`,
+    [workspaceId, q],
+  );
+
+  return Number(rows[0].n);
+}
+
+// Images whose packages aren't known: not inspected, or without a package
+// list. A package search can't find anything in them.
+export async function countImagesWithoutPackages(workspaceId: string): Promise<number> {
+  const { rows } = await pool.query<{ n: string }>(
+    `WITH cur AS (
+       SELECT DISTINCT hi.image_id, hi.os, hi.arch, hi.variant
+       FROM hosts h
+       JOIN host_images hi ON hi.host_id = h.id AND hi.removed_at IS NULL
+       WHERE h.workspace_id = $1 AND h.archived_at IS NULL
+     )
+     SELECT count(*) AS n
+     FROM cur
+     LEFT JOIN image_sbom_effective($1) e
+       ON e.image_id = cur.image_id AND e.os = cur.os AND e.arch = cur.arch
+      AND e.variant = cur.variant
+     WHERE e.sbom_id IS NULL
+       AND (cur.os IS NOT NULL
+            OR NOT EXISTS (SELECT 1 FROM cur i
+                           WHERE i.image_id = cur.image_id AND i.os IS NOT NULL))`,
+    [workspaceId],
+  );
+
+  return Number(rows[0].n);
+}
+
 export type ImageEcosystemCount = {
   ecosystem: string;
   vulns: number;

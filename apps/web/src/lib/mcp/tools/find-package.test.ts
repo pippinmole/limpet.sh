@@ -8,7 +8,16 @@ import type {
   PackageSearch,
 } from "@/lib/queries-package-search";
 
-import { BASE, IMAGE, resultText, testCtx, testDeps, WORKSPACE } from "../test-utils";
+import type { GapReason } from "../data-status";
+import {
+  BASE,
+  fakeDataStatus,
+  IMAGE,
+  resultText,
+  testCtx,
+  testDeps,
+  WORKSPACE,
+} from "../test-utils";
 import { findPackageTool } from "./find-package";
 
 function install(hostname: string, over: Partial<PackageInstallRow> = {}): PackageInstallRow {
@@ -55,14 +64,22 @@ function imagePkg(over: Partial<ImagePackageMatchRow> = {}): ImagePackageMatchRo
   };
 }
 
-function fakes(rows: PackageInstallRow[] = [], images: ImagePackageMatchRow[] = []) {
+function fakes(
+  rows: PackageInstallRow[] = [],
+  images: ImagePackageMatchRow[] = [],
+  { gap, unsearched = 0 }: { gap?: GapReason; unsearched?: number } = {},
+) {
+  const status = fakeDataStatus(gap);
   const calls: PackageSearch[] = [];
   const imageCalls: PackageSearch[] = [];
 
   return {
     calls,
     imageCalls,
+    asked: status.asked,
     deps: {
+      getDataStatus: status.getDataStatus,
+      countImagesWithoutPackages: async () => unsearched,
       findPackageInImages: async (ws: string, q: PackageSearch) => {
         expect(ws).toBe(WORKSPACE);
         imageCalls.push(q);
@@ -105,6 +122,7 @@ async function call(args: unknown, f = fakes()) {
     logged,
     calls: f.calls,
     imageCalls: f.imageCalls,
+    asked: f.asked,
   };
 }
 
@@ -265,5 +283,52 @@ describe("find_package", () => {
     expect(res.isError).toBe(true);
     expect(resultText(res)).toStartWith(`Invalid arguments: ${field}:`);
     expect(calls).toHaveLength(0);
+  });
+
+  test('a host that wasn\'t read: named, never "not installed"', async () => {
+    const { out, res } = await call({ name: "nginx" }, fakes([], [], { gap: "stale" }));
+    const text = resultText(res);
+
+    expect(out).toMatchObject({
+      total: 0,
+      data_status: [
+        { source: "packages:host", gaps: [{ reason: "stale", host: { hostname: "unread-01" } }] },
+        { source: "images:docker" },
+      ],
+    });
+    expect(text).toStartWith("Missing or out-of-date data");
+    expect(text).toContain("host unread-01: stale");
+    expect(text).toContain("which doesn't mean it isn't installed");
+    expect(text).not.toContain("is not installed");
+  });
+
+  test('images without a known package list: never "not installed"', async () => {
+    const { out, res } = await call({ name: "nginx" }, fakes([], [], { unsearched: 3 }));
+
+    expect(out).toMatchObject({ images_without_packages: 3 });
+    expect(resultText(res)).toContain("3 image(s) weren't searched");
+    expect(resultText(res)).not.toContain("is not installed");
+  });
+
+  test("with matches, the gaps come first", async () => {
+    const { res } = await call(
+      { name: "openssl" },
+      fakes([install("web-01")], [], { gap: "failed" }),
+    );
+    const text = resultText(res);
+
+    expect(text.indexOf("unread-01: failed")).toBeLessThan(text.indexOf("openssl is on"));
+  });
+
+  test("kind narrows what the answer depends on", async () => {
+    const host = await call({ name: "nginx", kind: "host" }, fakes([], [], { unsearched: 3 }));
+
+    expect(host.asked).toEqual([[["packages:host"], null]]);
+    expect(host.out).toMatchObject({ kind: "host", images_without_packages: 0 });
+    expect(resultText(host.res)).toContain("nginx is not installed on any host (");
+    const image = await call({ name: "nginx", kind: "image" });
+
+    expect(image.asked).toEqual([[["images:docker"], null]]);
+    expect(resultText(image.res)).toContain("nginx is not installed in any image on the hosts (");
   });
 });

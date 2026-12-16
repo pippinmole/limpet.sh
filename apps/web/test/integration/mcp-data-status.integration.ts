@@ -1,0 +1,348 @@
+// data_status against a real database: what the agents' snapshots and the
+// stored fact rows say about each host, and what the tools make of it.
+import { randomUUID } from "node:crypto";
+
+import { afterAll, beforeAll, expect, test } from "bun:test";
+
+import type { DataSource } from "@/lib/mcp/data-status";
+import type { ToolContext } from "@/lib/mcp/tool";
+
+import { cleanup, createWorkspace, testPool } from "./harness";
+
+// After the harness has pointed the app's pool at the test database.
+const { getDataStatus } = await import("@/lib/mcp/data-status");
+const { MCP_TOOLS } = await import("@/lib/mcp/registry");
+const { resolveHost } = await import("@/lib/mcp/resolve");
+const { resultText, testDeps, testViewer } = await import("@/lib/mcp/test-utils");
+
+type Collectors = Record<string, { status: string; reason?: string; error?: string }>;
+
+const ok = { status: "ok" };
+const skipped = (reason: string) => ({ status: "skipped", reason });
+const NO_SOCKET = skipped("docker socket not mounted");
+
+const tag = randomUUID().slice(0, 8);
+const cluster = "cluster-" + tag;
+const inspected = "sha256:" + randomUUID().replaceAll("-", "");
+const uninspected = "sha256:" + randomUUID().replaceAll("-", "");
+
+let ctx: ToolContext;
+let workspaceId: string;
+
+const ids: Record<string, string> = {};
+
+const one = async (sql: string, ...args: unknown[]): Promise<string> =>
+  (await testPool.query<{ id: string }>(sql, args)).rows[0].id;
+
+async function host(hostname: string, ws = workspaceId): Promise<string> {
+  const id = await one(
+    `INSERT INTO hosts (workspace_id, hostname, last_seen_at) VALUES ($1, $2, now()) RETURNING id`,
+    ws,
+    hostname,
+  );
+
+  ids[hostname] = id;
+
+  return id;
+}
+
+// An agent on the host, with one snapshot taken minutesAgo. Returns the
+// snapshot.
+async function agent(
+  hostId: string,
+  collectors: Collectors | null,
+  { mode = "local", minutesAgo = 1, interval = 900, revoked = false } = {},
+): Promise<string> {
+  const id = await one(
+    `INSERT INTO agents (workspace_id, name, push_interval_seconds, revoked_at)
+     SELECT workspace_id, 'a', $2, CASE WHEN $3 THEN now() END FROM hosts WHERE id = $1
+     RETURNING id`,
+    hostId,
+    interval,
+    revoked,
+  );
+
+  await testPool.query(
+    `INSERT INTO agent_hosts (agent_id, host_id, mode, target_ref, address, port, username)
+     VALUES ($1, $2, $3, $3, CASE WHEN $3 <> 'local' THEN '192.0.2.1' END,
+             CASE WHEN $3 <> 'local' THEN 22 END, CASE WHEN $3 <> 'local' THEN 'limpet' END)`,
+    [id, hostId, mode],
+  );
+
+  return one(
+    `INSERT INTO snapshots (host_id, agent_id, schema_version, collected_at, os_id, os_version_id,
+                            collector_status)
+     VALUES ($1, $2, 1, now() - make_interval(mins => $3), 'ubuntu', '24.04', $4) RETURNING id`,
+    hostId,
+    id,
+    minutesAgo,
+    collectors && JSON.stringify(collectors),
+  );
+}
+
+async function packages(hostId: string, snapshot: string | null, minutesAgo = 1) {
+  await testPool.query(
+    `INSERT INTO host_inventory_state (host_id, ecosystem, confirmed_at, confirmed_snapshot_id, changed_at)
+     VALUES ($1, 'deb', now() - make_interval(mins => $3), $2, now())`,
+    [hostId, snapshot, minutesAgo],
+  );
+}
+
+async function fact(hostId: string, kind: string, snapshot: string, hash: string | null = "h") {
+  await testPool.query(
+    `INSERT INTO host_fact_state (host_id, kind, set_hash, confirmed_at, confirmed_snapshot_id, changed_at)
+     VALUES ($1, $2, $3, now(), $4, now())`,
+    [hostId, kind, hash, snapshot],
+  );
+}
+
+beforeAll(async () => {
+  const ws = await createWorkspace();
+
+  workspaceId = ws.id;
+  ctx = {
+    viewer: { ...testViewer, workspaceId, slug: ws.slug },
+    dashboardUrl: (p) => `https://limpet.example.com/dashboard/${ws.slug}${p}`,
+  };
+
+  // Everything read, by a local agent next to a remote one.
+  const good = await host("good");
+  const snap = await agent(good, {
+    deb_packages: ok,
+    tcp_listeners: ok,
+    docker_images: ok,
+    docker_containers: ok,
+    reboot_required: ok,
+    swarm_services: ok,
+  });
+
+  await agent(good, { docker_images: skipped("remote host") }, { mode: "ssh" });
+  await packages(good, snap);
+  await fact(good, "listeners:tcp", snap);
+  await fact(good, "images:docker", snap);
+  await fact(good, "containers:docker", snap);
+
+  // Confirmed 20 minutes ago: fine at a push every 15 minutes, stale at one
+  // every 5.
+  const slow = await host("slow");
+
+  await packages(slow, await agent(slow, { deb_packages: ok }, { minutesAgo: 20 }), 20);
+  const stale = await host("stale");
+
+  await packages(
+    stale,
+    await agent(stale, { deb_packages: ok }, { minutesAgo: 20, interval: 300 }),
+    20,
+  );
+
+  // The list was cut at the size cap; Docker not set up.
+  const cut = await host("cut");
+
+  await fact(
+    cut,
+    "listeners:tcp",
+    await agent(cut, {
+      tcp_listeners: ok,
+      docker_images: NO_SOCKET,
+      swarm_services: skipped("not a swarm manager"),
+    }),
+    null,
+  );
+
+  // The revoked agent's newer words don't count while another is active.
+  const replaced = await host("replaced");
+
+  await agent(
+    replaced,
+    { deb_packages: { status: "error", error: "dpkg broke" } },
+    { minutesAgo: 5 },
+  );
+  await agent(replaced, { deb_packages: skipped("not applicable to x") }, { revoked: true });
+
+  await host("bare");
+
+  // Known only when asked for by name.
+  await host("gone");
+  await testPool.query(`UPDATE hosts SET archived_at = now() WHERE id = $1`, [ids.gone]);
+  const twin = await one(
+    `INSERT INTO hosts (workspace_id, hostname, archived_at) VALUES ($1, 'good', now()) RETURNING id`,
+    workspaceId,
+  );
+
+  ids.archivedTwin = twin;
+  await host("merged");
+  await testPool.query(`UPDATE hosts SET archived_at = now(), merged_into = $2 WHERE id = $1`, [
+    ids.merged,
+    good,
+  ]);
+
+  await host("elsewhere", (await createWorkspace()).id);
+
+  await testPool.query(
+    `INSERT INTO swarm_clusters (workspace_id, cluster_id, set_hash, confirmed_at,
+                                 confirmed_snapshot_id, changed_at, first_seen_at, last_manager_host_id)
+     VALUES ($1, $2, 'h', now(), $3, now(), now(), $4)`,
+    [workspaceId, cluster, snap, good],
+  );
+  await testPool.query(
+    `INSERT INTO host_docker (host_id, swarm_state, swarm_cluster_id, swarm_role)
+     VALUES ($1, 'active', $2, 'manager')`,
+    [good, cluster],
+  );
+
+  await testPool.query(
+    `INSERT INTO container_images (image_id, os, arch, variant) VALUES ($1, 'linux', 'amd64', '')`,
+    [inspected],
+  );
+  await testPool.query(
+    `INSERT INTO host_images (host_id, image_id, os, arch, variant, repo_tags, row_key, row_hash,
+                              detail_hash, live_hash, first_seen_at)
+     VALUES ($1, $2, 'linux', 'amd64', '', ARRAY['acme/seen:1'], 'a', 'a', 'a', 'a', now()),
+            ($1, $3, NULL, NULL, NULL, ARRAY['acme/unseen:1'], 'b', 'b', 'b', 'b', now())`,
+    [good, inspected, uninspected],
+  );
+});
+
+afterAll(async () => {
+  await cleanup();
+  await testPool.query(`DELETE FROM container_images WHERE image_id = $1`, [inspected]);
+  await testPool.end();
+});
+
+// "host: reason" per gap, with the counts.
+async function status(source: DataSource, hostIds?: string[]) {
+  const [s] = await getDataStatus(ctx, [source], hostIds);
+
+  return {
+    current: s.current,
+    not_applicable: s.not_applicable,
+    gaps: s.gaps.map((g) => `${g.host?.hostname ?? g.swarm_cluster_id}: ${g.reason}`),
+  };
+}
+
+test("packages: freshness follows each agent's push interval", async () => {
+  expect(await status("packages:host")).toEqual({
+    current: 2,
+    not_applicable: 0,
+    gaps: ["bare: not_reported", "cut: not_reported", "replaced: failed", "stale: stale"],
+  });
+});
+
+test("a stale gap has when it was last confirmed; a failure its error", async () => {
+  const [s] = await getDataStatus(ctx, ["packages:host"], [ids.stale, ids.replaced]);
+  const [failed, stale] = s.gaps;
+
+  expect(failed).toMatchObject({ last_confirmed_at: null, detail: { text: "dpkg broke" } });
+  const age = Date.now() - Date.parse(stale.last_confirmed_at!);
+
+  expect(Math.round(age / 60_000)).toBe(20);
+});
+
+test("each kind of data has its own gaps", async () => {
+  expect(await status("listeners:tcp")).toMatchObject({
+    current: 1,
+    gaps: expect.arrayContaining(["cut: incomplete"]),
+  });
+  expect(await status("images:docker")).toMatchObject({
+    current: 1,
+    gaps: expect.arrayContaining(["cut: not_enabled"]),
+  });
+  expect(await status("reboot:host", [ids.good])).toEqual({
+    current: 1,
+    not_applicable: 0,
+    gaps: [],
+  });
+});
+
+test("a Swarm with a current manager has no gap, nor its worker", async () => {
+  expect(await status("services:swarm", [ids.good, ids.cut])).toEqual({
+    current: 1,
+    not_applicable: 0,
+    gaps: [],
+  });
+});
+
+test("a Swarm whose manager never listed its services is a gap", async () => {
+  await testPool.query(
+    `UPDATE swarm_clusters SET confirmed_at = '-infinity', set_hash = NULL WHERE cluster_id = $1`,
+    [cluster],
+  );
+
+  try {
+    expect(await status("services:swarm", [ids.good])).toMatchObject({
+      current: 0,
+      gaps: [`${cluster}: not_reported`],
+    });
+    const [s] = await getDataStatus(ctx, ["services:swarm"]);
+
+    expect(s.gaps[0].last_confirmed_at).toBeNull();
+  } finally {
+    await testPool.query(
+      `UPDATE swarm_clusters SET confirmed_at = now(), set_hash = 'h' WHERE cluster_id = $1`,
+      [cluster],
+    );
+  }
+});
+
+test("archived hosts count only when asked for; other workspaces' never", async () => {
+  expect(await status("packages:host", [ids.gone, ids.elsewhere])).toEqual({
+    current: 0,
+    not_applicable: 0,
+    gaps: ["gone: not_reported"],
+  });
+});
+
+test("a host is found by name: an active one first, a merged one never", async () => {
+  expect((await resolveHost(workspaceId, "good")).id).toBe(ids.good);
+  expect((await resolveHost(workspaceId, ids.archivedTwin)).id).toBe(ids.archivedTwin);
+  expect((await resolveHost(workspaceId, "gone")).id).toBe(ids.gone);
+  await expect(resolveHost(workspaceId, "merged")).rejects.toThrow("No host");
+  await expect(resolveHost(workspaceId, ids.merged)).rejects.toThrow("No host");
+  await expect(resolveHost(workspaceId, ids.elsewhere)).rejects.toThrow("No host");
+});
+
+async function call(name: string, args: Record<string, unknown>) {
+  const tool = MCP_TOOLS.find((t) => t.name === name)!;
+  const res = await tool.call(args, ctx, testDeps().deps);
+
+  expect(res.isError, resultText(res)).not.toBe(true);
+
+  return { out: res.structuredContent as Record<string, unknown>, text: resultText(res) };
+}
+
+test("find_package names the hosts that weren't read", async () => {
+  const { out, text } = await call("find_package", { name: "nothing-" + tag });
+
+  expect(out).toMatchObject({ total: 0, images_without_packages: 2 });
+  expect(text).toContain("host bare: not_reported");
+  expect(text).not.toContain("is not installed");
+});
+
+test("list_images counts the images nobody inspected", async () => {
+  expect((await call("list_images", {})).out).toMatchObject({ total: 1, images_not_inspected: 1 });
+  expect((await call("list_images", { query: "unseen" })).out).toMatchObject({
+    total: 0,
+    images_not_inspected: 1,
+  });
+  expect((await call("list_images", { query: "acme/seen" })).out).toMatchObject({
+    total: 1,
+    images_not_inspected: 0,
+  });
+});
+
+test.each(["get_host", "get_host_remediation"])("%s answers for an archived host", async (name) => {
+  const { out } = await call(name, { host: "gone" });
+
+  expect(out).toMatchObject({ host: { id: ids.gone } });
+});
+
+test.each(["list_hosts", "list_top_vulnerabilities", "get_workspace_summary"])(
+  "%s says which hosts have gaps",
+  async (name) => {
+    const { out, text } = await call(name, {});
+
+    expect(JSON.stringify(out.data_status)).toContain(ids.bare);
+    expect(JSON.stringify(out.data_status)).not.toContain(ids.gone);
+    expect(text).toStartWith("Missing or out-of-date data");
+  },
+);

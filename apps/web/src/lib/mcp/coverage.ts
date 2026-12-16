@@ -26,8 +26,8 @@ export const TABLE_COVERAGE: Record<string, TableCoverage> = {
   // Hosts
   hosts: { covered: ["list_hosts", "get_host"] },
   snapshots: { pending: 101 },
-  host_fact_state: { pending: 96 },
-  host_inventory_state: { pending: 96 },
+  host_fact_state: { covered: ["list_images", "get_host"] },
+  host_inventory_state: { covered: ["find_package", "list_hosts", "get_host"] },
   host_software: { covered: ["find_package", "get_finding_status"] },
   software_versions: { covered: ["find_package", "get_finding_status"] },
   host_listeners: { pending: 88 },

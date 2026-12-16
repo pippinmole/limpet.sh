@@ -125,7 +125,8 @@ returns **structured content** (JSON matching a declared output schema) plus a s
 that ignore structured content. Every item carries a `dashboard_url`, inside that workspace's organization
 (`/dashboard/<slug>/…`), so Claude can link the user to the page.
 
-Hosts are addressed by id or hostname; an ambiguous hostname returns an error listing the candidates. Images
+Hosts are addressed by id or hostname; an ambiguous hostname returns an error listing the candidates. Archived
+hosts are left out of lists, but can still be asked for: by id, or by a hostname no active host has. Images
 are addressed by id (or the 12-character short id), digest or reference (`nginx:1.27`, `repo@sha256:…`, or a bare
 repository for any of its tags), plus `platform` when one id has several; an unknown or ambiguous image is an
 error listing the candidates.
@@ -139,6 +140,28 @@ pages, an item can be missed or repeated. The [rate limit](#security-notes) is w
 **Coverage.** `apps/web/src/lib/mcp/coverage.ts` says for every database table whether tools return its data, why
 not, or which ticket will add it. An integration test fails when a migration adds a table that isn't in that map. It
 works by table, so a new column in a covered table isn't caught.
+
+**Missing data.** A tool over facts the agents collect returns `data_status`, so "nothing found" never hides
+"couldn't look". It has one entry per kind of data the answer depends on (`packages:host`, `containers:docker`, …):
+
+- `current`: how many hosts have complete, up-to-date data (for `services:swarm`, Swarm clusters, where one manager
+  that reports is enough).
+- `not_applicable`: how many can't have this data, such as a host without systemd. Not a gap.
+- `gaps`: the rest, at most 20, with `more_gaps` counting the others. Each has when it was last confirmed and a
+  `reason`:
+
+| `reason` | Meaning |
+| --- | --- |
+| `remote_host` | Only an agent installed on the host can read it |
+| `not_enabled` | Collecting it isn't turned on, such as without the Docker socket |
+| `unavailable` | The agent couldn't read it, or gave a reason limpet.sh doesn't know |
+| `failed` | Collecting it failed in the latest snapshot |
+| `not_reported` | No agent has reported it |
+| `incomplete` | The list hit a size limit, so only part of it is known |
+| `stale` | Last confirmed longer ago than the dashboard's silent-agent rule allows: three push intervals, and at least two minutes. The last known data is still returned |
+
+The text rendering states the gaps before the results. When several agents read a host, the best one decides. A new
+tool uses the helper in `apps/web/src/lib/mcp/data-status.ts`, whose first comment says how.
 
 **Reference:** every tool, with example questions, arguments and result fields, is in
 [apps/docs/content/docs/core/mcp-tools](../apps/docs/content/docs/core/mcp-tools/index.mdx), published at

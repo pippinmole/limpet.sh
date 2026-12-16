@@ -1,9 +1,16 @@
 import * as z from "zod";
 
 import { imageScoreState, releaseName, type ImageScoreState } from "@/lib/image-score";
-import { getImageList, type ImageListRow } from "@/lib/queries-image-list";
+import { countUninspectedImages, getImageList, type ImageListRow } from "@/lib/queries-image-list";
 
 import { cursorArg, limitArg, nextCursor, severityEnum } from "../args";
+import {
+  dataStatusField,
+  getDataStatus,
+  renderDataStatus,
+  type GetDataStatus,
+  IMAGE_USE_SOURCES,
+} from "../data-status";
 import { renderNext } from "../paging";
 import { hostName, hostRef, hostRefOf, imageRef, imageRefOf, refLabel } from "../resolve";
 import { defineTool, type ToolContext } from "../tool";
@@ -115,8 +122,12 @@ const image = z.object({
 });
 
 const output = z.object({
+  data_status: dataStatusField,
   images: z.array(image).describe("Most urgent first: worst severity, then most vulnerabilities"),
   total: z.number().describe("Images matching the query"),
+  images_not_inspected: z
+    .number()
+    .describe("More images match, but are left out because the agent hasn't inspected them yet"),
   next_cursor: nextCursor,
   dashboard_url: z.string(),
 });
@@ -188,9 +199,23 @@ function renderItem(it: Item): string[] {
 }
 
 function render(r: Result): string {
-  if (r.total === 0) return `No images match (${r.dashboard_url}).`;
+  const missing = [
+    ...renderDataStatus(r.data_status),
+    ...(r.images_not_inspected
+      ? [`${r.images_not_inspected} matching image(s) left out: they weren't inspected yet.`]
+      : []),
+  ];
+
+  if (r.total === 0)
+    return [
+      ...missing,
+      missing.length
+        ? `No images match in the data limpet.sh has (${r.dashboard_url}).`
+        : `No images match (${r.dashboard_url}).`,
+    ].join("\n");
 
   const lines = [
+    ...missing,
     `Images, most urgent first: ${r.images.length} of ${r.total} on this page (${r.dashboard_url}).`,
   ];
 
@@ -202,9 +227,15 @@ function render(r: Result): string {
   return lines.join("\n");
 }
 
-export type ImagesDeps = { getImageList: typeof getImageList };
+export type ImagesDeps = {
+  getImageList: typeof getImageList;
+  countUninspectedImages: typeof countUninspectedImages;
+  getDataStatus: GetDataStatus;
+};
 
-export function imagesTool(deps: ImagesDeps = { getImageList }) {
+export function imagesTool(
+  deps: ImagesDeps = { getImageList, countUninspectedImages, getDataStatus },
+) {
   return defineTool({
     name: "list_images",
     title: "Images",
@@ -221,15 +252,19 @@ export function imagesTool(deps: ImagesDeps = { getImageList }) {
     input,
     output,
     async run(args, ctx, page) {
-      const { rows, total } = await deps.getImageList(ctx.viewer.workspaceId, {
-        q: args.query ?? null,
-        limit: args.limit,
-        offset: page.offset,
-      });
+      const ws = ctx.viewer.workspaceId;
+      const q = args.query ?? null;
+      const [{ rows, total }, notInspected, dataStatus] = await Promise.all([
+        deps.getImageList(ws, { q, limit: args.limit, offset: page.offset }),
+        deps.countUninspectedImages(ws, q),
+        deps.getDataStatus(ctx, IMAGE_USE_SOURCES),
+      ]);
 
       return {
+        data_status: dataStatus,
         images: rows.map((r) => itemOf(r, ctx)),
         total,
+        images_not_inspected: notInspected,
         next_cursor: page.next(total),
         dashboard_url: ctx.dashboardUrl("/images"),
       };

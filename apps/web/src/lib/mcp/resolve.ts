@@ -15,7 +15,8 @@ import { ToolError, type ToolContext } from "./tool";
 
 // Hosts are addressed by id or hostname (docs/MCP.md#tools). A hostname
 // several hosts share is an error listing the candidates, never a guess.
-// Archived hosts aren't addressable, as on the dashboard's lists.
+// An archived host has to be named: its id always works, its hostname when
+// no active host has it. A host merged into another has no data of its own.
 
 export type ResolvedHost = { id: string; hostname: string; label: string | null };
 
@@ -27,9 +28,13 @@ const lookupHosts: HostLookup = async (workspaceId, ref) => {
   const { rows } = await pool.query<ResolvedHost>(
     isUuid(ref)
       ? `SELECT id, hostname, label FROM hosts
-         WHERE workspace_id = $1 AND archived_at IS NULL AND id = $2::uuid`
-      : `SELECT id, hostname, label FROM hosts
-         WHERE workspace_id = $1 AND archived_at IS NULL AND lower(hostname) = lower($2)
+         WHERE workspace_id = $1 AND merged_into IS NULL AND id = $2::uuid`
+      : `WITH named AS (
+           SELECT id, hostname, label, archived_at IS NULL AS active FROM hosts
+           WHERE workspace_id = $1 AND merged_into IS NULL AND lower(hostname) = lower($2)
+         )
+         SELECT id, hostname, label FROM named
+         WHERE active OR NOT EXISTS (SELECT 1 FROM named WHERE active)
          ORDER BY hostname, id
          LIMIT ${CANDIDATES_LISTED + 1}`,
     [workspaceId, ref],

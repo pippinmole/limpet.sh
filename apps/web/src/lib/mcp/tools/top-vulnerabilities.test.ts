@@ -14,7 +14,7 @@ import type { FindingRow } from "@/lib/queries-vulns";
 import { DEFAULT_LIMIT, severitiesAtLeast } from "../args";
 import type { ResolvedHost } from "../resolve";
 import { ToolError } from "../tool";
-import { BASE, resultText, testCtx, testDeps, WORKSPACE } from "../test-utils";
+import { BASE, fakeDataStatus, resultText, testCtx, testDeps, WORKSPACE } from "../test-utils";
 import { topVulnerabilitiesTool, type TopVulnDeps } from "./top-vulnerabilities";
 
 const HOST: ResolvedHost = {
@@ -83,7 +83,9 @@ function fakes(fleet: FleetVulnRow[] = [], hostRows: FindingRow[] = [], total?: 
     fleet: [],
     host: [],
   };
+  const status = fakeDataStatus();
   const deps: TopVulnDeps = {
+    getDataStatus: status.getDataStatus,
     getFleetVulnList: async (ws, f) => {
       expect(ws).toBe(WORKSPACE);
       calls.fleet.push(f);
@@ -103,7 +105,7 @@ function fakes(fleet: FleetVulnRow[] = [], hostRows: FindingRow[] = [], total?: 
     },
   };
 
-  return { deps, calls };
+  return { deps, calls, asked: status.asked };
 }
 
 type Out = {
@@ -357,5 +359,29 @@ describe("list_top_vulnerabilities results", () => {
 
     expect(out).toMatchObject({ items: [], total: 0, next_cursor: null });
     expect(resultText(res)).toContain("No open vulnerabilities across the fleet");
+  });
+
+  test("asks for the data behind the kind and the host", async () => {
+    const f = fakes();
+
+    await call({}, f);
+    await call({ kind: "host" }, f);
+    await call({ host: "web-01", kind: "image" }, f);
+
+    expect(f.asked).toEqual([
+      [["packages:host", "images:docker", "containers:docker"], null],
+      [["packages:host"], null],
+      [["images:docker", "containers:docker"], [HOST.id]],
+    ]);
+  });
+
+  test("nothing open, but hosts weren't read", async () => {
+    const f = fakes();
+
+    f.deps.getDataStatus = fakeDataStatus("remote_host").getDataStatus;
+    const text = resultText((await call({}, f)).res);
+
+    expect(text).toStartWith("Missing or out-of-date data");
+    expect(text).toContain("in the data limpet.sh has");
   });
 });

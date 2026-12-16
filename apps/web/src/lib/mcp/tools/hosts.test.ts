@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 import type { HostListRow } from "@/lib/queries";
 import type { EstateHealth, HostHealth } from "@/lib/queries-overview";
 
-import { BASE, resultText, testCtx, testDeps, WORKSPACE } from "../test-utils";
+import { BASE, fakeDataStatus, resultText, testCtx, testDeps, WORKSPACE } from "../test-utils";
 import { hostsTool } from "./hosts";
 
 function health(
@@ -96,9 +96,10 @@ type Out = {
   next_cursor: string | null;
 };
 
-async function call(args: unknown) {
+async function call(args: unknown, status = fakeDataStatus()) {
   const { deps, logged } = testDeps();
   const tool = hostsTool({
+    getDataStatus: status.getDataStatus,
     getEstateHealth: async (ws) => {
       expect(ws).toBe(WORKSPACE);
 
@@ -182,5 +183,14 @@ describe("list_hosts", () => {
 
     expect(res.isError).toBe(true);
     expect(resultText(res)).toStartWith(`Invalid arguments: ${field}:`);
+  });
+
+  test("data_status covers the hosts the query names, whatever their state", async () => {
+    const status = fakeDataStatus("stale");
+    const { res } = await call({ state: "stale", query: "no-such-host" }, status);
+
+    expect(status.asked).toEqual([[["packages:host", "reboot:host"], []]]);
+    expect(resultText(res)).toStartWith("Missing or out-of-date data");
+    expect(resultText(res)).toContain("No hosts match in the data limpet.sh has");
   });
 });

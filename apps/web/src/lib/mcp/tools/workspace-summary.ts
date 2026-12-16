@@ -7,6 +7,12 @@ import { getFleetVulnCounts } from "@/lib/queries-vuln-list";
 import { getOverviewStats } from "@/lib/queries-vulns";
 import type { SeverityCounts } from "@/lib/severity";
 
+import {
+  dataStatusField,
+  getDataStatus,
+  IMAGE_USE_SOURCES,
+  renderDataStatus,
+} from "../data-status";
 import { defineTool } from "../tool";
 import { attentionItem, mapAttentionItem } from "./attention";
 
@@ -39,6 +45,7 @@ const severityCounts = z.object({
 });
 
 const output = z.object({
+  data_status: dataStatusField,
   hosts: z.object({
     total: z.number(),
     by_state: z.object(
@@ -133,6 +140,7 @@ function render(s: Summary): string {
   const hf = s.host_findings;
   const imf = s.image_findings;
   const lines = [
+    ...renderDataStatus(s.data_status),
     `limpet.sh workspace summary (${s.dashboard_url})`,
     `Hosts: ${h.total} (KEV ${h.by_state.kev}, critical ${h.by_state.critical}, reboot ${h.by_state.reboot}, ` +
       `stale ${h.by_state.stale}, waiting ${h.by_state.waiting}, ok ${h.by_state.ok}); ` +
@@ -176,14 +184,16 @@ export const getWorkspaceSummary = defineTool({
   ],
   input: z.object({}),
   output,
-  async run(_args, { viewer, dashboardUrl }) {
+  async run(_args, ctx) {
+    const { viewer, dashboardUrl } = ctx;
     const ws = viewer.workspaceId;
-    const [estate, stats, counts, images, report] = await Promise.all([
+    const [estate, stats, counts, images, report, dataStatus] = await Promise.all([
       getEstateHealth(ws),
       getOverviewStats(ws),
       getFleetVulnCounts(ws),
       getImageOverviewStats(ws, 0),
       getLatestReport(ws),
+      getDataStatus(ctx, ["packages:host", "reboot:host", ...IMAGE_USE_SOURCES]),
     ]);
     const attention = await getAttentionItems(ws, estate);
 
@@ -200,6 +210,7 @@ export const getWorkspaceSummary = defineTool({
       .toSorted((a, b) => rank(a.state) - rank(b.state));
 
     return {
+      data_status: dataStatus,
       hosts: {
         total: estate.hosts.length,
         by_state: byState,

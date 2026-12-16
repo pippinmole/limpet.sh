@@ -10,6 +10,7 @@ import { emptySeverityCounts } from "@/lib/severity";
 import {
   BASE,
   expectHostErrors,
+  fakeDataStatus,
   fakeResolveHost,
   HOST,
   resultText,
@@ -92,6 +93,7 @@ function deps(over: Partial<HostDeps> = {}): HostDeps {
 
   return {
     resolveHost: fakeResolveHost,
+    getDataStatus: fakeDataStatus().getDataStatus,
     getHost: async (ws, id) => (ok(ws, id), detail),
     getHostSystem: async (ws, id) => (ok(ws, id), system),
     getHostKernels: async (ws, id) => (
@@ -204,7 +206,7 @@ describe("get_host", () => {
     expect(out).toMatchObject({
       os: null,
       kernel: { running: null, installed: [] },
-      reboot: { pending: false, packages: [] },
+      reboot: { pending: null, packages: [] },
       last_snapshot: null,
       collectors: [],
       automatic_updates: null,
@@ -221,5 +223,43 @@ describe("get_host", () => {
     }
 
     await expectHostErrors(async (host) => (await call({ host })).res);
+  });
+
+  test('gaps first; a reboot nobody could check isn\'t "no reboot"', async () => {
+    const status = fakeDataStatus("unavailable");
+    const unchecked = {
+      ...detail,
+      latestSnapshot: {
+        ...detail.latestSnapshot!,
+        rebootRequired: false,
+        collectorStatus: { reboot_required: { status: "skipped", reason: "unreadable" } },
+      },
+    } as HostDetail;
+    const { out, res } = await call(
+      { host: "web-01" },
+      deps({ getDataStatus: status.getDataStatus, getHost: async () => unchecked }),
+    );
+
+    expect(status.asked).toEqual([
+      [["packages:host", "reboot:host", "images:docker", "containers:docker"], [HOST.id]],
+    ]);
+    expect(out).toMatchObject({ reboot: { pending: null } });
+    expect(resultText(res)).toStartWith("Missing or out-of-date data");
+    expect(resultText(res)).toContain("Reboot pending: not known.");
+  });
+
+  test("no reboot pending, when the collector says so", async () => {
+    const clear = {
+      ...detail,
+      latestSnapshot: {
+        ...detail.latestSnapshot!,
+        rebootRequired: false,
+        collectorStatus: { reboot_required: { status: "ok" } },
+      },
+    } as HostDetail;
+    const { out, res } = await call({ host: "web-01" }, deps({ getHost: async () => clear }));
+
+    expect(out).toMatchObject({ reboot: { pending: false } });
+    expect(resultText(res)).toContain("No reboot pending.");
   });
 });

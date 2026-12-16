@@ -13,6 +13,12 @@ import {
   platformArg,
   severityEnum,
 } from "../args";
+import {
+  dataStatusField,
+  getDataStatus,
+  renderDataStatus,
+  type GetDataStatus,
+} from "../data-status";
 import { ORIGIN_HELP, ORIGINS, originOf } from "../image-origin";
 import { renderNext, type Page } from "../paging";
 import {
@@ -80,6 +86,9 @@ const imageVuln = z.object({
 });
 
 const output = z.object({
+  data_status: dataStatusField.describe(
+    `${dataStatusField.description}. Empty for an image: see latest_scan`,
+  ),
   host: hostRef.nullable().describe("The host asked about; null for an image"),
   image: imageRef.nullable().describe("The image asked about; null for a host"),
   package: z.string().nullable(),
@@ -205,6 +214,7 @@ function renderHost(r: Result, host: NonNullable<Result["host"]>): string {
     ? `the snapshot collected at ${r.latest_snapshot.collected_at}`
     : "no snapshot yet";
   const lines = [
+    ...renderDataStatus(r.data_status),
     {
       no_findings: `No findings for ${what} on ${name}, as of ${snap}.`,
       open: `${what} on ${name}: still open (${r.open} finding(s)), as of ${snap}.`,
@@ -310,6 +320,7 @@ function render(r: Result): string {
 
 export type FindingStatusDeps = {
   getFindingStatus: typeof getFindingStatus;
+  getDataStatus: GetDataStatus;
   getImageFindingStatus: typeof getImageFindingStatus;
   resolveHost: (workspaceId: string, ref: string) => Promise<ResolvedHost>;
   resolveImage: (ws: string, ref: string, platform: string | null) => Promise<ResolvedImage>;
@@ -323,12 +334,15 @@ async function hostStatus(
   page: Page,
 ): Promise<z.input<typeof output>> {
   const host = await deps.resolveHost(ctx.viewer.workspaceId, hostRefArg);
-  const s = await deps.getFindingStatus(ctx.viewer.workspaceId, host.id, {
-    package: args.package ?? null,
-    vulnKey: args.vulnerability ?? null,
-    limit: args.limit,
-    offset: page.offset,
-  });
+  const [s, dataStatus] = await Promise.all([
+    deps.getFindingStatus(ctx.viewer.workspaceId, host.id, {
+      package: args.package ?? null,
+      vulnKey: args.vulnerability ?? null,
+      limit: args.limit,
+      offset: page.offset,
+    }),
+    deps.getDataStatus(ctx, ["packages:host"], [host.id]),
+  ]);
   const installedVersions = new Set(
     s.installed.flatMap((p) => [p.version, ...(p.sourceVersion ? [p.sourceVersion] : [])]),
   );
@@ -345,6 +359,7 @@ async function hostStatus(
   else if (args.vulnerability) qs.set("q", args.vulnerability);
 
   return {
+    data_status: dataStatus,
     host: hostRefOf(host, ctx),
     image: null,
     package: args.package ?? null,
@@ -413,6 +428,7 @@ async function imageStatus(
   });
 
   return {
+    data_status: [],
     host: null,
     image: imageRefOf(im, ctx, "vulnerabilities"),
     package: args.package ?? null,
@@ -475,6 +491,7 @@ async function imageStatus(
 export function findingStatusTool(
   deps: FindingStatusDeps = {
     getFindingStatus,
+    getDataStatus,
     getImageFindingStatus,
     resolveHost,
     resolveImage,

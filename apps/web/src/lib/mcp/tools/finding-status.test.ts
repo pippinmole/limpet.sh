@@ -15,6 +15,7 @@ import {
   BASE,
   expectHostErrors,
   expectImageErrors,
+  fakeDataStatus,
   fakeResolveHost,
   fakeResolveImage,
   HOST,
@@ -65,6 +66,7 @@ function fakes(status: Partial<FindingStatus> = {}, image: Partial<ImageFindingS
     calls,
     imageCalls,
     deps: {
+      getDataStatus: fakeDataStatus().getDataStatus,
       resolveHost: fakeResolveHost,
       resolveImage: fakeResolveImage,
       getImageFindingStatus: async (ws: string, key: ImageKey, q: FindingStatusQuery) => {

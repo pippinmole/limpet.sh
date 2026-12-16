@@ -433,7 +433,7 @@ export type SwarmClusterSummary = {
 
 // Clusters are the user's swarm_clusters plus any cluster id a manager
 // host reports (host_docker) before its service list arrived.
-const MY_CLUSTERS_CTE = `
+export const MY_CLUSTERS_CTE = `
 my_hosts AS (
   SELECT h.id, h.hostname, h.label FROM hosts h
   WHERE h.workspace_id = $1 AND h.archived_at IS NULL

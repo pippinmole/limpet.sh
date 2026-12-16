@@ -304,6 +304,16 @@ test("every MCP tool stays inside the API token's organization", async () => {
 
       expect(result.isError, name).not.toBe(true);
       expect(JSON.stringify(result), name).not.toContain(alpha.marker);
+
+      // Every host has gaps (no snapshots), so the list would show a leak.
+      if (result.structuredContent.data_status) {
+        const gaps = JSON.stringify(result.structuredContent.data_status);
+
+        expect(gaps, name).toContain(bravo.ids.remote);
+
+        for (const id of Object.values(alpha.ids)) expect(gaps, name).not.toContain(id);
+      }
+
       const urls = Array.from(
         JSON.stringify(result.structuredContent).matchAll(/"dashboard_url":"([^"]+)"/g),
         (m) => m[1],

@@ -13,6 +13,13 @@ import {
 import { SEVERITIES, type Severity } from "@/lib/severity";
 
 import { hostArg, severityEnum } from "../args";
+import {
+  dataStatusField,
+  getDataStatus,
+  renderDataStatus,
+  type GetDataStatus,
+  IMAGE_USE_SOURCES,
+} from "../data-status";
 import { hostName, hostRef, hostRefOf, resolveHost, type ResolvedHost } from "../resolve";
 import { defineTool, ToolError } from "../tool";
 import { renderUntrusted, untrusted, untrustedText } from "../untrusted";
@@ -42,6 +49,7 @@ const findingCounts = z.object({
 });
 
 const output = z.object({
+  data_status: dataStatusField,
   host: hostRef,
   os: z
     .object({
@@ -70,7 +78,10 @@ const output = z.object({
       ),
   }),
   reboot: z.object({
-    pending: z.boolean().describe("The host reported that a reboot is required"),
+    pending: z
+      .boolean()
+      .nullable()
+      .describe("The host reported that a reboot is required; null when that isn't known"),
     packages: z.array(z.string()).describe("Packages that asked for the reboot"),
   }),
   uptime_seconds: z.number().nullable(),
@@ -156,6 +167,7 @@ function renderCounts(label: string, c: Result["host_findings"]): string {
 function render(r: Result): string {
   const failed = r.collectors.filter((c) => c.status === "error");
   const lines = [
+    ...renderDataStatus(r.data_status),
     `${hostName(r.host)} (${r.host.id}): ${r.host.dashboard_url}`,
     `OS: ${r.os?.name ?? "not reported"}${r.os?.codename ? ` (${r.os.codename})` : ""}; ` +
       `running kernel ${r.kernel.running ?? "unknown"}` +
@@ -163,7 +175,9 @@ function render(r: Result): string {
       ".",
     r.reboot.pending
       ? `Reboot pending${r.reboot.packages.length ? ` (${r.reboot.packages.join(", ")})` : ""}.`
-      : "No reboot pending.",
+      : r.reboot.pending === null
+        ? "Reboot pending: not known."
+        : "No reboot pending.",
     `Last snapshot: ${r.last_snapshot?.collected_at ?? "none yet"}; last seen ${r.last_seen_at ?? "never"}.` +
       (r.automatic_updates === null
         ? ""
@@ -191,6 +205,7 @@ export type HostDeps = {
   getHostKernels: typeof getHostKernels;
   getHostVulnSummary: typeof getHostVulnSummary;
   getHostImageVulnSummary: typeof getHostImageVulnSummary;
+  getDataStatus: GetDataStatus;
   resolveHost: (workspaceId: string, ref: string) => Promise<ResolvedHost>;
 };
 
@@ -201,6 +216,7 @@ export function hostTool(
     getHostKernels,
     getHostVulnSummary,
     getHostImageVulnSummary,
+    getDataStatus,
     resolveHost,
   },
 ) {
@@ -222,12 +238,13 @@ export function hostTool(
     async run(args, ctx) {
       const ws = ctx.viewer.workspaceId;
       const ref = await deps.resolveHost(ws, args.host);
-      const [host, system, kernels, pkg, img] = await Promise.all([
+      const [host, system, kernels, pkg, img, dataStatus] = await Promise.all([
         deps.getHost(ws, ref.id),
         deps.getHostSystem(ws, ref.id),
         deps.getHostKernels(ws, ref.id),
         deps.getHostVulnSummary(ws, ref.id),
         deps.getHostImageVulnSummary(ws, ref.id),
+        deps.getDataStatus(ctx, ["packages:host", "reboot:host", ...IMAGE_USE_SOURCES], [ref.id]),
       ]);
 
       // Deleted between the lookup and the read.
@@ -236,7 +253,12 @@ export function hostTool(
       const snap = host.latestSnapshot;
       const vulns = `/hosts/${host.id}/vulnerabilities`;
 
+      // The snapshot says false when its collector didn't find out.
+      const rebootKnown = snap?.collectorStatus?.reboot_required?.status === "ok";
+      const reboot = snap?.rebootRequired || (rebootKnown ? false : null);
+
       return {
+        data_status: dataStatus,
         host: hostRefOf(host, ctx),
         os: snap?.osId
           ? {
@@ -247,7 +269,7 @@ export function hostTool(
             }
           : null,
         kernel: { running: host.runningKernel, installed: kernelReleases(kernels) },
-        reboot: { pending: snap?.rebootRequired ?? false, packages: snap?.rebootPackages ?? [] },
+        reboot: { pending: reboot, packages: snap?.rebootPackages ?? [] },
         uptime_seconds: system?.uptimeSeconds ?? null,
         booted_at: system?.bootedAt ?? null,
         processes_on_deleted_libraries: system?.needsRestart?.processes.length ?? null,

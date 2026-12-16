@@ -1,6 +1,7 @@
 import { orgPath } from "@/lib/organizations/path";
 import type { McpViewer } from "@/lib/viewer";
 
+import { listGaps, type GapReason, type GetDataStatus } from "./data-status";
 import type { McpCallRecord } from "./log";
 import { createRateLimiter } from "./rate-limit";
 import { resolveHost, resolveImage, type ResolvedHost, type ResolvedImage } from "./resolve";
@@ -143,4 +144,44 @@ export async function expectImageErrors(
     )
   )
     throw new Error(`ambiguous image: ${resultText(multi)}`);
+}
+
+// data_status for the tool tests: every source current, or with `reason` a
+// gap on "unread-01" in each. Records the sources and hosts asked for.
+export function fakeDataStatus(reason?: GapReason) {
+  const asked: [readonly string[], string[] | null][] = [];
+
+  const getDataStatus: GetDataStatus = async (ctx, sources, hostIds = null) => {
+    asked.push([sources, hostIds]);
+
+    return sources.map((source) =>
+      listGaps(
+        {
+          source,
+          current: 1,
+          notApplicable: 0,
+          gaps: reason
+            ? [
+                {
+                  host: {
+                    id: "unread",
+                    hostname: "unread-01",
+                    label: null,
+                    reports: [],
+                    stored: {},
+                  },
+                  clusterId: null,
+                  reason,
+                  confirmedAt: null,
+                  detail: null,
+                },
+              ]
+            : [],
+        },
+        ctx,
+      ),
+    );
+  };
+
+  return { getDataStatus, asked };
 }

@@ -21,6 +21,14 @@ import {
   severityEnum,
   vulnKinds,
 } from "../args";
+import {
+  dataStatusField,
+  getDataStatus,
+  renderDataStatus,
+  type GetDataStatus,
+  IMAGE_USE_SOURCES,
+  type DataSource,
+} from "../data-status";
 import { renderNext } from "../paging";
 import { resolveHost, type ResolvedHost } from "../resolve";
 import { defineTool, type ToolContext } from "../tool";
@@ -95,6 +103,7 @@ const item = z.object({
 });
 
 const output = z.object({
+  data_status: dataStatusField,
   host: z
     .object({
       id: z.string(),
@@ -274,10 +283,17 @@ function renderItem(it: Result["items"][number]): string[] {
 function render(r: Result): string {
   const scope = r.host ? `on ${r.host.hostname}` : "across the fleet";
 
+  const missing = renderDataStatus(r.data_status);
+
   if (r.total === 0)
-    return `No open vulnerabilities ${scope} match these filters (${r.dashboard_url}).`;
+    return [
+      ...missing,
+      `No open vulnerabilities ${scope} match these filters` +
+        `${missing.length ? " in the data limpet.sh has" : ""} (${r.dashboard_url}).`,
+    ].join("\n");
 
   const lines = [
+    ...missing,
     `Top open vulnerabilities ${scope}, most urgent first: ${r.items.length} of ${r.total} on this page ` +
       `(${r.dashboard_url}).`,
     ...r.items.flatMap(renderItem),
@@ -289,14 +305,21 @@ function render(r: Result): string {
   return lines.join("\n");
 }
 
+const SOURCES = {
+  host: ["packages:host"],
+  image: IMAGE_USE_SOURCES,
+  all: ["packages:host", ...IMAGE_USE_SOURCES],
+} satisfies Record<string, readonly DataSource[]>;
+
 export type TopVulnDeps = {
+  getDataStatus: GetDataStatus;
   getFleetVulnList: typeof getFleetVulnList;
   getHostVulnList: typeof getHostVulnList;
   resolveHost: (workspaceId: string, ref: string) => Promise<ResolvedHost>;
 };
 
 export function topVulnerabilitiesTool(
-  deps: TopVulnDeps = { getFleetVulnList, getHostVulnList, resolveHost },
+  deps: TopVulnDeps = { getDataStatus, getFleetVulnList, getHostVulnList, resolveHost },
 ) {
   return defineTool({
     name: "list_top_vulnerabilities",
@@ -321,9 +344,13 @@ export function topVulnerabilitiesTool(
 
       if (args.host) {
         const host = await deps.resolveHost(ws, args.host);
-        const { rows, total } = await deps.getHostVulnList(ws, host.id, query);
+        const [{ rows, total }, dataStatus] = await Promise.all([
+          deps.getHostVulnList(ws, host.id, query),
+          deps.getDataStatus(ctx, SOURCES[args.kind], [host.id]),
+        ]);
 
         return {
+          data_status: dataStatus,
           host: {
             id: host.id,
             hostname: host.hostname,
@@ -337,9 +364,13 @@ export function topVulnerabilitiesTool(
         };
       }
 
-      const { rows, total } = await deps.getFleetVulnList(ws, query);
+      const [{ rows, total }, dataStatus] = await Promise.all([
+        deps.getFleetVulnList(ws, query),
+        deps.getDataStatus(ctx, SOURCES[args.kind]),
+      ]);
 
       return {
+        data_status: dataStatus,
         host: null,
         items: rows.map((r, i) => fleetItem(r, page.offset + i, ctx)),
         total,
