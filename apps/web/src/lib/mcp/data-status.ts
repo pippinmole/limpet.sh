@@ -123,6 +123,19 @@ export const SERVICE_SOURCES = ["services:systemd"] as const satisfies readonly 
 // What the local accounts of a host depend on.
 export const USER_SOURCES = ["users:local"] as const satisfies readonly DataSource[];
 
+// What the alerts depend on: the listening ports, packages, vulnerabilities and
+// reboot flags the rules test, and whether the host reported them. With a rule
+// that covers images, list_alerts adds IMAGE_USE_SOURCES. A collector that
+// failed is a gap only in the source it collects; alerts on the collector
+// itself (collector_failed) aren't covered here.
+export const ALERT_SOURCES = [
+  "listeners:tcp",
+  "listeners:udp",
+  "packages:host",
+  ADVISORIES,
+  "reboot:host",
+] as const satisfies readonly DataSource[];
+
 export const GAP_REASONS = [
   "remote_host",
   "not_enabled",

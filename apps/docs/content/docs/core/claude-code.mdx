@@ -83,9 +83,9 @@ Claude Code saves the token in `~/.claude.json`. Anyone who has it can read the 
 
 Hosts, their reboot and restart needs and automatic update settings, the agents that report them, listening ports,
 containers, container images, the Docker engine and its networks, systemd services, local user accounts, Docker Swarm
-clusters and services, packages and vulnerabilities, what needs attention, and whether a fix has landed. Claude Code
-picks the right tool for your question. [MCP tools](/docs/core/mcp-tools) lists each one, with example questions, its
-arguments and what it returns.
+clusters and services, packages and vulnerabilities, what needs attention, whether a fix has landed, and firing and
+resolved alerts and the alert rules behind them. Claude Code picks the right tool for your question.
+[MCP tools](/docs/core/mcp-tools) lists each one, with example questions, its arguments and what it returns.
 
 ## What gets shared
 
@@ -120,6 +120,13 @@ host name and label, whether it is archived, whether it reads the machine itself
 collector error text, the collectors it skipped and why, and any SSH connection error with when the agent last tried. Refusals are
 included too (the latest per host, with the reason, the time and the host name the agent reported). Keys and key
 fingerprints are removed from these texts.
+
+For each alert: its title and what it is about (a port, package, finding or collector), the host it is on, when it fired and when
+it resolved, and the details the agent reported for it (the addresses and processes of a listening port, installed versions, the
+packages that need a reboot, a collector's error, when a host was last seen). For each alert rule: its name and condition in words,
+the hosts it covers (or that it covers all hosts), whether it is enabled, and how many of its alerts are firing. Resolved alerts
+are kept for 90 days, so older ones are not returned.
+Notification channels are never included: not their names, addresses, webhook URLs or tokens.
 
 No tool returns passwords, API tokens, agent credentials, SSH keys or environment variables.
 

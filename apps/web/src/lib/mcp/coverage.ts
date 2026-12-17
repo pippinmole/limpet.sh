@@ -78,8 +78,8 @@ export const TABLE_COVERAGE: Record<string, TableCoverage> = {
   enrollment_tokens: { excluded: "agent credentials" },
 
   // Alerts, reports and notifications
-  alert_instances: { pending: 105 },
-  alert_rules: { pending: 105 },
+  alert_instances: { covered: ["list_alerts"] },
+  alert_rules: { covered: ["list_alerts"] },
   reports: { pending: 106 },
   report_schedules: { pending: 106 },
   alert_events: { excluded: DELIVERY },

@@ -258,6 +258,12 @@ export const TOOL_CASES: Record<
   ],
   list_packages: ({ ids }) => [{ host: ids.host }, { image: ids.image }],
   list_swarm_services: ({ ids, marker }) => [{}, { cluster: ids.cluster }, { query: marker }],
+  list_alerts: ({ ids, marker }) => [
+    {},
+    { host: ids.host },
+    { state: "firing" },
+    { query: marker },
+  ],
   list_containers: ({ ids, marker }) => [
     {},
     { host: ids.host },
