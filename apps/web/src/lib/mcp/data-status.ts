@@ -510,6 +510,49 @@ export async function getHostDataStatus(
 
 export type GetHostDataStatus = typeof getHostDataStatus;
 
+// For the tool about Swarm clusters: what their services and task containers
+// depend on, with the gaps of each cluster (services) and each host
+// (containers). `clusters` are all of getSwarmFacts. With clusterId, only
+// that cluster's services count, and the containers of every host that isn't
+// known to be in another one: it can run the cluster's tasks unseen.
+export async function getSwarmDataStatus(
+  ctx: ToolContext,
+  clusters: SwarmFacts[],
+  clusterId: string | null = null,
+) {
+  const ws = ctx.viewer.workspaceId;
+  const [hosts, unknownServices] = await Promise.all([
+    getHostFacts(ws, null),
+    getUnknownServiceHosts(ws),
+  ]);
+  const asked = clusters.filter((c) => clusterId === null || c.clusterId === clusterId);
+  const inAsked = new Set(asked.flatMap((c) => c.nodeIds));
+  const inAny = new Set(clusters.flatMap((c) => c.nodeIds));
+  const services =
+    clusterId === null
+      ? swarmSourceFacts(hosts, clusters, hosts, true, unknownServices)
+      : swarmSourceFacts([], asked, hosts);
+  const containers = hostSourceFacts(
+    "containers:docker",
+    hosts.filter((h) => inAsked.has(h.id) || !inAny.has(h.id)),
+  );
+  const byCluster = new Map<string, MissingData>();
+
+  for (const g of services.gaps)
+    if (g.clusterId !== null)
+      byCluster.set(g.clusterId, [
+        { source: SWARM, reason: g.reason, last_confirmed_at: iso(g.confirmedAt) },
+      ]);
+
+  return {
+    status: [services, containers].map((s) => listGaps(s, ctx)),
+    byCluster,
+    byHost: gapsByHost([containers]),
+  };
+}
+
+export type GetSwarmDataStatus = typeof getSwarmDataStatus;
+
 // True when the source has any gap on the host: never read, but also cut at
 // the size limit, out of date, failed or not collected any more. A "no", 0 or
 // false from that source says nothing then; give null or "unknown". Use this

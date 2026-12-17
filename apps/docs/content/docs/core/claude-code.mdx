@@ -82,8 +82,8 @@ Claude Code saves the token in `~/.claude.json`. Anyone who has it can read the 
 ## What it can look up
 
 Hosts, their reboot and restart needs and automatic update settings, listening ports, containers, container images, the
-Docker engine and its networks, systemd services, local user accounts, packages and vulnerabilities, what needs
-attention, and whether a fix has landed. Claude Code picks the right tool for your question.
+Docker engine and its networks, systemd services, local user accounts, Docker Swarm clusters and services, packages and
+vulnerabilities, what needs attention, and whether a fix has landed. Claude Code picks the right tool for your question.
 [MCP tools](/docs/core/mcp-tools) lists each one, with example questions, its arguments and what it returns.
 
 ## What gets shared
@@ -103,6 +103,9 @@ and login shell, and whether it is an admin or has a login shell. These are the 
 your organization, and their user names go to the AI provider too.
 For each package on a host or in an image: its architecture, its source package, and for an image the paths of its files
 inside the image (paths in the image, not on your hosts).
+For each Docker Swarm: its cluster id, the hosts known to be in it and their roles, and for each Swarm service its
+stack, image, mode, number of running and wanted tasks, published ports, and its task containers with the hosts they
+run on.
 
 For each host: the processes still running code from libraries an upgrade replaced, with their process ID, name, systemd
 unit and the library paths, and the automatic update settings and the time of the last apt update. For its Docker

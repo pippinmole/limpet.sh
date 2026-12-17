@@ -160,6 +160,17 @@ async function seed(label: string) {
     VALUES ($1,$2,'manager','active',$3)`,
     [host, cluster, marker],
   );
+  // The same service id in both organizations, with a task container.
+  await testPool.query(
+    `INSERT INTO swarm_services (workspace_id,cluster_id,service_id,name,image,mode,running_tasks,desired_tasks,row_key,row_hash,live_hash,first_seen_at)
+    VALUES ($1,$2,'shared-service',$3,$3,'replicated',1,2,'shared-service',$3,$3,now())`,
+    [workspaceId, cluster, marker],
+  );
+  await testPool.query(
+    `INSERT INTO host_containers (host_id,container_id,name,state,swarm_service_id,row_key,row_hash,detail_hash,live_hash,first_seen_at)
+    VALUES ($1,$2,$2,'running','shared-service',$2,$2,$2,$2,now())`,
+    [host, marker + "-task"],
+  );
 
   const channel = await one(
     `INSERT INTO notification_channels (workspace_id,name,type)
