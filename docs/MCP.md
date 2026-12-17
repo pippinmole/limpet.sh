@@ -122,8 +122,9 @@ Both paths read the membership with the same query (`findViewer`), so the two ca
 
 All tools are read-only and scoped to the organization associated with the credential. Each tool
 returns **structured content** (JSON matching a declared output schema) plus a short text rendering for clients
-that ignore structured content. Every item carries a `dashboard_url`, inside that workspace's organization
-(`/dashboard/<slug>/…`), so Claude can link the user to the page.
+that ignore structured content. A client shows its model one of the two: Claude Code gives it the structured content,
+not the text, and probably not the output schema's descriptions either. Every item carries a `dashboard_url`, inside
+that workspace's organization (`/dashboard/<slug>/…`), so Claude can link the user to the page.
 
 Hosts are addressed by id or hostname; an ambiguous hostname returns an error listing the candidates. Archived
 hosts are left out of lists, but can still be asked for: by id, or by a hostname no active host has. Images
@@ -138,6 +139,14 @@ most lists. `list_changes` pages by time plus a unique key, because many changes
 holds the time window of the first page. If the data changes between pages, an item can be missed or repeated. The
 [rate limit](#security-notes) is what stops a runaway client. The code is `apps/web/src/lib/mcp/paging.ts`; a query
 behind a list needs an order that ends in a unique key.
+
+**Notes.** Every result has `notes: string[]`: what to know to read this result correctly, such as "3 containers may
+also match: their state isn't known, so they aren't in the list or in total." A tool returns them from
+`notes(result)`, and `defineTool` puts the same lines in the structured content and under "Notes:" in the text. They
+hold only what applies to the result, so they're often empty. They give counts and not names, because names from hosts
+are untrusted text. What a field already says isn't repeated, and what is true of every result goes in the tool's
+description. `notes.test.ts` renders made-up results of every tool and fails when the text has a caveat that is
+neither a note nor a field.
 
 **Coverage.** `apps/web/src/lib/mcp/coverage.ts` says for every database table whether tools return its data, and
 if not, why. An integration test fails when a migration adds a table that isn't in that map. It works by table, so a
@@ -180,6 +189,16 @@ The same rule holds inside the results:
   dashboard's, which includes those hosts.
 - `images_not_assessed` counts the images that containers use but whose vulnerabilities aren't known: not inspected,
   without a package list, not scored yet, or on a distro release without advisories. They have no findings to list.
+  `get_image_vulnerabilities` returns `total: null` for one, not 0.
+- `packages_not_matched` counts an image's packages that weren't compared with advisories yet, so the image can have
+  more vulnerabilities than are listed.
+- `list_listening_ports` counts ports per published state (`by_published`: yes, no or unknown) and the hosts with gaps
+  (`hosts_with_gaps`). Unknown means that Docker data is missing there, or that the port can be Swarm's or Docker's own.
+- A host whose newest installed kernel is newer than the running one and lacks a vulnerability only needs a reboot. `get_vulnerability`
+  (`fixed_kernel_installed`) and `list_top_vulnerabilities` (`fix.reboot_only_hosts`) say so, and `get_host`
+  (`kernel.newer_installed`) names the newest one either way, all through `lib/kernels.ts`. An older fixed kernel
+  isn't named, because a reboot doesn't bring it. None is named when the running kernel isn't known or isn't an
+  installed package.
 - A package or image that isn't assessed has `vulnerable: null` or the status `not_assessed`. A package is judged by
   its own ecosystem and release; a vulnerability alone, by every package it could be in.
 - Image tools look images up with `findImage` (`resolve-image.ts`). Its error says when the image is on a host but
@@ -195,8 +214,9 @@ full.
 **Reports.** `list_reports` and `get_report` read the stored snapshot of a report, so they describe the moment it was
 generated and have no `data_status`: a report lists its own coverage gaps, and `gaps_not_recorded` names the kinds
 that the stored snapshot leaves out. A report with another `schema_version` is listed as unreadable, and reading it is
-a tool error. Channels, recipients and deliveries are never returned. The cursor of the latest report holds its id
-(`page.pin`), so a report generated between two pages doesn't mix them.
+a tool error. The snapshot also doesn't tell a host that needed no reboot from one that didn't say, so
+`reboot_required` is true or null, never false. Channels, recipients and deliveries are never returned. The cursor of
+the latest report holds its id (`page.pin`), so a report generated between two pages doesn't mix them.
 
 **Reference:** every tool, with example questions, arguments and result fields, is in
 [apps/docs/content/docs/core/mcp-tools](../apps/docs/content/docs/core/mcp-tools/index.mdx), published at

@@ -77,8 +77,16 @@ function finding(vulnKey: string, over: Partial<FindingRow> = {}): FindingRow {
   };
 }
 
+type FixedKernels = Awaited<ReturnType<TopVulnDeps["getFixedInstalledKernels"]>>;
+
 // Fake queries that record the filters they were called with.
-function fakes(fleet: FleetVulnRow[] = [], hostRows: FindingRow[] = [], total?: number) {
+function fakes(
+  fleet: FleetVulnRow[] = [],
+  hostRows: FindingRow[] = [],
+  total?: number,
+  kernels: FixedKernels = new Map(),
+) {
+  const kernelCalls: [string[], string | null][] = [];
   const counted: (string | null)[] = [];
   const calls: { fleet: FleetVulnListFilters[]; host: [string, HostVulnListFilters][] } = {
     fleet: [],
@@ -92,6 +100,12 @@ function fakes(fleet: FleetVulnRow[] = [], hostRows: FindingRow[] = [], total?: 
       counted.push(hostId);
 
       return 0;
+    },
+    getFixedInstalledKernels: async (ws, keys, hostId) => {
+      expect(ws).toBe(WORKSPACE);
+      kernelCalls.push([keys, hostId]);
+
+      return kernels;
     },
     getFleetVulnList: async (ws, f) => {
       expect(ws).toBe(WORKSPACE);
@@ -112,10 +126,11 @@ function fakes(fleet: FleetVulnRow[] = [], hostRows: FindingRow[] = [], total?: 
     },
   };
 
-  return { deps, calls, asked: status.asked, counted };
+  return { deps, calls, asked: status.asked, counted, kernelCalls };
 }
 
 type Out = {
+  notes: string[];
   items: { id: string; rank: number; [k: string]: unknown }[];
   total: number;
   next_cursor: string | null;
@@ -406,5 +421,50 @@ describe("list_top_vulnerabilities results", () => {
 
     expect(text).toStartWith("Missing or out-of-date data");
     expect(text).toContain("in the data limpet.sh has");
+  });
+
+  test("says on how many hosts the fixed kernel is installed and only a reboot is missing", async () => {
+    const kernels: FixedKernels = new Map([
+      [
+        "CVE-2026-0001",
+        new Map([
+          ["h1", "6.8.0-60-generic"],
+          ["h2", "6.8.0-60-generic"],
+        ]),
+      ],
+    ]);
+    const f = fakes(
+      [
+        fleetRow("CVE-2026-0001", { packages: ["linux"], affectedHosts: 3 }),
+        fleetRow("CVE-2026-0002"),
+        fleetRow("CVE-2026-0003", { kind: "image" }),
+      ],
+      [],
+      undefined,
+      kernels,
+    );
+    const { out, res } = await call({}, f);
+
+    expect(f.kernelCalls).toEqual([[["CVE-2026-0001", "CVE-2026-0002"], null]]);
+    expect(out!.items.map((it) => (it.fix as Record<string, unknown>).reboot_only_hosts)).toEqual([
+      2, 0, 0,
+    ]);
+    expect(out!.notes).toEqual([expect.stringContaining("only need a reboot, not an upgrade")]);
+    expect(resultText(res)).toContain("2 host(s) only need a reboot");
+  });
+
+  test("with a host, its own fixed kernel counts; no installed one gives no note", async () => {
+    const rows = [finding("CVE-2026-0001", { kernelRelease: "6.8.0-40-generic" })];
+    const kernels: FixedKernels = new Map([["CVE-2026-0001", new Map([[HOST.id, "6.8.0-60"]])]]);
+    const f = fakes([], rows, undefined, kernels);
+    const { out } = await call({ host: "web-01" }, f);
+
+    expect(f.kernelCalls).toEqual([[["CVE-2026-0001"], HOST.id]]);
+    expect(out!.items[0].fix).toMatchObject({ reboot_only_hosts: 1 });
+
+    const none = await call({ host: "web-01" }, fakes([], rows));
+
+    expect(none.out!.items[0].fix).toMatchObject({ reboot_only_hosts: 0 });
+    expect(none.out!.notes).toEqual([]);
   });
 });

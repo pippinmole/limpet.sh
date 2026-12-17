@@ -1,11 +1,12 @@
 import * as z from "zod";
 
+import { plural } from "@/lib/attention/rank";
 import type { FleetVulnFilters } from "@/lib/fleet-vulns-filters";
 import type { HostVulnFilters } from "@/lib/host-vulns-filters";
 import { imageHref, platformLabel } from "@/lib/image-key";
 import { countUnassessedImages } from "@/lib/queries-image-list";
 import { getFleetVulnList, getHostVulnList, type FleetVulnRow } from "@/lib/queries-vuln-list";
-import type { FindingRow } from "@/lib/queries-vulns";
+import { getFixedInstalledKernels, type FindingRow } from "@/lib/queries-vulns";
 import { formatEpss, isSeverity } from "@/lib/severity";
 
 import {
@@ -73,6 +74,12 @@ const item = z.object({
     available: z.boolean().describe("A fix exists for some affected package"),
     requires_ubuntu_pro: z.boolean().describe("For some affected host the only fix is Ubuntu Pro"),
     missing: z.boolean().describe("Some affected package has no fix yet"),
+    reboot_only_hosts: z
+      .number()
+      .describe(
+        "Hosts with a newer kernel without this vulnerability installed already: they only need a " +
+          "reboot. Others may need an upgrade",
+      ),
   }),
   packages: z
     .array(
@@ -192,7 +199,9 @@ function imageOf(im: ImageInfo, vulnKey: string, ctx: ToolContext, hostId?: stri
   };
 }
 
-function fleetItem(r: FleetVulnRow, i: number, ctx: ToolContext): Item {
+type FixedKernels = Awaited<ReturnType<typeof getFixedInstalledKernels>>;
+
+function fleetItem(r: FleetVulnRow, i: number, kernels: FixedKernels, ctx: ToolContext): Item {
   return {
     rank: i + 1,
     id: r.vulnKey,
@@ -202,7 +211,12 @@ function fleetItem(r: FleetVulnRow, i: number, ctx: ToolContext): Item {
     epss_score: r.epssScore,
     cvss_v3_score: r.cvssV3Score,
     affected_hosts: r.affectedHosts,
-    fix: { available: r.anyFix, requires_ubuntu_pro: r.proOnly, missing: r.noFix },
+    fix: {
+      available: r.anyFix,
+      requires_ubuntu_pro: r.proOnly,
+      missing: r.noFix,
+      reboot_only_hosts: r.kind === "image" ? 0 : (kernels.get(r.vulnKey)?.size ?? 0),
+    },
     packages:
       r.kind === "image"
         ? r.imageFixes.map((p) => ({
@@ -223,7 +237,13 @@ function fleetItem(r: FleetVulnRow, i: number, ctx: ToolContext): Item {
   };
 }
 
-function hostItem(r: FindingRow, i: number, host: ResolvedHost, ctx: ToolContext): Item {
+function hostItem(
+  r: FindingRow,
+  i: number,
+  host: ResolvedHost,
+  kernels: FixedKernels,
+  ctx: ToolContext,
+): Item {
   const qs = new URLSearchParams({ v: r.vulnKey });
 
   if (r.kind === "image") qs.set("kind", "image");
@@ -241,6 +261,7 @@ function hostItem(r: FindingRow, i: number, host: ResolvedHost, ctx: ToolContext
       available: r.fixChannel === "standard",
       requires_ubuntu_pro: r.requiresPro,
       missing: r.fixedVersion === null,
+      reboot_only_hosts: r.kernelRelease !== null && kernels.get(r.vulnKey)?.has(host.id) ? 1 : 0,
     },
     packages: [
       {
@@ -280,7 +301,9 @@ function renderItem(it: Result["items"][number]): string[] {
       : "no fix yet";
 
   return [
-    `${it.rank}. ${it.id} [${facts}] ${where}: ${pkgs || "packages not known"}; ${fix}. ${it.dashboard_url}`,
+    `${it.rank}. ${it.id} [${facts}] ${where}: ${pkgs || "packages not known"}; ${fix}` +
+      `${it.fix.reboot_only_hosts ? `, ${it.fix.reboot_only_hosts} host(s) only need a reboot` : ""}. ` +
+      it.dashboard_url,
     ...renderUntrusted("description", it.description, "   "),
   ];
 }
@@ -313,6 +336,21 @@ function render(r: Result): string {
   return lines.join("\n");
 }
 
+function notes(r: Result) {
+  const reboots = r.items.filter((it) => it.fix.reboot_only_hosts > 0).length;
+
+  return [
+    reboots > 0 &&
+      `For ${plural(reboots, "kernel vulnerability", "kernel vulnerabilities")} on this page, a newer ` +
+        "kernel without it is installed already on some hosts (fix.reboot_only_hosts): those only " +
+        "need a reboot, not an upgrade.",
+  ];
+}
+
+// The vulnerabilities to look for an installed fixed kernel for.
+const hostKeys = (rows: { kind: "image" | "package"; vulnKey: string }[]) =>
+  rows.filter((r) => kindOf(r.kind) === "host").map((r) => r.vulnKey);
+
 const SOURCES = {
   host: HOST_VULN_SOURCES,
   image: IMAGE_USE_SOURCES,
@@ -323,6 +361,7 @@ export type TopVulnDeps = {
   getDataStatus: GetDataStatus;
   getFleetVulnList: typeof getFleetVulnList;
   getHostVulnList: typeof getHostVulnList;
+  getFixedInstalledKernels: typeof getFixedInstalledKernels;
   countUnassessedImages: typeof countUnassessedImages;
   resolveHost: (workspaceId: string, ref: string) => Promise<ResolvedHost>;
 };
@@ -332,6 +371,7 @@ export function topVulnerabilitiesTool(
     getDataStatus,
     getFleetVulnList,
     getHostVulnList,
+    getFixedInstalledKernels,
     countUnassessedImages,
     resolveHost,
   },
@@ -365,6 +405,7 @@ export function topVulnerabilitiesTool(
           deps.getDataStatus(ctx, SOURCES[args.kind], [host.id]),
           args.kind === "host" ? 0 : deps.countUnassessedImages(ws, host.id),
         ]);
+        const kernels = await deps.getFixedInstalledKernels(ws, hostKeys(rows), host.id);
 
         return {
           data_status: dataStatus,
@@ -375,7 +416,7 @@ export function topVulnerabilitiesTool(
             label: host.label,
             dashboard_url: ctx.dashboardUrl(`/hosts/${host.id}`),
           },
-          items: rows.map((r, i) => hostItem(r, page.offset + i, host, ctx)),
+          items: rows.map((r, i) => hostItem(r, page.offset + i, host, kernels, ctx)),
           total,
           next_cursor: page.next(total),
           dashboard_url: ctx.dashboardUrl(topVulnPath(filters, host.id)),
@@ -387,17 +428,19 @@ export function topVulnerabilitiesTool(
         deps.getDataStatus(ctx, SOURCES[args.kind]),
         args.kind === "host" ? 0 : deps.countUnassessedImages(ws, null),
       ]);
+      const kernels = await deps.getFixedInstalledKernels(ws, hostKeys(rows), null);
 
       return {
         data_status: dataStatus,
         images_not_assessed: notAssessed,
         host: null,
-        items: rows.map((r, i) => fleetItem(r, page.offset + i, ctx)),
+        items: rows.map((r, i) => fleetItem(r, page.offset + i, kernels, ctx)),
         total,
         next_cursor: page.next(total),
         dashboard_url: ctx.dashboardUrl(topVulnPath(filters, null)),
       };
     },
+    notes,
     render,
     countItems: (r) => r.items.length,
   });

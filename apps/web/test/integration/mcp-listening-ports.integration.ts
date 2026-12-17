@@ -320,7 +320,15 @@ type Port = {
   container: { name: { text: string } } | null;
   swarm_service: { name: { text: string }; stack: { text: string } } | null;
 };
-type Out = { ports: Port[]; total: number; next_cursor: string | null };
+type Out = {
+  ports: Port[];
+  total: number;
+  by_published: Record<string, number>;
+  hosts_with_gaps: number;
+  data_status: { gaps: { host: { id: string } | null }[]; more_gaps: number }[];
+  notes: string[];
+  next_cursor: string | null;
+};
 
 async function run(args: Record<string, unknown>, c = ctx) {
   const tool = MCP_TOOLS.find((t) => t.name === "list_listening_ports")!;
@@ -411,6 +419,36 @@ test("a Swarm ingress port names its service; dockerd's own port is unknown", as
   });
 });
 
+test("the counts per published state cover every page and follow the filters", async () => {
+  const count = (out: Out) =>
+    Object.fromEntries(
+      ["yes", "no", "unknown"].map((s) => [
+        s,
+        out.ports.filter((p) => p.published_by_docker === s).length,
+      ]),
+    );
+  const all = await read();
+
+  expect(all.next_cursor).toBeNull();
+  expect(all.by_published).toEqual(count(all));
+  expect(Math.min(...Object.values(all.by_published))).toBeGreaterThan(0);
+
+  const first = await read({ limit: 2 });
+
+  expect(first.ports).toHaveLength(2);
+  expect(first.by_published).toEqual(all.by_published);
+
+  const one = await read({ host: "docker-plain" });
+
+  expect(one.by_published).toEqual({ yes: 0, no: 1, unknown: 0 });
+  expect(one.notes).toEqual([]);
+
+  const idle = await read({ host: "wrk-idle" });
+
+  expect(idle.by_published).toEqual({ yes: 0, no: 0, unknown: 1 });
+  expect(idle.notes.join()).toContain("whether Docker publishes 1 of the ports");
+});
+
 test("a container that was never inspected makes published_by_docker unknown", async () => {
   expect(find(await read(), "blind-01", 3000)[0].published_by_docker).toBe("unknown");
 });
@@ -464,8 +502,15 @@ test("another workspace's ports and hosts never appear", async () => {
   expect(JSON.stringify(theirs)).not.toContain("web-01");
 });
 
-test("hosts that were never read are named in data_status", async () => {
+test("hosts that were never read are named in data_status, and counted once each", async () => {
   const res = await run({});
+  const out = res.structuredContent as Out;
+  const named = out.data_status.flatMap((s) => s.gaps.flatMap((g) => g.host?.id ?? []));
+
+  expect(out.data_status.every((s) => s.more_gaps === 0)).toBe(true);
+  expect(named.length).toBeGreaterThan(new Set(named).size);
+  expect(out.hosts_with_gaps).toBe(new Set(named).size);
+  expect((await read({ host: "mgr-b" })).hosts_with_gaps).toBe(0);
 
   expect(resultText(res)).toStartWith("Missing or out-of-date data");
   expect(resultText(res)).toContain("listeners:tcp");

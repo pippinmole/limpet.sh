@@ -151,7 +151,7 @@ describe("list_services", () => {
     expect(line).toContain("state unknown, start mode unknown, runs as unknown");
     expect(line).not.toContain("stopped");
     expect(line).not.toContain("root");
-    expect(resultText(res)).toContain("a unit file the agent couldn't read");
+    expect(resultText(res)).toContain("a unit file that applies to it couldn't be read");
   });
 
   test("a DynamicUser service has no user name, and is not called root or unknown", async () => {
@@ -162,10 +162,10 @@ describe("list_services", () => {
     expect(resultText(res)).not.toContain("runs as unknown");
   });
 
-  test("the text says that a failed service reads as stopped", async () => {
-    const { res } = await call({}, fakes([row({ state: "stopped" })]));
-
-    expect(resultText(res)).toContain("limpet.sh can't tell a failed service from a stopped one");
+  test("the description says that a failed service reads as stopped", () => {
+    expect(servicesTool(fakes().deps).description).toContain(
+      "limpet.sh can't tell a failed service from a stopped one",
+    );
   });
 
   test("filters are passed on, a host through the resolver", async () => {
@@ -213,13 +213,13 @@ describe("list_services", () => {
     expect(out!.unknown_matches).toEqual({ state: 2, start_mode: 1, run_as: 3 });
     expect(resultText(res)).toContain("No services are known to match");
     expect(resultText(res)).toContain(
-      "2 services may match the other filters: their state is unknown (other filtered values may be too), so they are not counted.",
+      "- 2 services may also match: their state isn't known, so they aren't in the list or in total.",
     );
     expect(resultText(res)).toContain(
-      "1 service may match the other filters: its start mode is unknown (other filtered values may be too), so it is not counted.",
+      "1 service may also match: its start mode isn't known, so it isn't in the list or in total.",
     );
     expect(resultText(res)).toContain(
-      "3 services may match the other filters: their user is unknown (other filtered values may be too), so they are not counted.",
+      "3 services may also match: their user isn't known, so they aren't in the list or in total.",
     );
     expect(resultText(res)).not.toMatch(/^No services match/m);
   });
@@ -227,7 +227,7 @@ describe("list_services", () => {
   test("unknown counts are shown after a list too", async () => {
     const { res } = await call({ run_as: "root" }, fakes([row()], { unknown: { runAs: 3 } }));
 
-    expect(resultText(res)).toContain("3 more services");
+    expect(resultText(res)).toContain("3 services may also match");
   });
 
   test("an empty list with a gap is not 'no services'", async () => {
@@ -263,6 +263,8 @@ describe("list_services: triggers, masked units and the footer", () => {
     const text = resultText(res);
 
     expect(text).toContain("activated by: not checked (it starts at boot)");
+    // True of most services, so the tool's description says it.
+    expect((res.structuredContent as { notes: string[] }).notes).toEqual([]);
     expect(text).not.toContain("no trigger found");
   });
 
@@ -302,12 +304,10 @@ describe("list_services: triggers, masked units and the footer", () => {
     expect(line).not.toContain("runs as unknown");
   });
 
-  test("the footer says gap hosts keep their last values read, not that they become unknown", async () => {
-    const { res } = await call({}, fakes([row()], { gap: "stale" }));
-    const text = resultText(res);
-
-    expect(text).toContain("the last ones read");
-    expect(text).not.toContain("out of date or incomplete becomes");
+  test("the description says gap hosts keep their last values read", () => {
+    expect(servicesTool(fakes().deps).description).toContain(
+      "the values shown for those are the last ones read",
+    );
   });
 });
 
@@ -323,14 +323,14 @@ describe("list_services: wording of masked units and unknown counts", () => {
     expect(text).not.toContain("program: unknown");
   });
 
-  test("a service unknown on two filters is said to 'may match', with the other values unknown too", async () => {
+  test("a service unknown on two filters is only said to 'may match'", async () => {
     const f = fakes([], { unknown: { startMode: 1 } });
     const { res } = await call({ start_mode: "disabled", run_as: "root" }, f);
 
     expect(resultText(res)).toContain(
-      "1 service may match the other filters: its start mode is unknown (other filtered values may be too), so it is not counted.",
+      "1 service may also match: its start mode isn't known, so it isn't in the list or in total.",
     );
-    expect(resultText(res)).not.toMatch(/match the other filters, but/);
+    expect(resultText(res)).not.toContain("1 services");
   });
 
   test("the schema says masked units have no user or program, and each unknown service is counted once", () => {

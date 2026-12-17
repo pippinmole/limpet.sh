@@ -94,8 +94,8 @@ describe("resolveImage", () => {
     const field = notInspectedOf(found, testCtx);
 
     expect(field).toMatchObject({ hosts: [{ id: "b", label: "eu" }], more_hosts: 0 });
-    expect(renderNotInspected(notInspectedField.parse(field))[0]).toStartWith(
-      "The same reference is a different image on web-01 (eu), which hasn't been inspected",
+    expect(renderNotInspected(notInspectedField.parse(field))[0]).toBe(
+      "The same reference is a different, not inspected image on web-01 (eu).",
     );
   });
 

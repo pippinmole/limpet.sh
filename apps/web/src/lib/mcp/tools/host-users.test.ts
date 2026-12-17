@@ -61,6 +61,7 @@ function fakes(
 
 type Item = Record<string, any>;
 type Out = {
+  notes: string[];
   users: Item[];
   total: number;
   next_cursor: string | null;
@@ -106,38 +107,23 @@ describe("list_host_users", () => {
     expect(resultText(res)).toContain('groups: "alice", "sudo"; home: "/home/alice"');
   });
 
-  test("the text says these are the hosts' accounts, and what admin and login shell don't mean", async () => {
-    const { res } = await call({}, fakes([row()]));
-    const text = resultText(res);
+  test("the description says whose accounts these are, and what admin and login shell don't mean", () => {
+    const { description } = hostUsersTool(fakes([]).deps);
 
-    expect(text).toContain("not members of the limpet.sh organization");
-    expect(text).toContain("It doesn't read sudoers");
-    expect(text).toContain("limpet.sh has no password, SSH key or lock information");
+    expect(description).toContain("not members of the limpet.sh organization");
+    expect(description).toContain("Admin doesn't read sudoers");
+    expect(description).toContain("a login shell doesn't mean the account can sign in");
+    expect(description).toContain("not directory accounts (LDAP, SSSD)");
   });
 
-  test("adm alone may mean log reading, not sudo, and groups shows why", async () => {
-    const { res } = await call({}, fakes([row()]));
-    const text = resultText(res);
+  test("an admin through adm alone gets a note: log access, not sudo", async () => {
+    const adm = row({ name: "logs", groups: ["adm"] });
+    const { out } = await call({}, fakes([row(), adm, row({ name: "root", uid: 0, groups: [] })]));
 
-    expect(text).toContain("adm members can read system logs but may have no sudo rights");
-    expect(text).toContain("groups shows why an account counts");
-  });
-
-  test("only /etc/passwd accounts are listed, directory accounts are not", async () => {
-    const { res } = await call({}, fakes([row()]));
-
-    expect(resultText(res)).toContain(
-      "Only accounts in the host's /etc/passwd are listed; directory accounts (LDAP, SSSD) are not",
-    );
-  });
-
-  test("an empty result still carries the meaning and scope notes", async () => {
-    const { res } = await call({ admin_only: true }, fakes([]));
-    const text = resultText(res);
-
-    expect(text).toMatch(/^No local users match \(/m);
-    expect(text).toContain("admin means uid 0, or a member of the sudo, wheel, adm or admin group");
-    expect(text).toContain("directory accounts (LDAP, SSSD) are not");
+    expect(out!.notes).toEqual([
+      expect.stringContaining("1 account on this page counts as admin only through the adm group"),
+    ]);
+    expect((await call({}, fakes([row()]))).out!.notes).toEqual([]);
   });
 
   test("an account that isn't an admin, and one with no login shell, say so", async () => {
@@ -213,14 +199,14 @@ describe("list_host_users", () => {
     expect(resultText(res)).not.toContain("Missing or out-of-date data");
   });
 
-  test("a host with a gap names it on the row, and the footer says the values are the last read", async () => {
+  test("a host with a gap names it on the row, and a note says its accounts can have changed", async () => {
     const { out, res } = await call({}, fakes([row()], { gap: "incomplete" }));
 
     expect(out!.users[0].missing_data).toEqual([
       { source: "users:local", reason: "incomplete", last_confirmed_at: null },
     ]);
     expect(resultText(res)).toContain("this host's users data: users:local incomplete");
-    expect(resultText(res)).toContain("the last read, and may be missing accounts");
+    expect(resultText(res)).toContain("- 1 account on this page can have changed");
   });
 
   test("the next page is offered", async () => {

@@ -1,5 +1,7 @@
 import * as z from "zod";
 
+import { plural } from "@/lib/attention/rank";
+import { byRelease, kernelAfterReboot } from "@/lib/kernels";
 import { osLabel } from "@/lib/os";
 import { getHostDockerEngine, type HostDockerEngine } from "@/lib/queries-docker";
 import {
@@ -106,6 +108,13 @@ const output = z.object({
       .describe(
         "Installed kernels. Only the running one raises findings; the others matter if the host " +
           "boots into them",
+      ),
+    newer_installed: z
+      .string()
+      .nullable()
+      .describe(
+        "The newest installed kernel release that's newer than the running one: only a reboot is " +
+          "missing. Null when there's none, or the running kernel is unknown or isn't among the installed",
       ),
   }),
   reboot: z.object({
@@ -263,16 +272,8 @@ function counts(
 // the Vulnerabilities tab's kernel panel shows them.
 function kernelReleases(kernels: KernelPackage[], unknown: boolean) {
   const orNull = (n: number) => (unknown && n === 0 ? null : n);
-  const releases = new Map<string, KernelPackage[]>();
 
-  for (const k of kernels) {
-    const list = releases.get(k.kernelRelease);
-
-    if (list) list.push(k);
-    else releases.set(k.kernelRelease, [k]);
-  }
-
-  return [...releases].map(([release, pkgs]) => ({
+  return byRelease(kernels).map(([release, pkgs]) => ({
     release,
     running: pkgs[0].isRunning,
     packages: pkgs.map((p) => p.name),
@@ -376,6 +377,37 @@ function incompleteNote(r: NonNullable<Result["restart"]>): string {
   return `the list is incomplete: ${reasons.join(", ")}`;
 }
 
+// What the fields don't say by themselves.
+function notes(r: Result) {
+  const { installed, running, newer_installed } = r.kernel;
+  const idle = installed.filter((k) => k.running === false && k.vulnerabilities).length;
+  const publicGap = gapOf(r.data_status, "public_ip:host");
+
+  return [
+    newer_installed !== null &&
+      "A newer kernel than the running one is installed already (kernel.newer_installed): it only " +
+        "needs a reboot.",
+    running === null &&
+      installed.length > 0 &&
+      "The running kernel isn't known, so it isn't known whether a newer one only needs a reboot.",
+    running !== null &&
+      installed.length > 0 &&
+      !installed.some((k) => k.running) &&
+      "The running kernel isn't among the installed packages, so kernel.newer_installed is null: " +
+        "compare kernel.running with kernel.installed.",
+    idle > 0 &&
+      `${plural(idle, "installed kernel", "installed kernels")} with known vulnerabilities ${idle === 1 ? "isn't" : "aren't"} ` +
+        "running: only the running kernel's count as findings.",
+    r.restart &&
+      !r.restart.complete &&
+      `More processes may need a restart: ${incompleteNote(r.restart)}.`,
+    r.public_ipv4 === null &&
+      r.public_ipv6 === null &&
+      publicGap === null &&
+      "The agent looked up the public IP addresses and found none.",
+  ];
+}
+
 // The gap reason data_status gives for a source on this host, if any.
 function gapOf(status: DataStatus, source: string): string | null {
   return status.find((s) => s.source === source)?.gaps[0]?.reason ?? null;
@@ -476,6 +508,7 @@ function render(r: Result): string {
     `Public IP: ${publicIp(r.public_ipv4, publicGap)} (IPv4), ${publicIp(r.public_ipv6, publicGap)} (IPv6).`,
     `OS: ${r.os?.name ?? "not reported"}${r.os?.codename ? ` (${r.os.codename})` : ""}; ` +
       `running kernel ${r.kernel.running ?? "unknown"}` +
+      (r.kernel.newer_installed ? `, newer kernel installed ${r.kernel.newer_installed}` : "") +
       (r.kernel.installed.length > 1 ? `, ${r.kernel.installed.length} kernels installed` : "") +
       ".",
     r.reboot.pending
@@ -585,6 +618,8 @@ export function hostTool(
       const rebootKnown = snap?.collectorStatus?.reboot_required?.status === "ok";
       const reboot = snap?.rebootRequired || (rebootKnown ? false : null);
 
+      const releases = kernelReleases(kernels, unknown);
+
       return {
         data_status: data.status,
         images_not_assessed: notAssessed,
@@ -597,7 +632,11 @@ export function hostTool(
               name: osLabel(snap.osId, snap.osVersionId),
             }
           : null,
-        kernel: { running: host.runningKernel, installed: kernelReleases(kernels, unknown) },
+        kernel: {
+          running: host.runningKernel,
+          installed: releases,
+          newer_installed: kernelAfterReboot(releases),
+        },
         reboot: { pending: reboot, packages: snap?.rebootPackages ?? [] },
         uptime_seconds: system?.uptimeSeconds ?? null,
         booted_at: system?.bootedAt ?? null,
@@ -621,6 +660,7 @@ export function hostTool(
         image_findings: counts(img, imagesUnknown, ctx.dashboardUrl(`${vulns}?kind=image`)),
       };
     },
+    notes,
     render,
   });
 }

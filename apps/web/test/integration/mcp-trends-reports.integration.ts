@@ -445,7 +445,7 @@ describe("get_vulnerability_trends", () => {
       weeks: [],
       coverage_changes: [],
     });
-    expect(text).toContain("That doesn't mean there are none");
+    expect(text).toContain("No trend doesn't mean no vulnerabilities");
   });
 });
 

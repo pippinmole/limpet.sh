@@ -6,6 +6,7 @@ import type { ImageKey } from "@/lib/image-key";
 import type { ImageScore } from "@/lib/image-score";
 import type { ImageOverview } from "@/lib/queries-image";
 import type { ImageEcosystemCount } from "@/lib/queries-image-list";
+import type { ImagePackageFilters } from "@/lib/queries-image-packages";
 import type { ImageVulnFilters, ImageVulnRow } from "@/lib/queries-image-vulns";
 
 import {
@@ -79,17 +80,20 @@ function fakes(
     ecosystems?: ImageEcosystemCount[];
     score?: ImageScore | null;
     gone?: boolean;
+    unmatched?: number;
   } = {},
 ) {
   const calls: ImageVulnFilters[] = [];
   const keys: ImageKey[] = [];
   const ecoCalls: unknown[] = [];
+  const packageCalls: ImagePackageFilters[] = [];
   const rows = opts.rows ?? [];
 
   return {
     calls,
     keys,
     ecoCalls,
+    packageCalls,
     deps: {
       resolveImage: fakeResolveImage,
       getImageOverview: async (ws: string, key: ImageKey) => {
@@ -108,11 +112,19 @@ function fakes(
 
         return opts.ecosystems ?? [];
       },
+      getImagePackages: async (ws: string, key: ImageKey, f: ImagePackageFilters) => {
+        expect(ws).toBe(WORKSPACE);
+        expect(key.imageId).toStartWith("sha256:");
+        packageCalls.push(f);
+
+        return { rows: [], total: opts.unmatched ?? 0 };
+      },
     },
   };
 }
 
 type Out = {
+  notes: string[];
   vulnerabilities: Record<string, unknown>[];
   by_origin: Record<string, unknown>;
   [k: string]: unknown;
@@ -253,9 +265,41 @@ describe("get_image_vulnerabilities", () => {
       }),
     );
 
-    expect(out).toMatchObject({ scan_state: "needs_agent", total: 0, base_os: null });
+    expect(out).toMatchObject({
+      scan_state: "needs_agent",
+      total: null,
+      by_origin: null,
+      packages_not_matched: null,
+      base_os: null,
+    });
+    expect(out!.notes).toEqual([expect.stringContaining("aren't known")]);
     expect(out!.scan_note).toMatchObject({ text: "private or local image, needs the agent" });
-    expect(resultText(res)).toContain("no vulnerabilities to list (scan state: needs_agent)");
+    expect(resultText(res)).toContain("vulnerabilities not known (scan state: needs_agent)");
+  });
+
+  test.each([
+    ["pending", score({ scored: false, vulns: null })],
+    ["release_not_assessed", score({ releaseSupported: false, vulns: null })],
+    ["no score", null],
+  ] as const)("total is null, not 0, for an image that isn't assessed: %s", async (_name, s) => {
+    const { out, res } = await call({ image: "nginx:1.27" }, fakes({ score: s }));
+
+    expect(out).toMatchObject({ total: null, by_origin: null, vulnerabilities: [] });
+    expect(out!.notes.length).toBeGreaterThan(0);
+    expect(resultText(res)).not.toMatch(/\b0 (open )?vulnerabilit/);
+  });
+
+  test("no known vulnerabilities is 0, and packages not matched yet are counted", async () => {
+    const clean = score({ vulns: 0, worst: null, notAssessed: 3 });
+    const { out, f } = await call({ image: "nginx:1.27" }, fakes({ score: clean, unmatched: 3 }));
+
+    expect(out).toMatchObject({ total: 0, packages_not_matched: 3 });
+    expect(out!.notes).toEqual([expect.stringContaining("3 packages")]);
+    expect(f.packageCalls[0]).toMatchObject({ statuses: ["pending", "not-assessed"] });
+
+    const full = await call({ image: "nginx:1.27" }, fakes({ score: score({ vulns: 0 }) }));
+
+    expect(full.out).toMatchObject({ total: 0, packages_not_matched: 0, notes: [] });
   });
 
   test("next_cursor when the limit cuts the list", async () => {

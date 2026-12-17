@@ -303,7 +303,7 @@ describe("get_finding_status results", () => {
         assessed: true,
       },
     ]);
-    expect(resultText(upgraded.res)).toContain("they update once the server re-matches");
+    expect(resultText(upgraded.res)).toContain("they update once the server matches");
 
     // Not upgraded yet (or not re-scanned): wait for the next snapshot.
     const old = await call(
@@ -318,7 +318,7 @@ describe("get_finding_status results", () => {
 
     expect(old.out!.awaiting_rematch).toBe(false);
     expect(resultText(old.res)).toContain(
-      "wait for the next snapshot (expected by 2026-10-04T10:15:00.000Z)",
+      "ask again after the next snapshot, expected by 2026-10-04T10:15:00.000Z",
     );
   });
 
@@ -336,8 +336,10 @@ describe("get_finding_status results", () => {
     expect(onlyUnfixed.out).toMatchObject({ status: "partly_resolved", open_without_fix: 1 });
     const text = resultText(onlyUnfixed.res);
 
-    expect(text).toContain("1 open finding(s) have no fix published yet");
-    expect(text).not.toContain("wait for the next snapshot");
+    expect(text).toContain(
+      "- 1 of the open ones has no fix published yet: no upgrade closes them for now.",
+    );
+    expect(text).not.toContain("the next snapshot");
   });
 
   test("next_cursor when the limit cuts the list", async () => {
@@ -440,7 +442,6 @@ describe("get_finding_status for an image", () => {
       "OpenSSL in nginx:1.27 (linux/amd64): present (2 vulnerability(ies)), as of the scan matched at 2026-10-04T09:05:00.000Z.",
     );
     expect(text).toContain("open on 1 of 1 host(s) running it");
-    expect(text).toContain("ask again by tag");
   });
 
   test("a scanned image without it: no_findings", async () => {
@@ -506,7 +507,7 @@ describe("get_finding_status for an image", () => {
       status: "not_assessed",
       latest_scan: { packages_not_assessed: 3 },
     });
-    expect(resultText(res)).toContain("no vulnerability data for 3 package(s) in the image");
+    expect(resultText(res)).toContain("no vulnerability data for 3 of the image's packages");
   });
 
   test("the same tag is another image elsewhere that wasn't inspected: said first", async () => {
@@ -525,7 +526,9 @@ describe("get_finding_status for an image", () => {
     expect(out).toMatchObject({
       image_not_inspected_on: { hosts: [{ id: HOST.id }], more_hosts: 0 },
     });
-    expect(resultText(res)).toStartWith("The same reference is a different image on web-01");
+    expect(resultText(res)).toStartWith(
+      "The same reference is a different, not inspected image on web-01",
+    );
   });
 
   test("an image whose scan isn't current: not_scanned, whatever the rows", async () => {

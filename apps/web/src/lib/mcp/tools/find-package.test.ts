@@ -314,7 +314,7 @@ describe("find_package", () => {
     });
     expect(text).toStartWith("Missing or out-of-date data");
     expect(text).toContain("host unread-01: stale");
-    expect(text).toContain("which doesn't mean it isn't installed");
+    expect(text).toContain("Not found doesn't mean not installed");
     expect(text).not.toContain("is not installed");
   });
 

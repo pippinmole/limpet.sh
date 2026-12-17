@@ -74,7 +74,12 @@ function fakes(rows: ImageListRow[] = [], { gap }: { gap?: GapReason } = {}) {
   };
 }
 
-type Out = { images: Record<string, unknown>[]; total: number; next_cursor: string | null };
+type Out = {
+  notes: string[];
+  images: Record<string, unknown>[];
+  total: number;
+  next_cursor: string | null;
+};
 
 async function call(args: unknown, f = fakes()) {
   const { deps } = testDeps();
@@ -126,6 +131,7 @@ describe("list_images", () => {
         eol: null,
       },
       vulnerabilities: 12,
+      packages_not_matched: 0,
       top_severity: "critical",
       by_severity: { critical: 1, high: 4, medium: 7, unknown: 0, low: 0, negligible: 0 },
       kev: 1,
@@ -321,5 +327,34 @@ describe("list_images", () => {
 
     expect(resultText(res)).toStartWith("Missing or out-of-date data");
     expect(resultText(res)).toContain("host unread-01: not_enabled");
+  });
+
+  test("vulnerabilities that aren't known are null with a note, and unmatched packages are counted", async () => {
+    const { out } = await call(
+      {},
+      fakes([
+        row("a", { score: null }),
+        row("b", { score: ok({ releaseSupported: false, vulns: 0 }) }),
+        row("c", { score: ok({ notAssessed: 4 }) }),
+        row("d", { score: ok({ vulns: 0 }) }),
+      ]),
+    );
+
+    expect(out!.images.map((i) => i.vulnerabilities === null)).toEqual([true, true, false, false]);
+    expect(out!.images[1]).toMatchObject({
+      scan_state: "release_not_assessed",
+      top_severity: null,
+      by_severity: null,
+      kev: null,
+      fixable: null,
+      open_findings: null,
+    });
+    expect(out!.images[2]).toMatchObject({ packages_not_matched: 4 });
+    expect(out!.images[3]).toMatchObject({ kev: 1, open_findings: 0 });
+    expect(out!.notes).toEqual([
+      expect.stringMatching(/^The vulnerabilities of 2 images on this page aren't known/),
+      expect.stringMatching(/^1 image on this page can have more vulnerabilities/),
+    ]);
+    expect((await call({}, fakes([row("d")]))).out!.notes).toEqual([]);
   });
 });

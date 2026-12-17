@@ -15,6 +15,7 @@ import {
   dataStatusField,
   getDataStatus,
   renderDataStatus,
+  statusHasGaps,
   type GetDataStatus,
   type DataSource,
 } from "../data-status";
@@ -176,6 +177,15 @@ function renderMatch(m: Match): string {
   );
 }
 
+function notes(r: Result) {
+  return [
+    r.total === 0 &&
+      (statusHasGaps(r.data_status) || r.images_without_packages > 0) &&
+      "Not found doesn't mean not installed: some packages aren't known, see data_status and " +
+        "images_without_packages.",
+  ];
+}
+
 function render(r: Result): string {
   const what = `${r.name}${r.version ? ` ${r.version}*` : ""}`;
 
@@ -186,6 +196,7 @@ function render(r: Result): string {
       : []),
   ];
 
+  // `notes` says what finding nothing proves.
   if (r.total === 0) {
     const where = {
       host: "on any host",
@@ -196,7 +207,7 @@ function render(r: Result): string {
     return [
       ...missing,
       missing.length
-        ? `${what} wasn't found in the data limpet.sh has, which doesn't mean it isn't installed (${r.dashboard_url}).`
+        ? `${what} wasn't found in the data limpet.sh has (${r.dashboard_url}).`
         : `${what} is not installed ${where} (${r.dashboard_url}).`,
     ].join("\n");
   }
@@ -359,6 +370,7 @@ export function findPackageTool(
         dashboard_url: ctx.dashboardUrl(`/packages/${encodeURIComponent(args.name)}`),
       };
     },
+    notes,
     render,
     countItems: (r) => r.matches.length,
   });

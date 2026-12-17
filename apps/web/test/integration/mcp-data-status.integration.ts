@@ -553,7 +553,7 @@ test("the same tag on another host is an image that wasn't inspected: both tools
     const vulns = await call("get_image_vulnerabilities", { image });
 
     expect(vulns.out).toMatchObject(on);
-    expect(vulns.text).toStartWith("The same reference is a different image on cut");
+    expect(vulns.text).toStartWith("The same reference is a different, not inspected image on cut");
 
     // A Maven package, on a release that has advisories.
     const found = await call("get_finding_status", { image, package: "pkg-" + tag });

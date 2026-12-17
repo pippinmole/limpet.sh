@@ -1,6 +1,7 @@
 import { cache } from "react";
 
 import { pool } from "./db";
+import { kernelAfterReboot } from "./kernels";
 import { isUuid } from "./queries-inventory";
 import { emptySeverityCounts, isSeverity, type Severity, type SeverityCounts } from "./severity";
 import type { ImageOrigin, ImageWhere, VulnKind } from "./vuln-tables";
@@ -542,6 +543,84 @@ export async function getHostKernels(
     vulnCount: Number(r.vuln_count),
     fixableCount: Number(r.fixable_count),
   }));
+}
+
+// Kernel findings that only miss a reboot: per vulnerability and host, the
+// installed kernel that a reboot would bring (kernelAfterReboot), if it's
+// without it.
+// Only open findings on the running kernel count, and only kernels the
+// matcher has been over: nothing matched isn't the same as not affected.
+// hostId null is the workspace's hosts that aren't archived.
+export async function getFixedInstalledKernels(
+  workspaceId: string,
+  vulnKeys: string[],
+  hostId: string | null,
+): Promise<Map<string, Map<string, string>>> {
+  const fixed = new Map<string, Map<string, string>>();
+
+  if (vulnKeys.length === 0 || (hostId !== null && !isUuid(hostId))) return fixed;
+
+  const { rows } = await pool.query<{
+    host_id: string;
+    kernel_release: string;
+    is_running: boolean;
+    packages: string[];
+    matched: boolean;
+    open_keys: string[];
+    affected_keys: string[];
+  }>(
+    `WITH open AS (
+       SELECT f.host_id, f.kernel_release, array_agg(DISTINCT f.vuln_key) AS keys
+       FROM hosts h
+       JOIN findings f ON f.host_id = h.id
+       WHERE h.workspace_id = $1
+         AND CASE WHEN $3::uuid IS NULL THEN h.archived_at IS NULL ELSE h.id = $3 END
+         AND f.kind = 'vulnerable_package' AND f.status = 'open'
+         AND f.vuln_key = ANY($2::text[])
+         AND f.kernel_release IS NOT NULL AND NOT f.running_kernel_unknown
+       GROUP BY f.host_id, f.kernel_release
+     )
+     SELECT o.host_id, k.kernel_release, k.is_running,
+            array_agg(DISTINCT k.name) AS packages,
+            bool_and(sv.matcher_version IS NOT NULL AND sv.match_source IS NOT NULL) AS matched,
+            o.keys AS open_keys,
+            COALESCE(array_agg(DISTINCT sw.vuln_key) FILTER (WHERE sw.vuln_key IS NOT NULL),
+                     '{}') AS affected_keys
+     FROM open o
+     JOIN host_kernel_packages k ON k.host_id = o.host_id
+                                AND k.running_kernel_release = o.kernel_release
+     JOIN software_versions sv ON sv.id = k.software_id
+     LEFT JOIN software_vulnerabilities sw ON sw.software_id = k.software_id
+                                          AND sw.vuln_key = ANY(o.keys)
+     GROUP BY o.host_id, o.keys, k.kernel_release, k.is_running`,
+    [workspaceId, vulnKeys, hostId],
+  );
+
+  const hosts = new Map<string, typeof rows>();
+
+  for (const r of rows) hosts.set(r.host_id, [...(hosts.get(r.host_id) ?? []), r]);
+
+  for (const [id, list] of hosts) {
+    const kernels = list.map((r) => ({
+      release: r.kernel_release,
+      running: r.is_running,
+      packages: r.packages,
+      matched: r.matched,
+      affected: new Set(r.affected_keys),
+    }));
+
+    for (const key of list[0].open_keys) {
+      const release = kernelAfterReboot(kernels, (k) => k.matched && !k.affected.has(key));
+
+      if (release === null) continue;
+
+      const perHost = fixed.get(key) ?? new Map<string, string>();
+
+      fixed.set(key, perHost.set(id, release));
+    }
+  }
+
+  return fixed;
 }
 
 // ---------------------------------------------------------------------------

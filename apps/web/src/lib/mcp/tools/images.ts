@@ -1,5 +1,6 @@
 import * as z from "zod";
 
+import { plural } from "@/lib/attention/rank";
 import { imageHref, platformLabel } from "@/lib/image-key";
 import { imageScoreState, releaseName, type ImageScoreState } from "@/lib/image-score";
 import { getImageList, type ImageListRow } from "@/lib/queries-image-list";
@@ -84,7 +85,7 @@ const q = (t: UntrustedText | null) => (t ? JSON.stringify(t.text) : "unknown");
 const REFS_LISTED = 5;
 
 // Why there is no list, or why its release isn't assessed; null otherwise.
-function scanNote(s: ImageScoreState) {
+export function scanNote(s: ImageScoreState) {
   switch (s.kind) {
     case "unavailable":
     case "error":
@@ -104,6 +105,14 @@ function scanNote(s: ImageScoreState) {
       return null;
   }
 }
+
+export const packagesNotMatchedField = z
+  .number()
+  .nullable()
+  .describe(
+    "Packages not compared with advisories: not matched yet, or limpet.sh has no advisories for " +
+      "them. They can be vulnerable. Null without a package list",
+  );
 
 const image = z.object({
   image: imageRef.extend({
@@ -126,9 +135,13 @@ const image = z.object({
     })
     .nullable()
     .describe("The OS the image's package list was built on; null without a list or distroless"),
-  vulnerabilities: z.number().nullable().describe("Known vulnerabilities; null until scored"),
+  vulnerabilities: z
+    .number()
+    .nullable()
+    .describe("Known vulnerabilities; null until scored, or when the release isn't assessed"),
+  packages_not_matched: packagesNotMatchedField,
   top_severity: severityEnum.nullable(),
-  by_severity: z.record(severityEnum, z.number()).nullable().describe("null until scored"),
+  by_severity: z.record(severityEnum, z.number()).nullable().describe("null like vulnerabilities"),
   digests: z.array(z.string()).describe("Repo digests on the workspace's hosts"),
   created: z.string().nullable().describe("When the image was built, as its engine reports it"),
   labels: z
@@ -137,17 +150,19 @@ const image = z.object({
       "Image labels: org.opencontainers.image.* and the agent's allowlist; null values are empty. " +
         "Empty when the image is not inspected",
     ),
-  kev: z.number().nullable().describe("null until scored"),
+  kev: z.number().nullable().describe("null like vulnerabilities"),
   fixable: z
     .number()
     .nullable()
-    .describe("Vulnerabilities with a fix in the normal archive or registry; null until scored"),
+    .describe(
+      "Vulnerabilities with a fix in the normal archive or registry; null like vulnerabilities",
+    ),
   open_findings: z
     .number()
     .nullable()
     .describe(
       "Open findings for containers using the image, one per host and vulnerability; " +
-        "null when not known: the image is not inspected, or is not scored and has none yet",
+        "null when not known: there are none, and the image isn't inspected, scored or assessed",
     ),
   hosts: z.array(
     z.object({
@@ -190,6 +205,8 @@ function itemOf(r: ImageListRow, ctx: ToolContext): z.input<typeof image> {
   const inspected = r.platform !== null;
   const state = imageScoreState(s, { inspected, hasRepoDigest: r.hasRepoDigest });
   const scored = inspected && s?.listStatus === "ok" && s.scored;
+  // Nothing found where nothing was compared isn't zero.
+  const assessed = scored && state.kind !== "release_not_assessed";
   const href = imageHref(r.imageId, { platform: r.platform, tab: "vulnerabilities" });
 
   return {
@@ -212,11 +229,12 @@ function itemOf(r: ImageListRow, ctx: ToolContext): z.input<typeof image> {
             eol: s.releaseEol,
           }
         : null,
-    vulnerabilities: scored ? (s.vulns ?? 0) : null,
-    top_severity: scored ? s.worst : null,
-    by_severity: scored ? s.counts : null,
-    kev: scored ? s.kev : null,
-    fixable: scored ? s.fixable : null,
+    vulnerabilities: assessed ? (s.vulns ?? 0) : null,
+    packages_not_matched: scored ? s.notAssessed : null,
+    top_severity: assessed ? s.worst : null,
+    by_severity: assessed ? s.counts : null,
+    kev: assessed ? s.kev : null,
+    fixable: assessed ? s.fixable : null,
     digests: r.digests,
     created: r.created,
     labels: Object.entries(r.labels).flatMap(([k, v]) => {
@@ -224,8 +242,8 @@ function itemOf(r: ImageListRow, ctx: ToolContext): z.input<typeof image> {
 
       return key ? [{ key, value: untrusted(v, LABEL_SOURCE) }] : [];
     }),
-    // None yet says nothing until the image is scored.
-    open_findings: inspected && (scored || r.openFindings > 0) ? r.openFindings : null,
+    // None yet says nothing until the image is scored and its release assessed.
+    open_findings: inspected && (assessed || r.openFindings > 0) ? r.openFindings : null,
     hosts: r.hosts.slice(0, HOSTS_LISTED).map((h) => ({
       host: hostRefOf({ id: h.hostId, hostname: h.hostname, label: h.label }, ctx),
       running_containers: h.containers.slice(0, CONTAINERS_LISTED),
@@ -233,6 +251,22 @@ function itemOf(r: ImageListRow, ctx: ToolContext): z.input<typeof image> {
     })),
     more_hosts: Math.max(0, r.hosts.length - HOSTS_LISTED),
   };
+}
+
+function notes(r: Result) {
+  const unknown = r.images.filter((i) => i.vulnerabilities === null).length;
+  const partly = r.images.filter(
+    (i) => i.vulnerabilities !== null && i.packages_not_matched,
+  ).length;
+
+  return [
+    unknown > 0 &&
+      `The vulnerabilities of ${plural(unknown, "image", "images")} on this page aren't known ` +
+        "(vulnerabilities null), which doesn't mean there are none: see scan_state.",
+    partly > 0 &&
+      `${plural(partly, "image", "images")} on this page can have more vulnerabilities than counted: ` +
+        "some of the packages weren't matched (packages_not_matched).",
+  ];
 }
 
 function renderItem(it: Item): string[] {
@@ -331,6 +365,7 @@ export function imagesTool(deps: ImagesDeps = { getImageList, getDataStatus, res
         dashboard_url: ctx.dashboardUrl(host ? `/hosts/${host.id}/images` : "/images"),
       };
     },
+    notes,
     render,
     countItems: (r) => r.images.length,
   });

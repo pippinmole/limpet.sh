@@ -54,6 +54,7 @@ describe("list_attention_items", () => {
     ]).call({}, testCtx, deps);
 
     expect(res.structuredContent).toEqual({
+      notes: [],
       data_status: expect.any(Array),
       images_not_assessed: 0,
       items: [
@@ -122,5 +123,20 @@ describe("list_attention_items", () => {
     expect(images.structuredContent).toMatchObject({ images_not_assessed: 2 });
     expect(resultText(images)).toStartWith("2 images aren't assessed");
     expect(resultText(images)).toContain("Nothing needs attention in the data limpet.sh has");
+  });
+
+  test("a note says that items may be missing, only when something isn't known", async () => {
+    const result = async (...args: Parameters<typeof tool>) =>
+      (await tool(...args).call({}, testCtx, testDeps().deps)).structuredContent as {
+        notes: string[];
+      };
+
+    expect((await result([item("kev")])).notes).toEqual([]);
+    expect((await result([], fakeDataStatus("stale"))).notes).toEqual([
+      expect.stringContaining("Items may be missing"),
+    ]);
+    expect((await result([], undefined, 2)).notes).toEqual([
+      expect.stringContaining("Items may be missing"),
+    ]);
   });
 });

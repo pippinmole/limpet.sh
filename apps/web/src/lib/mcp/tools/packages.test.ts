@@ -276,7 +276,7 @@ describe("list_packages: a host", () => {
     });
     expect(resultText(res)).toContain("as of 2026-11-01T12:00:00Z");
     expect(resultText(res)).toContain(
-      "7 known matches for this version today (not what was known then)",
+      "Vulnerability counts are today's matches for the versions installed then, not what was known then.",
     );
   });
 
@@ -413,7 +413,9 @@ describe("list_packages: an image", () => {
       "not_assessed",
       "no_known_vulnerabilities",
     ]);
-    expect(resultText(res)).toContain("not matched yet, so not known");
+    expect(resultText(res)).toContain(
+      "- It isn't known whether 2 packages on this page have vulnerabilities",
+    );
   });
 
   test("a scoring image's counts are not known yet", async () => {
@@ -437,7 +439,7 @@ describe("list_packages: an image", () => {
     expect(out).toMatchObject({ total: null, packages: [], scan_state: "error" });
     expect(out!.scan_note).toMatchObject({ untrusted: true, text: "registry rejected the pull" });
     expect(resultText(res)).toContain("isn't known (scan state: error)");
-    expect(resultText(res)).not.toContain("no packages");
+    expect(resultText(res)).not.toContain("No packages");
   });
 
   test("an image with no list yet is not clean either", async () => {
@@ -490,10 +492,10 @@ describe("list_packages: the arguments", () => {
 });
 
 describe("list_packages: the text and the footer", () => {
-  test("every answer's footer says a count of null is unknown", async () => {
-    const { res } = await call({ host: "web-01" }, fakes({ hostRows: [hostRow()] }));
-
-    expect(resultText(res)).toContain("A count of null means it isn't known.");
+  test("the description says a count of null is unknown", () => {
+    expect(packagesTool(fakes({}).deps).description).toContain(
+      "A count that isn't known is null, not 0",
+    );
   });
 
   test("gaps are named before the list", async () => {
@@ -608,7 +610,7 @@ describe("list_packages: the review fixes", () => {
     expect(resultText(res)).toContain(
       "from the last inventory at or before it (2026-10-20T08:00:00.000Z)",
     );
-    expect(resultText(res)).toContain("Changes between those times aren't known");
+    expect(resultText(res)).toContain("changes from then to 2026-11-01T12:00:00Z aren't known");
   });
 
   test("a current view has no inventory_at and no unknown changes", async () => {

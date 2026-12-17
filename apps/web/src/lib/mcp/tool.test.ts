@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 
 import { describe, expect, test } from "bun:test";
+import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 
 import type { McpViewer } from "@/lib/viewer";
@@ -10,6 +11,7 @@ import { createRateLimiter } from "./rate-limit";
 import {
   defineTool,
   RATE_LIMITED_MESSAGE,
+  registerTools,
   TEMPORARY_PASSWORD_MESSAGE,
   ToolError,
   type ToolContext,
@@ -94,6 +96,7 @@ describe("defineTool", () => {
 
     expect(res.isError).toBeUndefined();
     expect(res.structuredContent).toEqual({
+      notes: [],
       items: [
         { name: "host-0", dashboard_url: "https://limpet.example.com/hosts/0" },
         { name: "host-1", dashboard_url: "https://limpet.example.com/hosts/1" },
@@ -201,5 +204,92 @@ describe("defineTool", () => {
     );
 
     expect(other.isError).toBeUndefined();
+  });
+});
+
+describe("notes", () => {
+  const things = defineTool({
+    name: "list_things",
+    title: "Things",
+    description: "Lists things",
+    questions: ["Which things are there?", "How many things are there?"],
+    input: z.object({ unread: z.number().default(0) }),
+    output: z.object({ total: z.number().nullable(), unread: z.number() }),
+    run: async ({ unread }) => ({ total: unread ? null : 3, unread }),
+    render: (r) => `Things: ${r.total ?? "not known"}.`,
+    notes: (r) => [
+      r.total === null && "That doesn't mean there are none.",
+      r.unread > 0 && `${r.unread} hosts weren't read.`,
+      // Given twice, shown once.
+      r.unread > 0 && `${r.unread} hosts weren't read.`,
+      null,
+    ],
+  });
+
+  test("the structured result and the text have the same notes", async () => {
+    const res = await things.call({ unread: 2 }, ctx(), deps().d);
+
+    expect(res.structuredContent).toEqual({
+      notes: ["That doesn't mean there are none.", "2 hosts weren't read."],
+      total: null,
+      unread: 2,
+    });
+    expect(text(res)).toBe(
+      "Things: not known.\n\nNotes:\n- That doesn't mean there are none.\n- 2 hosts weren't read.",
+    );
+  });
+
+  test("a result without caveats has no notes, and the text no heading for them", async () => {
+    const res = await things.call({}, ctx(), deps().d);
+
+    expect(res.structuredContent).toEqual({ notes: [], total: 3, unread: 0 });
+    expect(text(res)).toBe("Things: 3.");
+  });
+
+  test("a client gets them over MCP, declared in the output schema", async () => {
+    const { d } = deps();
+    const handler = createMcpHandler(
+      () => {
+        const server = new McpServer({ name: "test", version: "1.0.0" });
+
+        registerTools(server, [{ ...things, call: (a, c) => things.call(a, c, d) }], ctx());
+
+        return server;
+      },
+      { responseMode: "json" },
+    );
+
+    const request = async (method: string, params: unknown) => {
+      const res = await handler.fetch(
+        new Request("https://limpet.example.com/api/mcp", {
+          method: "POST",
+          headers: {
+            accept: "application/json, text/event-stream",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+        }),
+      );
+      const body = await res.text();
+
+      // One SSE message for clients of older protocol versions.
+      return JSON.parse(body.match(/^data: (.+)$/m)?.[1] ?? body).result;
+    };
+
+    const { tools } = await request("tools/list", {});
+
+    expect(tools[0].outputSchema.properties.notes).toMatchObject({ type: "array" });
+    expect(tools[0].outputSchema.required).toContain("notes");
+
+    const { structuredContent } = await request("tools/call", {
+      name: "list_things",
+      arguments: { unread: 1 },
+    });
+
+    expect(structuredContent).toEqual({
+      notes: ["That doesn't mean there are none.", "1 hosts weren't read."],
+      total: null,
+      unread: 1,
+    });
   });
 });

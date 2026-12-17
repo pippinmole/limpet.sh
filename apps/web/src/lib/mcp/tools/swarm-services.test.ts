@@ -236,7 +236,6 @@ describe("list_swarm_services", () => {
     expect(text).toContain("known nodes: mgr-01 (manager), wrk-01 (eu) (worker) and 2 more\n");
     expect(text).toContain('"shop_web.1" on wrk-01 (eu) (running)');
     expect(text).toContain("published ports: 8080->80/tcp (ingress)");
-    expect(text).toContain("Only nodes with an agent are known");
     expect(text).not.toContain("SHORT OF TASKS");
   });
 

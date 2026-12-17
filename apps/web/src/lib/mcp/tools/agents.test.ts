@@ -72,7 +72,13 @@ async function call(args: unknown, f = fakes()) {
   return {
     res,
     out: res.structuredContent as
-      | { agents: Item[]; total: number; next_cursor: string | null; dashboard_url: string }
+      | {
+          notes: string[];
+          agents: Item[];
+          total: number;
+          next_cursor: string | null;
+          dashboard_url: string;
+        }
       | undefined,
     f,
   };
@@ -606,9 +612,7 @@ describe("list_agents", () => {
     ]);
     expect(h.collectors_skipped_omitted).toBe(2);
     expect(resultText(res)).toContain("2 more collector errors not shown: they are listed by name");
-    expect(resultText(res)).toContain(
-      "2 more skipped collectors not shown: ones that don't apply to the host are left out first",
-    );
+    expect(resultText(res)).toContain("2 more skipped collectors not shown");
   });
 
   test("blank text from an agent is null or a placeholder, and never fails the call", async () => {
@@ -739,6 +743,7 @@ describe("list_agents", () => {
     const { res, out } = await call({ query: "nope" }, fakes([]));
 
     expect(out).toEqual({
+      notes: [],
       agents: [],
       total: 0,
       next_cursor: null,
@@ -758,18 +763,41 @@ describe("list_agents", () => {
     expect(resultText(res)).toContain("More not shown");
   });
 
-  test("the footer says refusals are only the latest per target, and which reasons are recorded", async () => {
-    const { res } = await call({}, fakes([agent()]));
+  test("the description says refusals are only the latest per target, and which reasons are recorded", () => {
+    const { description } = agentsTool(fakes([]).deps);
 
-    expect(resultText(res)).toContain("latest refusal per target");
-    expect(resultText(res)).toContain("too_large, host_limit and host_archived");
+    expect(description).toContain("Refusals are the latest per target");
+    expect(description).toContain("too_large, host_limit and host_archived");
   });
 
-  test("the footer says a skipped collector may be a gap, depending on its reason", async () => {
-    const { res } = await call({}, fakes([agent()]));
+  test("a skipped collector gets a note only when its reason can mean a gap", async () => {
+    const skips = (reason: string | null) =>
+      call(
+        {},
+        fakes([agent({ hosts: [host({ collectorsSkipped: [{ collector: "c", reason }] })] })]),
+      );
 
-    expect(resultText(res)).toContain("A skipped collector may be a gap");
-    expect(resultText(res)).not.toContain("Skipped collectors are not ok");
+    for (const reason of ["docker engine unavailable", null])
+      expect((await skips(reason)).out!.notes).toEqual([
+        expect.stringContaining("1 host has a skipped collector"),
+      ]);
+
+    expect((await skips("not in a swarm")).out!.notes).toEqual([]);
+  });
+
+  test("an interval that isn't reported and collectors that aren't known get a note", async () => {
+    const { out } = await call(
+      {},
+      fakes([
+        agent({ pushIntervalSeconds: null, hosts: [host({ collectorErrors: null })] }),
+        agent({ id: OLD_ID, name: "b", status: "revoked", pushIntervalSeconds: null, hosts: [] }),
+      ]),
+    );
+
+    expect(out!.notes).toEqual([
+      expect.stringMatching(/^1 agent doesn't report a push interval/),
+      expect.stringMatching(/^1 host has no collector status/),
+    ]);
   });
 });
 
