@@ -27,7 +27,7 @@ export function isUuid(s: string): boolean {
 // only has milliseconds, so range boundaries that round-trip through the
 // URL (?at=, ?before=) or are compared for equality use this text form and
 // are passed back to Postgres as ::timestamptz, never as Date.
-const utcKey = (col: string) =>
+export const utcKey = (col: string) =>
   `to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 // ---------------------------------------------------------------------------
