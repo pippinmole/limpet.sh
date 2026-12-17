@@ -229,7 +229,7 @@ export const ROUTE_CASES: Record<string, Route> = {
 // Shared names must resolve locally. Private IDs and tags must not resolve.
 export const TOOL_CASES: Record<
   string,
-  (org: Organization) => Record<string, string | undefined>[]
+  (org: Organization) => Record<string, string | boolean | undefined>[]
 > = {
   get_workspace_summary: () => [{}],
   list_attention_items: () => [{}],
@@ -260,6 +260,12 @@ export const TOOL_CASES: Record<
     {},
     { host: ids.host },
     { state: "running" },
+    { query: marker },
+  ],
+  list_host_users: ({ ids, marker }) => [
+    {},
+    { host: ids.host },
+    { admin_only: true },
     { query: marker },
   ],
 };

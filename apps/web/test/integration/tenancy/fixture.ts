@@ -131,6 +131,11 @@ async function seed(label: string) {
     VALUES ($1,'systemd',$2,$2,'auto','running','root',$2,$2,now())`,
     [host, marker + ".service"],
   );
+  await testPool.query(
+    `INSERT INTO host_users (host_id,name,uid,gid,groups,login_shell,admin,row_key,row_hash,first_seen_at)
+    VALUES ($1,$2,1000,1000,ARRAY[$2],true,true,$2,$2,now())`,
+    [host, marker],
+  );
   const image = "sha256:" + randomUUID().replaceAll("-", "");
 
   images.push(image);

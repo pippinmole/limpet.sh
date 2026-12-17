@@ -32,7 +32,7 @@ export const TABLE_COVERAGE: Record<string, TableCoverage> = {
   software_versions: { covered: ["find_package", "get_finding_status"] },
   host_listeners: { covered: ["list_listening_ports"] },
   host_services: { covered: ["list_services"] },
-  host_users: { pending: 99 },
+  host_users: { covered: ["list_host_users"] },
   host_identities: { excluded: "machine ids, used only to recognize a host that enrolls again" },
   listening_sockets: {
     excluded: "a copy per snapshot of the sockets in host_listeners, which is the one to read",

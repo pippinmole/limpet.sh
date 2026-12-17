@@ -115,6 +115,9 @@ export const CONTAINER_SOURCES = ["containers:docker"] as const satisfies readon
 // What the systemd services of a host depend on.
 export const SERVICE_SOURCES = ["services:systemd"] as const satisfies readonly DataSource[];
 
+// What the local accounts of a host depend on.
+export const USER_SOURCES = ["users:local"] as const satisfies readonly DataSource[];
+
 export const GAP_REASONS = [
   "remote_host",
   "not_enabled",
