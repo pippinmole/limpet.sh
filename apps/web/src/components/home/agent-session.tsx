@@ -49,7 +49,10 @@ const finding = (
   { text: fix, arrow: true },
 ];
 
-// Illustrative data: the hosts, versions, ports and scores are made up for the mockup.
+// Illustrative data: the hosts, versions, ports and scores are made up for the mockup. The tools,
+// their arguments and what they return are real (src/lib/mcp/tools): a conversation only shows what
+// the MCP server can answer, and what Claude adds itself (a tag to try, a compose change) is its
+// own suggestion, not a tool's result.
 const CONVERSATIONS: Conversation[] = [
   {
     question:
@@ -57,49 +60,38 @@ const CONVERSATIONS: Conversation[] = [
     tools: [
       {
         name: "list_top_vulnerabilities",
-        args: '(limit: 5, rank: "exploited_first")',
-        result: "5 findings across 7 hosts and 3 images",
+        args: "(limit: 5)",
+        result: "5 of 17 open, most urgent first: 3 on hosts, 2 in nginx:1.25.2",
       },
       {
-        name: "get_host_remediation",
-        args: '(hosts: ["web-01", "web-02", "db-01"])',
-        result: "4 package upgrades, 1 base image bump, 1 reboot",
+        name: "get_vulnerability",
+        args: '(id: "CVE-2024-1086")',
+        result: "open on web-01, fixed in 6.8.0-51.52",
+      },
+      {
+        name: "get_vulnerability",
+        args: '(id: "CVE-2023-4911")',
+        result: "open on db-01 and in 1 image, with a fix for each",
+      },
+      {
+        name: "get_vulnerability",
+        args: '(id: "CVE-2024-6387")',
+        result: "open on web-02, fixed in 1:9.6p1-3ubuntu13.4",
       },
     ],
     answer:
-      "Here are the 5 to fix first, ranked by active exploitation (CISA KEV), then by exploitation likelihood (EPSS):",
-    cols: "16ch 20ch 5ch 11ch 23ch auto",
+      "Here are the 5 to fix first. Severity comes first, then active exploitation (CISA KEV) and how likely exploitation is (EPSS):",
+    cols: "16ch 9ch 5ch 11ch 20ch auto",
     numbered: true,
     rows: [
-      finding(
-        "CVE-2024-1086",
-        "linux-image",
-        true,
-        "0.84",
-        "web-01, web-02",
-        "upgrade to 6.8.0-51, then reboot",
-      ),
-      finding("CVE-2023-4911", "libc6", true, "0.71", "db-01", "upgrade to 2.35-0ubuntu3.4"),
-      finding(
-        "CVE-2023-44487",
-        "nginx:1.25.2 image",
-        true,
-        "0.94",
-        "api, edge containers",
-        "bump FROM to nginx:1.27",
-      ),
-      finding(
-        "CVE-2024-6387",
-        "openssh-server",
-        false,
-        "0.41",
-        "web-01, web-02, db-01",
-        "upgrade to 1:9.6p1-3ubuntu13.4",
-      ),
-      finding("CVE-2023-38545", "curl", false, "0.27", "db-01", "upgrade to 7.81.0-1ubuntu1.14"),
+      finding("CVE-2024-1086", "linux", true, "0.84", "web-01", "6.8.0-51.52, then reboot"),
+      finding("CVE-2023-4911", "glibc", true, "0.71", "nginx:1.25.2 image", "2.36-9+deb12u3"),
+      finding("CVE-2023-4911", "glibc", true, "0.71", "db-01", "2.35-0ubuntu3.4"),
+      finding("CVE-2023-44487", "nginx", true, "0.94", "nginx:1.25.2 image", "1.25.3-1~bookworm"),
+      finding("CVE-2024-6387", "openssh", false, "0.41", "web-02", "1:9.6p1-3ubuntu13.4"),
     ],
     offer: [
-      "Want me to patch db-01 first?",
+      "A newer nginx tag in FROM should clear both image findings. Want me to patch db-01 first?",
       "I'll run the upgrades over SSH with you approving each command, then check limpet.sh until the findings clear.",
     ],
   },
@@ -107,41 +99,46 @@ const CONVERSATIONS: Conversation[] = [
     question: "Did last night's patches on web-01 actually take?",
     tools: [
       {
-        name: "get_finding_status",
-        args: '(host: "web-01", since: "24h")',
-        result: "6 resolved, 1 still open",
+        name: "list_resolved",
+        args: '(host: "web-01", since: "2026-12-16")',
+        result: "5 resolved",
       },
       {
         name: "get_host_remediation",
-        args: '(hosts: ["web-01"])',
-        result: "1 reboot pending",
+        args: '(host: "web-01")',
+        result: "1 package to upgrade: linux, reboot needed",
+      },
+      {
+        name: "get_host",
+        args: '(host: "web-01")',
+        result: "running 6.8.0-49, reboot pending for 6.8.0-51",
       },
     ],
     answer:
-      "Mostly. 6 of 7 findings cleared on web-01's 03:15 report, but the kernel fix hasn't loaded yet:",
-    cols: "16ch 18ch 10ch auto",
+      "Mostly. 5 findings on web-01 are resolved since yesterday, but the kernel fix hasn't loaded yet:",
+    cols: "16ch 10ch 10ch auto",
     rows: [
       [
         { text: "CVE-2024-6387", tone: "strong" },
-        { text: "openssh-server", tone: "muted" },
+        { text: "openssh", tone: "muted" },
         { text: "resolved", tone: "green", pill: true },
-        { text: "1:9.6p1-3ubuntu13.4 installed", tone: "subtle" },
+        { text: "was 1:9.6p1-3ubuntu13", tone: "subtle" },
       ],
       [
-        { text: "CVE-2023-38545", tone: "strong" },
+        { text: "CVE-2024-7264", tone: "strong" },
         { text: "curl", tone: "muted" },
         { text: "resolved", tone: "green", pill: true },
-        { text: "7.81.0-1ubuntu1.14 installed", tone: "subtle" },
+        { text: "was 8.5.0-2ubuntu10", tone: "subtle" },
       ],
       [
         { text: "CVE-2024-2961", tone: "strong" },
-        { text: "libc6", tone: "muted" },
+        { text: "glibc", tone: "muted" },
         { text: "resolved", tone: "green", pill: true },
-        { text: "2.35-0ubuntu3.4 installed, 4 more cleared", tone: "subtle" },
+        { text: "was 2.39-0ubuntu8, and 2 more in openssl", tone: "subtle" },
       ],
       [
         { text: "CVE-2024-1086", tone: "strong" },
-        { text: "linux-image", tone: "muted" },
+        { text: "linux", tone: "muted" },
         { text: "open", tone: "red", pill: true },
         { text: "6.8.0-51 installed, still running 6.8.0-49", arrow: true },
       ],
@@ -152,40 +149,48 @@ const CONVERSATIONS: Conversation[] = [
     ],
   },
   {
-    question: "Why is my nginx image flagged red?",
+    question: "Why is my nginx image flagged red, and where does it run?",
     tools: [
       {
         name: "get_image_vulnerabilities",
         args: '(image: "nginx:1.25.2")',
-        result: "38 findings: 34 in the debian:12 base, 4 in nginx",
+        result: "5 vulnerabilities, all from OS packages: 4 fixable, 2 KEV",
+      },
+      {
+        name: "list_containers",
+        args: '(query: "nginx", state: "running")',
+        result: "2 containers: edge on web-01 and web-02",
       },
     ],
     answer:
-      "Mostly the base image. 34 of the 38 findings come from debian:12 packages, not from nginx itself:",
-    cols: "18ch 13ch 7ch auto",
+      "Two of its 5 vulnerabilities are critical and known to be exploited. All 5 come from the image's Debian packages:",
+    cols: "16ch 9ch 10ch 5ch auto",
     rows: [
       [
-        { text: "debian:12 base", tone: "strong" },
-        { text: "34 findings", tone: "muted" },
-        { text: "1 KEV", tone: "red", pill: true },
-        { text: "worst: CVE-2023-4911 in libc6", tone: "subtle" },
+        { text: "CVE-2023-4911", tone: "strong" },
+        { text: "glibc", tone: "muted" },
+        { text: "critical", tone: "red" },
+        { text: "KEV", tone: "red", pill: true },
+        { text: "2.36-9+deb12u3", arrow: true },
       ],
       [
-        { text: "nginx 1.25.2", tone: "strong" },
-        { text: "4 findings", tone: "muted" },
-        { text: "1 KEV", tone: "red", pill: true },
-        { text: "worst: CVE-2023-44487, HTTP/2 rapid reset", tone: "subtle" },
+        { text: "CVE-2023-44487", tone: "strong" },
+        { text: "nginx", tone: "muted" },
+        { text: "critical", tone: "red" },
+        { text: "KEV", tone: "red", pill: true },
+        { text: "1.25.3-1~bookworm", arrow: true },
       ],
       [
-        { text: "nginx:1.27", tone: "strong" },
-        { text: "2 findings", tone: "muted" },
+        { text: "CVE-2023-45853", tone: "strong" },
+        { text: "zlib", tone: "muted" },
+        { text: "medium", tone: "amber" },
         { text: "" },
-        { text: "bump FROM to clear 36 of the 38", arrow: true },
+        { text: "no fix yet, 2 more medium ones have one", tone: "subtle" },
       ],
     ],
     offer: [
-      "It runs in the api and edge containers.",
-      "Want me to bump FROM in both Dockerfiles and open a PR, then check limpet.sh after the next deploy?",
+      "It runs as edge on web-01 and web-02.",
+      "Want me to move FROM to a newer tag and open a PR, then check limpet.sh after the next deploy?",
     ],
   },
   {
@@ -197,22 +202,22 @@ const CONVERSATIONS: Conversation[] = [
         result: "3 ports on all interfaces",
       },
     ],
-    answer: "Docker publishes two of them, and ufw rules don't apply to ports Docker publishes:",
-    cols: "9ch 11ch 11ch 18ch auto",
+    answer: "Docker publishes two of them, and ufw rules don't cover ports Docker publishes:",
+    cols: "9ch 11ch 14ch 18ch auto",
     rows: [
       [
         { text: "db-01", tone: "strong" },
         { text: "5432/tcp", tone: "amber" },
-        { text: "postgres", tone: "muted" },
-        { text: "published by Docker", tone: "amber", pill: true },
-        { text: "bind to 127.0.0.1 in compose", arrow: true },
+        { text: "docker-proxy", tone: "muted" },
+        { text: "Docker", tone: "amber", pill: true },
+        { text: "container postgres", tone: "subtle" },
       ],
       [
         { text: "web-02", tone: "strong" },
         { text: "6379/tcp", tone: "amber" },
-        { text: "redis", tone: "muted" },
-        { text: "published by Docker", tone: "amber", pill: true },
-        { text: "bind to 127.0.0.1 in compose", arrow: true },
+        { text: "docker-proxy", tone: "muted" },
+        { text: "Docker", tone: "amber", pill: true },
+        { text: "container redis", tone: "subtle" },
       ],
       [
         { text: "web-01", tone: "strong" },
@@ -223,7 +228,7 @@ const CONVERSATIONS: Conversation[] = [
       ],
     ],
     offer: [
-      "Want me to change both compose files?",
+      "If only the host itself needs them, bind both to 127.0.0.1. Want me to change the compose files?",
       "I'll show you the diff first, then check limpet.sh until both ports are bound to 127.0.0.1.",
     ],
   },
@@ -334,7 +339,7 @@ function Transcript({ c, tl, t }: { c: Conversation; tl: (typeof TIMELINES)[numb
         const done = t >= tool.doneAt;
 
         return (
-          <div key={tool.name} className={reveal(t, tool.at)}>
+          <div key={tool.name + tool.args} className={reveal(t, tool.at)}>
             <p className="flex gap-2 whitespace-nowrap">
               <Marker
                 className={

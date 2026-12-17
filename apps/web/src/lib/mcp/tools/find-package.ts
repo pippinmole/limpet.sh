@@ -98,7 +98,19 @@ const output = z.object({
     .array(match)
     .describe("Host installs, then image packages; vulnerable ones first within each"),
   hosts: z.number().describe("Hosts with a matching install"),
+  vulnerable_hosts: z.number().describe("Hosts where a matching install has open findings"),
+  unassessed_hosts: z
+    .number()
+    .describe(
+      "Other hosts where a matching install isn't assessed, so whether they're vulnerable isn't known",
+    ),
   images: z.number().describe("Images with a matching package"),
+  vulnerable_images: z.number().describe("Images where a matching package is vulnerable"),
+  unassessed_images: z
+    .number()
+    .describe(
+      "Other images where a matching package isn't assessed, so whether they're vulnerable isn't known",
+    ),
   total: z.number().describe("Matches: host installs (host, binary, arch) plus image packages"),
   next_cursor: nextCursor,
   dashboard_url: z.string().describe("The fleet Packages page for the name"),
@@ -189,11 +201,13 @@ function render(r: Result): string {
     ].join("\n");
   }
 
-  const vulnerable = r.matches.filter((m) => m.vulnerable).length;
   const lines = [
     ...missing,
-    `${what} is on ${r.hosts} host(s) and in ${r.images} image(s): ${r.matches.length} of ` +
-      `${r.total} match(es) on this page, ${vulnerable} vulnerable among them (${r.dashboard_url}).`,
+    `${what} is on ${r.hosts} host(s), vulnerable on ${r.vulnerable_hosts}` +
+      `${r.unassessed_hosts ? ` and not assessed on ${r.unassessed_hosts}` : ""}, and in ` +
+      `${r.images} image(s), vulnerable in ${r.vulnerable_images}` +
+      `${r.unassessed_images ? ` and not assessed in ${r.unassessed_images}` : ""}: ${r.matches.length} of ${r.total} match(es) ` +
+      `on this page (${r.dashboard_url}).`,
     ...r.matches.map(renderMatch),
   ];
 
@@ -259,7 +273,16 @@ function imageMatchOf(r: ImagePackageMatchRow, ctx: ToolContext): z.input<typeof
   };
 }
 
-const NONE = { rows: [], total: 0, hosts: 0, images: 0 };
+const NONE = {
+  rows: [],
+  total: 0,
+  hosts: 0,
+  images: 0,
+  vulnerableHosts: 0,
+  vulnerableImages: 0,
+  unassessedHosts: 0,
+  unassessedImages: 0,
+};
 
 export type FindPackageDeps = {
   findPackageOnHosts: typeof findPackageOnHosts;
@@ -289,7 +312,9 @@ export function findPackageTool(
       "Where a package is installed (by binary or source name, optionally a version prefix): on " +
       "hosts, with the installed versions and whether each install has open vulnerabilities, and " +
       "inside the container images on them, with the image, the package's origin (OS or " +
-      "application) and whether it is vulnerable there. Vulnerable matches come first. To list " +
+      "application) and whether it is vulnerable there. Vulnerable matches come first. A host has " +
+      "a match per binary package: vulnerable_hosts and vulnerable_images count each once, and " +
+      "unassessed_hosts and unassessed_images those where it isn't known. To list " +
       "everything on one host or in one image, use list_packages.",
     questions: [
       "Which hosts have openssl installed, and is it vulnerable?",
@@ -324,7 +349,11 @@ export function findPackageTool(
           ...inImages.rows.map((r) => imageMatchOf(r, ctx)),
         ],
         hosts: onHosts.hosts,
+        vulnerable_hosts: onHosts.vulnerableHosts,
+        unassessed_hosts: onHosts.unassessedHosts,
         images: inImages.images,
+        vulnerable_images: inImages.vulnerableImages,
+        unassessed_images: inImages.unassessedImages,
         total: onHosts.total + inImages.total,
         next_cursor: page.next(onHosts.total, inImages.total),
         dashboard_url: ctx.dashboardUrl(`/packages/${encodeURIComponent(args.name)}`),

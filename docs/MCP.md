@@ -139,9 +139,9 @@ holds the time window of the first page. If the data changes between pages, an i
 [rate limit](#security-notes) is what stops a runaway client. The code is `apps/web/src/lib/mcp/paging.ts`; a query
 behind a list needs an order that ends in a unique key.
 
-**Coverage.** `apps/web/src/lib/mcp/coverage.ts` says for every database table whether tools return its data, why
-not, or which ticket will add it. An integration test fails when a migration adds a table that isn't in that map. It
-works by table, so a new column in a covered table isn't caught.
+**Coverage.** `apps/web/src/lib/mcp/coverage.ts` says for every database table whether tools return its data, and
+if not, why. An integration test fails when a migration adds a table that isn't in that map. It works by table, so a
+new column in a covered table isn't caught.
 
 **Missing data.** A tool over facts the agents collect returns `data_status`, so "nothing found" never hides
 "couldn't look". It has one entry per kind of data the answer depends on (`packages:host`, `containers:docker`, …):

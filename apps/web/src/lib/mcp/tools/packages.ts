@@ -146,7 +146,8 @@ const pkg = z.object({
     .string()
     .nullable()
     .describe(
-      "With at: when it was removed after that time; null while installed. Null for an image",
+      "With at: when this version went away after that time, removed or replaced by an upgrade; " +
+        "null while installed. Null for an image",
     ),
   paths: z
     .array(untrustedText)
@@ -373,7 +374,7 @@ function renderItem(it: Item): string[] {
   const lines = [
     `- ${q(it.name)} ${it.version ? q(it.version) : "unknown version"} (${it.arch}, ${it.ecosystem}${where})` +
       (it.first_seen_at ? `; first seen ${it.first_seen_at}` : "") +
-      (it.removed_at ? `; removed ${it.removed_at}` : "") +
+      (it.removed_at ? `; removed or upgraded ${it.removed_at}` : "") +
       `. ${it.dashboard_url}`,
   ];
 
@@ -497,9 +498,11 @@ export function packagesTool(
       "name, version, architecture, ecosystem and source package, with when the host first had " +
       "it, or the paths of an image's files, and the vulnerability count where it is known. A " +
       "host can be asked for its packages at a past time (at): what it had then, with today's " +
-      "matches for those versions. find_package finds one package across the fleet and its " +
-      "images; this lists everything on one host or in one image. A count that isn't known " +
-      "is null, not 0; data_status names the hosts whose packages weren't read.",
+      "matches for those versions, and removed_at on a version that is gone since, which an " +
+      "upgrade also sets (list_changes tells the two apart). find_package finds one package " +
+      "across the fleet and its images; this lists everything on one host or in one image. A " +
+      "count that isn't known is null, not 0; data_status names the hosts whose packages " +
+      "weren't read.",
     questions: [
       "What is installed on web-01?",
       "Is curl in the nginx:1.27 image?",
