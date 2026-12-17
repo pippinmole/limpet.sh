@@ -6,7 +6,16 @@ import type { ImageScore } from "@/lib/image-score";
 import type { ImageListQuery, ImageListRow } from "@/lib/queries-image-list";
 
 import type { GapReason } from "../data-status";
-import { BASE, fakeDataStatus, resultText, testCtx, testDeps, WORKSPACE } from "../test-utils";
+import {
+  BASE,
+  fakeDataStatus,
+  fakeResolveHost,
+  HOST,
+  resultText,
+  testCtx,
+  testDeps,
+  WORKSPACE,
+} from "../test-utils";
 import { imagesTool } from "./images";
 
 const ok = (over: Partial<ImageScore> = {}): ImageScore => ({
@@ -33,9 +42,13 @@ const ok = (over: Partial<ImageScore> = {}): ImageScore => ({
 
 function row(id: string, over: Partial<ImageListRow> = {}): ImageListRow {
   return {
-    key: { imageId: `sha256:${id}`, os: "linux", arch: "amd64", variant: "" },
+    imageId: `sha256:${id}`,
+    platform: { os: "linux", arch: "amd64", variant: "" },
     refs: [`${id}:1`],
+    digests: [`${id}@sha256:d1`],
     hasRepoDigest: true,
+    created: "2026-10-01T08:00:00.000Z",
+    labels: { "org.opencontainers.image.version": "1.2" },
     score: ok(),
     openFindings: 0,
     hosts: [],
@@ -43,24 +56,14 @@ function row(id: string, over: Partial<ImageListRow> = {}): ImageListRow {
   };
 }
 
-function fakes(
-  rows: ImageListRow[] = [],
-  { gap, left = 0 }: { gap?: GapReason; left?: number } = {},
-) {
-  const uninspected: (string | null)[] = [];
+function fakes(rows: ImageListRow[] = [], { gap }: { gap?: GapReason } = {}) {
   const calls: ImageListQuery[] = [];
 
   return {
     calls,
-    uninspected,
     deps: {
       getDataStatus: fakeDataStatus(gap).getDataStatus,
-      countUninspectedImages: async (ws: string, q: string | null) => {
-        expect(ws).toBe(WORKSPACE);
-        uninspected.push(q);
-
-        return left;
-      },
+      resolveHost: fakeResolveHost,
       getImageList: async (ws: string, q: ImageListQuery) => {
         expect(ws).toBe(WORKSPACE);
         calls.push(q);
@@ -91,7 +94,7 @@ describe("list_images", () => {
       fakes([row("nginx", { openFindings: 4, hosts })]),
     );
 
-    expect(calls).toEqual([{ q: "nginx", limit: 5, offset: 0 }]);
+    expect(calls).toEqual([{ q: "nginx", hostId: null, limit: 5, offset: 0 }]);
     expect(out!.images[0]).toEqual({
       image: {
         id: "sha256:nginx",
@@ -100,6 +103,19 @@ describe("list_images", () => {
         more_refs: 0,
         dashboard_url: `${BASE}/dashboard/acme/images/-/sha256%3Anginx?platform=linux%2Famd64&tab=vulnerabilities`,
       },
+      digests: ["nginx@sha256:d1"],
+      created: "2026-10-01T08:00:00.000Z",
+      labels: [
+        {
+          key: {
+            untrusted: true,
+            source: expect.any(String),
+            text: "org.opencontainers.image.version",
+            truncated: false,
+          },
+          value: { untrusted: true, source: expect.any(String), text: "1.2", truncated: false },
+        },
+      ],
       scan_state: "vulnerable",
       scan_note: null,
       base_os: {
@@ -215,17 +231,89 @@ describe("list_images", () => {
     expect(resultText(none.res)).toStartWith("No images match");
   });
 
-  test("images left out because they weren't inspected are counted", async () => {
-    const f = fakes([row("a")], { left: 4 });
-    const { out, res } = await call({ query: "a" }, f);
+  test("an image not inspected on its hosts is listed with an unknown platform", async () => {
+    const f = fakes([
+      row("a", {
+        platform: null,
+        refs: [],
+        digests: ["a@sha256:d1"],
+        created: null,
+        labels: {},
+        score: null,
+        hasRepoDigest: true,
+      }),
+    ]);
+    const { out, res } = await call({}, f);
 
-    expect(f.uninspected).toEqual(["a"]);
-    expect(out).toMatchObject({ total: 1, images_not_inspected: 4 });
-    expect(resultText(res)).toStartWith("4 matching image(s) left out");
-    const none = resultText((await call({ query: "a" }, fakes([], { left: 4 }))).res);
+    expect(out!.images[0]).toMatchObject({
+      image: { id: "sha256:a", platform: null, refs: [] },
+      scan_state: "not_inspected",
+      base_os: null,
+      vulnerabilities: null,
+      created: null,
+      labels: [],
+    });
+    expect(out!.images[0]).toMatchObject({ kev: null, fixable: null, open_findings: null });
+    expect(resultText(res)).toContain("(platform not known)");
+    expect(resultText(res)).toContain("open findings not known");
+    expect(resultText(res)).toContain("created: not known");
+    expect(resultText(res)).toContain("labels not known");
+    expect(resultText(res)).not.toContain("0 open");
+    expect(out).not.toHaveProperty("images_not_inspected");
+  });
 
-    expect(none).toContain("4 matching image(s) left out");
-    expect(none).toContain("No images match in the data limpet.sh has");
+  test("an unscored image's KEV and fixable counts are unknown, not 0", async () => {
+    const { out, res } = await call(
+      {},
+      fakes([row("u", { score: ok({ scored: false, listStatus: "ok" }), openFindings: 0 })]),
+    );
+
+    expect(out!.images[0]).toMatchObject({
+      vulnerabilities: null,
+      kev: null,
+      fixable: null,
+      open_findings: null,
+    });
+    expect(resultText(res)).not.toContain("0 KEV");
+    expect(resultText(res)).toContain("open findings not known");
+  });
+
+  test("open findings are kept when there are some, and 0 only once scored", async () => {
+    const { out } = await call(
+      {},
+      fakes([
+        row("u", { score: ok({ scored: false, listStatus: "ok" }), openFindings: 3 }),
+        row("s", { openFindings: 0 }),
+      ]),
+    );
+
+    expect(out!.images.map((i) => i.open_findings)).toEqual([3, 0]);
+  });
+
+  test("digests, creation time and labels are in the text, labels as key and value", async () => {
+    const { out, res } = await call({}, fakes([row("nginx")]));
+
+    expect(out!.images[0]).toMatchObject({
+      labels: [
+        {
+          key: { untrusted: true, text: "org.opencontainers.image.version" },
+          value: { untrusted: true, text: "1.2" },
+        },
+      ],
+    });
+    const text = resultText(res);
+
+    expect(text).toContain("digests: nginx@sha256:d1");
+    expect(text).toContain("created: 2026-10-01T08:00:00.000Z");
+    expect(text).toContain('labels: "org.opencontainers.image.version"="1.2"');
+  });
+
+  test("a host filter is passed to the query, archived or not", async () => {
+    const f = fakes([row("a")]);
+
+    await call({ host: "web-01" }, f);
+
+    expect(f.calls[0].hostId).toBe(HOST.id);
   });
 
   test("hosts whose images weren't read come first", async () => {

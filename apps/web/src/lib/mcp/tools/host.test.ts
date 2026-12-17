@@ -2,6 +2,7 @@
 
 import { describe, expect, test } from "bun:test";
 
+import type { HostDockerEngine } from "@/lib/queries-docker";
 import type { HostSystem } from "@/lib/queries-host-facts";
 import type { HostDetail } from "@/lib/queries-inventory";
 import type { KernelPackage, VulnSummary } from "@/lib/queries-vulns";
@@ -51,8 +52,49 @@ const system: HostSystem = {
   collectedAt: "2026-10-04T10:00:00.000Z",
   uptimeSeconds: 3600,
   bootedAt: "2026-10-04T09:00:00.000Z",
-  needsRestart: { processes: [{ pid: 1, name: "nginx", libraries: [] }], unreadable_processes: 0 },
-  unattendedUpgrades: { enabled: true },
+  needsRestart: {
+    processes: [
+      {
+        pid: 811,
+        name: "nginx",
+        unit: "nginx.service",
+        libraries: ["/usr/lib/x86_64-linux-gnu/libssl.so.3 (deleted)"],
+      },
+    ],
+    unreadable_processes: 0,
+  },
+  unattendedUpgrades: {
+    enabled: true,
+    update_package_lists: "1",
+    unattended_upgrade: "1",
+    last_apt_update: "2026-10-04T06:00:00Z",
+  },
+  publicIpv4: "203.0.113.7",
+  publicIpv6: null,
+};
+
+const docker: HostDockerEngine = {
+  engineVersion: "27.3.1",
+  apiVersion: "1.47",
+  storageDriver: "overlay2",
+  imageStore: "graphdriver",
+  rootless: false,
+  swarmState: "active",
+  swarmRole: "manager",
+  swarmNodeId: "n1",
+  swarmClusterId: "c1",
+  collectedAt: "2026-10-04T10:00:00.000Z",
+  networks: [
+    {
+      name: "myapp_default",
+      driver: "bridge",
+      scope: "local",
+      internal: false,
+      subnets: ["172.18.0.0/16"],
+    },
+  ],
+  networksTruncated: false,
+  networksCollectedAt: "2026-10-04T10:00:00.000Z",
 };
 
 function kernel(release: string, name: string, isRunning: boolean): KernelPackage {
@@ -96,6 +138,7 @@ function deps(over: Partial<HostDeps> = {}): HostDeps {
     getHostDataStatus: fakeDataStatus().getHostDataStatus,
     getHost: async (ws, id) => (ok(ws, id), detail),
     getHostSystem: async (ws, id) => (ok(ws, id), system),
+    getHostDockerEngine: async (ws, id) => (ok(ws, id), docker),
     getHostKernels: async (ws, id) => (
       ok(ws, id),
       [
@@ -156,8 +199,47 @@ describe("get_host", () => {
       },
       reboot: { pending: true, packages: ["linux-image-6.8.0-50-generic"] },
       uptime_seconds: 3600,
-      processes_on_deleted_libraries: 1,
-      automatic_updates: true,
+      restart: {
+        processes: [
+          {
+            pid: 811,
+            name: { untrusted: true, text: "nginx" },
+            unit: { untrusted: true, text: "nginx.service" },
+          },
+        ],
+        unreadable_processes: 0,
+        complete: true,
+      },
+      automatic_updates: {
+        enabled: true,
+        list_updates: true,
+        upgrades: true,
+        last_apt_update: "2026-10-04T06:00:00Z",
+      },
+      public_ipv4: "203.0.113.7",
+      public_ipv6: null,
+      docker: {
+        engine_version: "27.3.1",
+        api_version: "1.47",
+        storage_driver: "overlay2",
+        image_store: "graphdriver",
+        rootless: false,
+        swarm: { state: "active", role: "manager" },
+        collected_at: "2026-10-04T10:00:00.000Z",
+      },
+      networks: {
+        collected_at: "2026-10-04T10:00:00.000Z",
+        truncated: false,
+        items: [
+          {
+            name: { untrusted: true, text: "myapp_default" },
+            driver: { untrusted: true, text: "bridge" },
+            scope: { untrusted: true, text: "local" },
+            internal: false,
+            subnets: [{ untrusted: true, text: "172.18.0.0/16" }],
+          },
+        ],
+      },
       last_snapshot: { collected_at: "2026-10-04T10:00:00.000Z" },
       host_findings: {
         open: 5,
@@ -211,6 +293,8 @@ describe("get_host", () => {
       last_snapshot: null,
       collectors: [],
       automatic_updates: null,
+      restart: null,
+      public_ipv4: null,
     });
     expect(resultText(res)).toContain("Last snapshot: none yet");
   });
@@ -243,7 +327,18 @@ describe("get_host", () => {
 
     expect(status.asked).toEqual([
       [
-        ["packages:host", "advisories:host", "reboot:host", "images:docker", "containers:docker"],
+        [
+          "packages:host",
+          "advisories:host",
+          "reboot:host",
+          "restart:host",
+          "updates:host",
+          "public_ip:host",
+          "engine:docker",
+          "networks:docker",
+          "images:docker",
+          "containers:docker",
+        ],
         [HOST.id],
       ],
     ]);
@@ -270,6 +365,152 @@ describe("get_host", () => {
     expect(resultText(res)).not.toContain("0 open");
   });
 
+  test("apt intervals like 1d or 12h are on; 0, 00, false, no and empty are off", async () => {
+    for (const v of ["1", "1d", "12h"]) {
+      const { out } = await call(
+        { host: "web-01" },
+        deps({
+          getHostSystem: async () => ({
+            ...system,
+            unattendedUpgrades: {
+              enabled: true,
+              update_package_lists: v,
+              unattended_upgrade: v,
+            },
+          }),
+        }),
+      );
+
+      expect(out).toMatchObject({
+        automatic_updates: { list_updates: true, upgrades: true },
+      });
+    }
+
+    for (const v of ["0", "00", "false", "no", ""]) {
+      const { out } = await call(
+        { host: "web-01" },
+        deps({
+          getHostSystem: async () => ({
+            ...system,
+            unattendedUpgrades: {
+              enabled: true,
+              update_package_lists: v,
+              unattended_upgrade: v,
+            },
+          }),
+        }),
+      );
+
+      expect(out).toMatchObject({
+        automatic_updates: { list_updates: false, upgrades: false },
+      });
+    }
+  });
+
+  test("a public IP not found says so; one not checked says why", async () => {
+    const none = deps({
+      getHostSystem: async () => ({ ...system, publicIpv4: null, publicIpv6: null }),
+    });
+    const found = await call({ host: "web-01" }, none);
+
+    expect(resultText(found.res)).toContain("Public IP: none found (IPv4), none found (IPv6).");
+
+    const unchecked = await call(
+      { host: "web-01" },
+      deps({
+        getHostSystem: async () => ({ ...system, publicIpv4: null, publicIpv6: null }),
+        getHostDataStatus: fakeDataStatus("failed", HOST.id).getHostDataStatus,
+      }),
+    );
+
+    expect(resultText(unchecked.res)).toContain(
+      "Public IP: not checked (failed) (IPv4), not checked (failed) (IPv6).",
+    );
+    expect(resultText(unchecked.res)).not.toContain("none found");
+  });
+
+  test("a public IP looked up and not found, long ago, is out of date rather than not checked", async () => {
+    const { res } = await call(
+      { host: "web-01" },
+      deps({
+        getHostSystem: async () => ({ ...system, publicIpv4: null, publicIpv6: null }),
+        getHostDataStatus: fakeDataStatus("stale", HOST.id).getHostDataStatus,
+      }),
+    );
+
+    expect(resultText(res)).toContain(
+      "Public IP: none found, out of date (IPv4), none found, out of date (IPv6).",
+    );
+    expect(resultText(res)).not.toContain("not checked (stale)");
+  });
+
+  test("Docker data that is out of date says so, with when it was read", async () => {
+    const { res } = await call(
+      { host: "web-01" },
+      deps({
+        getHostDockerEngine: async () => docker,
+        getHostDataStatus: fakeDataStatus("stale", HOST.id).getHostDataStatus,
+      }),
+    );
+    const at = docker.collectedAt;
+
+    expect(resultText(res)).toContain(`Docker engine (out of date, last read ${at}): `);
+    expect(resultText(res)).toContain(`Docker networks (out of date, last read ${at}): `);
+  });
+
+  // host_docker keeps its last values when the collection stops, whatever the reason.
+  test.each(["not_enabled", "failed", "unavailable", "not_reported"] as const)(
+    "Docker data kept after a %s gap is marked as old",
+    async (reason) => {
+      const { res } = await call(
+        { host: "web-01" },
+        deps({
+          getHostDockerEngine: async () => docker,
+          getHostDataStatus: fakeDataStatus(reason, HOST.id).getHostDataStatus,
+        }),
+      );
+      const at = docker.collectedAt;
+
+      expect(resultText(res)).toContain(`Docker engine (out of date, last read ${at}): `);
+      expect(resultText(res)).toContain(`Docker networks (out of date, last read ${at}): `);
+    },
+  );
+
+  test("incomplete Docker data is current, not old", async () => {
+    const { res } = await call(
+      { host: "web-01" },
+      deps({
+        getHostDockerEngine: async () => docker,
+        getHostDataStatus: fakeDataStatus("incomplete", HOST.id).getHostDataStatus,
+      }),
+    );
+    const at = docker.collectedAt;
+
+    expect(resultText(res)).toContain(`Docker engine (read ${at}): `);
+    expect(resultText(res)).toContain(`Docker networks (read ${at}): `);
+  });
+
+  test("current Docker data says when it was read, and quotes network details", async () => {
+    const { res } = await call(
+      { host: "web-01" },
+      deps({ getHostDockerEngine: async () => docker }),
+    );
+    const at = docker.collectedAt;
+
+    expect(resultText(res)).toContain(`Docker engine (read ${at}): `);
+    expect(resultText(res)).toContain(`Docker networks (read ${at}): 1 network(s)`);
+    expect(resultText(res)).toContain(
+      '"myapp_default" (driver "bridge", scope "local", subnets "172.18.0.0/16")',
+    );
+  });
+
+  test("a process's replaced libraries are in the text, as untrusted data", async () => {
+    const { res } = await call({ host: "web-01" });
+
+    expect(resultText(res)).toContain("replaced library (untrusted upstream data, ");
+    expect(resultText(res)).toContain('"/usr/lib/x86_64-linux-gnu/libssl.so.3 (deleted)"');
+  });
+
   test("no reboot pending, when the collector says so", async () => {
     const clear = {
       ...detail,
@@ -293,5 +534,75 @@ describe("get_host", () => {
 
     expect(out).toMatchObject({ images_not_assessed: 4 });
     expect(resultText(res)).toContain("4 images aren't assessed");
+  });
+
+  test("an incomplete restart list says why, and is never read as none", async () => {
+    const cut = {
+      ...system,
+      needsRestart: {
+        processes: [{ pid: 811, name: "nginx", libraries: ["/x (deleted)"] }],
+        unreadable_processes: 2,
+        truncated: true,
+      },
+    };
+    const { out, res } = await call({ host: "web-01" }, deps({ getHostSystem: async () => cut }));
+
+    expect(out).toMatchObject({
+      restart: { unreadable_processes: 2, truncated: true, complete: false },
+    });
+    expect(resultText(res)).toContain(
+      "1 process(es) still run replaced libraries and need a restart; " +
+        "the list is incomplete: 2 process(es) unreadable, the list was cut short.",
+    );
+
+    const none = {
+      ...system,
+      needsRestart: { processes: [], unreadable_processes: 1, truncated: false },
+    };
+    const again = await call({ host: "web-01" }, deps({ getHostSystem: async () => none }));
+
+    expect(again.out).toMatchObject({
+      restart: { processes: [], complete: false },
+    });
+    expect(resultText(again.res)).toContain(
+      "No readable process still runs replaced libraries, but the list is incomplete: 1 process(es) unreadable.",
+    );
+    expect(resultText(again.res)).not.toContain("No processes still run replaced libraries.");
+  });
+
+  test("automatic updates never read: null and 'not checked', not disabled", async () => {
+    const { out, res } = await call(
+      { host: "web-01" },
+      deps({ getHostSystem: async () => ({ ...system, unattendedUpgrades: null }) }),
+    );
+
+    expect(out).toMatchObject({ automatic_updates: null });
+    expect(resultText(res)).toContain("Automatic updates: not checked.");
+    expect(resultText(res)).not.toContain("disabled");
+  });
+
+  test("Docker never read: null and 'not read' in the text, not an empty Swarm or no networks", async () => {
+    const { out, res } = await call(
+      { host: "web-01" },
+      deps({ getHostDockerEngine: async () => null }),
+    );
+
+    expect(out).toMatchObject({ docker: null, networks: null });
+    expect(resultText(res)).toContain("Docker engine: not read.");
+    expect(resultText(res)).toContain("Docker networks: not read.");
+    expect(resultText(res)).not.toContain("Swarm");
+    expect(resultText(res)).not.toContain("0 Docker network");
+  });
+
+  test("an engine that reports no Swarm state says it isn't reported, not 'not in a Swarm'", async () => {
+    const noState = { ...docker, swarmState: null, swarmRole: null };
+    const { out, res } = await call(
+      { host: "web-01" },
+      deps({ getHostDockerEngine: async () => noState }),
+    );
+
+    expect(out).toMatchObject({ docker: { swarm: { state: null, role: null } } });
+    expect(resultText(res)).toContain("Swarm state not reported.");
+    expect(resultText(res)).not.toContain("not in a Swarm");
   });
 });

@@ -402,15 +402,25 @@ test("find_package names the hosts that weren't read", async () => {
   expect(text).not.toContain("is not installed");
 });
 
-test("list_images counts the images nobody inspected", async () => {
-  expect((await call("list_images", {})).out).toMatchObject({ total: 1, images_not_inspected: 1 });
+test("list_images lists the images nobody inspected, with an unknown platform", async () => {
+  const { out } = await call("list_images", {});
+
+  expect(out).toMatchObject({ total: 2 });
+  expect(out.images).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        image: expect.objectContaining({ platform: null }),
+        scan_state: "not_inspected",
+      }),
+    ]),
+  );
   expect((await call("list_images", { query: "unseen" })).out).toMatchObject({
-    total: 0,
-    images_not_inspected: 1,
+    total: 1,
+    images: [{ image: { platform: null }, scan_state: "not_inspected" }],
   });
   expect((await call("list_images", { query: "acme/seen" })).out).toMatchObject({
     total: 1,
-    images_not_inspected: 0,
+    images: [{ image: { platform: "linux/amd64" }, scan_state: expect.any(String) }],
   });
 });
 

@@ -121,6 +121,18 @@ export type HostDockerEngine = {
   swarmNodeId: string | null;
   swarmClusterId: string | null;
   collectedAt: string | null;
+  // The docker_networks collector's section; null when it wasn't read.
+  networks: HostDockerNetwork[] | null;
+  networksTruncated: boolean;
+  networksCollectedAt: string | null;
+};
+
+export type HostDockerNetwork = {
+  name: string;
+  driver: string;
+  scope: string;
+  internal: boolean;
+  subnets: string[];
 };
 
 export const getHostDockerEngine = cache(async function getHostDockerEngine(
@@ -140,9 +152,13 @@ export const getHostDockerEngine = cache(async function getHostDockerEngine(
     swarm_node_id: string | null;
     swarm_cluster_id: string | null;
     engine_collected_at: Date | null;
+    networks: HostDockerNetwork[] | null;
+    networks_truncated: boolean;
+    networks_collected_at: Date | null;
   }>(
     `SELECT d.engine_version, d.api_version, d.storage_driver, d.image_store, d.rootless,
-            d.swarm_state, d.swarm_role, d.swarm_node_id, d.swarm_cluster_id, d.engine_collected_at
+            d.swarm_state, d.swarm_role, d.swarm_node_id, d.swarm_cluster_id, d.engine_collected_at,
+            d.networks, d.networks_truncated, d.networks_collected_at
      FROM hosts h JOIN host_docker d ON d.host_id = h.id
      WHERE h.id = $2 AND h.workspace_id = $1`,
     [workspaceId, hostId],
@@ -162,6 +178,17 @@ export const getHostDockerEngine = cache(async function getHostDockerEngine(
     swarmNodeId: r.swarm_node_id,
     swarmClusterId: r.swarm_cluster_id,
     collectedAt: r.engine_collected_at.toISOString(),
+    networks: r.networks_collected_at
+      ? (r.networks ?? []).map((n) => ({
+          name: n.name,
+          driver: n.driver,
+          scope: n.scope,
+          internal: n.internal,
+          subnets: n.subnets,
+        }))
+      : null,
+    networksTruncated: r.networks_truncated,
+    networksCollectedAt: r.networks_collected_at?.toISOString() ?? null,
   };
 });
 
