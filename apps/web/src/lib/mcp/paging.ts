@@ -21,6 +21,7 @@ const cursorSchema = z.strictObject({
   p: z.literal("offset"),
   at: z.int().positive(),
   h: z.string(),
+  pin: z.string().max(100).optional(),
 });
 
 export type Page = {
@@ -34,6 +35,12 @@ export type Page = {
   // next_cursor, from the total of each list that `limit` covers: null once
   // all of them are finished.
   next: (...totals: number[]) => string | null;
+  // For a list inside something the call picks itself, such as "the latest
+  // report": pin() its id, and the cursors carry it, so the next page reads
+  // the same one. `pinned` is the id from the cursor. A forged one is only an
+  // id, to be looked up in the viewer's workspace like any argument.
+  pin: (id: string) => void;
+  pinned: string | null;
 };
 
 const MALFORMED =
@@ -71,6 +78,7 @@ export function openPage(tool: string, args: Record<string, unknown>): Page {
   const limit = typeof args.limit === "number" ? args.limit : 1;
   const h = hashCall(tool, args);
   let offset = 0;
+  let pinned: string | null = null;
 
   if (typeof args.cursor === "string") {
     const c = decode(args.cursor);
@@ -80,7 +88,10 @@ export function openPage(tool: string, args: Record<string, unknown>): Page {
     if (c.at % limit !== 0) throw new ToolError(MALFORMED);
 
     offset = c.at;
+    pinned = c.pin ?? null;
   }
+
+  let pin = pinned;
 
   const end = offset + limit;
 
@@ -88,6 +99,10 @@ export function openPage(tool: string, args: Record<string, unknown>): Page {
     offset,
     number: offset / limit + 1,
     slice: (items) => items.slice(offset, end),
+    pinned,
+    pin(id) {
+      pin = id;
+    },
     next(...totals) {
       const total = Math.max(...totals);
 
@@ -97,7 +112,12 @@ export function openPage(tool: string, args: Record<string, unknown>): Page {
 
       if (total <= end) return null;
 
-      const cursor: z.output<typeof cursorSchema> = { p: "offset", at: end, h };
+      const cursor: z.output<typeof cursorSchema> = {
+        p: "offset",
+        at: end,
+        h,
+        ...(pin === null ? {} : { pin }),
+      };
 
       return Buffer.from(JSON.stringify(cursor)).toString("base64url");
     },

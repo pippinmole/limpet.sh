@@ -184,6 +184,18 @@ The same rule holds inside the results:
   wasn't inspected there, and which hosts' images weren't read. When the reference is also a
   different, uninspected image on other hosts, the answer names them in `image_not_inspected_on`.
 
+**Trends.** `get_vulnerability_trends` takes its numbers from `getVulnTrends`, the query behind the Overview's graphs. A
+host that goes silent keeps its last known vulnerabilities there, so `getTrendCoverage` (`queries-trend-coverage.ts`)
+adds, from the stored snapshots, which hosts were up to date at each point. `coverage_changes` lists when that set
+changed. A host whose list hit the agent's size limit counts as partly read, and a 0 is null until a host was read in
+full.
+
+**Reports.** `list_reports` and `get_report` read the stored snapshot of a report, so they describe the moment it was
+generated and have no `data_status`: a report lists its own coverage gaps, and `gaps_not_recorded` names the kinds
+that the stored snapshot leaves out. A report with another `schema_version` is listed as unreadable, and reading it is
+a tool error. Channels, recipients and deliveries are never returned. The cursor of the latest report holds its id
+(`page.pin`), so a report generated between two pages doesn't mix them.
+
 **Reference:** every tool, with example questions, arguments and result fields, is in
 [apps/docs/content/docs/core/mcp-tools](../apps/docs/content/docs/core/mcp-tools/index.mdx), published at
 [docs.limpet.sh/docs/core/mcp-tools](https://docs.limpet.sh/docs/core/mcp-tools). It is generated from the tool
