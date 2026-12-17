@@ -1,5 +1,5 @@
-// list_changes against a real database: how the validity ranges of packages,
-// containers and images become one item per change.
+// list_changes against a real database: how the validity ranges of every kind
+// become one item per change.
 import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
@@ -33,6 +33,10 @@ type Item = {
   first_at: string;
   times: number;
   host: { hostname: string };
+  swarm_cluster_id: string | null;
+  transport: string | null;
+  rotating_ports: object | null;
+  unknown: string[];
   name: Value | null;
   count: number | null;
   ecosystem: string | null;
@@ -42,9 +46,17 @@ type Item = {
   dashboard_url: string;
   unchecked_since: string | null;
 };
-type Gap = { host: { hostname: string }; kinds: string[]; from: string | null; to: string | null };
+type Gap = {
+  host: { hostname: string };
+  swarm_cluster_id: string | null;
+  kinds: string[];
+  transports: string[] | null;
+  from: string | null;
+  to: string | null;
+};
 type Out = {
   window_gaps: Gap[];
+  host_swarm: string | null;
   changes: Item[];
   total: number;
   next_cursor: string | null;
@@ -62,7 +74,10 @@ beforeAll(async () => {
   };
 });
 
-beforeEach(() => testPool.query("DELETE FROM hosts WHERE workspace_id = $1", [workspaceId]));
+beforeEach(async () => {
+  await testPool.query("DELETE FROM swarm_clusters WHERE workspace_id = $1", [workspaceId]);
+  await testPool.query("DELETE FROM hosts WHERE workspace_id = $1", [workspaceId]);
+});
 
 afterAll(async () => {
   await cleanup();
@@ -156,7 +171,124 @@ async function addImage(
   );
 }
 
-const ALL_OK = ["deb_packages", "docker_containers", "docker_images"];
+type Service = {
+  state?: string | null;
+  mode?: string | null;
+  user?: string | null;
+  attrs?: object;
+  description?: string | null;
+};
+
+const addService = (
+  host: string,
+  name: string,
+  from: string,
+  to: string | null = null,
+  s: Service = {},
+) =>
+  testPool.query(
+    `INSERT INTO host_services (host_id, manager, name, display_name, start_mode, state, run_as,
+                                binary_path, attrs, row_key, row_hash, first_seen_at, removed_at)
+     VALUES ($1, 'systemd', $2, $3, $4, $5, $6, '/usr/bin/x', $7, 'systemd/' || $2, 'x', $8, $9)`,
+    [
+      host,
+      name,
+      s.description ?? null,
+      s.mode === undefined ? "auto" : s.mode,
+      s.state === undefined ? "running" : s.state,
+      s.user === undefined ? "root" : s.user,
+      s.attrs ?? {},
+      from,
+      to,
+    ],
+  );
+
+const addPort = (
+  host: string,
+  proto: "tcp" | "tcp6" | "udp",
+  port: number,
+  from: string,
+  to: string | null = null,
+  process: string | null = "svc",
+) => {
+  const addr = proto === "tcp6" ? "::" : "0.0.0.0";
+
+  return testPool.query(
+    `INSERT INTO host_listeners (host_id, transport, proto, local_addr, port, process_name, row_key,
+                                 row_hash, first_seen_at, removed_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, 'x', $8, $9)`,
+    [host, proto.slice(0, 3), proto, addr, port, process, `${proto} ${addr}:${port}`, from, to],
+  );
+};
+
+const addUser = (
+  host: string,
+  name: string,
+  from: string,
+  to: string | null = null,
+  { groups = [name], admin = false, uid = 1000 } = {},
+) =>
+  testPool.query(
+    `INSERT INTO host_users (host_id, name, uid, gid, home, shell, groups, login_shell, admin,
+                             row_key, row_hash, first_seen_at, removed_at)
+     VALUES ($1, $2, $3, 1000, '/home/' || $2, '/bin/sh', $4, true, $5, $2, 'x', $6, $7)`,
+    [host, name, uid, groups, admin, from, to],
+  );
+
+async function addSwarm(
+  cluster: string,
+  managers: string[],
+  { since = OLD, confirmed = ago(0), ws = workspaceId } = {},
+) {
+  await testPool.query(
+    `INSERT INTO swarm_clusters (workspace_id, cluster_id, set_hash, confirmed_at, changed_at,
+                                 first_seen_at, last_manager_host_id)
+     VALUES ($1, $2, 'x', $3, $3, $4, $5)`,
+    [ws, cluster, confirmed, since, managers[0]],
+  );
+  await testPool.query(
+    `INSERT INTO host_docker (host_id, swarm_cluster_id, swarm_role, swarm_state)
+     SELECT unnest($1::uuid[]), $2, 'manager', 'active'`,
+    [managers, cluster],
+  );
+}
+
+const addSwarmService = (
+  cluster: string,
+  name: string,
+  from: string,
+  to: string | null = null,
+  { id = name, image = "acme/api:1", replicas = 2, ports = [] as object[], ws = workspaceId } = {},
+) =>
+  testPool.query(
+    `INSERT INTO swarm_services (workspace_id, cluster_id, service_id, name, image, mode, replicas,
+                                 swarm_stack, labels, ports, row_key, row_hash, live_hash,
+                                 first_seen_at, removed_at)
+     VALUES ($1, $2, $3, $4, $5, 'replicated', $6, 'shop', '{"token":"label-secret"}', $7, $3, 'x', 'x',
+             $8, $9)`,
+    [ws, cluster, id, name, image, replicas, JSON.stringify(ports), from, to],
+  );
+
+const ALL_OK = [
+  "deb_packages",
+  "docker_containers",
+  "docker_images",
+  "systemd_services",
+  "tcp_listeners",
+  "udp_listeners",
+  "local_users",
+];
+// The kinds they are of, as the answer lists them.
+const HOST_KINDS = ["packages", "containers", "images", "services", "ports", "users"];
+
+const FACTS: Record<string, string> = {
+  docker_containers: "containers:docker",
+  docker_images: "images:docker",
+  systemd_services: "services:systemd",
+  tcp_listeners: "listeners:tcp",
+  udp_listeners: "listeners:udp",
+  local_users: "users:local",
+};
 
 // One push at each time, with these collectors ok and the others failed, and
 // what ingest keeps of the newest one.
@@ -169,7 +301,7 @@ async function addPushes(
   ahead = "0",
 ) {
   const status = Object.fromEntries(
-    ALL_OK.map((c) => [c, { status: ok.includes(c) ? "ok" : "error" }]),
+    [...ALL_OK, ...ok].map((c) => [c, { status: ok.includes(c) ? "ok" : "error" }]),
   );
 
   await testPool.query(
@@ -188,15 +320,14 @@ async function addPushes(
       [host, times],
     );
 
-  for (const kind of ["containers", "images"])
-    if (ok.includes(`docker_${kind}`))
-      await testPool.query(
-        `INSERT INTO host_fact_state (host_id, kind, set_hash, confirmed_at, changed_at)
-         SELECT $1, $2, 'x', max(t), max(t) FROM unnest($3::timestamptz[]) t
-         ON CONFLICT (host_id, kind) DO UPDATE
-           SET confirmed_at = greatest(host_fact_state.confirmed_at, excluded.confirmed_at)`,
-        [host, `${kind}:docker`, times],
-      );
+  for (const kind of ok.flatMap((c) => FACTS[c] ?? []))
+    await testPool.query(
+      `INSERT INTO host_fact_state (host_id, kind, set_hash, confirmed_at, changed_at)
+       SELECT $1, $2, 'x', max(t), max(t) FROM unnest($3::timestamptz[]) t
+       ON CONFLICT (host_id, kind) DO UPDATE
+         SET confirmed_at = greatest(host_fact_state.confirmed_at, excluded.confirmed_at)`,
+      [host, kind, times],
+    );
 }
 
 // Every quarter of an hour, the oldest first, both ends included.
@@ -402,7 +533,7 @@ test("a host that was silent in the window is a gap, also after it has recovered
   await addPackage(steady, "curl", "1", OLD, ago(24));
   const gaps = async (args: Record<string, unknown>) =>
     (await call(args)).out.window_gaps.map((g) => [g.host.hostname, g.kinds, g.from, g.to]);
-  const kinds = ["packages", "containers", "images"];
+  const kinds = HOST_KINDS;
 
   // Only silence, with the last list from before it and none up to its end.
   const silent = await call({ since: ago(40), until: ago(30) });
@@ -410,7 +541,10 @@ test("a host that was silent in the window is a gap, also after it has recovered
   expect(silent.out.window_gaps).toMatchObject([
     { host: { hostname: "web-01" }, kinds, from: ago(48), to: null },
   ]);
-  expect(silent.text).toContain("web-01: no list of packages, containers or images");
+  expect(silent.text).toContain(
+    "web-01: no list of packages, containers, images, systemd services, listening ports or local " +
+      "users after",
+  );
   expect(silent.text).toContain("in the data limpet.sh has");
   // Its end is the first list after it, where the changes show.
   expect(await gaps({ since: ago(50) })).toEqual([["web-01", kinds, ago(48), ago(24)]]);
@@ -470,7 +604,11 @@ test("gaps are per kind, and go by the agent's interval", async () => {
 
   // Docker failed for a day while packages went on.
   await addPushes(docker, pushes(60, 40));
-  await addPushes(docker, pushes(40, 15).slice(1, -1), ["deb_packages"]);
+  await addPushes(
+    docker,
+    pushes(40, 15).slice(1, -1),
+    ALL_OK.filter((c) => !c.startsWith("docker")),
+  );
   await addPushes(docker, pushes(15, 0));
   await addPushes(daily, [ago(60), ago(36), ago(12)], ALL_OK, rows[0].id);
   // Docker was never read there: data_status says so.
@@ -621,7 +759,10 @@ test("since after until is a tool error, and a gap in the data is never 'none'",
   const { text } = await call();
 
   expect(text).toContain("unread-01: not_reported");
-  expect(text).toContain("No changes of packages, containers or images seen");
+  expect(text).toContain(
+    "No changes of packages, containers, images, systemd services, listening ports, local users " +
+      "or Swarm services seen",
+  );
   expect(text).toContain("in the data limpet.sh has");
 
   const res = await listChanges.call(
@@ -632,4 +773,521 @@ test("since after until is a tool error, and a gap in the data is never 'none'",
 
   expect(res.isError).toBe(true);
   expect(resultText(res)).toContain("has to be before until");
+});
+
+test("services, ports and users: added, removed and changed", async () => {
+  const host = await addHost("web-01");
+
+  await addService(host, "cron", OLD, ago(9));
+  await addService(host, "api", OLD, ago(8), { description: "API", attrs: {} });
+  await addService(host, "api", ago(8), null, {
+    description: "API",
+    user: null,
+    attrs: { dynamic_user: true },
+  });
+  await addService(host, "new", ago(7), null, {
+    state: null,
+    mode: null,
+    user: null,
+    attrs: { unreadable: ["/etc/systemd/system/new.service"] },
+  });
+  await addPort(host, "tcp", 80, OLD, ago(6), "nginx");
+  await addPort(host, "tcp", 80, ago(6), null, "caddy");
+  await addPort(host, "tcp6", 22, ago(5), null, null);
+  // It has no field: the row changed, but nothing that is shown.
+  await addPort(host, "udp", 53, OLD, ago(5));
+  await addPort(host, "udp", 53, ago(5));
+  await addPort(host, "udp", 123, OLD, ago(4), "ntpd");
+  await addUser(host, "ada", OLD, ago(3));
+  await addUser(host, "ada", ago(3), null, { groups: ["sudo", "ada"], admin: true });
+  await addUser(host, "bob", OLD, ago(2));
+  await addUser(host, "eve", ago(1), null, { uid: 4294967294 });
+  const { out, text } = await call({ kinds: ["services", "ports", "users"] });
+  const user = (uid: string, name: string) => ({
+    uid,
+    gid: "1000",
+    home: `/home/${name}`,
+    shell: "/bin/sh",
+    groups: name,
+    login_shell: "true",
+    admin: "false",
+  });
+  const side = (o: Record<string, string>, after: boolean) =>
+    Object.fromEntries(Object.entries(o).map(([k, v]) => [k, after ? [[], [v]] : [[v], []]]));
+  const service = { state: "running", start_mode: "auto", run_as: "root", dynamic_user: "false" };
+
+  expect(out.changes.map((i) => [i.kind, i.transport, i.at, ...short(i)])).toEqual([
+    ["users", null, ago(1), "added", "eve", side(user("4294967294", "eve"), true)],
+    ["users", null, ago(2), "removed", "bob", side(user("1000", "bob"), false)],
+    [
+      "users",
+      null,
+      ago(3),
+      "changed",
+      "ada",
+      { groups: [["ada"], ["ada", "sudo"]], admin: [["false"], ["true"]] },
+    ],
+    ["ports", "udp", ago(4), "removed", "0.0.0.0:123", { process: [["ntpd"], []] }],
+    ["ports", "tcp", ago(5), "added", "[::]:22", {}],
+    ["ports", "tcp", ago(6), "changed", "0.0.0.0:80", { process: [["nginx"], ["caddy"]] }],
+    ["services", null, ago(7), "added", "new", { binary_path: [[], ["/usr/bin/x"]] }],
+    [
+      "services",
+      null,
+      ago(8),
+      "changed",
+      "api",
+      {
+        state: [["running"], ["running"]],
+        run_as: [["root"], []],
+        dynamic_user: [["false"], ["true"]],
+      },
+    ],
+    [
+      "services",
+      null,
+      ago(9),
+      "removed",
+      "cron",
+      side({ ...service, binary_path: "/usr/bin/x" }, false),
+    ],
+  ]);
+  expect(out.changes.map((i) => i.unknown).filter((u) => u.length)).toEqual([
+    ["process"],
+    ["state", "start_mode", "run_as"],
+  ]);
+  expect(out.changes.map((i) => i.dashboard_url.split(`/hosts/${host}/`)[1])).toEqual([
+    ...Array(3).fill("users"),
+    ...Array(3).fill("listeners"),
+    ...Array(3).fill("services"),
+  ]);
+  expect(text).toContain(`TCP listening port "[::]:22" added on web-01: not known: process.`);
+});
+
+test("a service that starts and stops all week is one item, next to its real change", async () => {
+  const host = await addHost("web-01");
+  const state = (i: number) => (i % 2 ? "stopped" : "running");
+
+  for (let i = 0; i < 60; i++)
+    await addService(host, "flap", i ? ago(80 - i) : OLD, ago(79 - i), { state: state(i) });
+
+  await addService(host, "flap", ago(20), null, { user: "ada" });
+  expect(await changes({ kinds: ["services"] })).toEqual([
+    ["changed", "flap", { state: [["stopped"], ["running"]], run_as: [["root"], ["ada"]] }],
+    ["changed", "flap", { state: [["running"], ["stopped"]] }],
+  ]);
+  expect((await call({ kinds: ["services"] })).out.changes[1]).toMatchObject({
+    times: 59,
+    first_at: ago(79),
+    at: ago(21),
+  });
+});
+
+test("a new host gives one item per kind, and per transport, whenever each was first read", async () => {
+  const host = await addHost("new-01");
+
+  for (let i = 0; i < 40; i++) {
+    await addService(host, `s${i}`, ago(9));
+    await addUser(host, `u${i}`, ago(9));
+    await addPort(host, "tcp", 1000 + i, ago(9));
+    // UDP was read for the first time later.
+    await addPort(host, "udp", 1000 + i, ago(5));
+  }
+
+  await addPort(host, "tcp", 22, ago(5));
+  await addPort(host, "udp", 53, ago(3));
+  const { out, text } = await call({ kinds: ["services", "ports", "users"] });
+
+  expect(
+    out.changes
+      .map((i) => [i.at, i.kind, i.transport, i.change, i.name?.text ?? null, i.count])
+      .toSorted((a, b) => (a.join() < b.join() ? -1 : 1)),
+  ).toEqual([
+    [ago(9), "ports", "tcp", "first_inventory", null, 40],
+    [ago(9), "services", null, "first_inventory", null, 40],
+    [ago(9), "users", null, "first_inventory", null, 40],
+    [ago(5), "ports", "tcp", "added", "0.0.0.0:22", null],
+    [ago(5), "ports", "udp", "first_inventory", null, 40],
+    [ago(3), "ports", "udp", "added", "0.0.0.0:53", null],
+  ]);
+  expect(text).toContain("first list of UDP listening ports on new-01: 40, there already");
+});
+
+test("after an empty first list it is an addition, for the transport that was read", async () => {
+  const host = await addHost("web-01");
+
+  await addPushes(host, [ago(9)], ["tcp_listeners", "systemd_services"]);
+  await addPort(host, "tcp", 80, ago(5));
+  await addPort(host, "udp", 53, ago(5));
+  await addService(host, "api", ago(5));
+  await addUser(host, "ada", ago(5));
+  expect((await call()).out.changes.map((i) => [i.kind, i.transport, i.change]).toSorted()).toEqual(
+    [
+      ["ports", "tcp", "added"],
+      ["ports", "udp", "first_inventory"],
+      ["services", null, "added"],
+      ["users", null, "first_inventory"],
+    ],
+  );
+});
+
+test("an agent that doesn't report its collectors is read for TCP ports only", async () => {
+  const host = await addHost("old-01");
+
+  await testPool.query(
+    `INSERT INTO snapshots (host_id, schema_version, collected_at, received_at, os_id, os_version_id)
+     SELECT $1, 1, t, t, 'ubuntu', '22.04' FROM unnest($2::timestamptz[]) t`,
+    [host, pushes(60, 30)],
+  );
+  await addPushes(host, pushes(60, 59), ["udp_listeners", "systemd_services"]);
+  await testPool.query(
+    `INSERT INTO host_fact_state (host_id, kind, set_hash, confirmed_at, changed_at)
+     VALUES ($1, 'listeners:tcp', 'x', $2, $2)`,
+    [host, ago(30)],
+  );
+  await addPort(host, "tcp", 80, ago(55));
+  await addPort(host, "udp", 53, ago(55));
+  const { out, text } = await call({ kinds: ["ports"], since: ago(57), until: ago(1) });
+
+  // Both were read before, so neither is a first list.
+  expect(out.changes.map((i) => i.change)).toEqual(["added", "added"]);
+  expect(out.window_gaps.map((g) => [g.kinds, g.transports, g.from, g.to])).toEqual([
+    [["ports"], ["udp"], ago(59), null],
+    [["ports"], ["tcp"], ago(30), null],
+  ]);
+  expect(text).toContain("old-01: no list of UDP listening ports after");
+});
+
+test("a kind whose list failed has a gap, and nothing of it reads as removed", async () => {
+  const host = await addHost("web-01");
+
+  await addPushes(host, pushes(60, 40));
+  await addPushes(
+    host,
+    pushes(40, 10).slice(1),
+    ALL_OK.filter((c) => c !== "local_users" && c !== "udp_listeners"),
+  );
+  await addUser(host, "ada", OLD);
+  await addPort(host, "udp", 53, OLD);
+  const { out, text } = await call({ since: ago(50), until: ago(11) });
+
+  expect(out.changes).toEqual([]);
+  expect(out.window_gaps.map((g) => [g.kinds, g.transports, g.from, g.to])).toEqual([
+    [["ports", "users"], ["udp"], ago(40), null],
+  ]);
+  expect(text).toContain("in the data limpet.sh has");
+});
+
+test("Swarm services: by name in each Swarm, with no host, and never their labels", async () => {
+  const [one, two] = [await addHost("mgr-01"), await addHost("mgr-02")];
+  const [a, b] = [`a-${tag}`, `b-${tag}`];
+
+  await addSwarm(a, [one]);
+  await addSwarm(b, [two], { since: ago(9) });
+  await addSwarmService(a, "api", OLD, ago(8));
+  // Created again by another deploy, then scaled twice.
+  await addSwarmService(a, "api", ago(8), ago(7), { id: "api2", image: "acme/api:2" });
+  await addSwarmService(a, "api", ago(7), ago(6), { id: "api2", image: "acme/api:2", replicas: 3 });
+  await addSwarmService(a, "api", ago(6), null, {
+    id: "api2",
+    image: "acme/api:2",
+    replicas: 5,
+    ports: [{ published: 80, target: 8080, proto: "tcp", publish_mode: "ingress" }],
+  });
+  // The same name in another Swarm, whose first list is in the window.
+  await addSwarmService(b, "api", ago(9));
+  await addSwarmService(b, "db", ago(9), ago(5));
+  await addSwarmService(b, "web", ago(4));
+  const { out, text } = await call({ kinds: ["swarm_services"] });
+  const shop = { mode: "replicated", replicas: "2", stack: "shop", image: "acme/api:1" };
+
+  expect(out.changes.map((i) => [i.swarm_cluster_id, ...short(i)])).toEqual([
+    [b, "added", "web", Object.fromEntries(Object.entries(shop).map(([k, v]) => [k, [[], [v]]]))],
+    [b, "removed", "db", Object.fromEntries(Object.entries(shop).map(([k, v]) => [k, [[v], []]]))],
+    [
+      a,
+      "changed",
+      "api",
+      { replicas: [["3"], ["5"]], published_ports: [[], ["80->8080/tcp (ingress)"]] },
+    ],
+    [a, "changed", "api", { replicas: [["2"], ["3"]] }],
+    [a, "changed", "api", { image: [["acme/api:1"], ["acme/api:2"]] }],
+    [b, "first_inventory", null, {}],
+  ]);
+  expect(out.changes.at(-1)).toMatchObject({ count: 2, host: null });
+  expect(out.changes[0].dashboard_url).toEndWith(`/swarm/${b}`);
+  expect(JSON.stringify(out) + text).not.toContain("label-secret");
+});
+
+test("Swarm services of a host are those of the Swarm it is in, in this organization", async () => {
+  const [a, b, left] = [`a-${tag}`, `b-${tag}`, `left-${tag}`];
+  const manager = await addHost("mgr-01");
+  const worker = await addHost("worker-01");
+  const gone = await addHost("gone-01", true);
+
+  await addHost("alone-01");
+  await addSwarm(a, [manager]);
+  await addSwarm(b, [await addHost("mgr-02")]);
+  // Only an archived host was ever in it.
+  await addSwarm(left, [gone]);
+
+  for (const cluster of [a, b, left]) {
+    await addSwarmService(cluster, "base", OLD, null, { id: `${cluster}-base` });
+    await addSwarmService(cluster, `new-${cluster}`, ago(5));
+  }
+
+  // A worker whose agent reads only containers.
+  await addContainer(worker, OLD, null, { swarm: "base" });
+  await testPool.query("UPDATE host_containers SET swarm_service_id = $2 WHERE host_id = $1", [
+    worker,
+    `${b}-base`,
+  ]);
+  // The same Swarm seen by another organization.
+  const { id: ws } = await createWorkspace();
+
+  await addSwarm(a, [await addHost("other-01", false, ws)], { ws });
+  await addSwarmService(a, "theirs", ago(4), null, { ws });
+  const of = async (host?: string) =>
+    (await call({ kinds: ["swarm_services"], ...(host ? { host } : {}) })).out.changes.map(
+      (i) => i.name?.text,
+    );
+
+  expect((await of()).toSorted()).toEqual([`new-${a}`, `new-${b}`]);
+  expect(await of("mgr-01")).toEqual([`new-${a}`]);
+  expect(await of("worker-01")).toEqual([`new-${b}`]);
+  expect(await of("gone-01")).toEqual([`new-${left}`]);
+  expect(await of("alone-01")).toEqual([]);
+});
+
+test("a host whose Swarm isn't known says so, instead of that nothing changed", async () => {
+  const cluster = `a-${tag}`;
+  const manager = await addHost("mgr-01");
+  const worker = await addHost("worker-01");
+
+  await addHost("unread-01");
+  const outside = await addHost("alone-01");
+  const locked = await addHost("locked-01");
+
+  await addSwarm(cluster, [manager]);
+  await addSwarmService(cluster, "base", OLD, null, { id: "base-id" });
+  await addSwarmService(cluster, "new", ago(5));
+  await testPool.query(
+    `INSERT INTO host_docker (host_id, swarm_role, swarm_state, engine_collected_at)
+     VALUES ($1, 'worker', 'active', now()), ($2, NULL, NULL, now()), ($3, NULL, 'locked', now())`,
+    [worker, outside, locked],
+  );
+
+  const of = async (host: string) => {
+    const { out, text } = await call({ kinds: ["swarm_services"], host });
+
+    expect(text.includes("or only while its Swarm was locked")).toBe(out.host_swarm === "unknown");
+
+    return [out.host_swarm, out.total, text.includes("No changes of Swarm services seen")];
+  };
+
+  expect(await of("mgr-01")).toEqual(["known", 1, false]);
+  expect(await of("worker-01")).toEqual(["worker_unknown", 0, false]);
+  expect(await of("unread-01")).toEqual(["unknown", 0, false]);
+  expect(await of("locked-01")).toEqual(["unknown", 0, false]);
+  expect(await of("alone-01")).toEqual(["none", 0, true]);
+
+  // Once it runs a service that a manager has listed.
+  await addContainer(worker, OLD, null, { swarm: "base" });
+  await testPool.query(
+    "UPDATE host_containers SET swarm_service_id = 'base-id' WHERE host_id = $1",
+    [worker],
+  );
+  expect(await of("worker-01")).toEqual(["known", 1, false]);
+});
+
+test("a manager that left for another Swarm doesn't count for the first one", async () => {
+  const manager = await addHost("mgr-01");
+  const [a, b] = [`a-${tag}`, `b-${tag}`];
+
+  await addPushes(manager, pushes(60, 0), [...ALL_OK, "swarm_services"]);
+  await addSwarm(a, [manager], { confirmed: ago(30) });
+  await addSwarmService(a, "api", OLD);
+  await testPool.query("DELETE FROM host_docker WHERE host_id = $1", [manager]);
+  await addSwarm(b, [manager], { since: ago(29, 45) });
+  await addSwarmService(b, "api", ago(29, 45));
+
+  const { out, text } = await call({ kinds: ["swarm_services"], since: ago(50) });
+
+  expect(out.window_gaps.map((g) => [g.swarm_cluster_id, g.from, g.to])).toEqual([
+    [a, ago(30), null],
+    // Before its first list.
+    [b, null, ago(29, 45)],
+  ]);
+  expect(text).toContain("lists from one that was demoted or left since don't count");
+});
+
+test("the last list of a manager whose clock is ahead counts", async () => {
+  const manager = await addHost("mgr-01");
+  const cluster = `a-${tag}`;
+
+  await addPushes(manager, [ago(20), ago(0)], [...ALL_OK, "swarm_services"], null, "1 hour");
+  // Ingest's clock, a moment before the database's.
+  await addSwarm(cluster, [manager], { confirmed: new Date(BASE - 50).toISOString() });
+  await testPool.query(
+    `UPDATE swarm_clusters SET confirmed_snapshot_id =
+       (SELECT id FROM snapshots WHERE host_id = $1 ORDER BY received_at DESC LIMIT 1)
+     WHERE workspace_id = $2`,
+    [manager, workspaceId],
+  );
+  await addSwarmService(cluster, "api", OLD);
+  const { out } = await call({ kinds: ["swarm_services"], since: ago(21) });
+
+  expect(out.window_gaps.map((g) => [g.from, g.to])).toContainEqual([ago(20), ago(0)]);
+  expect(out.window_gaps.filter((g) => g.to === null)).toEqual([]);
+});
+
+test("a program with another port in every list is one item, on every page and in the total", async () => {
+  const [one, two] = [await addHost("web-01"), await addHost("web-02")];
+
+  for (const host of [one, two]) {
+    await addPort(host, "udp", 53, OLD);
+    await addPort(host, "udp", 33000, OLD, ago(20), "dns");
+
+    for (let i = 1; i <= 8; i++)
+      await addPort(host, "udp", 33000 + i, ago(21 - i), i < 8 ? ago(20 - i) : null, "dns");
+  }
+
+  // One that stays, one with no known process, and one that is replaced once.
+  await addPort(one, "udp", 45000, ago(18), null, "dns");
+  await addPort(one, "udp", 46000, ago(17), ago(16), null);
+  await addPort(one, "udp", 46001, ago(16), ago(15), null);
+  await addPort(one, "tcp", 47000, OLD, ago(14), "app");
+  await addPort(one, "tcp", 47001, ago(14), null, "app");
+  const { out } = await call({ kinds: ["ports"] });
+
+  expect(
+    out.changes.map((i) => `${i.host.hostname} ${i.change} ${i.name!.text}`).toSorted(),
+  ).toEqual([
+    "web-01 added 0.0.0.0:33008",
+    "web-01 added 0.0.0.0:45000",
+    "web-01 added 0.0.0.0:46000",
+    "web-01 added 0.0.0.0:46001",
+    "web-01 added 0.0.0.0:47001",
+    "web-01 changed 0.0.0.0",
+    "web-01 removed 0.0.0.0:33000",
+    "web-01 removed 0.0.0.0:46000",
+    "web-01 removed 0.0.0.0:46001",
+    "web-01 removed 0.0.0.0:47000",
+    "web-02 added 0.0.0.0:33008",
+    "web-02 changed 0.0.0.0",
+    "web-02 removed 0.0.0.0:33000",
+  ]);
+  expect(out.changes.find((i) => i.change === "changed")).toMatchObject({
+    first_at: ago(20),
+    at: ago(13),
+    times: 8,
+    rotating_ports: {
+      total: 7,
+      listed: [1, 2, 3, 4, 5, 6, 7].map((i) => 33000 + i),
+      not_listed: 0,
+    },
+  });
+
+  const paged: Item[] = [];
+  let cursor: string | null = null;
+
+  do {
+    const page: Out = (await call({ kinds: ["ports"], limit: 2, ...(cursor ? { cursor } : {}) }))
+      .out;
+
+    expect(page.total).toBe(13);
+    paged.push(...page.changes);
+    cursor = page.next_cursor;
+  } while (cursor);
+
+  expect(paged).toEqual(out.changes);
+});
+
+test("a Swarm has a gap when none of its managers sent a list, and a worker never does", async () => {
+  const [one, two] = [await addHost("mgr-01"), await addHost("mgr-02")];
+  const worker = await addHost("worker-01");
+  const cluster = `a-${tag}`;
+  const ok = [...ALL_OK, "swarm_services"];
+
+  await addSwarm(cluster, [one, two]);
+  await testPool.query(
+    `INSERT INTO host_docker (host_id, swarm_cluster_id, swarm_role, swarm_state)
+     VALUES ($1, $2, 'worker', 'active')`,
+    [worker, cluster],
+  );
+  await addPushes(worker, pushes(60, 0));
+  // One takes over from the other, then neither can read it for ten hours.
+  await addPushes(one, pushes(60, 40), ok);
+  await addPushes(one, pushes(40, 0).slice(1));
+  await addPushes(two, pushes(60, 45).slice(0, -1));
+  await addPushes(two, pushes(45, 20), ok);
+  await addPushes(two, pushes(20, 10).slice(1, -1));
+  await addPushes(two, pushes(10, 0), ok);
+  await addSwarmService(cluster, "api", OLD, ago(10));
+  await addSwarmService(cluster, "db", OLD, ago(30));
+
+  // Another organization, with a manager in the same Swarm that always sends
+  // its list, and a Swarm of its own that never does.
+  const ws = (await createWorkspace()).id;
+  const other = await addHost("other-01", false, ws);
+  const silent = await addHost("other-02", false, ws);
+
+  await addPushes(other, pushes(60, 0), ok);
+  await addSwarm(cluster, [other], { ws });
+  await addPushes(silent, pushes(60, 0));
+  await addSwarm(`other-${tag}`, [silent], { ws });
+
+  const { out, text } = await call({ since: ago(50) });
+  const gap = { swarm_cluster_id: cluster, kinds: ["swarm_services"], transports: null };
+
+  expect(out.window_gaps).toEqual([{ host: null, ...gap, from: ago(20), to: ago(10) }] as never);
+  expect(out.changes.map((i) => [i.name?.text, i.unchecked_since])).toEqual([
+    ["api", ago(20)],
+    ["db", null],
+  ]);
+  expect(text).toContain(`Swarm ${cluster}: no list of Swarm services from`);
+  // The same for one host in it, and not for other kinds.
+  expect((await call({ since: ago(50), host: "worker-01" })).out.window_gaps).toHaveLength(1);
+  expect((await call({ since: ago(50), kinds: HOST_KINDS })).out.window_gaps).toEqual([]);
+});
+
+test("paging across kinds that changed at one time loses and repeats nothing", async () => {
+  const at = ago(5);
+  const hosts = [await addHost("web-01"), await addHost("web-02")];
+
+  await addSwarm(`a-${tag}`, [hosts[0]]);
+
+  for (let i = 0; i < 3; i++) await addSwarmService(`a-${tag}`, `svc${i}`, at);
+
+  for (const host of hosts) {
+    await addPackage(host, "curl", "1", OLD, at);
+    await addContainer(host, OLD, at);
+    await addImage(host, "sha256:one", ["acme/web:1"], OLD, at);
+    // The first list of one kind, and additions and removals of the others.
+    await addUser(host, "ada", at);
+    await addUser(host, "bob", at);
+
+    for (const proto of ["tcp", "tcp6", "udp"] as const) await addPort(host, proto, 53, OLD, at);
+
+    await addService(host, "old", OLD, at);
+    await addService(host, "new", at);
+  }
+
+  const whole = (await call()).out;
+  const seen: Item[] = [];
+  let cursor: string | undefined;
+
+  do {
+    const { out } = await call({ limit: 2, cursor });
+
+    expect(out.total).toBe(whole.total);
+    seen.push(...out.changes);
+    cursor = out.next_cursor ?? undefined;
+  } while (cursor);
+
+  // Three of packages, containers and images, one of users, three ports and two
+  // services for each host, and the Swarm's services.
+  expect(whole.total).toBe(2 * (3 + 1 + 3 + 2) + 3);
+  expect(new Set(whole.changes.map((i) => i.at))).toEqual(new Set([at]));
+  expect(seen).toEqual(whole.changes);
 });

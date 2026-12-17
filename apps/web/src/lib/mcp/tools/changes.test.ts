@@ -2,8 +2,8 @@
 
 import { describe, expect, test } from "bun:test";
 
-import type { Change } from "@/lib/changes";
-import type { ChangesQuery, CollectionGap } from "@/lib/queries-changes";
+import { CHANGE_KINDS, type Change } from "@/lib/changes";
+import type { ChangesQuery, CollectionGap, HostSwarm } from "@/lib/queries-changes";
 
 import type { GapReason } from "../data-status";
 import {
@@ -33,6 +33,8 @@ function change(over: Partial<Change> = {}): Change {
     hostId: "h1",
     hostname: "web-01",
     label: null,
+    clusterId: null,
+    transport: null,
     name: "openssl",
     count: null,
     ecosystem: "deb",
@@ -40,6 +42,8 @@ function change(over: Partial<Change> = {}): Change {
     group: null,
     running: null,
     differences: [{ field: "version", before: ["3.0.1"], after: ["3.0.2"] }],
+    unknown: [],
+    ports: null,
     ...over,
   };
 }
@@ -50,7 +54,13 @@ function fakes(
     gap,
     total,
     windowGaps = [],
-  }: { gap?: GapReason; total?: number; windowGaps?: CollectionGap[] } = {},
+    hostSwarm = "known",
+  }: {
+    gap?: GapReason;
+    total?: number;
+    windowGaps?: CollectionGap[];
+    hostSwarm?: HostSwarm;
+  } = {},
 ) {
   const calls: ChangesQuery[] = [];
   const gapCalls: Pick<ChangesQuery, "hostId" | "kinds" | "window">[] = [];
@@ -79,6 +89,11 @@ function fakes(
 
         return windowGaps;
       },
+      getHostSwarm: async (ws: string, hostId: string) => {
+        expect([ws, hostId]).toEqual([WORKSPACE, HOST.id]);
+
+        return hostSwarm;
+      },
       getChanges: async (ws: string, q: ChangesQuery) => {
         expect(ws).toBe(WORKSPACE);
         calls.push(q);
@@ -99,6 +114,8 @@ function collectionGap(over: Partial<CollectionGap> = {}): CollectionGap {
     hostId: "h1",
     hostname: "web-01",
     label: null,
+    clusterId: null,
+    transports: null,
     from: "2026-10-01T12:00:00.000000Z",
     to: AT,
     ...over,
@@ -130,7 +147,7 @@ describe("list_changes", () => {
     expect(f.calls).toEqual([
       {
         hostId: null,
-        kinds: ["packages", "containers", "images"],
+        kinds: [...CHANGE_KINDS],
         window: WINDOW,
         after: null,
         limit: 15,
@@ -154,12 +171,21 @@ describe("list_changes", () => {
   test("each kind links to its own tab", async () => {
     const { out } = await call(
       {},
-      fakes([change({ kind: "containers" }), change({ kind: "images" })]),
+      fakes([
+        change({ kind: "containers" }),
+        change({ kind: "images" }),
+        change({ kind: "services" }),
+        change({ kind: "ports", transport: "tcp" }),
+        change({ kind: "users" }),
+      ]),
     );
 
     expect(out!.changes.map((c) => c.dashboard_url.split("/").at(-1))).toEqual([
       "containers",
       "images",
+      "services",
+      "listeners",
+      "users",
     ]);
   });
 
@@ -252,7 +278,10 @@ describe("list_changes", () => {
   test("with data missing, an empty list doesn't say nothing changed", async () => {
     const { text } = await call({}, fakes([], { gap: "stale" }));
 
-    expect(text).toContain("No changes of packages, containers or images seen across the fleet");
+    expect(text).toContain(
+      "No changes of packages, containers, images, systemd services, listening ports, local users " +
+        "or Swarm services seen across the fleet",
+    );
     expect(text).toContain("in the data limpet.sh has");
     expect((await call({})).text).not.toContain("in the data limpet.sh has");
   });
@@ -320,17 +349,203 @@ describe("list_changes", () => {
     expect(text).toContain("- and 3 more.");
   });
 
-  test("kinds that aren't covered yet are named, with and without changes", async () => {
-    const missing = "services, ports, users and Swarm services aren't covered yet";
+  const SWARM = {
+    kind: "swarm_services",
+    ecosystem: null,
+    architectures: null,
+    hostId: null,
+    hostname: null,
+    clusterId: "s1",
+  } as const;
 
-    expect((await call({})).text).toContain(missing);
-    expect((await call({}, fakes([change()]))).text).toContain(missing);
-    expect(changesTool(fakes().deps).description).toContain(missing);
-    const { res, text } = await call({ kinds: ["ports"] });
+  test("a Swarm service has its Swarm and no host, and the text says whose it is", async () => {
+    const f = fakes(
+      [
+        change({
+          ...SWARM,
+          name: "api",
+          differences: [{ field: "replicas", before: ["2"], after: ["5"] }],
+        }),
+        change({ ...SWARM, name: "db", differences: [] }),
+      ],
+      {
+        windowGaps: [
+          collectionGap({ kinds: ["swarm_services"] }),
+          collectionGap({
+            kinds: ["swarm_services"],
+            hostId: null,
+            hostname: null,
+            clusterId: "s1",
+            from: "2026-10-01T18:00:00.000000Z",
+          }),
+        ],
+      },
+    );
+    const { out, text } = await call({ kinds: ["swarm_services"] }, f);
 
-    expect(res.isError).toBe(true);
-    expect(text).toContain(missing);
-    expect(text).toContain("packages, containers and images");
+    expect(out!.changes[0]).toMatchObject({
+      host: null,
+      swarm_cluster_id: "s1",
+      // Not of the gap of a host.
+      unchecked_since: "2026-10-01T18:00:00.000000Z",
+      dashboard_url: `${BASE}/dashboard/acme/swarm/s1`,
+    });
+    expect(out!.window_gaps[1]).toMatchObject({ host: null, swarm_cluster_id: "s1" });
+    expect(text).toContain(`Swarm service "api" changed in Swarm s1: replicas "2" -> "5";`);
+    expect(text).toContain(`"db" changed in Swarm s1: created again between two lists`);
+    expect(text).toContain("- Swarm s1: no list of Swarm services from");
+    expect(text).toContain("belong to a whole Swarm, not to a host.");
+    const onHost = await call({ kinds: ["swarm_services"], host: "web-01" });
+
+    expect(onHost.text).toContain("not to a host: these are of the Swarm web-01 is in now");
+    expect((await call({ kinds: ["users"] })).text).not.toContain("whole Swarm");
+    // Both gaps are named, and why the Swarm's can be wrong.
+    expect(text).toContain("lists from one that was demoted or left since don't count");
+  });
+
+  test("a host whose Swarm isn't known is never one without changes of it", async () => {
+    const onHost = (hostSwarm: HostSwarm, kinds = ["swarm_services"]) =>
+      call({ host: "web-01", kinds }, fakes([], { hostSwarm }));
+    const worker = await onHost("worker_unknown");
+
+    expect(worker.out).toMatchObject({ host_swarm: "worker_unknown" });
+    expect(worker.text).toContain(
+      "web-01 is a worker of a Swarm, and limpet.sh doesn't know which",
+    );
+    expect(worker.text).toContain("Whether Swarm services changed on web-01 from");
+    expect(worker.text).not.toContain("No changes");
+    expect(worker.text).not.toContain("these are of the Swarm");
+
+    const both = await onHost("worker_unknown", ["users", "swarm_services"]);
+
+    expect(both.text).toContain("No changes of local users seen on web-01");
+    expect(both.text).toContain("in the data limpet.sh has");
+
+    const unread = await onHost("unknown");
+
+    expect(unread.out).toMatchObject({ host_swarm: "unknown" });
+    expect(unread.text).toContain("limpet.sh doesn't know whether web-01 is in a Swarm");
+    expect(unread.text).not.toContain("No changes");
+
+    const none = await onHost("none");
+
+    expect(none.text).toContain("No changes of Swarm services seen on web-01");
+    expect(none.text).toContain("web-01 wasn't in one when Docker was last read");
+    // Only where it was asked.
+    expect((await onHost("worker_unknown", ["users"])).out).toMatchObject({ host_swarm: null });
+    expect((await call({ kinds: ["swarm_services"] })).out).toMatchObject({ host_swarm: null });
+  });
+
+  test("a program with another port each time is one line with the ports", async () => {
+    const { out, text } = await call(
+      {},
+      fakes([
+        change({
+          kind: "ports",
+          name: "0.0.0.0",
+          transport: "udp",
+          ecosystem: null,
+          architectures: null,
+          times: 50,
+          firstAt: WINDOW.from,
+          differences: [{ field: "process", before: ["dns"], after: ["dns"] }],
+          ports: {
+            total: 51,
+            listed: [40000, 40001],
+            notListed: 49,
+          },
+        }),
+      ]),
+    );
+
+    expect(out!.changes[0].rotating_ports).toEqual({
+      total: 51,
+      listed: [40000, 40001],
+      not_listed: 49,
+    });
+    expect(text).toContain(
+      `UDP listening ports on "0.0.0.0" changed on web-01: process "dns" before and after; ` +
+        `51 different ports came and went again, in 50 lists since ${WINDOW.from} ` +
+        "(40000, 40001 and 49 more).",
+    );
+  });
+
+  test("says what a failed service and a renamed user look like", async () => {
+    const { text } = await call({ kinds: ["services", "users"] });
+
+    expect(text).toContain("can't tell a failed service from a stopped one");
+    expect(text).toContain("renamed is one removed and one added, with the same uid");
+  });
+
+  test("ports: TCP and UDP have their own status, first list and gaps", async () => {
+    const port = { kind: "ports", ecosystem: null, architectures: null } as const;
+    const first = { change: "first_inventory", name: null } as const;
+    const f = fakes(
+      [
+        change({ ...port, ...first, differences: [], transport: "tcp", count: 12 }),
+        change({ ...port, ...first, differences: [], transport: "udp", count: 3 }),
+      ],
+      { windowGaps: [collectionGap({ kinds: ["ports"], transports: ["udp"] })] },
+    );
+    const { out, text } = await call({ kinds: ["ports"] }, f);
+
+    expect(f.status.asked).toEqual([[["listeners:tcp", "listeners:udp"], null]]);
+    expect(out!.changes.map((c) => [c.transport, c.unchecked_since !== null])).toEqual([
+      ["tcp", false],
+      ["udp", true],
+    ]);
+    expect(text).toContain("first list of TCP listening ports on web-01: 12, there already");
+    expect(text).toContain("first list of UDP listening ports on web-01: 3, there already");
+    expect(text).toContain("- web-01: no list of UDP listening ports from");
+    expect(text).toContain("says nothing about who can reach it");
+    expect(text).not.toMatch(/\b(public|exposed|blocked)\b/);
+  });
+
+  test("what isn't known of a new port is named, not called none", async () => {
+    const { out, text } = await call(
+      {},
+      fakes([
+        change({
+          kind: "ports",
+          change: "added",
+          name: "0.0.0.0:5432",
+          ecosystem: null,
+          architectures: null,
+          transport: "tcp",
+          differences: [],
+          unknown: ["process"],
+        }),
+      ]),
+    );
+
+    expect(out!.changes[0]).toMatchObject({ differences: [], unknown: ["process"] });
+    expect(text).toContain(
+      `- ${AT} TCP listening port "0.0.0.0:5432" added on web-01: not known: process.`,
+    );
+  });
+
+  test("a service or port that comes and goes is one line with a count", async () => {
+    const loop = { times: 40, firstAt: WINDOW.from, ecosystem: null, architectures: null };
+    const { text } = await call(
+      {},
+      fakes([
+        change({
+          ...loop,
+          kind: "services",
+          name: "backup",
+          differences: [{ field: "state", before: ["stopped"], after: ["stopped"] }],
+        }),
+        change({ ...loop, kind: "ports", transport: "udp", name: "[::]:53", differences: [] }),
+      ]),
+    );
+
+    expect(text).toContain(
+      `systemd service "backup" changed on web-01: state "stopped" before and after; stopped, ` +
+        `started, went or came back 40 times since ${WINDOW.from}, with the same settings.`,
+    );
+    expect(text).toContain(
+      `UDP listening port "[::]:53" changed on web-01: there before and after; went or came back 40 times`,
+    );
   });
 
   test("a window is at most 31 days, and a longer one says how to go on", async () => {

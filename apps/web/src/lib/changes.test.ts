@@ -4,9 +4,14 @@ import { describe, expect, test } from "bun:test";
 
 import {
   containerChanges,
+  factChanges,
   newestFirst,
+  type Change,
   type ContainerConfig,
   type ContainerRange,
+  type FactConfigs,
+  type FactKind,
+  type FactRange,
 } from "./changes";
 
 // Minute n of one day.
@@ -22,6 +27,8 @@ function range(from: string, to: string | null, over: Over = {}): ContainerRange
     hostId: "h1",
     hostname: "web-01",
     label: null,
+    clusterId: null,
+    transport: null,
     id: "c1",
     name: "web",
     composeProject: null,
@@ -56,8 +63,8 @@ const port = (host_port: number) => ({
 });
 
 // Oldest first: [change, times, the fields that differ].
-const changes = (rows: ContainerRange[]) =>
-  containerChanges(rows, FROM, TO)
+const short = (found: Change[]) =>
+  found
     .toSorted(newestFirst)
     .toReversed()
     .map((c) => [
@@ -65,6 +72,8 @@ const changes = (rows: ContainerRange[]) =>
       c.times,
       Object.fromEntries(c.differences.map((d) => [d.field, [d.before, d.after]])),
     ]);
+
+const changes = (rows: ContainerRange[]) => short(containerChanges(rows, FROM, TO));
 
 describe("containerChanges", () => {
   test("nothing for a container that stayed the same", () => {
@@ -364,6 +373,508 @@ describe("containerChanges", () => {
   test("a state the agent didn't report is unknown, not stopped", () => {
     expect(changes([range(OLD, t(1)), range(t(1), null, { state: null })])).toEqual([
       ["changed", 1, { state: [["running"], ["unknown"]] }],
+    ]);
+  });
+});
+
+const DEFAULTS: FactConfigs = {
+  services: {
+    state: "running",
+    startMode: "auto",
+    runAs: "root",
+    dynamicUser: false,
+    unreadable: false,
+    binaryPath: "/usr/sbin/sshd",
+    activatedBy: null,
+    description: "OpenSSH",
+  },
+  ports: { process: "postgres" },
+  users: {
+    uid: 1000,
+    gid: 1000,
+    home: "/home/ada",
+    shell: "/bin/bash",
+    groups: ["ada"],
+    loginShell: true,
+    admin: false,
+  },
+  swarm_services: {
+    image: "acme/api:1",
+    mode: "replicated",
+    replicas: 2,
+    stack: "shop",
+    ports: [],
+  },
+};
+
+function fact<K extends FactKind>(
+  kind: K,
+  from: string,
+  to: string | null,
+  config: Partial<FactConfigs[K]> = {},
+  over: Partial<Omit<FactRange<K>, "config">> = {},
+): FactRange<K> {
+  return {
+    hostId: "h1",
+    hostname: "web-01",
+    label: null,
+    clusterId: null,
+    transport: null,
+    id: "a",
+    name: "a",
+    baseline: false,
+    from,
+    to,
+    ...over,
+    config: { ...DEFAULTS[kind], ...config },
+  };
+}
+
+const facts = <K extends FactKind>(kind: K, rows: FactRange<K>[]) =>
+  short(factChanges(kind, rows, FROM, TO));
+
+const KINDS: FactKind[] = ["services", "ports", "users", "swarm_services"];
+
+describe("factChanges", () => {
+  test.each(KINDS)("%s: added, removed, and back with the same settings", (kind) => {
+    const added = factChanges(kind, [fact(kind, t(5), null)], FROM, TO);
+    const removed = factChanges(kind, [fact(kind, OLD, t(5))], FROM, TO);
+
+    expect(added).toMatchObject([{ kind, change: "added", times: 1, name: "a", running: null }]);
+    expect(removed).toMatchObject([{ kind, change: "removed", times: 1, unknown: [] }]);
+    // Every setting it had, on the side where it was there.
+    expect(added[0].differences.every((d) => !d.before.length && d.after.length)).toBe(true);
+    expect(removed[0].differences.every((d) => d.before.length && !d.after.length)).toBe(true);
+    expect(added[0].differences.map((d) => d.field)).toEqual(
+      removed[0].differences.map((d) => d.field),
+    );
+    expect(facts(kind, [fact(kind, OLD, t(5)), fact(kind, t(9), null)])).toEqual([
+      ["changed", 2, kind === "services" ? { state: [["running"], ["running"]] } : {}],
+    ]);
+  });
+
+  test.each(KINDS)("%s: a first list is one item, and what follows is compared", (kind) => {
+    const first = { baseline: true };
+    const rows = [
+      ...Array.from({ length: 40 }, (_, i) =>
+        fact(kind, t(5), null, {}, { ...first, id: `x${i}`, name: `x${i}` }),
+      ),
+      fact(kind, t(5), t(9), {}, first),
+      fact(kind, t(20), null, {}, { id: "new", name: "new" }),
+    ];
+
+    expect(
+      factChanges(kind, rows, FROM, TO)
+        .toSorted(newestFirst)
+        .map((c) => [c.change, c.name, c.count]),
+    ).toEqual([
+      ["added", "new", null],
+      ["removed", "a", null],
+      ["first_inventory", null, 41],
+    ]);
+  });
+
+  test.each(KINDS)("%s: a detail no field shows isn't a change", (kind) => {
+    expect(facts(kind, [fact(kind, OLD, t(5)), fact(kind, t(5), null)])).toEqual([]);
+  });
+
+  test("a service that starts and stops all day is one item, apart from a real change", () => {
+    const flaps = Array.from({ length: 200 }, (_, i) =>
+      fact("services", i ? t(i) : OLD, t(i + 1), { state: i % 2 ? "stopped" : "running" }),
+    );
+
+    expect(facts("services", [...flaps, fact("services", t(200), null)])).toEqual([
+      ["changed", 200, { state: [["running"], ["running"]] }],
+    ]);
+    expect(
+      facts("services", [
+        ...flaps,
+        fact("services", t(200), t(300), { runAs: "ada" }),
+        fact("services", t(300), null, { runAs: "ada", state: "stopped" }),
+      ]),
+    ).toEqual([
+      ["changed", 199, { state: [["running"], ["stopped"]] }],
+      ["changed", 1, { state: [["stopped"], ["running"]], run_as: [["root"], ["ada"]] }],
+      ["changed", 1, { state: [["running"], ["stopped"]] }],
+    ]);
+  });
+
+  test("a service's settings: what isn't known isn't a change, nor none", () => {
+    const of = (a: Partial<FactConfigs["services"]>, b: Partial<FactConfigs["services"]>) =>
+      facts("services", [fact("services", OLD, t(5), a), fact("services", t(5), null, b)]).map(
+        ([, , fields]) => fields as unknown,
+      );
+    const state = [["running"], ["running"]];
+
+    expect(of({}, { state: null })).toEqual([]);
+    expect(of({}, { state: "odd" })).toEqual([]);
+    expect(of({}, { startMode: "", runAs: "", unreadable: true, description: null })).toEqual([]);
+    expect(of({ startMode: "disabled" }, {})).toEqual([
+      { state, start_mode: [["disabled"], ["auto"]] },
+    ]);
+    expect(of({}, { runAs: "", dynamicUser: true })).toEqual([
+      { state, run_as: [["root"], []], dynamic_user: [["false"], ["true"]] },
+    ]);
+    // Nobody looks for the trigger of a service that starts at boot.
+    expect(of({ startMode: "manual", activatedBy: "a.socket" }, {})).toEqual([
+      { state, start_mode: [["manual"], ["auto"]] },
+    ]);
+    expect(of({ startMode: "manual", activatedBy: "a.socket" }, { startMode: "static" })).toEqual([
+      { state, start_mode: [["manual"], ["static"]], activated_by: [["a.socket"], []] },
+    ]);
+    expect(of({}, { startMode: "masked", runAs: "", binaryPath: null, description: null })).toEqual(
+      [{ state, start_mode: [["auto"], ["masked"]], run_as: [["root"], []] }],
+    );
+  });
+
+  test("a state that wasn't known for a while is compared with the last known one", () => {
+    const rows = [
+      fact("services", OLD, t(5)),
+      fact("services", t(5), t(9), { state: null }),
+      fact("services", t(9), null, { state: "stopped" }),
+    ];
+
+    expect(facts("services", rows)).toEqual([
+      ["changed", 1, { state: [["running"], ["stopped"]] }],
+    ]);
+  });
+
+  test("what isn't known of something added or removed is named", () => {
+    const unknown = <K extends FactKind>(kind: K, config: Partial<FactConfigs[K]>) =>
+      factChanges(kind, [fact(kind, t(5), null, config)], FROM, TO)[0].unknown;
+
+    expect(unknown("ports", { process: null })).toEqual(["process"]);
+    expect(unknown("swarm_services", { image: null, replicas: null })).toEqual(["image"]);
+    expect(
+      unknown("services", {
+        state: null,
+        startMode: "",
+        runAs: "",
+        binaryPath: null,
+        unreadable: true,
+      }),
+    ).toEqual(["state", "start_mode", "run_as", "binary_path"]);
+    // Known to have none.
+    expect(unknown("services", { runAs: null, dynamicUser: true, binaryPath: null })).toEqual([]);
+    expect(
+      factChanges("ports", [fact("ports", OLD, t(5), { process: null })], FROM, TO)[0].unknown,
+    ).toEqual(["process"]);
+  });
+
+  test("ports: another process is a change; one that can't be read isn't", () => {
+    expect(
+      facts("ports", [
+        fact("ports", OLD, t(5)),
+        fact("ports", t(5), t(9), { process: null }),
+        fact("ports", t(9), t(12)),
+        fact("ports", t(12), null, { process: "nc" }),
+      ]),
+    ).toEqual([["changed", 1, { process: [["postgres"], ["nc"]] }]]);
+  });
+
+  describe("ports that change each time", () => {
+    const high = (
+      port: number,
+      from: string,
+      to: string | null,
+      process: string | null = "dns",
+      over: Partial<FactRange<"ports">> = {},
+      addr = "0.0.0.0",
+    ) =>
+      fact(
+        "ports",
+        from,
+        to,
+        { process },
+        {
+          transport: "udp",
+          id: `udp ${addr}:${port}`,
+          name: `${addr}:${port}`,
+          ...over,
+        },
+      );
+    // Another port at every push, the first one from before the window.
+    const rotating = (n: number, ...rest: [(string | null)?, object?, string?]) =>
+      Array.from({ length: n + 1 }, (_, i) =>
+        high(40000 + i, i ? t(i * 5) : OLD, i < n ? t(i * 5 + 5) : null, ...rest),
+      );
+    const found = (rows: FactRange<"ports">[]) =>
+      factChanges("ports", rows, FROM, TO)
+        .toSorted((a, b) => (a.at + a.name < b.at + b.name ? -1 : 1))
+        .map((c) => [c.change, c.name, c.times]);
+
+    test("are one item with a count, apart from the first and the one still open", () => {
+      const all = factChanges("ports", rotating(5), FROM, TO);
+
+      expect(found(rotating(5))).toEqual([
+        ["removed", "0.0.0.0:40000", 1],
+        ["changed", "0.0.0.0", 5],
+        ["added", "0.0.0.0:40005", 1],
+      ]);
+      expect(all.find((c) => c.ports)).toMatchObject({
+        transport: "udp",
+        firstAt: t(5),
+        at: t(25),
+        differences: [{ field: "process", before: ["dns"], after: ["dns"] }],
+        unknown: [],
+        ports: { total: 4, listed: [40001, 40002, 40003, 40004], notListed: 0 },
+      });
+
+      const many = factChanges("ports", rotating(50), FROM, TO).find((c) => c.ports)!;
+
+      expect(many.ports).toMatchObject({ total: 49, notListed: 39 });
+      expect(many.ports!.listed).toHaveLength(10);
+    });
+
+    test("with moments in between without one", () => {
+      const rows = [1, 2, 3].map((i) => high(40000 + i, t(i * 10), t(i * 10 + 5)));
+
+      expect(factChanges("ports", rows, FROM, TO)).toMatchObject([
+        { change: "changed", times: 6, ports: { total: 3 } },
+      ]);
+    });
+
+    test("not the fixed ports of a program that restarts", () => {
+      const each = (spans: [string, string | null][]) =>
+        [50051, 50052].flatMap((port) => spans.map(([a, b]) => high(port, a, b)));
+
+      // New in the window and still open, with a list while it was down, twice.
+      expect(
+        found(
+          each([
+            [t(5), t(10)],
+            [t(12), t(20)],
+            [t(22), null],
+          ]),
+        ),
+      ).toEqual([
+        ["added", "0.0.0.0:50051", 1],
+        ["added", "0.0.0.0:50052", 1],
+        ["changed", "0.0.0.0:50051", 4],
+        ["changed", "0.0.0.0:50052", 4],
+      ]);
+      // There before, and closed at the end.
+      expect(
+        found(
+          each([
+            [OLD, t(10)],
+            [t(12), t(20)],
+            [t(22), t(30)],
+          ]),
+        ),
+      ).toEqual([
+        ["removed", "0.0.0.0:50051", 5],
+        ["removed", "0.0.0.0:50052", 5],
+      ]);
+      // Next to ports that do change each time.
+      expect(
+        found([
+          ...rotating(5),
+          ...each([
+            [t(7), t(12)],
+            [t(14), null],
+          ]),
+        ]),
+      ).toHaveLength(7);
+    });
+
+    test("not one that is open, however many are", () => {
+      const open = Array.from({ length: 12 }, (_, i) => high(50000 + i, t(26), null));
+
+      expect(
+        found([...rotating(5), ...open]).filter(([, name]) => `${name}`.includes(":500")),
+      ).toHaveLength(12);
+    });
+
+    test("not one that was open far longer than the others", () => {
+      const rows = [1, 2, 3, 4].map((i) => high(40000 + i, t(i), t(i + 1)));
+
+      expect(found([...rows, high(50000, t(6), t(40))])).toEqual([
+        ["changed", "0.0.0.0", 5],
+        ["added", "0.0.0.0:50000", 1],
+        ["removed", "0.0.0.0:50000", 1],
+      ]);
+    });
+
+    test("one that comes, goes or is replaced once keeps its number", () => {
+      expect(found([high(40000, t(5), null)])).toEqual([["added", "0.0.0.0:40000", 1]]);
+      expect(found([high(40000, OLD, t(5))])).toEqual([["removed", "0.0.0.0:40000", 1]]);
+      expect(found([high(40000, OLD, t(5)), high(40001, t(5), null)])).toEqual([
+        ["removed", "0.0.0.0:40000", 1],
+        ["added", "0.0.0.0:40001", 1],
+      ]);
+      // Several that came apart and stay, or all went together.
+      expect(found([1, 2, 3].map((i) => high(40000 + i, t(i), null)))).toHaveLength(3);
+      expect(found([1, 2, 3].map((i) => high(40000 + i, t(i), t(9))))).toHaveLength(6);
+    });
+
+    test("one that stays while the others come and go keeps its own item", () => {
+      const rows = [...rotating(5), high(50000, t(6), null), high(50001, OLD, t(17))];
+
+      expect(found(rows)).toEqual([
+        ["removed", "0.0.0.0:40000", 1],
+        ["added", "0.0.0.0:50000", 1],
+        ["removed", "0.0.0.0:50001", 1],
+        ...found(rotating(5)).slice(1),
+      ]);
+    });
+
+    test("only of one known process, on one host, transport and address", () => {
+      expect(found(rotating(5, null))).toHaveLength(10);
+      // A process that wasn't always known.
+      expect(found([high(50000, t(1), t(2)), high(50000, t(2), t(3), null), ...rotating(5)]))
+        // Its own two, next to the folded one.
+        .toEqual([
+          ["added", "0.0.0.0:50000", 1],
+          ["removed", "0.0.0.0:50000", 1],
+          ...found(rotating(5)),
+        ]);
+      // Below the range programs get a port from.
+      expect(found([1, 2, 3].map((i) => high(32764 + i, t(i * 5), t(i * 5 + 5))))).toHaveLength(6);
+
+      const apart = [
+        rotating(5),
+        rotating(5, "mdns"),
+        rotating(5, "dns", { hostId: "h2" }),
+        rotating(5, "dns", { transport: "tcp" }),
+        rotating(5, "dns", {}, "[::]"),
+      ].map((rows, n) => rows.map((r) => ({ ...r, id: `${n} ${r.id}` })));
+      const all = factChanges("ports", apart.flat(), FROM, TO);
+
+      expect(all.flatMap((c) => c.ports?.total ?? [])).toEqual([4, 4, 4, 4, 4]);
+      expect(new Set(all.map((c) => c.key)).size).toBe(15);
+
+      // Two replacements, of two processes: none changes each time.
+      expect(
+        found([
+          high(40000, OLD, t(5)),
+          high(40001, t(5), null),
+          high(41000, OLD, t(9), "mdns"),
+          high(41001, t(9), null, "mdns"),
+        ]),
+      ).toHaveLength(4);
+    });
+
+    test("still count in the first list", () => {
+      const rows = rotating(5).map((r, i) => (i ? r : { ...r, from: t(1), baseline: true }));
+
+      expect(found([...rows, high(45000, t(1), null, "web", { baseline: true })])).toEqual([
+        ["first_inventory", null, 1],
+        ...found(rotating(5)),
+      ]);
+      expect(factChanges("ports", rows, FROM, TO)[0].count).toBe(1);
+    });
+  });
+
+  test("another service under an old name shows nothing of the old one", () => {
+    const unreadable = {
+      state: null,
+      startMode: "",
+      runAs: "",
+      binaryPath: "/opt/other",
+      description: null,
+      unreadable: true,
+    };
+    const rows = [fact("services", OLD, t(5)), fact("services", t(9), t(20), unreadable)];
+    const [, added, removed] = factChanges("services", rows, FROM, TO).toSorted((a, b) =>
+      a.at < b.at ? -1 : 1,
+    );
+    const unknown = ["state", "start_mode", "run_as"];
+
+    expect(added).toMatchObject({
+      change: "added",
+      differences: [{ field: "binary_path", before: [], after: ["/opt/other"] }],
+      unknown,
+    });
+    expect(removed).toMatchObject({
+      change: "removed",
+      differences: [{ field: "binary_path", before: ["/opt/other"], after: [] }],
+      unknown,
+    });
+  });
+
+  test("ports: TCP and UDP have a first list each", () => {
+    const first = { baseline: true };
+    const found = factChanges(
+      "ports",
+      [
+        fact("ports", t(5), null, {}, { ...first, transport: "tcp", id: "1" }),
+        fact("ports", t(5), null, {}, { ...first, transport: "tcp", id: "2" }),
+        fact("ports", t(5), null, {}, { ...first, transport: "udp", id: "3" }),
+      ],
+      FROM,
+      TO,
+    );
+
+    expect(found.map((c) => [c.change, c.transport, c.count])).toEqual([
+      ["first_inventory", "tcp", 2],
+      ["first_inventory", "udp", 1],
+    ]);
+    expect(new Set(found.map((c) => c.key)).size).toBe(2);
+  });
+
+  test("users: groups, admin, and settings known to be empty", () => {
+    expect(
+      facts("users", [
+        fact("users", OLD, t(5)),
+        fact("users", t(5), null, { groups: ["sudo", "ada"], admin: true, shell: null }),
+      ]),
+    ).toEqual([
+      [
+        "changed",
+        1,
+        {
+          shell: [["/bin/bash"], []],
+          groups: [["ada"], ["ada", "sudo"]],
+          admin: [["false"], ["true"]],
+        },
+      ],
+    ]);
+  });
+
+  test("Swarm services: by name, so one created again is a change, in each Swarm apart", () => {
+    const of = (clusterId: string) => ({ hostId: null, hostname: null, clusterId, name: "api" });
+    const ports = [
+      { published: 8080, target: 80, proto: "tcp", publish_mode: "ingress" },
+      { target: 53, proto: "udp", publish_mode: "host" },
+    ];
+    const found = factChanges(
+      "swarm_services",
+      [
+        fact("swarm_services", OLD, t(5), {}, { ...of("s1"), id: "1" }),
+        fact("swarm_services", t(5), null, { image: "acme/api:2" }, { ...of("s1"), id: "2" }),
+        fact("swarm_services", OLD, t(9), {}, { ...of("s2"), id: "3" }),
+        fact("swarm_services", t(9), null, { replicas: 5, ports }, { ...of("s2"), id: "3" }),
+      ],
+      FROM,
+      TO,
+    );
+
+    expect(found).toMatchObject([
+      { hostId: null, clusterId: "s1", name: "api" },
+      { hostId: null, clusterId: "s2", name: "api" },
+    ]);
+    expect(short(found)).toEqual([
+      ["changed", 1, { image: [["acme/api:1"], ["acme/api:2"]] }],
+      [
+        "changed",
+        1,
+        {
+          replicas: [["2"], ["5"]],
+          published_ports: [[], ["53/udp (host, no fixed port)", "8080->80/tcp (ingress)"]],
+        },
+      ],
+    ]);
+  });
+
+  test("a Swarm service listed under its old and new id goes by the new one", () => {
+    const both = [
+      fact("swarm_services", OLD, null, {}, { id: "1" }),
+      fact("swarm_services", t(5), null, { image: "acme/api:2" }, { id: "2" }),
+    ];
+
+    expect(facts("swarm_services", both)).toEqual([
+      ["changed", 1, { image: [["acme/api:1"], ["acme/api:2"]] }],
     ]);
   });
 });

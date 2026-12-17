@@ -34,9 +34,9 @@ export const TABLE_COVERAGE: Record<string, TableCoverage> = {
   software_versions: {
     covered: ["find_package", "get_finding_status", "list_packages", "list_changes"],
   },
-  host_listeners: { covered: ["list_listening_ports"] },
-  host_services: { covered: ["list_services"] },
-  host_users: { covered: ["list_host_users"] },
+  host_listeners: { covered: ["list_listening_ports", "list_changes"] },
+  host_services: { covered: ["list_services", "list_changes"] },
+  host_users: { covered: ["list_host_users", "list_changes"] },
   host_identities: { excluded: "machine ids, used only to recognize a host that enrolls again" },
   listening_sockets: {
     excluded: "a copy per snapshot of the sockets in host_listeners, which is the one to read",
@@ -48,7 +48,7 @@ export const TABLE_COVERAGE: Record<string, TableCoverage> = {
   host_images: { covered: ["list_images", "get_host", "list_changes"] },
   container_images: { covered: ["list_images"] },
   swarm_clusters: { covered: ["list_swarm_services"] },
-  swarm_services: { covered: ["list_swarm_services"] },
+  swarm_services: { covered: ["list_swarm_services", "list_changes"] },
   image_sbom_state: { covered: ["list_images", "get_image_vulnerabilities"] },
   image_sbom_scores: { covered: ["list_images", "get_image_vulnerabilities"] },
   image_sbom_vulns: { covered: ["get_image_vulnerabilities", "get_finding_status"] },

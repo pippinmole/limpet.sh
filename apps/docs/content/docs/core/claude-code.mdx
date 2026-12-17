@@ -85,8 +85,9 @@ Hosts, their reboot and restart needs and automatic update settings, the agents 
 containers, container images, the Docker engine and its networks, systemd services, local user accounts, Docker Swarm
 clusters and services, packages and vulnerabilities, what needs attention, whether a fix has landed, firing and resolved
 alerts and the alert rules behind them, how the number of open vulnerabilities changed over time, past reports, and
-which packages, containers and images were added, removed or changed. Claude Code picks the right tool for your
-question. [MCP tools](/docs/core/mcp-tools) lists each one, with example questions, its arguments and what it returns.
+which packages, containers, images, systemd services, listening ports, local users and Swarm services were added,
+removed or changed. Claude Code picks the right tool for your question. [MCP tools](/docs/core/mcp-tools) lists each
+one, with example questions, its arguments and what it returns.
 
 ## What gets shared
 
@@ -134,11 +135,22 @@ was first read, went silent or came back. So are your stored [reports](/docs/cor
 were generated (including the names of hosts, agents and containers), and the report schedules: their names, when they
 run and their time zone.
 
-Change history is shared too: the packages, containers and images that were added, removed or changed on a host, when
-the agent collected the list that showed it, the values before and after, and when a host sent no list for a while. For
-a container these are its image, state, published ports, networks, restart policy, whether it is privileged, and its
-mounts with their paths on the host, and how many containers of its service ran. That includes packages, containers and
-images that are no longer there.
+Change history is shared too: what was added, removed or changed on a host or in a Docker Swarm, when the agent
+collected the list that showed it, the values before and after, and when a host or Swarm sent no list for a while. That
+includes things that are no longer there. The values are:
+
+- Packages and images: the versions and architectures of a package, and the tags and id of an image.
+- Containers: the image, state, published ports, networks, restart policy, whether it is privileged, its mounts with
+  their paths on the host, and how many containers of its service ran.
+- Systemd services: the same details as above.
+- Listening ports: the address, port number, protocol and the name of the process that listens. A program that gets
+  another port from 32768 up each time is one item, with how many came and went and some of their numbers. A port that
+  is still open keeps an item of its own.
+- Local users, which are the accounts in a host's `/etc/passwd`: the user name, user and group ids, groups, home
+  directory, login shell and whether the account is an admin. Passwords and their hashes aren't collected.
+- Swarm services: the Swarm's id and the service's name, image, mode, number of replicas, stack and published ports. Its
+  labels aren't included. For a single host they are those of the Swarm it is in. A worker isn't told which Swarm that
+  is, so when limpet.sh can't tell from the services it runs, the answer says so.
 
 No tool returns passwords, API tokens, agent credentials, SSH keys or environment variables. Where reports are sent
 isn't returned either: no channel names, email addresses, webhook URLs or delivery results.

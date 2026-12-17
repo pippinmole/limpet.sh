@@ -284,6 +284,11 @@ export const TOOL_CASES: Record<string, (org: Organization) => Record<string, un
     { kinds: ["packages"] },
     { kinds: ["containers"] },
     { kinds: ["images"] },
+    { kinds: ["services"] },
+    { kinds: ["ports"] },
+    { kinds: ["users"] },
+    { kinds: ["swarm_services"] },
     { host: ids.host },
+    { host: ids.host, kinds: ["swarm_services"] },
   ],
 };
