@@ -27,9 +27,9 @@ export const TABLE_COVERAGE: Record<string, TableCoverage> = {
   hosts: { covered: ["list_hosts", "get_host"] },
   snapshots: { pending: 101 },
   host_fact_state: { covered: ["list_images", "get_host"] },
-  host_inventory_state: { covered: ["find_package", "list_hosts", "get_host"] },
-  host_software: { covered: ["find_package", "get_finding_status"] },
-  software_versions: { covered: ["find_package", "get_finding_status"] },
+  host_inventory_state: { covered: ["find_package", "list_hosts", "get_host", "list_packages"] },
+  host_software: { covered: ["find_package", "get_finding_status", "list_packages"] },
+  software_versions: { covered: ["find_package", "get_finding_status", "list_packages"] },
   host_listeners: { covered: ["list_listening_ports"] },
   host_services: { covered: ["list_services"] },
   host_users: { covered: ["list_host_users"] },
@@ -48,7 +48,9 @@ export const TABLE_COVERAGE: Record<string, TableCoverage> = {
   image_sbom_state: { covered: ["list_images", "get_image_vulnerabilities"] },
   image_sbom_scores: { covered: ["list_images", "get_image_vulnerabilities"] },
   image_sbom_vulns: { covered: ["get_image_vulnerabilities", "get_finding_status"] },
-  image_software: { covered: ["find_package", "get_image_vulnerabilities"] },
+  image_software: {
+    covered: ["find_package", "get_image_vulnerabilities", "list_packages"],
+  },
 
   // Vulnerabilities
   findings: {

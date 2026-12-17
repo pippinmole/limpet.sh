@@ -209,6 +209,8 @@ const CASES: Case[] = [
   { tool: "list_listening_ports", args: { port: 1 }, lists: ["ports"] },
   { tool: "list_containers", args: {}, lists: ["containers"] },
   { tool: "list_containers", args: { state: "exited" }, lists: ["containers"] },
+  { tool: "list_packages", args: { host: "page-1" }, lists: ["packages"] },
+  { tool: "list_packages", args: { image: imageIds[0] }, lists: ["packages"], limit: 1 },
   { tool: "list_services", args: {}, lists: ["services"] },
   { tool: "list_services", args: { state: "running" }, lists: ["services"] },
   { tool: "list_services", args: { start_mode: "manual" }, lists: ["services"] },
