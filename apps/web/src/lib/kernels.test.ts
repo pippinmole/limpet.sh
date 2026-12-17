@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { byRelease, kernelAfterReboot, type InstalledKernel } from "./kernels";
+import { byRelease, kernelAfterReboot, releaseOfPackage, type InstalledKernel } from "./kernels";
 
 const kernel = (release: string, running: boolean | null = false): InstalledKernel => ({
   release,
@@ -66,6 +66,25 @@ describe("kernelAfterReboot", () => {
       kernelAfterReboot([kernel("6.8.0-45-lowlatency", true), kernel("6.8.0-45-generic")]),
     ).toBeNull();
   });
+});
+
+test.each([
+  ["linux-image-6.8.0-45-generic", "6.8.0-45-generic"],
+  ["linux-image-unsigned-6.8.0-45-generic", "6.8.0-45-generic"],
+  ["linux-image-6.1.0-18-amd64-unsigned", "6.1.0-18-amd64"],
+  ["linux-image-6.12.48+deb13-amd64", "6.12.48+deb13-amd64"],
+  ["linux-modules-extra-6.8.0-45-generic", "6.8.0-45-generic"],
+  ["proxmox-kernel-6.8.12-1-pve-signed", "6.8.12-1-pve"],
+  ["pve-kernel-5.15.0-1-pve", "5.15.0-1-pve"],
+  ["linux-image-6.1.0-18-amd64-dbg", null],
+  ["linux-image-unsigned-6.8.0-45-generic-dbgsym", null],
+  ["linux-image-generic", null],
+  ["linux-image-generic-hwe-24.04", null],
+  ["linux-modules-nvidia-535-6.8.0-45-generic", null],
+  ["proxmox-kernel-6.8", null],
+  ["proxmox-kernel-helper", null],
+])("releaseOfPackage(%p) is %p", (name, release) => {
+  expect(releaseOfPackage(name)).toBe(release);
 });
 
 test("byRelease groups the packages of a release, in order", () => {

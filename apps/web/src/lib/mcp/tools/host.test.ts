@@ -147,6 +147,7 @@ function deps(over: Partial<HostDeps> = {}): HostDeps {
         kernel("6.8.0-40-generic", "linux-image-6.8.0-40-generic", false),
       ]
     ),
+    getUnmatchedKernels: async (ws, id) => (ok(ws, id), []),
     getHostVulnSummary: async (ws, id) => (
       ok(ws, id),
       summary({
@@ -630,6 +631,25 @@ describe("get_host", () => {
       expect(out!.notes).toContainEqual(
         expect.stringContaining("A newer kernel than the running one is installed already"),
       );
+    });
+
+    test("a kernel the matcher hasn't been over counts as installed, with no counts", async () => {
+      const release = "6.8.0-55-generic";
+      const d = deps({
+        getUnmatchedKernels: async () => [
+          { name: `linux-image-${release}`, kernelRelease: release },
+        ],
+      });
+      const { out } = await call({ host: "web-01" }, d);
+
+      expect(out).toMatchObject({ kernel: { newer_installed: release } });
+      expect((out!.kernel as { installed: unknown[] }).installed).toContainEqual({
+        release,
+        running: false,
+        packages: [`linux-image-${release}`],
+        vulnerabilities: null,
+        fixable: null,
+      });
     });
 
     test("an older one isn't named", async () => {

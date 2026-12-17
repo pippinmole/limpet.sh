@@ -462,6 +462,20 @@ describe("list_top_vulnerabilities results", () => {
     expect(f.kernelCalls).toEqual([[["CVE-2026-0001"], HOST.id]]);
     expect(out!.items[0].fix).toMatchObject({ reboot_only_hosts: 1 });
 
+    const raw = fakes(
+      [],
+      rows,
+      undefined,
+      new Map([["CVE-2026-0001", new Map([[HOST.id, null]])]]),
+    );
+    const unknown = await call({ host: "web-01" }, raw);
+
+    expect(unknown.out!.items[0].fix).toMatchObject({
+      reboot_only_hosts: 0,
+      reboot_unknown_hosts: 1,
+    });
+    expect(unknown.out!.notes).toEqual([expect.stringContaining("isn't assessed")]);
+
     const none = await call({ host: "web-01" }, fakes([], rows));
 
     expect(none.out!.items[0].fix).toMatchObject({ reboot_only_hosts: 0 });

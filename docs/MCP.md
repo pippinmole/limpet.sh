@@ -194,11 +194,14 @@ The same rule holds inside the results:
   more vulnerabilities than are listed.
 - `list_listening_ports` counts ports per published state (`by_published`: yes, no or unknown) and the hosts with gaps
   (`hosts_with_gaps`). Unknown means that Docker data is missing there, or that the port can be Swarm's or Docker's own.
-- A host whose newest installed kernel is newer than the running one and lacks a vulnerability only needs a reboot. `get_vulnerability`
-  (`fixed_kernel_installed`) and `list_top_vulnerabilities` (`fix.reboot_only_hosts`) say so, and `get_host`
-  (`kernel.newer_installed`) names the newest one either way, all through `lib/kernels.ts`. An older fixed kernel
-  isn't named, because a reboot doesn't bring it. None is named when the running kernel isn't known or isn't an
+- A host whose newest installed kernel is newer than the running one and lacks a vulnerability only needs a reboot.
+  `get_vulnerability` (`fixed_kernel_installed`) and `list_top_vulnerabilities` (`fix.reboot_only_hosts`) say so, and
+  `get_host` (`kernel.newer_installed`) names the newest one either way, all through `lib/kernels.ts`. An older fixed
+  kernel isn't named, because a reboot doesn't bring it. None is named when the running kernel isn't known or isn't an
   installed package.
+- A kernel that the matcher hasn't been over has no `kernel_release`: it was just installed, its source package is
+  inferred, or it's Proxmox's. Its release comes from the package name. When a reboot would bring such a kernel,
+  `newer_kernel_not_assessed` and `fix.reboot_unknown_hosts` say that it isn't known whether a reboot is enough.
 - A package or image that isn't assessed has `vulnerable: null` or the status `not_assessed`. A package is judged by
   its own ecosystem and release; a vulnerability alone, by every package it could be in.
 - Image tools look images up with `findImage` (`resolve-image.ts`). Its error says when the image is on a host but

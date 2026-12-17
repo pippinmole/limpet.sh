@@ -25,6 +25,19 @@ export type InstalledKernel = {
   packages: string[];
 };
 
+// The release an installed package's name gives, for kernels without a
+// kernel_release: the matcher sets it, and not (yet) for one that was just
+// installed, whose source package is inferred, or that isn't the distro's
+// (Proxmox). The first pattern is the matcher's (server/internal/matcher/
+// kernel.go); null for metapackages and debug symbols, which don't boot.
+export function releaseOfPackage(name: string): string | null {
+  const release =
+    /^linux-(?:image|image-unsigned|modules|modules-extra)-(\d+\.\d+\S*)$/.exec(name)?.[1] ??
+    /^(?:proxmox|pve)-kernel-(\d+\.\d+\S*-pve)(?:-signed)?$/.exec(name)?.[1];
+
+  return !release || /-dbg(sym)?$/.test(release) ? null : release.replace(/-unsigned$/, "");
+}
+
 // "6.8.0-45-generic" -> "6.8.0-45": the flavor has no place in the order.
 const withoutFlavor = (release: string) => release.replace(/-[a-z].*$/i, "");
 
@@ -35,7 +48,8 @@ function newer(a: string, b: string): boolean {
 }
 
 // Modules alone don't boot.
-const hasImage = (k: InstalledKernel) => k.packages.some((p) => p.startsWith("linux-image"));
+const hasImage = (k: InstalledKernel) =>
+  k.packages.some((p) => /^(linux-image|proxmox-kernel|pve-kernel)-/.test(p));
 
 // The kernel that a reboot would bring: the newest installed one, when it's
 // newer than the running one. Null when there's none, when the running kernel

@@ -80,6 +80,12 @@ const item = z.object({
         "Hosts with a newer kernel without this vulnerability installed already: they only need a " +
           "reboot. Others may need an upgrade",
       ),
+    reboot_unknown_hosts: z
+      .number()
+      .describe(
+        "Hosts where a reboot would bring a newer installed kernel that isn't assessed, so it isn't known " +
+          "whether that is enough",
+      ),
   }),
   packages: z
     .array(
@@ -201,6 +207,14 @@ function imageOf(im: ImageInfo, vulnKey: string, ctx: ToolContext, hostId?: stri
 
 type FixedKernels = Awaited<ReturnType<typeof getFixedInstalledKernels>>;
 
+// On how many hosts a reboot is enough, and on how many that isn't known.
+function rebootHosts(releases: (string | null | undefined)[]) {
+  return {
+    reboot_only_hosts: releases.filter((k) => typeof k === "string").length,
+    reboot_unknown_hosts: releases.filter((k) => k === null).length,
+  };
+}
+
 function fleetItem(r: FleetVulnRow, i: number, kernels: FixedKernels, ctx: ToolContext): Item {
   return {
     rank: i + 1,
@@ -215,7 +229,7 @@ function fleetItem(r: FleetVulnRow, i: number, kernels: FixedKernels, ctx: ToolC
       available: r.anyFix,
       requires_ubuntu_pro: r.proOnly,
       missing: r.noFix,
-      reboot_only_hosts: r.kind === "image" ? 0 : (kernels.get(r.vulnKey)?.size ?? 0),
+      ...rebootHosts(r.kind === "image" ? [] : [...(kernels.get(r.vulnKey)?.values() ?? [])]),
     },
     packages:
       r.kind === "image"
@@ -261,7 +275,7 @@ function hostItem(
       available: r.fixChannel === "standard",
       requires_ubuntu_pro: r.requiresPro,
       missing: r.fixedVersion === null,
-      reboot_only_hosts: r.kernelRelease !== null && kernels.get(r.vulnKey)?.has(host.id) ? 1 : 0,
+      ...rebootHosts(r.kernelRelease === null ? [] : [kernels.get(r.vulnKey)?.get(host.id)]),
     },
     packages: [
       {
@@ -338,12 +352,17 @@ function render(r: Result): string {
 
 function notes(r: Result) {
   const reboots = r.items.filter((it) => it.fix.reboot_only_hosts > 0).length;
+  const unknown = r.items.filter((it) => it.fix.reboot_unknown_hosts > 0).length;
 
   return [
     reboots > 0 &&
       `For ${plural(reboots, "kernel vulnerability", "kernel vulnerabilities")} on this page, a newer ` +
         "kernel without it is installed already on some hosts (fix.reboot_only_hosts): those only " +
         "need a reboot, not an upgrade.",
+    unknown > 0 &&
+      `For ${plural(unknown, "kernel vulnerability", "kernel vulnerabilities")} on this page, a newer ` +
+        "installed kernel on some hosts isn't assessed (fix.reboot_unknown_hosts): it isn't known whether " +
+        "a reboot is enough there.",
   ];
 }
 

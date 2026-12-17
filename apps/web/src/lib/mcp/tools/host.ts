@@ -15,7 +15,9 @@ import {
   getHostImageVulnSummary,
   getHostKernels,
   getHostVulnSummary,
+  getUnmatchedKernels,
   type KernelPackage,
+  type UnmatchedKernel,
   type VulnSummary,
 } from "@/lib/queries-vulns";
 import { SEVERITIES, type Severity } from "@/lib/severity";
@@ -101,7 +103,7 @@ const output = z.object({
           vulnerabilities: z
             .number()
             .nullable()
-            .describe("Null when the host's vulnerabilities aren't known"),
+            .describe("Null when not known, such as for a kernel that isn't assessed (yet)"),
           fixable: z.number().nullable(),
         }),
       )
@@ -269,17 +271,37 @@ function counts(
 }
 
 // One entry per kernel release (image + modules packages together), as
-// the Vulnerabilities tab's kernel panel shows them.
-function kernelReleases(kernels: KernelPackage[], unknown: boolean) {
-  const orNull = (n: number) => (unknown && n === 0 ? null : n);
-
-  return byRelease(kernels).map(([release, pkgs]) => ({
-    release,
-    running: pkgs[0].isRunning,
-    packages: pkgs.map((p) => p.name),
-    vulnerabilities: orNull(Math.max(...pkgs.map((p) => p.vulnCount))),
-    fixable: orNull(Math.max(...pkgs.map((p) => p.fixableCount))),
+// the Vulnerabilities tab's kernel panel shows them, and the ones the
+// matcher hasn't been over.
+function kernelReleases(
+  matched: KernelPackage[],
+  unmatched: UnmatchedKernel[],
+  runningKernel: string | null,
+  unknown: boolean,
+) {
+  const rest = unmatched.map((k) => ({
+    ...k,
+    isRunning: runningKernel === null ? null : k.kernelRelease === runningKernel,
+    vulnCount: null,
+    fixableCount: null,
   }));
+
+  return byRelease([...matched, ...rest]).map(([release, pkgs]) => {
+    // Nothing found where something wasn't compared isn't zero.
+    const most = (counts: (number | null)[]) => {
+      const n = Math.max(...counts.map((c) => c ?? 0));
+
+      return n === 0 && (unknown || counts.includes(null)) ? null : n;
+    };
+
+    return {
+      release,
+      running: pkgs[0].isRunning,
+      packages: pkgs.map((p) => p.name),
+      vulnerabilities: most(pkgs.map((p) => p.vulnCount)),
+      fixable: most(pkgs.map((p) => p.fixableCount)),
+    };
+  });
 }
 
 const agentText = (t: string | null | undefined) => untrusted(t, AGENT_SOURCE);
@@ -550,6 +572,7 @@ export type HostDeps = {
   getHostSystem: typeof getHostSystem;
   getHostDockerEngine: typeof getHostDockerEngine;
   getHostKernels: typeof getHostKernels;
+  getUnmatchedKernels: typeof getUnmatchedKernels;
   getHostVulnSummary: typeof getHostVulnSummary;
   getHostImageVulnSummary: typeof getHostImageVulnSummary;
   countUnassessedImages: typeof countUnassessedImages;
@@ -563,6 +586,7 @@ export function hostTool(
     getHostSystem,
     getHostDockerEngine,
     getHostKernels,
+    getUnmatchedKernels,
     getHostVulnSummary,
     getHostImageVulnSummary,
     countUnassessedImages,
@@ -590,20 +614,22 @@ export function hostTool(
     async run(args, ctx) {
       const ws = ctx.viewer.workspaceId;
       const ref = await deps.resolveHost(ws, args.host);
-      const [host, system, docker, kernels, pkg, img, notAssessed, data] = await Promise.all([
-        deps.getHost(ws, ref.id),
-        deps.getHostSystem(ws, ref.id),
-        deps.getHostDockerEngine(ws, ref.id),
-        deps.getHostKernels(ws, ref.id),
-        deps.getHostVulnSummary(ws, ref.id),
-        deps.getHostImageVulnSummary(ws, ref.id),
-        deps.countUnassessedImages(ws, ref.id),
-        deps.getHostDataStatus(
-          ctx,
-          [...HOST_VULN_SOURCES, ...SYSTEM_SOURCES, ...DOCKER_SOURCES, ...IMAGE_USE_SOURCES],
-          [ref.id],
-        ),
-      ]);
+      const [host, system, docker, kernels, unmatched, pkg, img, notAssessed, data] =
+        await Promise.all([
+          deps.getHost(ws, ref.id),
+          deps.getHostSystem(ws, ref.id),
+          deps.getHostDockerEngine(ws, ref.id),
+          deps.getHostKernels(ws, ref.id),
+          deps.getUnmatchedKernels(ws, ref.id),
+          deps.getHostVulnSummary(ws, ref.id),
+          deps.getHostImageVulnSummary(ws, ref.id),
+          deps.countUnassessedImages(ws, ref.id),
+          deps.getHostDataStatus(
+            ctx,
+            [...HOST_VULN_SOURCES, ...SYSTEM_SOURCES, ...DOCKER_SOURCES, ...IMAGE_USE_SOURCES],
+            [ref.id],
+          ),
+        ]);
 
       // Deleted between the lookup and the read.
       if (!host) throw new ToolError(`The host ${JSON.stringify(args.host)} no longer exists.`);
@@ -618,7 +644,7 @@ export function hostTool(
       const rebootKnown = snap?.collectorStatus?.reboot_required?.status === "ok";
       const reboot = snap?.rebootRequired || (rebootKnown ? false : null);
 
-      const releases = kernelReleases(kernels, unknown);
+      const releases = kernelReleases(kernels, unmatched, host.runningKernel, unknown);
 
       return {
         data_status: data.status,
