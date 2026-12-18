@@ -4,7 +4,7 @@ import * as z from "zod";
 import type { McpViewer } from "@/lib/viewer";
 
 import { logMcpCall, type McpCallLogger } from "./log";
-import { openPage, type Page } from "./paging";
+import { openPage, type Page, type Paging } from "./paging";
 import { mcpRateLimiter, type RateLimiter } from "./rate-limit";
 import { ToolError } from "./tool-error";
 
@@ -50,6 +50,7 @@ type ToolSpec<I extends z.ZodObject, O extends z.ZodObject> = {
   questions: ToolQuestions;
   input: I;
   output: O;
+  paging?: Paging;
   // `page` is where the call's cursor points, for a tool that takes limitArg
   // and cursorArg; the others ignore it.
   run: (args: z.output<I>, ctx: ToolContext, page: Page) => Promise<z.input<O>>;
@@ -125,7 +126,7 @@ export function defineTool<I extends z.ZodObject, O extends z.ZodObject>(
         if (!args.success) throw new ToolError(`Invalid arguments: ${describeIssues(args.error)}`);
 
         loggedArgs = args.data;
-        const page = openPage(spec.name, args.data);
+        const page = openPage(spec.name, args.data, spec.paging);
         const output = spec.output.parse(await spec.run(args.data, ctx, page));
 
         resultItems = spec.countItems?.(output) ?? null;

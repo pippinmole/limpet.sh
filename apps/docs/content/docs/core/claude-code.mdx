@@ -84,9 +84,9 @@ Claude Code saves the token in `~/.claude.json`. Anyone who has it can read the 
 Hosts, their reboot and restart needs and automatic update settings, the agents that report them, listening ports,
 containers, container images, the Docker engine and its networks, systemd services, local user accounts, Docker Swarm
 clusters and services, packages and vulnerabilities, what needs attention, whether a fix has landed, firing and resolved
-alerts and the alert rules behind them, how the number of open vulnerabilities changed over time, and past reports.
-Claude Code picks the right tool for your question. [MCP tools](/docs/core/mcp-tools) lists each one, with example
-questions, its arguments and what it returns.
+alerts and the alert rules behind them, how the number of open vulnerabilities changed over time, past reports, and
+which packages, containers and images were added, removed or changed. Claude Code picks the right tool for your
+question. [MCP tools](/docs/core/mcp-tools) lists each one, with example questions, its arguments and what it returns.
 
 ## What gets shared
 
@@ -133,6 +133,12 @@ The history of your vulnerabilities is included too: how many were open, opened 
 was first read, went silent or came back. So are your stored [reports](/docs/core/reports), with everything in them as it was when they
 were generated (including the names of hosts, agents and containers), and the report schedules: their names, when they
 run and their time zone.
+
+Change history is shared too: the packages, containers and images that were added, removed or changed on a host, when
+the agent collected the list that showed it, the values before and after, and when a host sent no list for a while. For
+a container these are its image, state, published ports, networks, restart policy, whether it is privileged, and its
+mounts with their paths on the host, and how many containers of its service ran. That includes packages, containers and
+images that are no longer there.
 
 No tool returns passwords, API tokens, agent credentials, SSH keys or environment variables. Where reports are sent
 isn't returned either: no channel names, email addresses, webhook URLs or delivery results.

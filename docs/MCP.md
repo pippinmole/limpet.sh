@@ -133,9 +133,11 @@ error listing the candidates.
 
 **Paging.** Lists take `limit` (default 15, maximum 100) and `cursor`, and return `next_cursor`, which is null on
 the last page. A cursor is opaque: it holds a position and a hash of the tool name and its other arguments, so a
-cursor used with another tool or other arguments, or a malformed one, is a tool error. If the data changes between
-pages, an item can be missed or repeated. The [rate limit](#security-notes) is what stops a runaway client. The code is
-`apps/web/src/lib/mcp/paging.ts`; a query behind a list needs an order that ends in a unique key.
+cursor used with another tool or other arguments, or a malformed one, is a tool error. The position is an offset for
+most lists. `list_changes` pages by time plus a unique key, because many changes share one time, and its cursor also
+holds the time window of the first page. If the data changes between pages, an item can be missed or repeated. The
+[rate limit](#security-notes) is what stops a runaway client. The code is `apps/web/src/lib/mcp/paging.ts`; a query
+behind a list needs an order that ends in a unique key.
 
 **Coverage.** `apps/web/src/lib/mcp/coverage.ts` says for every database table whether tools return its data, why
 not, or which ticket will add it. An integration test fails when a migration adds a table that isn't in that map. It

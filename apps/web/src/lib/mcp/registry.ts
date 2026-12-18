@@ -1,5 +1,6 @@
 import type { McpTool } from "./tool";
 import { listAttentionItems } from "./tools/attention";
+import { listChanges } from "./tools/changes";
 import { findPackage } from "./tools/find-package";
 import { getFindingStatusTool } from "./tools/finding-status";
 import { getHostTool } from "./tools/host";
@@ -50,4 +51,5 @@ export const MCP_TOOLS: McpTool[] = [
   getVulnerabilityTrends,
   listReports,
   getReportTool,
+  listChanges,
 ];

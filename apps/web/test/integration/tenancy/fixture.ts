@@ -148,6 +148,23 @@ async function seed(label: string) {
     VALUES ($1,$2,'linux','amd64','',ARRAY['acme/web:' || $3],$3,$3,$3,$3,now())`,
     [host, image, marker],
   );
+  // Older ones that are gone: without them the rows above are a first
+  // inventory, which list_changes reports as a count without their names.
+  await testPool.query(
+    `INSERT INTO host_software (host_id,software_id,first_seen_at,removed_at)
+    VALUES ($1,$2,now()-interval '30 days',now()-interval '20 days')`,
+    [host, software],
+  );
+  await testPool.query(
+    `INSERT INTO host_containers (host_id,container_id,name,state,row_key,row_hash,detail_hash,live_hash,first_seen_at,removed_at)
+    VALUES ($1,'old','old','exited','old','x','x','x',now()-interval '30 days',now()-interval '20 days')`,
+    [host],
+  );
+  await testPool.query(
+    `INSERT INTO host_images (host_id,image_id,repo_tags,row_key,row_hash,detail_hash,live_hash,first_seen_at,removed_at)
+    VALUES ($1,'old','{old:1}','old','x','x','x',now()-interval '30 days',now()-interval '20 days')`,
+    [host],
+  );
   const cluster = randomUUID().replaceAll("-", "");
 
   await testPool.query(

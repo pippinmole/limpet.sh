@@ -10,7 +10,7 @@ import type { CollectorStatus } from "./queries-inventory";
 
 // How long a confirmation made by agent "a" counts as current: the
 // silent-agent rule of AGENT_STATUS_SQL (queries.ts).
-const freshFor = (interval: string) =>
+export const freshFor = (interval: string) =>
   `make_interval(secs => greatest(3 * coalesce(${interval}, 900), 120))`;
 
 // One agent's newest snapshot of a host.

@@ -25,11 +25,15 @@ const FEEDS = "feed bookkeeping";
 export const TABLE_COVERAGE: Record<string, TableCoverage> = {
   // Hosts
   hosts: { covered: ["list_hosts", "get_host"] },
-  snapshots: { covered: ["get_host"] },
+  snapshots: { covered: ["get_host", "list_changes"] },
   host_fact_state: { covered: ["list_images", "get_host"] },
   host_inventory_state: { covered: ["find_package", "list_hosts", "get_host", "list_packages"] },
-  host_software: { covered: ["find_package", "get_finding_status", "list_packages"] },
-  software_versions: { covered: ["find_package", "get_finding_status", "list_packages"] },
+  host_software: {
+    covered: ["find_package", "get_finding_status", "list_packages", "list_changes"],
+  },
+  software_versions: {
+    covered: ["find_package", "get_finding_status", "list_packages", "list_changes"],
+  },
   host_listeners: { covered: ["list_listening_ports"] },
   host_services: { covered: ["list_services"] },
   host_users: { covered: ["list_host_users"] },
@@ -40,8 +44,8 @@ export const TABLE_COVERAGE: Record<string, TableCoverage> = {
 
   // Docker and images
   host_docker: { covered: ["get_host", "list_swarm_services"] },
-  host_containers: { covered: ["list_containers"] },
-  host_images: { covered: ["list_images", "get_host"] },
+  host_containers: { covered: ["list_containers", "list_changes"] },
+  host_images: { covered: ["list_images", "get_host", "list_changes"] },
   container_images: { covered: ["list_images"] },
   swarm_clusters: { covered: ["list_swarm_services"] },
   swarm_services: { covered: ["list_swarm_services"] },

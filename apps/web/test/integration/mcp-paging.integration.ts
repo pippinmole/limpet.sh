@@ -17,6 +17,7 @@ const { resultText, testDeps, testViewer } = await import("@/lib/mcp/test-utils"
 
 const tag = randomUUID().slice(0, 8);
 const PKG = `pkg-${tag}`;
+const GONE = `gone-${tag}-`;
 const imageIds = Array.from({ length: 5 }, () => "sha256:" + randomUUID().replaceAll("-", ""));
 
 let ctx: ToolContext;
@@ -227,13 +228,47 @@ beforeAll(async () => {
       },
     ],
   );
+  // Packages, containers and images that all went in one push, the same on
+  // every host: list_changes has nothing but its key to tell them apart. Being
+  // older than its window, they also make the rows above additions and not a
+  // first inventory.
+  const gone = await ids(
+    `INSERT INTO software_versions (ecosystem, distro, release, name, version, arch)
+     SELECT 'deb', 'ubuntu', 'noble', $1 || n, '1', 'amd64' FROM generate_series(1, 3) n
+     RETURNING id`,
+    GONE,
+  );
+  const range = `now() - interval '30 days', date_trunc('day', now()) - interval '1 day'`;
+
+  await testPool.query(
+    `INSERT INTO host_software (host_id, software_id, first_seen_at, removed_at)
+     SELECT h, s, ${range} FROM unnest($1::uuid[]) h, unnest($2::bigint[]) s`,
+    [hosts, gone],
+  );
+  await testPool.query(
+    `INSERT INTO host_containers (host_id, container_id, name, state, row_key, row_hash,
+                                  detail_hash, live_hash, first_seen_at, removed_at)
+     SELECT h, 'gone' || n, 'gone' || n, 'exited', 'gone' || n, 'x', 'x', 'x', ${range}
+     FROM unnest($1::uuid[]) h, generate_series(1, 3) n`,
+    [hosts],
+  );
+  await testPool.query(
+    `INSERT INTO host_images (host_id, image_id, repo_tags, row_key, row_hash, detail_hash,
+                              live_hash, first_seen_at, removed_at)
+     SELECT h, 'gone' || n, ARRAY['gone:' || n], 'gone' || n, 'x', 'x', 'x', ${range}
+     FROM unnest($1::uuid[]) h, generate_series(1, 3) n`,
+    [hosts],
+  );
 }, 30_000);
 
 afterAll(async () => {
   await cleanup();
   await testPool.query("DELETE FROM image_sbom_state WHERE image_id = ANY($1)", [imageIds]);
   await testPool.query("DELETE FROM container_images WHERE image_id = ANY($1)", [imageIds]);
-  await testPool.query("DELETE FROM software_versions WHERE name = $1", [PKG]);
+  await testPool.query("DELETE FROM software_versions WHERE name = $1 OR name LIKE $2 || '%'", [
+    PKG,
+    GONE,
+  ]);
 });
 
 type Out = Record<string, unknown> & { next_cursor: string | null };
@@ -303,6 +338,10 @@ const CASES: Case[] = [
   { tool: "list_reports", args: {}, lists: ["reports", "schedules"] },
   { tool: "get_report", args: {}, lists: ["host_actions", "image_actions", "hosts"] },
   { tool: "get_report", args: { section: "hosts" }, lists: ["hosts"] },
+  { tool: "list_changes", args: {}, lists: ["changes"] },
+  { tool: "list_changes", args: { kinds: ["packages"] }, lists: ["changes"] },
+  { tool: "list_changes", args: { kinds: ["containers"] }, lists: ["changes"] },
+  { tool: "list_changes", args: { kinds: ["images"] }, lists: ["changes"] },
 ];
 
 // find_package puts its two lists in one array, hosts first.
@@ -354,6 +393,8 @@ test.each(CASES)("$tool $args: next_cursor returns every item once", async (c) =
     if ("totals" in whole) expect(out.totals).toEqual(whole.totals);
 
     if ("data_status" in whole) expect(out.data_status).toEqual(whole.data_status);
+
+    if ("window_gaps" in whole) expect(out.window_gaps).toEqual(whole.window_gaps);
 
     cursor = out.next_cursor;
     expect(++pages).toBeLessThanOrEqual(50);

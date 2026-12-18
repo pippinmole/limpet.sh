@@ -149,3 +149,74 @@ describe("paging", () => {
     }
   });
 });
+
+describe("paging by time", () => {
+  const WINDOW = { from: "2026-10-01T00:00:00.000000Z", to: "2026-10-08T00:00:00.000001Z" };
+  // Every event at one time, told apart by the key only.
+  const EVENTS = ["f", "e", "d", "c", "b"].map((k) => ({
+    at: "2026-10-02T00:00:00.000001Z",
+    key: k.repeat(32),
+  }));
+  const events = (all = EVENTS) =>
+    defineTool({
+      name: "events",
+      title: "Events",
+      description: "Lists events",
+      questions: ["What happened?", "When did it happen?"],
+      input: z.object({ limit: limitArg, cursor: cursorArg }),
+      output: z.object({ keys: z.array(z.string()), next_cursor: nextCursor }),
+      paging: "time",
+      run: async (args, _ctx, page) => {
+        if (page.after) expect(page.after.window).toEqual(WINDOW);
+
+        const left = all.filter((e) => !page.after || e.key < page.after.key);
+        const items = left.slice(0, args.limit);
+
+        return {
+          keys: items.map((e) => e.key[0]),
+          next_cursor: page.nextAfter(items, WINDOW, left.length > items.length),
+        };
+      },
+      render: () => "",
+    });
+
+  const read = async (args: Record<string, unknown>, all = EVENTS) => {
+    const res = await events(all).call(args, testCtx, testDeps().deps);
+
+    return { res, out: res.structuredContent as { keys: string[]; next_cursor: string | null } };
+  };
+
+  test("events of one time are each returned once, in one window", async () => {
+    const one = (await read({ limit: 2 })).out;
+    const two = (await read({ limit: 2, cursor: one.next_cursor })).out;
+    const three = (await read({ limit: 2, cursor: two.next_cursor })).out;
+
+    expect([one.keys, two.keys, three.keys]).toEqual([["f", "e"], ["d", "c"], ["b"]]);
+    expect(three.next_cursor).toBeNull();
+    expect((await read({}, [])).out.next_cursor).toBeNull();
+  });
+
+  test("an offset cursor, or a position that isn't one, is malformed", async () => {
+    const cursor = (await read({ limit: 2 })).out.next_cursor!;
+    const good = JSON.parse(Buffer.from(cursor, "base64url").toString()) as object;
+
+    for (const bad of [
+      { ...good, at: "2026-10-02" },
+      { ...good, k: "'; drop" },
+      { ...good, to: undefined },
+      { p: "offset", at: 2, h: (good as { h: string }).h },
+    ]) {
+      const { res } = await read({ limit: 2, cursor: encode(bad) });
+
+      expect(resultText(res)).toContain("Invalid cursor");
+    }
+  });
+
+  test("nothing left after the cursor says so, never 'none'", async () => {
+    const cursor = (await read({ limit: 2 })).out.next_cursor;
+    const { res } = await read({ limit: 2, cursor }, EVENTS.slice(0, 2));
+
+    expect(res.isError).toBe(true);
+    expect(resultText(res)).toContain("the list got shorter");
+  });
+});

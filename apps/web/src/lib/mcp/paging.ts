@@ -15,14 +15,37 @@ import { ToolError } from "./tool-error";
 // workspace, so a forged one only picks a position in a list the viewer can
 // read anyway.
 
-// `p` names the kind of position. Only offsets exist today; a tool that
-// pages by time adds its own kind here.
-const cursorSchema = z.strictObject({
-  p: z.literal("offset"),
-  at: z.int().positive(),
-  h: z.string(),
-  pin: z.string().max(100).optional(),
-});
+// `p` names the kind of position. "offset" counts rows. "time" is for a list
+// of events, newest first, that many rows share a time in: the time and
+// unique key of the last item returned, and the time window the first page
+// settled on, so a default of "now" stays the same on every page.
+const instant = z.iso.datetime({ precision: 6 });
+const cursorSchema = z.discriminatedUnion("p", [
+  z.strictObject({
+    p: z.literal("offset"),
+    at: z.int().positive(),
+    h: z.string(),
+    pin: z.string().max(100).optional(),
+  }),
+  z.strictObject({
+    p: z.literal("time"),
+    at: instant,
+    k: z.string().regex(/^[0-9a-f]{32}$/),
+    from: instant,
+    to: instant,
+    h: z.string(),
+  }),
+]);
+
+type Cursor = z.output<typeof cursorSchema>;
+
+// Which kind of position a tool pages by; "offset" unless it says otherwise.
+export type Paging = Cursor["p"];
+
+// Times are exact UTC strings with microseconds (utcKey), which a Date would
+// round, and `key` is an md5 in hex: as text, both sort as they do in SQL.
+export type TimeWindow = { from: string; to: string };
+export type TimePosition = { at: string; key: string };
 
 export type Page = {
   // Rows to skip, always a multiple of limit.
@@ -41,6 +64,11 @@ export type Page = {
   // id, to be looked up in the viewer's workspace like any argument.
   pin: (id: string) => void;
   pinned: string | null;
+  // For a tool that pages by time instead: where the last page ended and its
+  // window, null on the first page; and next_cursor, from the items of this
+  // page and whether there are more after it.
+  after: (TimePosition & { window: TimeWindow }) | null;
+  nextAfter: (items: TimePosition[], window: TimeWindow, more: boolean) => string | null;
 };
 
 const MALFORMED =
@@ -64,7 +92,9 @@ function hashCall(tool: string, args: Record<string, unknown>): string {
     .slice(0, 16);
 }
 
-function decode(cursor: string): z.output<typeof cursorSchema> {
+const encode = (cursor: Cursor) => Buffer.from(JSON.stringify(cursor)).toString("base64url");
+
+function decode(cursor: string): Cursor {
   try {
     return cursorSchema.parse(JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")));
   } catch {
@@ -74,21 +104,32 @@ function decode(cursor: string): z.output<typeof cursorSchema> {
 
 // The page a call asks for. Throws a ToolError for a cursor that is
 // malformed or was issued for another call.
-export function openPage(tool: string, args: Record<string, unknown>): Page {
+export function openPage(
+  tool: string,
+  args: Record<string, unknown>,
+  paging: Paging = "offset",
+): Page {
   const limit = typeof args.limit === "number" ? args.limit : 1;
   const h = hashCall(tool, args);
   let offset = 0;
   let pinned: string | null = null;
+  let after: Page["after"] = null;
 
   if (typeof args.cursor === "string") {
     const c = decode(args.cursor);
 
     if (c.h !== h) throw new ToolError(OTHER_CALL);
 
-    if (c.at % limit !== 0) throw new ToolError(MALFORMED);
+    if (c.p !== paging) throw new ToolError(MALFORMED);
 
-    offset = c.at;
-    pinned = c.pin ?? null;
+    if (c.p === "time") {
+      after = { at: c.at, key: c.k, window: { from: c.from, to: c.to } };
+    } else {
+      if (c.at % limit !== 0) throw new ToolError(MALFORMED);
+
+      offset = c.at;
+      pinned = c.pin ?? null;
+    }
   }
 
   let pin = pinned;
@@ -112,14 +153,19 @@ export function openPage(tool: string, args: Record<string, unknown>): Page {
 
       if (total <= end) return null;
 
-      const cursor: z.output<typeof cursorSchema> = {
-        p: "offset",
-        at: end,
-        h,
-        ...(pin === null ? {} : { pin }),
-      };
+      return encode({ p: "offset", at: end, h, ...(pin === null ? {} : { pin }) });
+    },
+    after,
+    nextAfter(items, window, more) {
+      const last = items.at(-1);
 
-      return Buffer.from(JSON.stringify(cursor)).toString("base64url");
+      if (!last) {
+        if (after) throw new ToolError(PAST_END);
+
+        return null;
+      }
+
+      return more ? encode({ p: "time", at: last.at, k: last.key, ...window, h }) : null;
     },
   };
 }
