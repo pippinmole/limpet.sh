@@ -19,8 +19,8 @@ first, what to upgrade on a host, where a vulnerable package sits inside an imag
 - **Signed in as you.** Claude Code signs in through the browser with OAuth, the same way it connects to
   Clerk's or GitHub's MCP servers: `claude mcp add`, then `/mcp`, then sign in to limpet.sh and approve. Headless
   agents (cron, CI, the Agent SDK) use an **API token** instead.
-- **Claude Code is the supported client.** Other MCP clients that implement the spec may work, but the docs,
-  the Connect tab and the tests cover Claude Code only (see [Clients](#clients)).
+- **Client setup.** The Connect tab offers Claude Code, Codex, Cursor, OpenCode and generic Streamable HTTP
+  instructions. See [Clients](#clients).
 - **Every call is logged** for 90 days and visible under **Settings → Integrations → Activity**.
 
 ## Stories
@@ -51,8 +51,9 @@ first, what to upgrade on a host, where a vulnerable package sits inside an imag
 
 ## Clients
 
-**Supported: Claude Code.** It connects from the user's machine, so the instance doesn't need to be on the
-public internet: a dashboard reachable over a VPN or on the LAN works.
+Claude Code has a tested browser sign-in flow and an API token option. Codex, Cursor and OpenCode have
+token-based setup instructions. Other Streamable HTTP clients can use the server URL and bearer header.
+The client must be able to reach the dashboard. Local clients can use a VPN or LAN.
 
 **Not promised: Claude Desktop and claude.ai connectors.** Their remote connectors are reached from
 Anthropic's servers, so the instance would have to be publicly reachable, and they're a separate surface to
@@ -266,8 +267,8 @@ Every call to `/api/mcp` that reaches a tool writes one row to `mcp_calls`:
 
 A new settings section (`settingsSections`), visible to members and administrators, with four tabs:
 
-- **Connect:** the `claude mcp add` command with this instance's URL (from `BETTER_AUTH_URL`), the `/mcp` sign-in
-  steps, and the headless variant with `--header "Authorization: Bearer upk_…"` linking to API tokens.
+- **Connect:** choose a client for commands or configuration with this instance's URL, create an API token
+  inline or sign in through the browser with Claude Code.
 - **Connected apps:** OAuth grants: client, user (admins), scopes, authorized, last used, Revoke. Revoking
   deletes the consent and its access and refresh tokens.
 - **API tokens:** create (name, expiry), the one-time reveal, list (name, prefix, user for admins, created, last

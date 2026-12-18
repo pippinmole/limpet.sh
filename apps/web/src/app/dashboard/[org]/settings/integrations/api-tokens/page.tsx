@@ -24,8 +24,8 @@ export default async function ApiTokensPage({ params }: { params: Promise<{ org:
       <div className="flex flex-wrap items-start justify-between gap-3">
         <SectionDescription>
           {viewer.isAdmin
-            ? "Tokens let an agent without a browser, such as claude -p in cron or CI, read the workspace with its owner's permissions. Everyone's tokens are listed here; revoking one makes its next call fail."
-            : "Tokens let an agent without a browser, such as claude -p in cron or CI, read the workspace with your permissions. Revoking one makes its next call fail."}
+            ? "Tokens let MCP clients and scripts read the workspace with its owner's permissions. Everyone's tokens are listed here; revoking one makes its next call fail."
+            : "Tokens let MCP clients and scripts read the workspace with your permissions. Revoking one makes its next call fail."}
         </SectionDescription>
         {/* Always here, never in the empty state: creating the first token
             revalidates the page into the table, and the dialog (with the
@@ -40,7 +40,7 @@ export default async function ApiTokensPage({ params }: { params: Promise<{ org:
           description={
             viewer.isAdmin
               ? "Nobody has created a token yet. Each token is shown once, when it's created."
-              : "Create one for a headless agent. It's shown once, when it's created."
+              : "Create one for an MCP client or script. It's shown once, when it's created."
           }
         />
       ) : (

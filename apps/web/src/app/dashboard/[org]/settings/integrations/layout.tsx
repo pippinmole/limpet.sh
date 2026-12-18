@@ -10,7 +10,7 @@ import { IntegrationTabs } from "./integration-tabs";
 export default function IntegrationsLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-4">
-      <SectionHeading description="Let AI assistants such as Claude Code read this workspace over MCP, with your permissions.">
+      <SectionHeading description="Give AI assistants read-only access to this workspace over MCP.">
         Integrations
       </SectionHeading>
       <IntegrationTabs />
