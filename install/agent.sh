@@ -36,6 +36,36 @@ was_enabled=
 report_error=
 changing=
 
+# Standalone copy of the CLI banner (agent/internal/terminal/banner.go).
+green= cyan= bold= reset=
+show_banner() {
+  [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != dumb ] || return 0
+  green=$(printf '\033[32m')
+  cyan=$(printf '\033[1;36m')
+  bold=$(printf '\033[1m')
+  reset=$(printf '\033[0m')
+  printf '
+           \033[0;38;5;209m▄▄\033[0m
+        \033[0;38;5;209m▄\033[0;38;5;209;48;5;209m▀\033[0;38;5;209;48;5;223m▀\033[0;38;5;223;48;5;209m▀\033[0;38;5;209;48;5;223m▀\033[0;38;5;209;48;5;209m▀\033[0;38;5;130m▄\033[0m
+     \033[0;38;5;209m▄\033[0;38;5;209;48;5;209m▀\033[0;38;5;209;48;5;223m▀▀\033[0;38;5;223;48;5;209m▀\033[0;38;5;209;48;5;209m▀▀▀\033[0;38;5;223;48;5;223m▀\033[0;38;5;209;48;5;209m▀\033[0;38;5;130;48;5;130m▀\033[0m
+   \033[0;38;5;209m▄\033[0;38;5;209;48;5;209m▀\033[0;38;5;209;48;5;223m▀\033[0;38;5;223;48;5;209m▀\033[0;38;5;209;48;5;209m▀\033[0;38;5;232;48;5;232m▀▀\033[0;38;5;209;48;5;209m▀▀\033[0;38;5;232;48;5;232m▀▀\033[0;38;5;223;48;5;223m▀\033[0;38;5;209;48;5;209m▀\033[0;38;5;130;48;5;130m▀\033[0m      \033[1;38;5;209mlimpet\033[0;2m.sh\033[0m
+  \033[0;38;5;209;48;5;209m▀▀\033[0;38;5;223;48;5;217m▀\033[0;38;5;209;48;5;209m▀▀\033[0;38;5;209;48;5;217m▀\033[0;38;5;209;48;5;209m▀▀▀▀\033[0;38;5;209;48;5;217m▀\033[0;38;5;209;48;5;209m▀▀\033[0;38;5;223;48;5;217m▀\033[0;38;5;209;48;5;209m▀\033[0;38;5;130;48;5;130m▀\033[0m     Infrastructure monitoring
+   \033[0;38;5;217;48;5;60m▀▀▀▀▀▀▀▀▀▀▀▀▀▀\033[0m
+  \033[0;38;5;60;48;5;60m▀▀▀\033[0;38;5;239;48;5;60m▀\033[0;38;5;60;48;5;60m▀▀\033[0;38;5;60;48;5;239m▀▀\033[0;38;5;60;48;5;60m▀▀▀\033[0;38;5;239;48;5;60m▀▀\033[0;38;5;60;48;5;60m▀▀\033[0;38;5;60;48;5;239m▀\033[0m
+   \033[0;38;5;239m▀\033[0;38;5;60m▀▀▀▀▀▀▀▀▀\033[0;38;5;239m▀▀▀▀\033[0m
+
+'
+  printf '  %sInstalling Limpet%s\n\n' "$bold" "$reset"
+}
+
+success() {
+  if [ -n "$green" ]; then
+    printf '  %s✔%s %s\n' "$green" "$reset" "$1"
+  else
+    printf '%s\n' "$1"
+  fi
+}
+
 die() {
   echo "error: $*" >&2
   exit 1
@@ -209,7 +239,7 @@ download() {
   _want=$(awk -v f="$asset" '$2 == f { print $1 }' "$tmp_dir/SHA256SUMS")
   _got=$(sha256sum "$tmp_dir/$asset" | cut -d' ' -f1)
   [ "$_want" = "$_got" ] || die "checksum mismatch for $asset $version; nothing was installed"
-  echo "Checksum: ok."
+  success "Checksum: ok."
 
   if ! command -v cosign >/dev/null 2>&1; then
     echo "Signature: not checked (cosign is not installed)."
@@ -225,7 +255,7 @@ download() {
     --certificate-identity "https://github.com/pippinmole/limpet.sh/.github/workflows/release.yml@refs/tags/v$version" \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS) ||
     die "the signature of limpet.sh $version could not be verified (see above); nothing was installed"
-  echo "Signature: ok."
+  success "Signature: ok."
 }
 
 write_env() {
@@ -431,6 +461,7 @@ main() {
     uninstall_agent
     exit 0
   fi
+  show_banner
   check_support
   resolve_settings
   warn_container_agent
