@@ -22,6 +22,21 @@ export const SEVERITY_LABEL: Record<Severity, string> = {
 
 export type SeverityCounts = Record<Severity, number>;
 
+// Counts by bucket, plus the matches the feed gave no severity for.
+export type SeverityBreakdown = SeverityCounts & { no_severity: number };
+
+export function emptySeverityBreakdown(): SeverityBreakdown {
+  return { ...emptySeverityCounts(), no_severity: 0 };
+}
+
+// Adds n matches of a severity (null: none given) to a breakdown; an unknown
+// label counts as unknown.
+export function addSeverityCount(b: SeverityBreakdown, severity: string | null, n: number): void {
+  if (severity === null) b.no_severity += n;
+  else if (isSeverity(severity)) b[severity] += n;
+  else b.unknown += n;
+}
+
 export function emptySeverityCounts(): SeverityCounts {
   return { critical: 0, high: 0, medium: 0, unknown: 0, low: 0, negligible: 0 };
 }

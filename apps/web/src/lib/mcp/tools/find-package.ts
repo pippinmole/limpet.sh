@@ -289,7 +289,8 @@ export function findPackageTool(
       "Where a package is installed (by binary or source name, optionally a version prefix): on " +
       "hosts, with the installed versions and whether each install has open vulnerabilities, and " +
       "inside the container images on them, with the image, the package's origin (OS or " +
-      "application) and whether it is vulnerable there. Vulnerable matches come first.",
+      "application) and whether it is vulnerable there. Vulnerable matches come first. To list " +
+      "everything on one host or in one image, use list_packages.",
     questions: [
       "Which hosts have openssl installed, and is it vulnerable?",
       "Do any of my container images include lodash?",

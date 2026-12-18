@@ -256,6 +256,7 @@ export const TOOL_CASES: Record<
     { state: "running" },
     { query: marker },
   ],
+  list_packages: ({ ids }) => [{ host: ids.host }, { image: ids.image }],
   list_containers: ({ ids, marker }) => [
     {},
     { host: ids.host },

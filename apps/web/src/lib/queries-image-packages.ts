@@ -2,7 +2,13 @@ import { assessedSql } from "./assessed";
 import { pool } from "./db";
 import type { ImageKey } from "./image-key";
 import type { ImagePackageSort, ImagePackageStatus } from "./image-tables";
-import { isSeverity, type Severity } from "./severity";
+import {
+  addSeverityCount,
+  emptySeverityBreakdown,
+  isSeverity,
+  type Severity,
+  type SeverityBreakdown,
+} from "./severity";
 import { SCORED_LIST_SQL } from "./queries-image-vulns";
 
 // The image detail page's Packages tab: every package of the image's
@@ -91,6 +97,45 @@ r AS (
               ELSE 'no-known' END AS status
   FROM pk LEFT JOIN v ON v.software_id = pk.id LEFT JOIN w ON w.software_id = pk.id
 )`;
+
+// Per package on the image's list, the severity of each of its matches: one
+// software_vulnerabilities row each, given the worst image_sbom_vulns row for
+// the same package and vuln_key in the scored list, or none (no_severity) when
+// the scan has no such row. Keyed by software id; sums to the matches.
+export async function getImagePackageSeverities(
+  workspaceId: string,
+  key: ImageKey,
+  softwareIds: string[],
+): Promise<Map<string, SeverityBreakdown>> {
+  const out = new Map<string, SeverityBreakdown>();
+
+  if (softwareIds.length === 0) return out;
+
+  const { rows } = await pool.query<{ software_id: string; severity: string | null }>(
+    `SELECT sw.software_id::text AS software_id, w.severity
+     FROM software_vulnerabilities sw
+     LEFT JOIN LATERAL (
+       SELECT iv.severity
+       FROM (${SCORED_LIST_SQL}) l
+       JOIN image_sbom_vulns iv ON iv.sbom_id = l.sbom_id
+       CROSS JOIN LATERAL unnest(iv.software_ids) s(id)
+       WHERE s.id = sw.software_id AND iv.vuln_key = sw.vuln_key
+       ORDER BY iv.severity_rank DESC
+       LIMIT 1
+     ) w ON true
+     WHERE sw.software_id = ANY($6::bigint[])`,
+    [workspaceId, key.imageId, key.os, key.arch, key.variant, softwareIds],
+  );
+
+  for (const r of rows) {
+    const b = out.get(r.software_id) ?? emptySeverityBreakdown();
+
+    addSeverityCount(b, r.severity, 1);
+    out.set(r.software_id, b);
+  }
+
+  return out;
+}
 
 export async function getImagePackages(
   workspaceId: string,

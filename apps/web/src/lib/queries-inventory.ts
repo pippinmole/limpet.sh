@@ -1,6 +1,8 @@
 import { cache } from "react";
 
+import { assessedSql } from "./assessed";
 import { pool } from "./db";
+import { addSeverityCount, emptySeverityBreakdown, type SeverityBreakdown } from "./severity";
 
 // Package inventory reads (DOMAIN_MODEL.md §3). Source of truth is
 // host_software validity ranges over interned software_versions rows.
@@ -201,6 +203,10 @@ export type HostPackageRow = {
   // (software_vulnerabilities), whether or not a finding was raised: the
   // ?at= view's status, and non-running kernels' informational count.
   known: { total: number; unfixed: number; kev: number };
+  // The matcher has run on this version (software_versions.matcher_version).
+  matched: boolean;
+  // Its own release gets advisories (assessedSql): false means no count.
+  assessed: boolean;
 };
 
 export type PackageStatusFilter = "vulnerable" | "kev" | "no-fix";
@@ -233,10 +239,11 @@ export async function getHostPackages(
       ? // $3 is NULL here; referenced only so its type is known.
         "hs.removed_at IS NULL AND $3::timestamptz IS NULL"
       : "hs.first_seen_at <= $3::timestamptz AND (hs.removed_at IS NULL OR hs.removed_at > $3::timestamptz)";
+  // software_id ends both orders: it is unique, so paging never repeats or skips one.
   const orderBy =
     f.sort === "name"
-      ? "r.name, r.arch, r.version"
-      : "r.top_severity_key DESC NULLS LAST, r.vuln_n DESC, r.name, r.arch, r.version";
+      ? "r.name, r.arch, r.version, r.software_id"
+      : "r.top_severity_key DESC NULLS LAST, r.vuln_n DESC, r.name, r.arch, r.version, r.software_id";
 
   // Status filter / severity sort use open findings in the current view
   // and today's matches (software_vulnerabilities) under ?at=, where
@@ -264,6 +271,8 @@ export async function getHostPackages(
     known: string;
     known_unfixed: string;
     known_kev: string;
+    matched: boolean;
+    assessed: boolean;
     total: string;
   }>(
     `WITH inv AS (
@@ -285,6 +294,8 @@ export async function getHostPackages(
               coalesce(vs.pro_only_count, 0) AS pro_only_count,
               coalesce(vs.unfixed_count, 0) AS unfixed_count,
               k.known, k.known_unfixed, k.known_kev,
+              sv.matcher_version IS NOT NULL AS matched,
+              coalesce(${assessedSql("sv.ecosystem", "sv.distro", "sv.release", "dr.supported")}, false) AS assessed,
               CASE WHEN $3::timestamptz IS NULL THEN coalesce(vs.open_findings, 0)
                    ELSE k.known END AS vuln_n,
               CASE WHEN $3::timestamptz IS NULL THEN coalesce(vs.kev_count, 0)
@@ -293,6 +304,7 @@ export async function getHostPackages(
                    ELSE k.known_unfixed END AS nofix_n
        FROM inv
        JOIN software_versions sv ON sv.id = inv.software_id
+       LEFT JOIN distro_releases dr ON dr.distro = sv.distro AND dr.codename = sv.release
        LEFT JOIN host_package_vuln_status vs
          ON vs.host_id = $2 AND vs.software_id = inv.software_id
         AND $3::timestamptz IS NULL
@@ -347,9 +359,85 @@ export async function getHostPackages(
         unfixed: Number(r.known_unfixed),
         kev: Number(r.known_kev),
       },
+      matched: r.matched,
+      assessed: r.assessed,
     })),
     total: rows[0] ? Number(rows[0].total) : 0,
   };
+}
+
+// When limpet.sh first recorded a package of the host: the earliest point an
+// "at" view of its packages can show anything. Null when it has none yet.
+export async function getHostInventoryStart(
+  workspaceId: string,
+  hostId: string,
+): Promise<string | null> {
+  if (!isUuid(hostId)) return null;
+
+  const { rows } = await pool.query<{ at: Date | null }>(
+    `SELECT min(hs.first_seen_at) AS at
+     FROM hosts h
+     JOIN host_software hs ON hs.host_id = h.id
+     WHERE h.id = $2 AND h.workspace_id = $1`,
+    [workspaceId, hostId],
+  );
+
+  return rows[0]?.at?.toISOString() ?? null;
+}
+
+// The host's newest inventory at or before a past time: the snapshot whose
+// packages the host had then. Only a snapshot whose package collection
+// succeeded has package_set_hashes, and only those open or close host_software
+// ranges. Null when none is known by then, as for snapshots stored before
+// hashes were recorded.
+export async function getHostInventoryAt(
+  workspaceId: string,
+  hostId: string,
+  at: string,
+): Promise<string | null> {
+  if (!isUuid(hostId)) return null;
+
+  const { rows } = await pool.query<{ at: Date | null }>(
+    `SELECT max(sn.collected_at) AS at
+     FROM hosts h
+     JOIN snapshots sn ON sn.host_id = h.id
+     WHERE h.id = $2 AND h.workspace_id = $1 AND sn.collected_at <= $3::timestamptz
+       AND sn.package_set_hashes IS NOT NULL`,
+    [workspaceId, hostId, at],
+  );
+
+  return rows[0]?.at?.toISOString() ?? null;
+}
+
+// Open findings of the given packages on a host, by severity bucket (null
+// severity counted apart). Sums to host_package_vuln_status.open_findings.
+export async function getHostPackageSeverities(
+  workspaceId: string,
+  hostId: string,
+  softwareIds: string[],
+): Promise<Map<string, SeverityBreakdown>> {
+  const out = new Map<string, SeverityBreakdown>();
+
+  if (!isUuid(hostId) || softwareIds.length === 0) return out;
+
+  const { rows } = await pool.query<{ software_id: string; severity: string | null; n: string }>(
+    `SELECT sid::text AS software_id, f.severity, count(*) AS n
+     FROM hosts h
+     JOIN findings f ON f.host_id = h.id AND f.status = 'open' AND f.kind = 'vulnerable_package'
+     CROSS JOIN LATERAL unnest(f.software_ids) AS sid
+     WHERE h.id = $2 AND h.workspace_id = $1 AND sid = ANY($3::bigint[])
+     GROUP BY sid, f.severity`,
+    [workspaceId, hostId, softwareIds],
+  );
+
+  for (const r of rows) {
+    const b = out.get(r.software_id) ?? emptySeverityBreakdown();
+
+    addSeverityCount(b, r.severity, Number(r.n));
+    out.set(r.software_id, b);
+  }
+
+  return out;
 }
 
 // Ecosystems this host has ever had inventory for (filter options).
