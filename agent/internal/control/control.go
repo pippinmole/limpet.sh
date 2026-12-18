@@ -26,6 +26,7 @@ const (
 
 // Response is the intentionally small, redacted status/config projection.
 type Response struct {
+	ServerURL       string `json:"server_url,omitempty"`
 	Hint            string `json:"hint,omitempty"`
 	State           string `json:"state,omitempty"`
 	Version         string `json:"version,omitempty"`
@@ -37,13 +38,14 @@ type Response struct {
 }
 
 type request struct {
+	ServerURL string `json:"server_url,omitempty"`
 	Token     string `json:"token,omitempty"`
 	Operation string `json:"operation"`
 }
 
 // Listen starts a local Unix socket server. Only status and config are available
 // to non-root peers; all other operations require uid 0.
-func Listen(path string, handle func(string, string) Response) (io.Closer, error) {
+func Listen(path string, handle func(string, string, string) Response) (io.Closer, error) {
 	if handle == nil {
 		return nil, errors.New("control: nil handler")
 	}
@@ -111,18 +113,18 @@ func Listen(path string, handle func(string, string) Response) (io.Closer, error
 
 // Call sends one operation to the local daemon and decodes its response.
 func Call(path, op string) (Response, error) {
-	return send(path, op, "")
+	return send(path, op, "", "")
 }
 
-func Enroll(path, token string, force bool) (Response, error) {
+func Enroll(path, token, serverURL string, force bool) (Response, error) {
 	if force {
-		return send(path, "reauth", token)
+		return send(path, "reauth", token, serverURL)
 	}
 
-	return send(path, "enroll", token)
+	return send(path, "enroll", token, serverURL)
 }
 
-func send(path, op, token string) (Response, error) {
+func send(path, op, token, serverURL string) (Response, error) {
 	var zero Response
 	if !validOperation(op) {
 		return zero, errors.New("control: unknown operation")
@@ -140,7 +142,7 @@ func send(path, op, token string) (Response, error) {
 	}
 
 	_ = c.SetDeadline(time.Now().Add(timeout))
-	if err := json.NewEncoder(c).Encode(request{Operation: op, Token: token}); err != nil {
+	if err := json.NewEncoder(c).Encode(request{Operation: op, Token: token, ServerURL: serverURL}); err != nil {
 		return zero, err
 	}
 
@@ -158,7 +160,7 @@ func send(path, op, token string) (Response, error) {
 
 type server struct {
 	listener  net.Listener
-	handle    func(string, string) Response
+	handle    func(string, string, string) Response
 	slots     chan struct{}
 	done      chan struct{}
 	closeOnce sync.Once
@@ -225,7 +227,7 @@ func (s *server) serveConn(c net.Conn) {
 	}
 
 	enc := json.NewEncoder(c)
-	_ = enc.Encode(s.handle(req.Operation, req.Token))
+	_ = enc.Encode(s.handle(req.Operation, req.Token, req.ServerURL))
 }
 
 func (s *server) Close() error {

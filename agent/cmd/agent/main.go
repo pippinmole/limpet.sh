@@ -50,7 +50,9 @@ func main() {
 
 func runDaemon() {
 	serverURL := envOr("LIMPET_SERVER_URL", "")
-	if serverURL == "" {
+
+	managed := os.Getenv("RUNTIME_DIRECTORY") == "/run/limpet"
+	if serverURL == "" && (!managed || os.Getenv("LIMPET_ENROLLMENT_TOKEN") != "") {
 		log.Fatal("LIMPET_SERVER_URL is required")
 	}
 	// Before anything else, so it shows even if enrollment then fails.
@@ -69,10 +71,17 @@ func runDaemon() {
 		interval = d
 	}
 
+	if managed && serverURL != "" {
+		normalized, err := parseServer(serverURL)
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		serverURL = normalized
+	}
+
 	client := transport.New(serverURL)
 	credPath := filepath.Join(dataDir, "credentials.json")
-
-	managed := os.Getenv("RUNTIME_DIRECTORY") == "/run/limpet"
 
 	creds, err := readEnrollmentCredentials(credPath)
 	if !managed || os.Getenv("LIMPET_ENROLLMENT_TOKEN") != "" {
@@ -83,6 +92,12 @@ func runDaemon() {
 
 	if err != nil {
 		log.Fatalf("enrollment failed: %v", err)
+	}
+
+	if managed && creds.AgentID != "" {
+		if err := bindServer(credPath, serverURL, &creds); err != nil {
+			log.Fatal(err)
+		}
 	}
 
 	collect := snapshot.New()
@@ -141,7 +156,7 @@ func runDaemon() {
 	var identity sync.RWMutex
 
 	if managed {
-		listener, err := control.Listen(control.SocketPath, func(op, token string) control.Response {
+		listener, err := control.Listen(control.SocketPath, func(op, token, expectedServer string) control.Response {
 			if op == "logout" || op == "logout-local" || op == "enroll" || op == "reauth" {
 				if !identity.TryLock() {
 					return control.Response{Error: "another operation is in progress"}
@@ -155,6 +170,16 @@ func runDaemon() {
 
 					return ops.request(op)
 				}
+
+				if serverURL == "" || (expectedServer != "" && expectedServer != serverURL) {
+					return control.Response{Error: "API URL missing or changed. Run sudo limpet up again"}
+				}
+
+				lock, err := lockEnrollment(dataDir)
+				if err != nil {
+					return control.Response{Error: err.Error()}
+				}
+				defer lock.Close()
 
 				if validateToken(token) != nil {
 					return control.Response{Error: "invalid enrollment token"}
@@ -184,7 +209,7 @@ func runDaemon() {
 
 			if op == "config" {
 				info, err := os.Stat(collect.DockerSocket)
-				return control.Response{IntervalSeconds: int(interval.Seconds()), Docker: err == nil && info.Mode()&os.ModeSocket != 0}
+				return control.Response{ServerURL: serverURL, IntervalSeconds: int(interval.Seconds()), Docker: err == nil && info.Mode()&os.ModeSocket != 0}
 			}
 
 			if op == "sync" || op == "down" || op == "up" {
@@ -192,6 +217,10 @@ func runDaemon() {
 					return control.Response{Error: "identity change in progress"}
 				}
 				defer identity.RUnlock()
+
+				if serverURL == "" {
+					return control.Response{State: "unconfigured", Error: "Run sudo limpet up to configure this host"}
+				}
 
 				if !enrolled.Load() {
 					if op == "up" {
@@ -209,7 +238,11 @@ func runDaemon() {
 			}
 
 			response := tracker.Snapshot()
-			if !enrolled.Load() {
+
+			response.ServerURL = serverURL
+			if serverURL == "" {
+				response.State = "unconfigured"
+			} else if !enrolled.Load() {
 				response.State = "unenrolled"
 			}
 
@@ -275,9 +308,18 @@ func runDaemon() {
 		if op == "down" || op == "up" {
 			want := op == "down"
 
-			result := control.Response{State: "Reporting enabled"}
+			result := control.Response{State: "Reporting resumed"}
 			if want {
 				result.State = "Reporting paused"
+			} else if !paused.Load() {
+				switch tracker.Snapshot().State {
+				case "reporting":
+					result.State = "Already connected to " + serverURL
+				case "upload failed":
+					result = control.Response{Error: "Last upload failed", Hint: "Run sudo limpet sync to retry."}
+				default:
+					result.State = "Awaiting first report"
+				}
 			}
 
 			if paused.Load() != want {

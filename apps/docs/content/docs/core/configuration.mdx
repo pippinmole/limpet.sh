@@ -126,7 +126,7 @@ Put the token itself in `.env` as `LIMPET_DOCKERHUB_TOKEN=<token>`, then run `su
 
 | Variable                  | Default                          | What it sets                                                          |
 | ------------------------- | -------------------------------- | --------------------------------------------------------------------- |
-| `LIMPET_SERVER_URL`       | Required                         | Address of your limpet.sh API                                         |
+| `LIMPET_SERVER_URL`       | Required for containers          | Address of your limpet.sh API                                         |
 | `LIMPET_ENROLLMENT_TOKEN` | None                             | One-time token, needed only for the first start                       |
 | `LIMPET_INTERVAL`         | `15m`                            | Time between reports. Use whole seconds from `1s` to `168h`           |
 | `LIMPET_DOCKER_SOCKET`    | `/var/run/docker.sock`           | Socket to read. See [Docker and Podman](/docs/core/docker-collection) |
@@ -136,7 +136,8 @@ Put the token itself in `.env` as `LIMPET_DOCKERHUB_TOKEN=<token>`, then run `su
 <Tab value="Host">
 
 With the [Limpet CLI](/docs/core/agent-cli#change-the-reporting-interval), run `limpet config show` to inspect
-the active interval and Docker collection state. Set the interval with `sudo limpet config set interval 30m`.
+the API URL, active interval and Docker collection state.
+[Change the API URL](/docs/core/agent-cli#change-the-api-url) while logged out. Set the interval with `sudo limpet config set interval 30m`.
 Versions with the CLI reject invalid intervals at startup.
 
 For other settings, edit `/etc/limpet-agent/agent.env` on the host, then restart the limpet:
@@ -184,8 +185,8 @@ On later runs, the script keeps the URLs already in `.env`. Change them there.
 
 | Variable             | Flag             | Default                                        | What it sets                                             |
 | -------------------- | ---------------- | ---------------------------------------------- | -------------------------------------------------------- |
-| `LIMPET_SERVER`      | `--server`       | Required at first                              | API address. Later runs remember it                      |
-| `LIMPET_TOKEN`       | `--token`        | Unless using `--install-only` on first install | One-time token from the dashboard                        |
+| `LIMPET_SERVER`      | `--server`       | Asked by `limpet up` if missing                 | API address. Later runs remember it                      |
+| `LIMPET_TOKEN`       | `--token`        | Optional with interactive setup                | One-time token from the dashboard                        |
 | None                 | `--install-only` | Off                                            | Install an unenrolled service, then run `sudo limpet up` |
 | `LIMPET_NO_DOCKER=1` | `--no-docker`    | Off                                            | Leaves out Docker collection. Later runs remember it     |
 | `LIMPET_VERSION`     | `--version`      | The script's own version                       | Version to install                                       |

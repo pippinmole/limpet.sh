@@ -5,7 +5,8 @@ icon: Terminal
 ---
 
 Run these commands on the server where you [installed the limpet](/docs/core/install-agent) as a systemd service.
-The dashboard command runs `sudo limpet up` after installation. Paste the token at its hidden prompt, then check the agent's status.
+The dashboard command runs `sudo limpet up` after installation. Paste the token at its hidden prompt,
+then check the agent's status.
 
 ```sh
 limpet status
@@ -20,11 +21,12 @@ and [logs](/docs/core/troubleshooting#limpet).
 
 ## Check the last report
 
-`limpet status` shows the running agent's version, reporting interval and recent upload history.
+`limpet status` shows the running agent's API URL, version, reporting interval and recent upload history.
 For example, after an upload failed you might see
 
 ```text
 ! Upload failed
+  API URL        https://api.limpet.example.com
   Daemon version dev
   Interval       15m0s
   Last attempt   2026-12-18T10:15:00Z
@@ -41,11 +43,12 @@ failed, so the dashboard still shows data from 10:00. Both timestamps start over
 | Awaiting first push | Wait for the first report after startup. If it stalls, [check the logs](/docs/core/troubleshooting#limpet). |
 | Upload failed       | Check the API connection and [logs](/docs/core/troubleshooting#limpet), then retry with `sudo limpet sync`. |
 | Paused              | Run `sudo limpet up` when you're ready to resume.                                                           |
+| Unconfigured        | Run `sudo limpet up` to enter the API URL and enroll.                                                       |
 | Unenrolled          | [Enroll the host](#enroll-after-installation) with a one-time token.                                        |
 | Daemon unavailable  | Run `sudo systemctl status limpet-agent`. The CLI couldn't reach the local service.                         |
 
 Use `limpet --version` to check the installed binary and `limpet` to list commands.
-Any local user can read status and the active interval and Docker collection settings. Changes require root.
+Any local user can read status and the API URL, interval and Docker collection settings. Changes require root.
 
 ## Check a patch immediately
 
@@ -110,19 +113,23 @@ leak, revoke the agent immediately and enroll again.
 
 ## Enroll after installation
 
-Use this workflow to prepare an unenrolled host before you have a token. Replace the example API URL and
-`X.Y.Z` with your server and a release that includes the CLI. Review [host permissions](/docs/core/agent-security)
-first. Add `--no-docker` to skip Docker collection.
+To prepare a host before you know the API URL or have a token, replace `X.Y.Z` with a release that
+supports interactive API setup. Review [host permissions](/docs/core/agent-security) first.
+Add `--no-docker` to skip Docker collection.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/agent.sh |
-  sudo sh -s -- --install-only --server https://api.limpet.example.com --version X.Y.Z
+  sudo sh -s -- --version X.Y.Z
 limpet status
 ```
 
-When the state is **Unenrolled**, open **Limpets → Install a limpet** in the correct organization.
+**Unconfigured** means the agent is waiting for an API URL. **Unenrolled** means it already has
+one. In either state the agent waits for enrollment before reporting.
+
+Open **Limpets → Install a limpet** in the correct organization.
 Choose **Generate enrollment token**. The token works once and expires after an hour.
-Run the command below and paste the token at the hidden prompt. If you're already root, run `limpet up`.
+Run the command below. If prompted for the API URL, enter the address shown after `--server` in the
+dashboard command. Check the destination before pasting the token at the hidden prompt.
 
 ```sh
 sudo limpet up
@@ -132,11 +139,25 @@ limpet status
 If enrollment succeeded but the first upload failed, the agent already has credentials. Fix the upload
 problem and run `sudo limpet sync`. Ordinary `up` refuses a replacement token while enrolled.
 
+## Change the API URL
+
+Run `limpet config show` to check the active URL. Logout preserves this setting. To switch servers,
+run `sudo limpet logout` while the old API is reachable, then use a token from the new server.
+
+```sh
+sudo limpet config set server https://api.limpet.example.com
+sudo limpet up
+```
+
+You can also combine these steps with `sudo limpet up --server https://api.limpet.example.com`.
+The URL must contain only the scheme, hostname and optional port. Use HTTPS for remote servers.
+Changing the URL restarts the systemd service.
+
 ## Use the CLI in scripts
 
 For automated enrollment, use `sudo limpet up --token-file /run/secrets/limpet-token` with a private
 file readable only by root, or pipe the token from a secret manager into `sudo limpet up --token-file -`.
-Pass an explicit token source when enrolling in JSON mode.
+Add `--server URL` if the host is unconfigured. JSON mode requires an explicit token source for enrollment.
 
 Use `limpet --plain status` for plain text or `--json` for structured output. Status, `config show`, `up`,
 `down`, `logout` and `sync` support JSON. A successful status query can still report a paused agent or a

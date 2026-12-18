@@ -89,21 +89,26 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 	show.Flags().BoolVar(&asJSON, "json", false, "Output JSON")
 	config.AddCommand(show)
 	config.AddCommand(&cobra.Command{
-		Use:     "set interval DURATION",
-		Short:   "Change the reporting interval (sudo)",
-		Example: "  sudo limpet config set interval 30m",
+		Use:     "set interval DURATION | server URL",
+		Short:   "Change the reporting interval or API URL (sudo)",
+		Example: "  sudo limpet config set interval 30m\n  sudo limpet config set server https://api.example.com",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.ExactArgs(2)(cmd, args); err != nil {
 				return err
 			}
 
-			if args[0] != "interval" {
-				return errors.New("expected interval DURATION")
+			if args[0] != "interval" && args[0] != "server" {
+				return errors.New("expected interval DURATION or server URL")
 			}
 
 			return nil
 		},
 		Run: func(_ *cobra.Command, args []string) {
+			if args[0] == "server" {
+				exitCode = setServer(socketPath, args[1], plain, stdout, stderr)
+				return
+			}
+
 			exitCode = setInterval(args[1], plain, stdout, stderr)
 		},
 	})
@@ -122,6 +127,7 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 			Short: short,
 			Args:  cobra.ExactArgs(0),
 			Run: func(cmd *cobra.Command, _ []string) {
+				options.serverSet = cmd.Flags().Changed("server")
 				exitCode = runOperation(socketPath, cmd.Name(), options, plain, asJSON, stdout, stderr)
 			},
 		}
@@ -136,9 +142,10 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 		}
 
 		if name == "up" {
+			operation.Flags().StringVar(&options.server, "server", "", "API URL for enrollment")
 			operation.Flags().BoolVar(&options.force, "force-reauth", false, "Revoke the current registration and enroll with a fresh token")
 
-			operation.Example = "  sudo limpet up\n  sudo limpet up --token-file /run/secrets/limpet-token"
+			operation.Example = "  sudo limpet up\n  sudo limpet up --server https://api.example.com --token-file /run/secrets/limpet-token"
 			operation.SetFlagErrorFunc(func(_ *cobra.Command, _ error) error { return errors.New("invalid up flags") })
 			operation.Flags().StringVar(&options.tokenFile, "token-file", "", "Read the enrollment token from a file or - for stdin")
 		}

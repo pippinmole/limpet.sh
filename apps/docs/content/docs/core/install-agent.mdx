@@ -51,6 +51,9 @@ To skip Docker collection, insert `--no-docker` after `--install-only`. Upgrades
 Wait for **Enrollment token** before pasting the token from the dialog. The terminal hides your input.
 Press Enter. If you need to try again after installation, run `sudo limpet up` without reinstalling.
 
+If you don't have an API URL or token yet, you can [install first and enroll later](/docs/core/agent-cli#enroll-after-installation)
+on releases that support interactive API setup. The dashboard command supplies the URL automatically.
+
 Versions through 0.3.0 lack the CLI. For these versions, use the [Docker instructions](#run-in-docker)
 or upgrade to a release that includes the CLI before using `--install-only`.
 

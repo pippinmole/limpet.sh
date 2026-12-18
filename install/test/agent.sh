@@ -122,16 +122,10 @@ snapshot_from() { [ -f "$api_out/snapshot.json" ] && [ "$(jq -r .agent.version "
 # exits <code>: checks $rc, showing the script's output when it's wrong.
 exits() { [ "$rc" = "$1" ] || { fail "exit $1 (got $rc)"; sed 's/^/    /' "$top/out"; }; }
 
-case_needs_server_and_token() {
+case_enrollment_arguments() {
   run --token tok
   exits 1
   check "names --server" said 'error: .*--server'
-  run --server "$api"
-  exits 1
-  check "names --token" said 'error: .*--token'
-  run --install-only
-  exits 1
-  check "install-only needs a server" said 'error: .*--server'
   run --install-only --server "$api" --token tok
   exits 1
   check "install-only rejects a token" said 'error: .*--install-only cannot be used with --token'
@@ -140,7 +134,7 @@ case_needs_server_and_token() {
 
 case_rejects_bad_values() {
   local v
-  for v in example.com 'https://a b' 'https://a"b' $'https://a\nSW_X=1'; do
+  for v in / https://user:pass@example.org https://example.org/path example.com 'https://a b' 'https://a"b' $'https://a\nSW_X=1'; do
     run --server "$v" --token tok
     exits 1
     check "names --server for: $v" said 'error: .*--server'
@@ -361,17 +355,23 @@ case_interrupted_upgrade_rolls_back() {
   check "no files left over" [ "$(find "$bin".?* "$unit".?* 2>/dev/null | wc -l)" = 0 ]
 }
 
-# An upgrade that is up but can't report goes back to everything before it: binary, agent.env and unit.
-case_unreachable_server_rolls_back() {
+# An upgrade must never send existing credentials to another server.
+case_rejects_server_change() {
   local bin_sha env_sha unit_sha
   bin_sha=$(sha "$bin")
   env_sha=$(sha "$etc/agent.env")
   unit_sha=$(sha "$unit")
   run --server http://127.0.0.1:1 --no-docker --version 1.0.0 # nothing listens there
   exits 1
-  check "says it can't reach the server" said "error: .*can't reach http://127.0.0.1:1"
+  check "requires logout" said "limpet logout"
+  check "binary unchanged" [ "$(sha "$bin")" = "$bin_sha" ]
+
+  # Exercise rollback without redirecting existing credentials to another API.
+  touch "$api_out/fail-next-report"
+  run --no-docker --version 1.0.0
+  exits 1
   check "shows the agent's error" said 'push failed'
-  check "says it went back" said 'previous version is back and running'
+  check "says it went back" said "previous version is back and running"
   check "binary restored" [ "$(sha "$bin")" = "$bin_sha" ]
   check "agent.env restored" [ "$(sha "$etc/agent.env")" = "$env_sha" ]
   check "unit restored" [ "$(sha "$unit")" = "$unit_sha" ]
@@ -465,6 +465,14 @@ case_install_only() {
   check "unsupported release rejected before starting" said 'does not support --install-only'
   check "unsupported release did not install a unit" [ ! -e "$unit" ]
 
+  run --version 1.0.1
+  exits 0
+  check "no URL needed" status_is unconfigured
+  check "suggests setup" said 'sudo limpet up'
+  if "$cli" up --json; then fail "unconfigured JSON up succeeded"; fi
+  check "save server" "$cli" config set server "$api/"
+  check "configuration survives restart" status_is unenrolled
+  "$cli" config show --json | jq -e --arg api "$api" '.server_url == $api' || fail "missing server"
   run --install-only --server "$api" --version 1.0.1
   exits 0
   check "service active before enrollment" active
@@ -481,6 +489,8 @@ case_install_only() {
   rm -f "$top/token"
   check "enrollment sent token to API" [ "$(jq -r .enrollment_token "$api_out/enroll.jsonl")" = cli_tok ]
   check "status reporting" status_is reporting
+  if "$cli" config set server https://other.example; then fail "changed server while enrolled"; fi
+  if "$cli" up --server https://other.example; then fail "up changed server while enrolled"; fi
   check "first snapshot received" snapshot_from 1.0.1
   check "public status" runuser -u nobody -- "$cli" status --json
   check "public settings" runuser -u nobody -- "$cli" config show --json
@@ -517,7 +527,8 @@ case_install_only() {
   check "credentials cleared" [ ! -e "$state/credentials.json" ]
   check "unenrolled after logout" status_is unenrolled
   (umask 077; printf '%s\n' new_token >"$top/token")
-  check "log back in" "$cli" up --token-file "$top/token"
+  "$cli" status --json | jq -e --arg api "$api" '.server_url == $api' || fail "logout lost the API URL"
+  check "log back in with explicit URL" "$cli" up --server "$api" --token-file "$top/token"
   check "force reauthentication" "$cli" up --force-reauth --yes --token-file "$top/token"
   check "reporting after reauthentication" status_is reporting
   if printf '%s\n' rejected_token | "$cli" up --force-reauth --yes --token-file -; then
@@ -553,11 +564,11 @@ wait_for 10 curl -s -o /dev/null "$api" || { echo "stub API didn't start"; exit 
 wait_for 10 curl -s -o /dev/null http://127.0.0.1:22000 || { echo "port 22000 didn't open"; exit 1; }
 
 # In order: later cases use the install made by earlier ones.
-for c in needs_server_and_token rejects_bad_values bad_checksum bad_signature warns_about_container \
+for c in enrollment_arguments rejects_bad_values bad_checksum bad_signature warns_about_container \
   failed_first_install interrupted_first_install fresh_install syscall_filter snapshot_contents \
   upgrade_keeps_credentials upgrade_keeps_paused good_signature old_cosign_only_warns token_on_enrolled_host \
   failed_upgrade_keeps_running crashing_upgrade_rolls_back interrupted_upgrade_rolls_back \
-  unreachable_server_rolls_back failed_upgrade_of_stopped_agent no_docker_persists uninstall reinstall_after_uninstall docker_back_on install_only; do
+  rejects_server_change failed_upgrade_of_stopped_agent no_docker_persists uninstall reinstall_after_uninstall docker_back_on install_only; do
   echo "== $c"
   before_fails=$fails
   "case_$c"

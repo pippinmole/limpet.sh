@@ -87,7 +87,7 @@ func enrollWithToken(client *transport.Client, credPath, token string) (storedCr
 		return storedCredentials{}, errors.New("enrollment server returned incomplete credentials")
 	}
 
-	creds := storedCredentials{AgentID: resp.AgentID, AgentSecret: resp.AgentSecret}
+	creds := storedCredentials{ServerURL: client.BaseURL, AgentID: resp.AgentID, AgentSecret: resp.AgentSecret}
 	if err := saveCredentials(credPath, creds); err != nil {
 		return storedCredentials{}, err
 	}

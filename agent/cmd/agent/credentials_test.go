@@ -20,7 +20,7 @@ func TestSaveCredentialsAtomic(t *testing.T) {
 		t.Fatal("missing file loaded")
 	}
 
-	for _, c := range []storedCredentials{{"agent-1", "s0"}, {"agent-1", "s1"}} {
+	for _, c := range []storedCredentials{{ServerURL: "https://api.example.org", AgentID: "agent-1", AgentSecret: "s0"}, {ServerURL: "https://api.example.org", AgentID: "agent-1", AgentSecret: "s1"}} {
 		if err := saveCredentials(path, c); err != nil {
 			t.Fatal(err)
 		}
@@ -81,13 +81,13 @@ func TestRotateCredentialsPersistsBeforeUse(t *testing.T) {
 	srv := rotateServer(t, &calls)
 	path := filepath.Join(t.TempDir(), "credentials.json")
 
-	cur := storedCredentials{"agent-1", "s0"}
+	cur := storedCredentials{ServerURL: "https://api.example.org", AgentID: "agent-1", AgentSecret: "s0"}
 	if err := saveCredentials(path, cur); err != nil {
 		t.Fatal(err)
 	}
 
 	next, err := rotateCredentials(transport.New(srv.URL), path, cur)
-	if err != nil || next != (storedCredentials{"agent-1", "s1"}) {
+	if err != nil || next != (storedCredentials{ServerURL: "https://api.example.org", AgentID: "agent-1", AgentSecret: "s1"}) {
 		t.Fatalf("rotate = %+v, %v", next, err)
 	}
 
@@ -118,7 +118,7 @@ func TestRotateCredentialsKeepsOldWhenPersistFails(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "credentials.json")
 
-	cur := storedCredentials{"agent-1", "s0"}
+	cur := storedCredentials{ServerURL: "https://api.example.org", AgentID: "agent-1", AgentSecret: "s0"}
 	if err := saveCredentials(path, cur); err != nil {
 		t.Fatal(err)
 	}

@@ -18,6 +18,9 @@ port, outdir = int(sys.argv[1]), sys.argv[2]
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/healthz":
+            self.reply(200, b"")
+            return
         self.send_error(404)
 
     def do_POST(self):
@@ -39,6 +42,11 @@ class Handler(BaseHTTPRequestHandler):
             self.server.secret = "rotated"
             self.reply(200, b'{"agent_id":"a","agent_secret":"rotated"}')
         elif self.path == "/v1/snapshots":
+            fail = os.path.join(outdir, "fail-next-report")
+            if os.path.exists(fail):
+                os.remove(fail)
+                self.send_error(503)
+                return
             # Renamed into place, so the test never reads half a file.
             tmp = os.path.join(outdir, "snapshot.tmp")
             with open(tmp, "wb") as f:

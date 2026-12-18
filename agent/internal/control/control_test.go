@@ -40,7 +40,7 @@ func TestListenCallAndDirectoryGuard(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "agent.sock")
 
-	s, err := Listen(path, func(op, _ string) Response { return Response{State: op} })
+	s, err := Listen(path, func(op, _, _ string) Response { return Response{State: op} })
 	if err != nil {
 		if errors.Is(err, os.ErrPermission) {
 			t.Skipf("Unix socket unavailable in sandbox: %v", err)
@@ -68,7 +68,7 @@ func TestListenCallAndDirectoryGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := Listen(file, func(string, string) Response { return Response{} }); err == nil {
+	if _, err := Listen(file, func(string, string, string) Response { return Response{} }); err == nil {
 		t.Fatal("replaced non-socket")
 	}
 }
@@ -133,7 +133,7 @@ func TestListenerProtectsActiveSocketAndRecoversStaleSocket(t *testing.T) {
 	original.SetUnlinkOnClose(false)
 	defer original.Close()
 
-	handle := func(string, string) Response { return Response{} }
+	handle := func(string, string, string) Response { return Response{} }
 	if other, err := Listen(path, handle); err == nil {
 		other.Close()
 		t.Fatal("second daemon replaced a live socket")
