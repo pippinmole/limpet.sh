@@ -37,10 +37,11 @@ report_error=
 changing=
 
 # Standalone copy of the CLI banner (agent/internal/terminal/banner.go).
-green= cyan= bold= reset=
+green='' cyan='' bold='' reset=''
 show_banner() {
   [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != dumb ] || return 0
   green=$(printf '\033[32m')
+  # shellcheck disable=SC2034
   cyan=$(printf '\033[1;36m')
   bold=$(printf '\033[1m')
   reset=$(printf '\033[0m')
