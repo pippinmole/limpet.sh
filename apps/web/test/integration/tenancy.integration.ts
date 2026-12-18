@@ -271,6 +271,8 @@ test("every MCP tool stays inside the API token's organization", async () => {
       const res = await fetch(app.origin + "/api/mcp", {
         method: "POST",
         headers: {
+          // A conflicting browser session must never override the token.
+          ...(name === "get_workspace_summary" ? { cookie: alpha.cookie } : {}),
           authorization: "Bearer " + key.token,
           accept: "application/json, text/event-stream",
           "content-type": "application/json",
@@ -309,6 +311,15 @@ test("every MCP tool stays inside the API token's organization", async () => {
 
       expect(result.isError, name).not.toBe(true);
       expect(JSON.stringify(result), name).not.toContain(alpha.marker);
+
+      // Some clients only give their model the structured content.
+      const { notes } = result.structuredContent;
+      const text: string = result.content[0].text;
+
+      expect(Array.isArray(notes), name).toBe(true);
+      expect(text.split("\n\nNotes:\n")[1] ?? "", name).toBe(
+        notes.map((n: string) => `- ${n}`).join("\n"),
+      );
 
       // Every host has gaps (no snapshots), so the list would show a leak.
       if (result.structuredContent.data_status) {

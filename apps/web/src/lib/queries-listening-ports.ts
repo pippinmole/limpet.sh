@@ -10,6 +10,9 @@ import { pool } from "./db";
 export const BINDINGS = ["all_interfaces", "specific_address", "loopback"] as const;
 export type Binding = (typeof BINDINGS)[number];
 
+export const DOCKER_PUBLISHED = ["yes", "no", "unknown"] as const;
+export type DockerPublished = (typeof DOCKER_PUBLISHED)[number];
+
 export type ListeningPortRow = {
   hostId: string;
   hostname: string;
@@ -31,16 +34,9 @@ export type ListeningPortRow = {
   // The Swarm service publishing it through the ingress network, for a port
   // that dockerd listens on.
   swarmService: { id: string; name: string; stack: string | null } | null;
-  // Owned by docker-proxy, with no container's ports naming it.
-  dockerProxy: boolean;
-  // Owned by dockerd: Swarm's ingress, or dockerd's own (2377, 7946...).
-  dockerd: boolean;
-  // The host is in a Swarm (an active or locked member, or running its tasks), so a
-  // port whose process wasn't named can be an ingress port.
-  swarmNode: boolean;
-  // A running container on the host has no port data (never inspected), so a
-  // port it publishes can be missing.
-  containerPortsUnknown: boolean;
+  // Whether Docker publishes it: unknown when the host's Docker data can't
+  // say, or when the port can be one of Swarm's or dockerd's own.
+  published: DockerPublished;
 };
 
 // The same classification as getHostListeners: only 0.0.0.0 and :: are
@@ -58,6 +54,9 @@ export type ListeningPortsQuery = {
   hostId: string | null;
   port: number | null;
   binding: Binding | null;
+  // Hosts whose Docker data is missing, cut or out of date, so a port that no
+  // container names can still be Docker's.
+  dockerGapHostIds: string[];
   limit: number;
   offset: number;
 };
@@ -80,11 +79,11 @@ export async function getListeningPorts(workspaceId: string, q: ListeningPortsQu
     service_id: string | null;
     service_name: string | null;
     service_stack: string | null;
-    docker_proxy: boolean;
-    dockerd: boolean;
-    swarm_node: boolean;
-    ports_unknown: boolean;
+    published: DockerPublished;
     total: string;
+    published_yes: string;
+    published_no: string;
+    published_unknown: string;
   }>(
     `WITH h AS (
        SELECT id, hostname, label FROM hosts
@@ -214,18 +213,32 @@ export async function getListeningPorts(workspaceId: string, q: ListeningPortsQu
        ) s
      ),
      f AS (
-       SELECT r.*, h.hostname, h.label, (u.host_id IS NOT NULL) AS ports_unknown
+       SELECT r.*, h.hostname, h.label,
+              CASE
+                WHEN r.container_id IS NOT NULL OR r.service_id IS NOT NULL OR r.docker_proxy THEN 'yes'
+                -- dockerd owns Swarm's ingress ports and its own (2377,
+                -- 7946...), which look alike.
+                WHEN r.dockerd THEN 'unknown'
+                -- A Swarm node's port nobody could name can be an ingress port.
+                WHEN r.swarm_node AND r.process_name IS NULL THEN 'unknown'
+                -- A running container without port data (never inspected), or a
+                -- gap in the host's Docker data.
+                WHEN u.host_id IS NOT NULL OR r.host_id = ANY ($7::uuid[]) THEN 'unknown'
+                ELSE 'no' END AS published
        FROM r
        JOIN h ON h.id = r.host_id
        LEFT JOIN unknown u ON u.host_id = r.host_id
        WHERE ($3::int IS NULL OR r.port = $3) AND ($4::text IS NULL OR r.binding = $4)
      )
-     SELECT f.*, count(*) OVER () AS total
+     SELECT f.*, count(*) OVER () AS total,
+            count(*) FILTER (WHERE published = 'yes') OVER () AS published_yes,
+            count(*) FILTER (WHERE published = 'no') OVER () AS published_no,
+            count(*) FILTER (WHERE published = 'unknown') OVER () AS published_unknown
      FROM f
      ORDER BY ${BINDING_RANK}, port, transport, local_addr,
               lower(coalesce(label, hostname)), host_id, uid
      LIMIT $5 OFFSET $6`,
-    [workspaceId, q.hostId, q.port, q.binding, q.limit, q.offset],
+    [workspaceId, q.hostId, q.port, q.binding, q.limit, q.offset, q.dockerGapHostIds],
   );
 
   return {
@@ -246,11 +259,14 @@ export async function getListeningPorts(workspaceId: string, q: ListeningPortsQu
       swarmService: r.service_id
         ? { id: r.service_id, name: r.service_name ?? "", stack: r.service_stack }
         : null,
-      dockerProxy: r.docker_proxy,
-      dockerd: r.dockerd,
-      swarmNode: r.swarm_node,
-      containerPortsUnknown: r.ports_unknown,
+      published: r.published,
     })),
-    total: rows.length ? Number(rows[0].total) : 0,
+    // Of every match, on all pages.
+    total: Number(rows.at(0)?.total ?? 0),
+    byPublished: {
+      yes: Number(rows.at(0)?.published_yes ?? 0),
+      no: Number(rows.at(0)?.published_no ?? 0),
+      unknown: Number(rows.at(0)?.published_unknown ?? 0),
+    },
   };
 }

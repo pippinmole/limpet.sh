@@ -100,7 +100,7 @@ describe("list_reports", () => {
     expect(res.isError).toBeUndefined();
 
     return {
-      out: res.structuredContent as ListReportsResult,
+      out: res.structuredContent as ListReportsResult & { notes: string[] },
       text: resultText(res),
     };
   }
@@ -144,7 +144,6 @@ describe("list_reports", () => {
       },
     ]);
     expect(out.totals).toEqual({ reports: 1, schedules: 1 });
-    expect(text).toContain("from when it was generated, not from now");
     expect(text).toContain("patch now 1, patch this week 2");
     expect(text).toContain("1 host(s) weren't reporting");
 
@@ -155,10 +154,13 @@ describe("list_reports", () => {
   });
 
   test("says where a report's coverage gaps are, next to the numbers", async () => {
-    const { text } = await call(fakes([recent()], []));
+    const { out, text } = await call(fakes([recent()], []));
 
-    expect(text).toContain("get_report lists the hosts without Docker data and the images");
-    expect((await call(fakes([], []))).text).not.toContain("get_report lists");
+    expect(out.notes).toEqual([
+      expect.stringContaining("In 1 of the reports on this page some hosts weren't reporting"),
+    ]);
+    expect(text).toContain(out.notes[0]);
+    expect((await call(fakes([], []))).out.notes).toEqual([]);
   });
 
   test("doesn't read the numbers of an unknown report format", async () => {
@@ -222,7 +224,7 @@ describe("get_report", () => {
 
     return {
       error: res.isError ? resultText(res) : null,
-      out: res.structuredContent as GetReportResult,
+      out: res.structuredContent as GetReportResult & { notes: string[] },
       text: resultText(res),
     };
   }
@@ -278,6 +280,8 @@ describe("get_report", () => {
     expect(out.stale_agents?.[0]).toMatchObject({ name: { text: "backup-agent" } });
     expect(out.hosts_without_docker?.[0].host.name).toBe("backup-1");
     expect(out.images_not_scored?.[0].status).toBe("unavailable");
+    // Saved false values include hosts that never reported their reboot state.
+    expect(out.hosts?.map((h) => h.reboot_required)).toEqual([null, null, null, true]);
     expect(out.hosts?.map((h) => h.total_open_findings)).toEqual([1, 9, 18, 14]);
     expect(out.hosts_added?.[0].contribution).toContainEqual({ metric: "patch_now", value: 1 });
     expect(out.hosts_archived).toEqual([]);
@@ -312,7 +316,7 @@ describe("get_report", () => {
     };
 
     for (const args of [{}, { section: "host_actions" }, { section: "hosts" }]) {
-      const { out, text } = await run(fakes([clean]), args);
+      const { out } = await run(fakes([clean]), args);
 
       expect(out.gaps_not_recorded).toEqual([
         "package_lists",
@@ -322,13 +326,15 @@ describe("get_report", () => {
         "images_not_assessed",
         "reboot_state",
       ]);
-      expect(text).toContain("it wasn't known if they needed a reboot");
-      expect(text).toContain("The report doesn't record every gap");
-      expect(text).toContain("whose package list couldn't be read or was never read");
-      expect(text).toContain("OS releases without vulnerability data");
-      expect(text).toContain("revoked or never reported");
-      expect(text).toContain("0 or none doesn't mean nothing is wrong");
     }
+
+    const { description } = getReportToolOf(fakes([clean]).deps);
+
+    expect(description).toContain("No report records every gap (gaps_not_recorded)");
+    expect(description).toContain("a package list that couldn't be read");
+    expect(description).toContain("an OS release without vulnerability data");
+    expect(description).toContain("a host that never reported isn't mentioned");
+    expect(description).toContain("0 or an empty list doesn't prove that nothing was wrong");
   });
 
   test("section returns one list, and null for the others", async () => {

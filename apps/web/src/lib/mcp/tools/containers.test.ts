@@ -127,7 +127,7 @@ describe("list_containers", () => {
       networks: null,
       privileged: null,
     });
-    expect(resultText(res)).toContain("details may be out of date");
+    expect(resultText(res)).toContain("are from an earlier read and can be out of date");
     expect(resultText(res)).not.toContain("privileged: no");
     expect(resultText(res)).not.toContain("mounts: none");
   });
@@ -166,12 +166,10 @@ describe("list_containers", () => {
     expect(out!.unknown_matches).toEqual({ privileged: 2, state: 1 });
     expect(resultText(res)).toContain("No containers are known to match");
     expect(resultText(res)).toContain(
-      "2 containers may match the other filters: whether they are privileged is unknown " +
-        "(other filtered values may be too), so they are not counted.",
+      "- 2 containers may also match: their privileged setting isn't known, so they aren't in the list or in total.",
     );
     expect(resultText(res)).toContain(
-      "1 container may match the other filters: its state is unknown " +
-        "(other filtered values may be too), so it is not counted.",
+      "- 1 container may also match: its state isn't known, so it isn't in the list or in total.",
     );
     expect(resultText(res)).not.toMatch(/^No containers match/);
   });
@@ -182,7 +180,7 @@ describe("list_containers", () => {
       fakes([row()], { unknown: { privileged: 3 } }),
     );
 
-    expect(resultText(res)).toContain("3 more containers");
+    expect(resultText(res)).toContain("3 containers may also match");
   });
 
   test("first_seen_at is when the details last changed, not the state", async () => {

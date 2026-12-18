@@ -32,7 +32,7 @@ function tool(name: string, a: number, b = 0) {
   });
 }
 
-type Out = { a: number[]; b: number[]; next_cursor: string | null };
+type Out = { notes?: string[]; a: number[]; b: number[]; next_cursor: string | null };
 
 async function call(t: ReturnType<typeof tool>, args: Record<string, unknown>) {
   const { deps } = testDeps();
@@ -66,7 +66,7 @@ describe("paging", () => {
     const first = await call(tool("letters", 4), { limit: 2 });
     const last = await call(tool("letters", 4), { limit: 2, cursor: first.out.next_cursor });
 
-    expect(last.out).toEqual({ a: [2, 3], b: [], next_cursor: null });
+    expect(last.out).toEqual({ notes: [], a: [2, 3], b: [], next_cursor: null });
     expect((await call(tool("letters", 0), {})).out.next_cursor).toBeNull();
   });
 

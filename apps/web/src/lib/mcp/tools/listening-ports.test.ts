@@ -32,10 +32,7 @@ function row(over: Partial<ListeningPortRow> = {}): ListeningPortRow {
     listenerSeen: true,
     container: null,
     swarmService: null,
-    dockerProxy: false,
-    dockerd: false,
-    swarmNode: false,
-    containerPortsUnknown: false,
+    published: "no",
     ...over,
   };
 }
@@ -61,14 +58,27 @@ function fakes(
         expect(ws).toBe(WORKSPACE);
         calls.push(q);
 
-        return { rows: rows.slice(0, q.limit), total: rows.length };
+        const count = (p: string) => rows.filter((r) => r.published === p).length;
+
+        return {
+          rows: rows.slice(0, q.limit),
+          total: rows.length,
+          byPublished: { yes: count("yes"), no: count("no"), unknown: count("unknown") },
+        };
       },
     },
   };
 }
 
 type Port = Record<string, unknown>;
-type Out = { ports: Port[]; total: number; next_cursor: string | null };
+type Out = {
+  ports: Port[];
+  total: number;
+  by_published: Record<string, number>;
+  hosts_with_gaps: number;
+  notes: string[];
+  next_cursor: string | null;
+};
 
 async function call(args: unknown, f = fakes()) {
   const { deps } = testDeps();
@@ -81,7 +91,9 @@ describe("list_listening_ports", () => {
   test("a listener: host, port, binding, process and links", async () => {
     const { out, res, f } = await call({ limit: 5 }, fakes([row()]));
 
-    expect(f.calls).toEqual([{ hostId: null, port: null, binding: null, limit: 5, offset: 0 }]);
+    expect(f.calls).toEqual([
+      { hostId: null, port: null, binding: null, dockerGapHostIds: [], limit: 5, offset: 0 },
+    ]);
     expect(f.status.asked[0]).toEqual([
       ["listeners:tcp", "listeners:udp", "containers:docker", "services:swarm"],
       null,
@@ -123,7 +135,14 @@ describe("list_listening_ports", () => {
     );
 
     expect(f.calls).toEqual([
-      { hostId: HOST.id, port: 5432, binding: "loopback", limit: 3, offset: 0 },
+      {
+        hostId: HOST.id,
+        port: 5432,
+        binding: "loopback",
+        dockerGapHostIds: [],
+        limit: 3,
+        offset: 0,
+      },
     ]);
     expect(f.status.asked[0][1]).toEqual([HOST.id]);
     expect(out).toMatchObject({ total: 0, next_cursor: null });
@@ -134,16 +153,17 @@ describe("list_listening_ports", () => {
   });
 
   test("a published port with docker-proxy, a container and a Swarm service", async () => {
-    const proxy = row({ processName: "docker-proxy", dockerProxy: true });
+    const proxy = row({ processName: "docker-proxy", published: "yes" });
     const published = row({
       port: 5432,
       processName: "docker-proxy",
+      published: "yes",
       container: { id: "c1", name: "db", containerPort: 5432 },
     });
     const ingress = row({
       port: 8080,
       processName: "dockerd",
-      dockerd: true,
+      published: "yes",
       swarmService: { id: "s1", name: "web_app", stack: "web" },
     });
     const { out, res } = await call({}, fakes([proxy, published, ingress]));
@@ -170,6 +190,7 @@ describe("list_listening_ports", () => {
           port: 6379,
           processName: null,
           listenerSeen: false,
+          published: "yes",
           container: { id: "c2", name: "redis", containerPort: 6379 },
         }),
       ]),
@@ -181,50 +202,49 @@ describe("list_listening_ports", () => {
       published_by_docker: "yes",
     });
     expect(resultText(res)).toContain("no listening socket reported");
+    expect(out!.notes).toEqual([
+      expect.stringContaining("reported no listening socket for 1 port(s)"),
+    ]);
   });
 
-  test("dockerd's own port is unknown, not no", async () => {
-    const { out } = await call({}, fakes([row({ processName: "dockerd", dockerd: true })]));
+  test("counts per published state cover every page, and unknown ones get a note", async () => {
+    const rows = [
+      row({ published: "yes" }),
+      row({ port: 80 }),
+      row({ port: 2377, published: "unknown" }),
+      row({ port: 7946, published: "unknown" }),
+    ];
+    const { out, res } = await call({ limit: 1 }, fakes(rows));
+
+    expect(out!.ports).toHaveLength(1);
+    expect(out!.by_published).toEqual({ yes: 1, no: 1, unknown: 2 });
+    expect(out!.notes).toEqual([expect.stringContaining("Docker publishes 2 of the ports")]);
+    expect(resultText(res)).toContain("Published by Docker: 1 yes, 1 no, 2 unknown.");
+    expect((await call({}, fakes([row()]))).out!.notes).toEqual([]);
+  });
+
+  test("an unknown port's text doesn't read as a no", async () => {
+    const { out, res } = await call({}, fakes([row({ published: "unknown" })]));
 
     expect(out!.ports[0].published_by_docker).toBe("unknown");
-  });
-
-  test("a host without Docker data: published_by_docker is unknown, not no", async () => {
-    const f = fakes([row(), row({ hostId: "h2", hostname: "web-02" })], {
-      gap: "remote_host",
-      gapHost: "h1",
-    });
-    const { out, res } = await call({}, f);
-
-    expect(out!.ports.map((p) => p.published_by_docker)).toEqual(["unknown", "no"]);
     expect(resultText(res)).toContain("whether Docker publishes it is unknown");
   });
 
-  test.each(["incomplete", "stale", "failed", "unavailable"] as const)(
-    "a %s source that was read before still isn't a no",
+  test.each(["remote_host", "incomplete", "stale", "failed", "unavailable"] as const)(
+    "a host with %s data is counted, its Docker gap goes to the query, and no socket isn't a no",
     async (gap) => {
       const f = fakes([row(), row({ listenerSeen: false, processName: null })], {
         gap,
-        confirmed: "2026-10-01T00:00:00.000Z",
+        confirmed: gap === "remote_host" ? undefined : "2026-10-01T00:00:00.000Z",
       });
       const { out } = await call({}, f);
 
-      expect(out!.ports.map((p) => p.published_by_docker)).toEqual(["unknown", "unknown"]);
+      expect(f.calls[0].dockerGapHostIds).toEqual(["h1"]);
+      expect(out!.hosts_with_gaps).toBe(1);
       expect(out!.ports.map((p) => p.listener_reported)).toEqual([true, null]);
+      expect(out!.notes).toContainEqual(expect.stringContaining("listener_reported null"));
     },
   );
-
-  test("an unnamed process on a Swarm node without a service is unknown", async () => {
-    const { out } = await call({}, fakes([row({ processName: null, swarmNode: true })]));
-
-    expect(out!.ports[0].published_by_docker).toBe("unknown");
-  });
-
-  test("containers that were never inspected make it unknown too", async () => {
-    const { out } = await call({}, fakes([row({ containerPortsUnknown: true })]));
-
-    expect(out!.ports[0].published_by_docker).toBe("unknown");
-  });
 
   test("listeners that were never read: not reported is null, not false", async () => {
     const f = fakes(
@@ -291,8 +311,6 @@ describe("list_listening_ports", () => {
     const text = JSON.stringify(out) + resultText(res);
 
     expect(text).not.toMatch(/\b(public|publicly|exposed|exposure|blocked|internet)\b/i);
-    expect(resultText(res)).toContain("doesn't know the host's firewall rules");
-    expect(resultText(res)).toContain("ufw rules don't cover ports Docker publishes");
   });
 
   test("the description tells the client about ufw and firewalls", () => {

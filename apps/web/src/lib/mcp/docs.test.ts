@@ -156,6 +156,8 @@ describe("generating", () => {
       ["labels", "object", ""],
       ["labels.[key]", "string", ""],
       ["reason", "string", "Why it is empty"],
+      // Added to every tool by defineTool.
+      ["notes", "string[]", expect.stringContaining("What to know to read this result")],
     ]);
   });
 

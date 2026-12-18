@@ -575,6 +575,11 @@ export type GetSwarmDataStatus = typeof getSwarmDataStatus;
 export const hasGap = (missing: MissingData, ...sources: HostSource[]) =>
   missing.some((m) => (sources as DataSource[]).includes(m.source));
 
+// True when the status names any gap. For a note that a result can be
+// incomplete.
+export const statusHasGaps = (status: DataStatus) =>
+  status.some((s) => s.gaps.length > 0 || s.more_gaps > 0);
+
 // True when the data was never read, so a count of 0 or a "no" says nothing.
 export const neverRead = (missing: MissingData, source: DataSource) =>
   missing.some((m) => m.source === source && m.last_confirmed_at === null);

@@ -430,7 +430,7 @@ test("a failed inspect makes the old details unknown", async () => {
 
   expect(c).toMatchObject({ privileged: null, published_ports: null, mounts: null });
   expect(resultText(await run({ host: "web-01", query: "failed-inspect" }))).toContain(
-    "details may be out of date",
+    "from an earlier read and can be out of date",
   );
 });
 
@@ -477,6 +477,6 @@ test("a container unknown on both filters is counted once", async () => {
 
   const text = resultText(await run({ privileged: false, state: "paused", host: "web-01" }));
 
-  expect(text).toContain("unknown");
+  expect(text).toContain("may also match: ");
   expect(text).not.toContain("No containers match");
 });

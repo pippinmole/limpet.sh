@@ -147,6 +147,7 @@ function deps(over: Partial<HostDeps> = {}): HostDeps {
         kernel("6.8.0-40-generic", "linux-image-6.8.0-40-generic", false),
       ]
     ),
+    getUnmatchedKernels: async (ws, id) => (ok(ws, id), []),
     getHostVulnSummary: async (ws, id) => (
       ok(ws, id),
       summary({
@@ -604,5 +605,89 @@ describe("get_host", () => {
     expect(out).toMatchObject({ docker: { swarm: { state: null, role: null } } });
     expect(resultText(res)).toContain("Swarm state not reported.");
     expect(resultText(res)).not.toContain("not in a Swarm");
+  });
+
+  describe("the fixed kernel is installed, or not known", () => {
+    const kernels = (newRelease: string, isRunning: boolean | null) =>
+      deps({
+        getHost: async () => ({
+          ...detail,
+          runningKernel: isRunning === null ? null : detail.runningKernel,
+        }),
+        getHostKernels: async () => [
+          { ...kernel("6.8.0-45-generic", "linux-image-6.8.0-45-generic", true), isRunning },
+          {
+            ...kernel(newRelease, `linux-image-${newRelease}`, false),
+            isRunning: isRunning === null ? null : false,
+            vulnCount: 0,
+          },
+        ],
+      });
+
+    test("a newer kernel alone does not prove a reboot fixes a vulnerability", async () => {
+      const { out } = await call({ host: "web-01" }, kernels("6.8.0-50-generic", true));
+
+      expect(out).toMatchObject({ kernel: { newer_installed: "6.8.0-50-generic" } });
+      expect(out!.notes).toContainEqual(expect.stringContaining("check get_vulnerability"));
+    });
+
+    test("a kernel the matcher hasn't been over counts as installed, with no counts", async () => {
+      const release = "6.8.0-55-generic";
+      const d = deps({
+        getUnmatchedKernels: async () => [
+          { name: `linux-image-${release}`, kernelRelease: release },
+        ],
+      });
+      const { out } = await call({ host: "web-01" }, d);
+
+      expect(out).toMatchObject({ kernel: { newer_installed: release } });
+      expect(JSON.stringify(out!.notes)).not.toContain("only needs a reboot");
+      expect((out!.kernel as { installed: unknown[] }).installed).toContainEqual({
+        release,
+        running: false,
+        packages: [`linux-image-${release}`],
+        vulnerabilities: null,
+        fixable: null,
+      });
+    });
+
+    test("an older one isn't named", async () => {
+      const { out } = await call({ host: "web-01" }, kernels("6.8.0-40-generic", true));
+
+      expect(out).toMatchObject({ kernel: { newer_installed: null } });
+      expect(JSON.stringify(out!.notes)).not.toContain("newer kernel");
+    });
+
+    test("nor is one when the running kernel isn't an installed package, which a note says", async () => {
+      const list = [
+        { ...kernel("6.8.0-50-generic", "linux-image-6.8.0-50-generic", false), isRunning: false },
+      ];
+      const { out } = await call({ host: "web-01" }, deps({ getHostKernels: async () => list }));
+      const note = expect.stringContaining("isn't among the installed packages");
+
+      expect(out).toMatchObject({ kernel: { newer_installed: null } });
+      expect(out!.notes).toContainEqual(note);
+
+      const { out: known } = await call({ host: "web-01" }, kernels("6.8.0-40-generic", true));
+
+      expect(known!.notes).not.toContainEqual(note);
+    });
+
+    test("nor is one when the running kernel isn't known, which a note says", async () => {
+      const { out } = await call({ host: "web-01" }, kernels("6.8.0-50-generic", null));
+
+      expect(out).toMatchObject({ kernel: { running: null, newer_installed: null } });
+      expect(out!.notes).toContainEqual(
+        "The running kernel isn't known, so it isn't known whether a newer one only needs a reboot.",
+      );
+    });
+  });
+
+  test("vulnerabilities of a kernel that isn't running raise no findings, and a note says so", async () => {
+    const { out } = await call({ host: "web-01" });
+
+    expect(out!.notes).toContainEqual(
+      expect.stringMatching(/^1 installed kernel with known vulnerabilities isn't running/),
+    );
   });
 });

@@ -91,6 +91,7 @@ const rows = [
 ];
 
 type Out = {
+  notes: string[];
   hosts: { id: string; [k: string]: unknown }[];
   total: number;
   next_cursor: string | null;
@@ -234,5 +235,15 @@ describe("list_hosts", () => {
     expect(status.asked).toEqual([[["packages:host", "advisories:host", "reboot:host"], []]]);
     expect(resultText(res)).toStartWith("Missing or out-of-date data");
     expect(resultText(res)).toContain("No hosts match in the data limpet.sh has");
+  });
+
+  test("no match gets a note only while some hosts' data is missing", async () => {
+    const none = { query: "no-such-host" };
+
+    expect((await call(none, fakeDataStatus("stale"))).out!.notes).toEqual([
+      expect.stringContaining("No match doesn't mean there's no such host"),
+    ]);
+    expect((await call(none)).out!.notes).toEqual([]);
+    expect((await call({}, fakeDataStatus("stale"))).out!.notes).toEqual([]);
   });
 });

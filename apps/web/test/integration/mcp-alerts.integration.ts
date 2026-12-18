@@ -377,7 +377,7 @@ test("a host with no agent and no matching alert says its data may be incomplete
   expect(res.structuredContent).toMatchObject({ total: 0, alerts: [] });
   expect(text).not.toMatch(/^No alerts match \(/m);
   expect(text).toContain("Missing or out-of-date data");
-  expect(text).toContain("may be missing from this answer");
+  expect(text).toContain("An alert may be missing here");
 });
 
 test("the quiet host's firing alert is listed", async () => {

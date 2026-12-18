@@ -12,6 +12,7 @@ import {
   IMAGE_USE_SOURCES,
   imagesNotAssessedField,
   renderDataStatus,
+  statusHasGaps,
   renderImagesNotAssessed,
   type GetDataStatus,
 } from "../data-status";
@@ -104,6 +105,10 @@ export function attentionTool(
         dashboard_url: dashboardUrl("/"),
       };
     },
+    notes: (r) => [
+      (statusHasGaps(r.data_status) || r.images_not_assessed > 0) &&
+        "Items may be missing: some hosts' data or images' vulnerabilities aren't known.",
+    ],
     render(r) {
       const missing = [
         ...renderDataStatus(r.data_status),

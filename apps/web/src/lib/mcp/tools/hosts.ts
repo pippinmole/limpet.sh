@@ -12,6 +12,7 @@ import {
   HOST_VULN_SOURCES,
   missingDataField,
   renderDataStatus,
+  statusHasGaps,
   renderMissingData,
   type GetHostDataStatus,
   type MissingData,
@@ -224,6 +225,12 @@ export function hostsTool(deps: HostsDeps = { getEstateHealth, getHosts, getHost
         dashboard_url: ctx.dashboardUrl("/hosts"),
       };
     },
+    notes: (r) => [
+      r.total === 0 &&
+        statusHasGaps(r.data_status) &&
+        "No match doesn't mean there's no such host: some hosts' data is missing or out of date, see " +
+          "data_status.",
+    ],
     render,
     countItems: (r) => r.hosts.length,
   });

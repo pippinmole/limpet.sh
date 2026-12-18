@@ -1080,7 +1080,9 @@ test("a host whose Swarm isn't known says so, instead of that nothing changed", 
   const of = async (host: string) => {
     const { out, text } = await call({ kinds: ["swarm_services"], host });
 
-    expect(text.includes("or only while its Swarm was locked")).toBe(out.host_swarm === "unknown");
+    expect(text.includes("It isn't known whether this host is in a Swarm")).toBe(
+      out.host_swarm === "unknown",
+    );
 
     return [out.host_swarm, out.total, text.includes("No changes of Swarm services seen")];
   };
@@ -1118,7 +1120,7 @@ test("a manager that left for another Swarm doesn't count for the first one", as
     // Before its first list.
     [b, null, ago(29, 45)],
   ]);
-  expect(text).toContain("lists from one that was demoted or left since don't count");
+  expect(text).toContain("although a former manager sent its services");
 });
 
 test("the last list of a manager whose clock is ahead counts", async () => {

@@ -1,5 +1,6 @@
 import * as z from "zod";
 
+import { plural } from "@/lib/attention/rank";
 import { getAttentionItems } from "@/lib/attention";
 import { getEstateHealth, getLatestReport } from "@/lib/queries-overview";
 import { countUnassessedImages } from "@/lib/queries-image-list";
@@ -15,6 +16,7 @@ import {
   IMAGE_USE_SOURCES,
   imagesNotAssessedField,
   renderDataStatus,
+  statusHasGaps,
 } from "../data-status";
 import { HOST_STATES, hostStateOf, stateRank, vulnCount, type HostState } from "../host-state";
 import { defineTool } from "../tool";
@@ -140,6 +142,19 @@ const sev = (c: SeverityCounts) => ({
   unknown: c.unknown,
 });
 
+export function workspaceSummaryNotes(s: Summary) {
+  const unknown = s.hosts.by_state.unknown;
+
+  return [
+    unknown > 0 &&
+      `${plural(unknown, "host is", "hosts are")} unknown, not ok: nothing wrong is known, but some ` +
+        "data is missing or out of date.",
+    (statusHasGaps(s.data_status) || s.images_not_assessed > 0) &&
+      "The counts cover only the data limpet.sh has: hosts in data_status and images not assessed may " +
+        "have more.",
+  ];
+}
+
 function render(s: Summary): string {
   const h = s.hosts;
   const hf = s.host_findings;
@@ -191,6 +206,7 @@ export const getWorkspaceSummary = defineTool({
   ],
   input: z.object({}),
   output,
+  notes: workspaceSummaryNotes,
   async run(_args, ctx) {
     const { viewer, dashboardUrl } = ctx;
     const ws = viewer.workspaceId;

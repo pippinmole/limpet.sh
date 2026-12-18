@@ -198,7 +198,7 @@ describe("list_alerts", () => {
 
     expect(out).toMatchObject({ total: 0, alerts: [] });
     expect(resultText(res)).toContain("Missing or out-of-date data");
-    expect(resultText(res)).toContain("so an alert may be missing from this answer");
+    expect(resultText(res)).toContain("- An alert may be missing here");
     expect(resultText(res)).not.toMatch(/^No alerts match \(/m);
   });
 
@@ -418,26 +418,50 @@ describe("list_alerts gaps and wording", () => {
     );
 
     expect(resultText(res)).toContain(
-      "A disabled rule's firing alerts close at the next evaluation.",
+      "- 1 disabled rule still has firing alerts: they close at the next evaluation.",
     );
     expect(resultText(res)).toContain("(disabled)");
   });
 
-  test("resolved alerts are kept for 90 days, and that is said in the output and the text", async () => {
+  test("resolved alerts are kept for 90 days, and the output and the description say so", async () => {
     const { res, out } = await call({}, fakes([]));
 
     expect(out!.resolved_kept_days).toBe(90);
-    expect(resultText(res)).toContain("Resolved alerts are kept for 90 days after they resolve");
+    expect(alertsTool(fakes([]).deps).description).toContain(
+      "Resolved alerts are kept for 90 days",
+    );
+    expect(resultText(res)).toContain("No alerts match");
   });
 
-  test("the footer says the evaluator may not have run, and notifications aren't covered", async () => {
-    const { res } = await call({}, fakes([row()]));
+  test("the description says the evaluator may not have run, and notifications aren't covered", () => {
+    const { description } = alertsTool(fakes([]).deps);
 
-    expect(resultText(res)).toContain(
-      "firing means the condition held when its data could last be read",
-    );
-    expect(resultText(res)).toContain("The rule evaluator may not have run");
-    expect(resultText(res)).toContain("doesn't show whether notifications were delivered");
-    expect(resultText(res)).toContain("Only a cleared alert's condition stopped holding");
+    expect(description).toContain("The rule evaluator may not have run");
+    expect(description).toContain("doesn't show whether notifications were delivered");
+  });
+
+  test("notes: an alert closed without clearing, one on a host with old data, rules all off", async () => {
+    const at = "2026-10-03T00:00:00.000Z";
+    const rows = [
+      row({ state: "resolved", resolvedAt: at, resolvedReason: "rule_disabled" }),
+      row({ state: "resolved", resolvedAt: at, resolvedReason: "cleared" }),
+    ];
+    const { out } = await call({}, fakes(rows, { rules: [rule({ enabled: false, firing: 0 })] }));
+
+    expect(out!.notes).toEqual([
+      expect.stringContaining("1 alert on this page resolved for a reason other than cleared"),
+      "No alert rule is enabled, so no new alert can fire.",
+    ]);
+
+    const old = await call({}, fakes([row()], { rules: [rule()], gap: "stale", gapHost: "h1" }));
+
+    expect(old.out!.notes).toEqual([
+      expect.stringContaining("An alert may be missing here"),
+      expect.stringContaining("1 firing alert is on a host with missing or old data"),
+    ]);
+    expect((await call({}, fakes([row()], { rules: [rule()] }))).out!.notes).toEqual([]);
+    expect((await call({}, fakes([], { rules: [] }))).out!.notes).toEqual([
+      "There are no alert rules, so no alert can fire.",
+    ]);
   });
 });

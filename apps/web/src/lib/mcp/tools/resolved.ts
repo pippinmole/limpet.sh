@@ -108,6 +108,17 @@ function render(r: Result): string {
   return lines.join("\n");
 }
 
+function notes(r: Result) {
+  const unfixed = r.items.filter((it) => it.fixed_version === null).length;
+
+  return [
+    unfixed > 0 &&
+      `${unfixed} of the findings on this page had no known fix when last seen open (fixed_version ` +
+        "null). They can have resolved without an upgrade, such as when the package or image is removed " +
+        "or the advisory is withdrawn.",
+  ];
+}
+
 export type ResolvedDeps = {
   getResolvedFindings: typeof getResolvedFindings;
   getDataStatus: GetDataStatus;
@@ -124,7 +135,9 @@ export function resolvedTool(
     description:
       "Findings resolved since a time (default the last 7 days), newest first, across the fleet or " +
       "for one host: host package and container image findings, with the version each was raised " +
-      "against and when it was resolved.",
+      "against and when it was resolved. Resolved means no longer found, which isn't always fixed: a " +
+      "finding also resolves when the package or image is removed, its advisory is withdrawn or " +
+      "changed, or the host stops running the kernel that had it.",
     questions: [
       "What did we fix this week?",
       "Which vulnerabilities were resolved on web-01 since 1 October?",
@@ -193,6 +206,7 @@ export function resolvedTool(
       };
     },
     render,
+    notes,
     countItems: (r) => r.items.length,
   });
 }

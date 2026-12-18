@@ -11,9 +11,11 @@ import { ToolError } from "./tool-error";
 // MCP tools (docs/MCP.md#tools). Each tool declares zod input and output
 // schemas, runs one read for the viewer's workspace, and returns the result
 // twice: as structured content matching the output schema, and as a short
-// text rendering for clients that ignore structured content. Every call is
-// logged to mcp_calls; errors come back as tool errors (isError), never as
-// a failed HTTP request.
+// text rendering. A client shows its model one of the two, and Claude Code
+// shows only the structured content, so nothing the model needs may be in the
+// text alone. What a reader must know to read the result correctly goes in
+// `notes`, which defineTool puts in both. Every call is logged to mcp_calls;
+// errors come back as tool errors (isError), never as a failed HTTP request.
 
 export { ToolError };
 
@@ -43,6 +45,14 @@ export type ToolQuestions =
   | readonly [string, string, string]
   | readonly [string, string, string, string];
 
+// The caveats of one result, added to every tool's output.
+const notesField = z
+  .array(z.string())
+  .describe(
+    "What to know to read this result correctly: what it can't tell, what may be missing or out of date, " +
+      "and what a value doesn't prove. Only what applies to this result, so it's often empty",
+  );
+
 type ToolSpec<I extends z.ZodObject, O extends z.ZodObject> = {
   name: string;
   title: string;
@@ -54,7 +64,15 @@ type ToolSpec<I extends z.ZodObject, O extends z.ZodObject> = {
   // `page` is where the call's cursor points, for a tool that takes limitArg
   // and cursorArg; the others ignore it.
   run: (args: z.output<I>, ctx: ToolContext, page: Page) => Promise<z.input<O>>;
+  // The result as text, without its caveats: those go in `notes`.
   render: (result: z.output<O>) => string;
+  // The caveats that apply to this result, in a sentence or two each; a falsy
+  // one is left out. They're made from the result alone, so they can't say more
+  // than it does. Give counts, not names: names from hosts and agents are
+  // untrusted text, and the result has them wrapped. What a field already says
+  // clearly isn't repeated here, and what is true of every result goes in the
+  // tool's description.
+  notes?: (result: z.output<O>) => (string | false | null | undefined)[];
   // Items returned, for the log's result_items; null when the result isn't
   // a list.
   countItems?: (result: z.output<O>) => number | null;
@@ -67,7 +85,11 @@ export type McpTool = {
   description: string;
   questions: ToolQuestions;
   input: z.ZodObject;
+  // With `notes`.
   output: z.ZodObject;
+  // A result as the client gets it: checked against the tool's own output
+  // schema, with its notes in the structured content and in the text.
+  present: (result: unknown) => CallToolResult & { structuredContent: { notes: string[] } };
   call: (rawArgs: unknown, ctx: ToolContext, deps?: ToolDeps) => Promise<CallToolResult>;
 };
 
@@ -94,13 +116,29 @@ function describeIssues(err: z.ZodError): string {
 export function defineTool<I extends z.ZodObject, O extends z.ZodObject>(
   spec: ToolSpec<I, O>,
 ): McpTool {
+  const presentOutput = (output: z.output<O>) => {
+    const notes = [...new Set((spec.notes?.(output) ?? []).filter((n) => !!n) as string[])];
+    const text = spec.render(output);
+
+    return {
+      content: [
+        {
+          type: "text" as const,
+          text: notes.length ? `${text}\n\nNotes:\n${notes.map((n) => `- ${n}`).join("\n")}` : text,
+        },
+      ],
+      structuredContent: { notes, ...output },
+    };
+  };
+
   return {
     name: spec.name,
     title: spec.title,
     description: spec.description,
     questions: spec.questions,
     input: spec.input,
-    output: spec.output,
+    output: spec.output.extend({ notes: notesField }),
+    present: (result) => presentOutput(spec.output.parse(result)),
     async call(rawArgs, ctx, deps = defaultDeps) {
       const { viewer } = ctx;
       const credentialKey = `${viewer.credential.kind}:${viewer.credential.clientId}:${viewer.userId}`;
@@ -130,10 +168,7 @@ export function defineTool<I extends z.ZodObject, O extends z.ZodObject>(
         const output = spec.output.parse(await spec.run(args.data, ctx, page));
 
         resultItems = spec.countItems?.(output) ?? null;
-        result = {
-          content: [{ type: "text", text: spec.render(output) }],
-          structuredContent: output,
-        };
+        result = presentOutput(output);
       } catch (err) {
         if (err instanceof ToolError) {
           logError = err.message;

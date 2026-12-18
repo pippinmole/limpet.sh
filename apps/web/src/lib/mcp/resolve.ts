@@ -391,11 +391,21 @@ export function notInspectedOf(
 export const renderNotInspected = (r: z.output<typeof notInspectedField>): string[] =>
   r
     ? [
-        `The same reference is a different image on ${namedHosts(r.hosts, r.more_hosts)}, which ` +
-          "hasn't been inspected there: its packages and vulnerabilities aren't known, and this " +
-          "answer isn't about it.",
+        `The same reference is a different, not inspected image on ${namedHosts(r.hosts, r.more_hosts)}.`,
       ]
     : [];
+
+// The caveat of the field, for a tool's notes.
+export function notInspectedNote(r: z.output<typeof notInspectedField>) {
+  if (!r) return null;
+
+  const n = r.hosts.length + r.more_hosts;
+
+  return (
+    `On ${n === 1 ? "1 host" : `${n} hosts`} the same reference is a different image whose packages ` +
+    "and vulnerabilities aren't known (image_not_inspected_on): this answer isn't about it."
+  );
+}
 
 // "nginx:1.27 (linux/amd64)", or the short id for an untagged image, for
 // the text renderings.
