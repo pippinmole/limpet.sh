@@ -35,7 +35,7 @@ func promptForToken(stdin *os.File, stderr io.Writer) (token string, err error) 
 		fmt.Fprintln(stderr)
 	}()
 
-	if _, err := fmt.Fprint(stderr, "Enrollment token: "); err != nil {
+	if _, err := fmt.Fprint(stderr, "  ? Enrollment token: "); err != nil {
 		return "", errors.New("cannot display enrollment prompt")
 	}
 

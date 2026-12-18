@@ -95,6 +95,8 @@ func runOperation(op, tokenFile string, plain, asJSON bool, stdout, stderr io.Wr
 			result = control.Response{Error: "daemon unavailable"}
 			guidance = daemonGuidance()
 		case prompt && result.State == "unenrolled":
+			renderer.Banner(renderer.Err)
+
 			token, promptErr := promptForToken(os.Stdin, renderer.Err)
 			if promptErr != nil {
 				result.Error = promptErr.Error()

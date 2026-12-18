@@ -539,14 +539,17 @@ main() {
     useradd --system --no-create-home --home-dir "$STATE" --shell /usr/sbin/nologin limpet-agent
   install_agent
   echo
-  echo "The limpet.sh agent $version is running. Server: $server"
+  success "The limpet.sh agent $version is running. Server: $server"
   if paused; then
     echo "Reporting is paused. Resume with sudo limpet up."
   elif [ -n "$install_only" ]; then
     echo "The agent is unenrolled. Create an enrollment token in the dashboard."
     echo "Run sudo limpet up (or limpet up as root) and paste the token when prompted."
   else
-    echo "To see whether its reports arrive: journalctl -u limpet-agent."
+    printf '\n  %sNext steps%s\n\n' "$bold" "$reset"
+    printf '    View status   %slimpet status%s\n' "$cyan" "$reset"
+    printf '    View logs     %sjournalctl -u limpet-agent%s\n' "$cyan" "$reset"
+    printf '    Get help      %slimpet --help%s\n\n' "$cyan" "$reset"
   fi
   echo "Upgrade: run this script again. Remove: run it with --uninstall."
 }
