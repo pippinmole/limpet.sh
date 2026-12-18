@@ -110,27 +110,37 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 	root.AddCommand(config)
 
 	for name, short := range map[string]string{
-		"rotate": "Rotate credentials now (sudo)",
+		"logout": "Revoke credentials and log out (sudo)",
 		"down":   "Pause reporting across restarts (sudo)",
 		"up":     "Enroll interactively or resume reporting (sudo)",
 		"sync":   "Collect and upload now (sudo)",
 	} {
-		var tokenFile string
+		var options operationOptions
 
 		operation := &cobra.Command{
 			Use:   name,
 			Short: short,
 			Args:  cobra.ExactArgs(0),
 			Run: func(cmd *cobra.Command, _ []string) {
-				exitCode = runOperation(cmd.Name(), tokenFile, plain, asJSON, stdout, stderr)
+				exitCode = runOperation(socketPath, cmd.Name(), options, plain, asJSON, stdout, stderr)
 			},
 		}
 		operation.Flags().BoolVar(&asJSON, "json", false, "Output JSON")
 
+		if name == "logout" || name == "up" {
+			operation.Flags().BoolVarP(&options.yes, "yes", "y", false, "Confirm logout or forced reauthentication without prompting")
+		}
+
+		if name == "logout" {
+			operation.Flags().BoolVar(&options.localOnly, "local-only", false, "Clear local credentials without revoking the agent on the server")
+		}
+
 		if name == "up" {
+			operation.Flags().BoolVar(&options.force, "force-reauth", false, "Revoke the current registration and enroll with a fresh token")
+
 			operation.Example = "  sudo limpet up\n  sudo limpet up --token-file /run/secrets/limpet-token"
 			operation.SetFlagErrorFunc(func(_ *cobra.Command, _ error) error { return errors.New("invalid up flags") })
-			operation.Flags().StringVar(&tokenFile, "token-file", "", "Read the enrollment token from a file or - for stdin")
+			operation.Flags().StringVar(&options.tokenFile, "token-file", "", "Read the enrollment token from a file or - for stdin")
 		}
 
 		root.AddCommand(operation)

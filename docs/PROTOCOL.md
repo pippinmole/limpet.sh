@@ -691,6 +691,13 @@ itself**, or anyone can spoof their recorded source IP. It matters most
 for the deferred external port scanner, which would use it to target
 only an enrolled agent's own IP ([decisions/port-exposure.md](decisions/port-exposure.md)).
 
+### Agent logout
+
+`POST /v1/agent/logout` takes the same agent ID and bearer secret as a snapshot, with no body.
+The server revokes only that agent, preserves hosts and history, and returns 204. A retry with the
+matching revoked current secret also returns 204. Invalid credentials return 401. Only discard
+local credentials after a 204 or an explicit local-only logout.
+
 ## 3. Credential rotation
 
 Agent-initiated; the server never pushes a secret or makes the agent run

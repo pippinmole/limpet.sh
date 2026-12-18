@@ -25,10 +25,16 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/v1/enroll":
             with open(os.path.join(outdir, "enroll.jsonl"), "ab") as f:
                 f.write(body + b"\n")
+            if b"rejected_token" in body:
+                self.send_error(401)
+                return
             self.server.secret = "s"
             self.reply(200, b'{"agent_id":"a","agent_secret":"s"}')
         elif self.headers.get("Authorization") != "Bearer " + self.server.secret:
             self.send_error(401)
+        elif self.path == "/v1/agent/logout":
+            self.server.secret = "revoked"
+            self.reply(204, b"")
         elif self.path == "/v1/agent/rotate":
             self.server.secret = "rotated"
             self.reply(200, b'{"agent_id":"a","agent_secret":"rotated"}')
@@ -44,6 +50,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def reply(self, status, body):
         self.send_response(status)
+        if self.path == "/v1/snapshots" and self.server.secret == "s" and os.path.exists(os.path.join(outdir, "rotate")):
+            self.send_header("X-Limpet-Rotate-Credentials", "1")
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()

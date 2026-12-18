@@ -487,7 +487,10 @@ case_install_only() {
   if runuser -u nobody -- "$cli" down; then
     fail "unprivileged down succeeded"
   fi
-  check "rotate succeeds" "$cli" rotate
+  touch "$api_out/rotate"
+  check "server requests rotation" "$cli" sync
+  wait_for 10 grep -q rotated "$state/credentials.json" || fail "no automatic rotation"
+  rm -f "$api_out/rotate"
 
   rm -f "$api_out/snapshot.json"
   check "sync succeeds" "$cli" sync
@@ -506,6 +509,25 @@ case_install_only() {
   check "new credential survives restart" snapshot_from 1.0.1
   check "credentials preserved" [ "$(sha "$state/credentials.json")" = "$before" ]
   check "enrolled once" [ "$(enrollments)" = 1 ]
+  check "pause before logout" "$cli" down
+  if "$cli" logout --json; then
+    fail "logout skipped confirmation"
+  fi
+  "$cli" logout --yes --json | grep -q 'sudo limpet up' || fail "missing login guidance"
+  check "credentials cleared" [ ! -e "$state/credentials.json" ]
+  check "unenrolled after logout" status_is unenrolled
+  (umask 077; printf '%s\n' new_token >"$top/token")
+  check "log back in" "$cli" up --token-file "$top/token"
+  check "force reauthentication" "$cli" up --force-reauth --yes --token-file "$top/token"
+  check "reporting after reauthentication" status_is reporting
+  if printf '%s\n' rejected_token | "$cli" up --force-reauth --yes --token-file -; then
+    fail "rejected enrollment succeeded"
+  fi
+  check "failed replacement leaves host unenrolled" status_is unenrolled
+  check "recover after failed replacement" "$cli" up --token-file "$top/token"
+  check "clear locally" "$cli" logout --local-only --yes
+  check "unenrolled after local logout" status_is unenrolled
+  rm -f "$top/token"
 }
 
 echo "== setup"

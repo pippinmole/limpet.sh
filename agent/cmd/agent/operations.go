@@ -2,8 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -60,7 +63,41 @@ func (o *operations) complete(op string, response control.Response) {
 	close(pending.done)
 }
 
-func runOperation(op, tokenFile string, plain, asJSON bool, stdout, stderr io.Writer) int {
+type operationOptions struct {
+	tokenFile             string
+	force, localOnly, yes bool
+}
+
+func confirmLogout(options operationOptions, jsonMode bool, stderr io.Writer) error {
+	if options.yes {
+		return nil
+	}
+
+	if jsonMode || options.tokenFile == "-" || !canPromptForToken(os.Stdin, stderr) {
+		return errors.New("pass --yes to confirm logout without an interactive terminal")
+	}
+
+	message := "This will stop reporting and revoke this agent. Hosts and history will be preserved. " + loginHint
+	if options.localOnly {
+		message = "This will clear local credentials only. Revoke this agent in the dashboard to prevent further use."
+	}
+
+	if options.force {
+		message = "This will revoke this agent before enrolling again. If enrollment fails, this machine will stay logged out."
+	}
+
+	fmt.Fprintln(stderr, message)
+	fmt.Fprint(stderr, "Continue? [y/N] ")
+
+	var answer string
+	if _, err := fmt.Fscanln(os.Stdin, &answer); err != nil || (!strings.EqualFold(answer, "y") && !strings.EqualFold(answer, "yes")) {
+		return errors.New("logout canceled")
+	}
+
+	return nil
+}
+
+func runOperation(socketPath, op string, options operationOptions, plain, asJSON bool, stdout, stderr io.Writer) int {
 	renderer := terminal.New(stdout, stderr, plain || asJSON)
 
 	var (
@@ -70,26 +107,51 @@ func runOperation(op, tokenFile string, plain, asJSON bool, stdout, stderr io.Wr
 		guidance string
 	)
 
+	var confirmErr error
+	if os.Geteuid() == 0 && (op == "logout" || options.force) {
+		confirmErr = confirmLogout(options, asJSON, stderr)
+	}
+
 	switch {
+	case confirmErr != nil:
+		result.Error = confirmErr.Error()
 	case os.Geteuid() != 0:
 		result.Error = "root required"
 		guidance = "Run sudo limpet " + op
-	case tokenFile != "":
-		token, readErr := readToken(tokenFile, os.Stdin)
+	case options.tokenFile != "" || options.force:
+		var (
+			token   string
+			readErr error
+		)
+
+		switch {
+		case options.tokenFile != "":
+			token, readErr = readToken(options.tokenFile, os.Stdin)
+		case !asJSON && canPromptForToken(os.Stdin, stderr):
+			token, readErr = promptForToken(os.Stdin, stderr)
+		default:
+			readErr = errors.New("use --token-file PATH or --token-file - to supply a fresh enrollment token")
+		}
+
 		if readErr != nil {
 			result.Error = readErr.Error()
 			break
 		}
 
-		result = firstUp(token, renderer, asJSON, &progress)
+		result = firstUp(socketPath, token, options.force, renderer, asJSON, &progress)
 		guidance = "Run limpet status to check the agent."
 	default:
 		prompt := op == "up" && !asJSON && canPromptForToken(os.Stdin, renderer.Err)
 		if !asJSON && !prompt {
-			progress = renderer.Step(map[string]string{"sync": "Collecting and sending a fresh report", "rotate": "Rotating credentials", "down": "Pausing reporting", "up": "Resuming reporting"}[op])
+			progress = renderer.Step(map[string]string{"sync": "Collecting and sending a fresh report", "logout": "Logging out", "down": "Pausing reporting", "up": "Resuming reporting"}[op])
 		}
 
-		result, err = control.Call(control.SocketPath, op)
+		operation := op
+		if options.localOnly {
+			operation = "logout-local"
+		}
+
+		result, err = control.Call(socketPath, operation)
 		switch {
 		case err != nil:
 			result = control.Response{Error: "daemon unavailable"}
@@ -103,7 +165,7 @@ func runOperation(op, tokenFile string, plain, asJSON bool, stdout, stderr io.Wr
 				break
 			}
 
-			result = firstUp(token, renderer, false, &progress)
+			result = firstUp(socketPath, token, false, renderer, false, &progress)
 			guidance = "Run limpet status to check the agent."
 		case result.Error != "" || result.State == "":
 			if result.Error == "" {
@@ -112,11 +174,23 @@ func runOperation(op, tokenFile string, plain, asJSON bool, stdout, stderr io.Wr
 		}
 	}
 
+	if result.Hint != "" {
+		guidance = ""
+	}
+
+	if op == "logout" && result.Error == "" {
+		result.Hint = loginHint
+	}
+
 	switch {
 	case asJSON:
 		if err := json.NewEncoder(stdout).Encode(result); err != nil {
 			return 1
 		}
+	case op == "logout" && !options.localOnly && result.State == logoutComplete && result.Error == "":
+		progress.Finish(true, "Credentials revoked")
+		renderer.Success("Local credentials cleared")
+		renderer.Success("Logged out")
 	case result.Error == "" && progress != nil:
 		progress.Finish(true, result.State)
 	case result.Error == "":
@@ -131,6 +205,15 @@ func runOperation(op, tokenFile string, plain, asJSON bool, stdout, stderr io.Wr
 		progress.Finish(false, result.Error+guidance)
 	}
 
+	if result.Hint != "" && !asJSON {
+		output := stdout
+		if result.Error != "" {
+			output = stderr
+		}
+
+		fmt.Fprintln(output, terminal.Clean(result.Hint))
+	}
+
 	if result.Error != "" {
 		return 1
 	}
@@ -138,12 +221,12 @@ func runOperation(op, tokenFile string, plain, asJSON bool, stdout, stderr io.Wr
 	return 0
 }
 
-func firstUp(token string, ui *terminal.Renderer, jsonMode bool, progress **terminal.Progress) control.Response {
+func firstUp(socketPath, token string, force bool, ui *terminal.Renderer, jsonMode bool, progress **terminal.Progress) control.Response {
 	if !jsonMode {
 		*progress = ui.Step("Enrolling")
 	}
 
-	result, err := control.Enroll(control.SocketPath, token)
+	result, err := control.Enroll(socketPath, token, force)
 	if err != nil {
 		return control.Response{Error: "daemon unavailable"}
 	}
@@ -158,7 +241,7 @@ func firstUp(token string, ui *terminal.Renderer, jsonMode bool, progress **term
 	}
 
 	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); {
-		status, err := control.Call(control.SocketPath, "status")
+		status, err := control.Call(socketPath, "status")
 		if err != nil || status.State == "upload failed" || status.State == "paused" {
 			break
 		}

@@ -81,7 +81,7 @@ function AgentRowActionsControl({ agent }: { agent: AgentWithHosts }) {
             </p>
             <p>
               The old secret stops working once the new one is used, or an hour after the rotation
-              at the latest.
+              at the latest. If you suspect a leak, revoke the limpet and enroll it again.
               {agent.credentialIssuedAt &&
                 ` The current secret was issued on ${formatDate(agent.credentialIssuedAt)}.`}
             </p>

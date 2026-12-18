@@ -374,7 +374,6 @@ limpet status --json
 limpet config show
 sudo limpet sync
 sudo limpet config set interval 30m
-sudo limpet rotate
 sudo limpet down
 sudo limpet up
 ```
@@ -383,7 +382,11 @@ Run `limpet` to list commands. For automated enrollment, pass `--token-file /run
 to `up` or use `--token-file -` to read the token from stdin. JSON mode requires an explicit token source
 for first enrollment. If the first upload fails after enrollment, the
 credentials are already saved. Inspect `limpet status` and retry with `sudo limpet sync`. Sync collects this host
-immediately and respects API backoff. Rotation saves a new secret for the same identity.
+immediately and respects API backoff. The agent rotates its secret automatically.
+
+Run `sudo limpet logout` to revoke this registration and clear its local credentials. Generate a new token
+in the dashboard and run `sudo limpet up` to log back in. To do both in one command, use
+`sudo limpet up --force-reauth`. If the server rejects the new token, the agent stays logged out.
 
 `down` pauses local and remote reporting across reboots and upgrades. The daemon remains available for
 inspection. Run `up` without a token to resume. Read-only status and active configuration are available to
