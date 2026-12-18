@@ -277,4 +277,10 @@ export const TOOL_CASES: Record<
     { query: marker },
   ],
   list_agents: ({ marker }) => [{}, { query: marker }, { status: "online" }],
+  get_vulnerability_trends: () => [
+    { kind: "host", range: "30d" },
+    { kind: "image", range: "30d" },
+  ],
+  list_reports: () => [{}],
+  get_report: ({ ids }) => [{}, { id: ids.report }],
 };

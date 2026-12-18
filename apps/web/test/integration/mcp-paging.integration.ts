@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 
 import type { ToolContext } from "@/lib/mcp/tool";
+import reportExample from "@/lib/report-snapshot.example.json";
 
 import { cleanup, createWorkspace, testPool } from "./harness";
 
@@ -200,6 +201,32 @@ beforeAll(async () => {
      FROM unnest(ARRAY['online', 'stale', 'revoked', 'never']) s, generate_series(1, 3) n`,
     [workspaceId],
   );
+  // Schedules with one name, and reports generated at one moment, each with
+  // more hosts than a page.
+  const schedules = await ids(
+    `INSERT INTO report_schedules (workspace_id, name, cadence, weekday, hour, timezone)
+     SELECT $1, 'Weekly', 'weekly', 1, 9, 'UTC' FROM generate_series(1, 5) RETURNING id`,
+    workspaceId,
+  );
+
+  await testPool.query(
+    `INSERT INTO reports (workspace_id, schedule_id, generated_at, period_start, period_end,
+                          ranking_version, snapshot, trigger)
+     SELECT $1, s, date_trunc('hour', now()), now() - interval '7 days', now(), 1, $3, 'scheduled'
+     FROM unnest($2::uuid[]) s`,
+    [
+      workspaceId,
+      schedules,
+      {
+        ...reportExample,
+        hosts: Array.from({ length: 5 }, (_, i) => ({
+          ...reportExample.hosts[0],
+          id: hosts[i],
+          name: `page-${i + 1}`,
+        })),
+      },
+    ],
+  );
 }, 30_000);
 
 afterAll(async () => {
@@ -273,6 +300,9 @@ const CASES: Case[] = [
   { tool: "list_alerts", args: {}, lists: ["alerts"] },
   { tool: "list_alerts", args: { state: "firing" }, lists: ["alerts"] },
   { tool: "list_alerts", args: { state: "resolved" }, lists: ["alerts"] },
+  { tool: "list_reports", args: {}, lists: ["reports", "schedules"] },
+  { tool: "get_report", args: {}, lists: ["host_actions", "image_actions", "hosts"] },
+  { tool: "get_report", args: { section: "hosts" }, lists: ["hosts"] },
 ];
 
 // find_package puts its two lists in one array, hosts first.

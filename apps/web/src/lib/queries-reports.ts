@@ -54,11 +54,11 @@ export async function getReportSchedules(workspaceId: string): Promise<ScheduleR
                       FROM report_schedule_channels sc JOIN notification_channels c ON c.id = sc.channel_id
                       WHERE sc.schedule_id = s.id), '[]') AS channels,
             (SELECT r.id FROM reports r WHERE r.schedule_id = s.id
-             ORDER BY r.generated_at DESC LIMIT 1) AS latest_report_id,
+             ORDER BY r.generated_at DESC, r.id LIMIT 1) AS latest_report_id,
             (SELECT count(*) FROM reports r WHERE r.schedule_id = s.id) AS report_count
      FROM report_schedules s
      WHERE s.workspace_id = $1
-     ORDER BY s.name, s.created_at`,
+     ORDER BY s.name, s.created_at, s.id`,
     [workspaceId],
   );
 
@@ -158,6 +158,7 @@ export type RecentReportRow = PastReportRow & {
 export async function getRecentReports(
   workspaceId: string,
   limit = 10,
+  offset = 0,
 ): Promise<RecentReportRow[]> {
   const { rows } = await pool.query<{
     id: string;
@@ -180,8 +181,8 @@ export async function getRecentReports(
      JOIN report_schedules s ON s.id = r.schedule_id AND s.workspace_id = r.workspace_id
      WHERE r.workspace_id = $1
      ORDER BY r.generated_at DESC, r.id
-     LIMIT $2`,
-    [workspaceId, limit],
+     LIMIT $2 OFFSET $3`,
+    [workspaceId, limit, offset],
   );
 
   return rows.map((r) => ({
@@ -195,6 +196,19 @@ export async function getRecentReports(
     summary: { headline: r.headline, coverage: { stale_agents: r.stale_agents ?? [] } },
     deliveries: r.deliveries,
   }));
+}
+
+// How many getRecentReports lists in all.
+export async function countReports(workspaceId: string): Promise<number> {
+  const { rows } = await pool.query<{ n: string }>(
+    `SELECT count(*) AS n
+     FROM reports r
+     JOIN report_schedules s ON s.id = r.schedule_id AND s.workspace_id = r.workspace_id
+     WHERE r.workspace_id = $1`,
+    [workspaceId],
+  );
+
+  return Number(rows[0].n);
 }
 
 export type ReportDelivery = {

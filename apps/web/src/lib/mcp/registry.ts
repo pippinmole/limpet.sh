@@ -12,11 +12,13 @@ import { listContainers } from "./tools/containers";
 import { listHostUsers } from "./tools/host-users";
 import { listPackages } from "./tools/packages";
 import { listListeningPorts } from "./tools/listening-ports";
+import { getReportTool, listReports } from "./tools/reports";
 import { listResolved } from "./tools/resolved";
 import { listServices } from "./tools/services";
 import { listSwarmServices } from "./tools/swarm-services";
 import { listAlerts } from "./tools/alerts";
 import { listTopVulnerabilities } from "./tools/top-vulnerabilities";
+import { getVulnerabilityTrends } from "./tools/vulnerability-trends";
 import { getVulnerability } from "./tools/vulnerability";
 import { getWorkspaceSummary } from "./tools/workspace-summary";
 
@@ -45,4 +47,7 @@ export const MCP_TOOLS: McpTool[] = [
   listSwarmServices,
   listAgents,
   listAlerts,
+  getVulnerabilityTrends,
+  listReports,
+  getReportTool,
 ];

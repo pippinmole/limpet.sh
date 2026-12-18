@@ -297,7 +297,12 @@ test("every MCP tool stays inside the API token's organization", async () => {
         continue;
       }
 
-      if (args.host === alpha.ids.host || args.image || args.cluster) {
+      if (
+        args.host === alpha.ids.host ||
+        args.image ||
+        args.cluster ||
+        args.id === alpha.ids.report
+      ) {
         expect(result.isError, name).toBe(true);
         continue;
       }

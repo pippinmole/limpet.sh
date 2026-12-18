@@ -83,9 +83,10 @@ Claude Code saves the token in `~/.claude.json`. Anyone who has it can read the 
 
 Hosts, their reboot and restart needs and automatic update settings, the agents that report them, listening ports,
 containers, container images, the Docker engine and its networks, systemd services, local user accounts, Docker Swarm
-clusters and services, packages and vulnerabilities, what needs attention, whether a fix has landed, and firing and
-resolved alerts and the alert rules behind them. Claude Code picks the right tool for your question.
-[MCP tools](/docs/core/mcp-tools) lists each one, with example questions, its arguments and what it returns.
+clusters and services, packages and vulnerabilities, what needs attention, whether a fix has landed, firing and resolved
+alerts and the alert rules behind them, how the number of open vulnerabilities changed over time, and past reports.
+Claude Code picks the right tool for your question. [MCP tools](/docs/core/mcp-tools) lists each one, with example
+questions, its arguments and what it returns.
 
 ## What gets shared
 
@@ -128,7 +129,13 @@ the hosts it covers (or that it covers all hosts), whether it is enabled, and ho
 are kept for 90 days, so older ones are not returned.
 Notification channels are never included: not their names, addresses, webhook URLs or tokens.
 
-No tool returns passwords, API tokens, agent credentials, SSH keys or environment variables.
+The history of your vulnerabilities is included too: how many were open, opened and fixed over time, and when each host
+was first read, went silent or came back. So are your stored [reports](/docs/core/reports), with everything in them as it was when they
+were generated (including the names of hosts, agents and containers), and the report schedules: their names, when they
+run and their time zone.
+
+No tool returns passwords, API tokens, agent credentials, SSH keys or environment variables. Where reports are sent
+isn't returned either: no channel names, email addresses, webhook URLs or delivery results.
 
 A connection reads data from the organization selected during authorization. Your role there does not change the data
 that the read-only tools return. Connect again and choose a different organization for a separate connection.
