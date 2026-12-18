@@ -91,49 +91,55 @@ one, with example questions, its arguments and what it returns.
 
 ## What gets shared
 
-Whatever a tool returns goes to Claude Code, and from there to the AI provider it uses. That includes hostnames, OS and
-kernel versions, package names and versions, image, container and Swarm service and stack names, your open vulnerabilities, the public IPv4 and IPv6
-addresses each host's agent reported, and the ports listening on each host with the process name, the address it is bound
-to and whether Docker publishes it. For each
-Docker container that includes its image, state, published ports, networks, restart policy, whether it is privileged,
-its Compose project and service, its Swarm stack and service, and its mounts with the paths on the host that are mounted
-into it. The labels the agent keeps are included too, and they can hold host paths, such as a Compose project's working
-directory, config files and env files (the paths, not the contents).
-For each systemd service: its unit name and description, whether it is running, its start mode, the user it runs as,
-the program it runs (the path, not its arguments) and the socket, timer or path unit that starts it.
-For each local account on a host: its user name, user and primary group ids, the groups it belongs to, its home directory
-and login shell, and whether it is an admin or has a login shell. These are the hosts' own Linux accounts, not members of
-your organization, and their user names go to the AI provider too.
+Whatever a tool returns goes to Claude Code, and from there to the AI provider it uses. That includes host names and
+labels, OS and kernel versions, package names and versions, image, container and Swarm service and stack names, your
+open vulnerabilities, the public IPv4 and IPv6 addresses each host's agent reported, and the ports listening on each
+host with the process name, the address it is bound to and whether Docker publishes it. Most answers have links to your
+dashboard, so its address and your organization's short name are in them. When data about a host is missing, the answer
+names the host and the reason, sometimes with the error text its agent reported.
+
+For each Docker container: its id, image, state, when it started, published ports, networks, restart policy, whether it
+is privileged, its Compose project and service, its Swarm stack and service, and its mounts with the paths on the host
+that are mounted into it. The labels the agent keeps are included too, and they can hold host paths, such as a Compose
+project's working directory, config files and env files (the paths, not the contents).
+For each systemd service: its unit name and description, whether it is running, its start mode, the user it runs as, the
+program it runs (the path, not its arguments) and the socket, timer or path unit that starts it.
+For each local account on a host: its user name, user and primary group ids, the groups it belongs to, its home
+directory and login shell, and whether it is an admin or has a login shell. These are the hosts' own Linux accounts, not
+members of your organization, and their user names go to the AI provider too.
 For each package on a host or in an image: its architecture, its source package, and for an image the paths of its files
 inside the image (paths in the image, not on your hosts).
 For each Docker Swarm: its cluster id, the hosts known to be in it and their roles, and for each Swarm service its
-stack, image, mode, number of running and wanted tasks, published ports, and its task containers with the hosts they
-run on.
+stack, image, mode, number of running and wanted tasks, published ports, and its task containers with the hosts they run
+on.
 
-For each host: the processes still running code from libraries an upgrade replaced, with their process ID, name, systemd
-unit and the library paths, and the automatic update settings and the time of the last apt update. For its Docker
-engine: the engine and API versions, storage driver, image store, whether it runs rootless, and its Swarm state and role.
+For each host: when it started, when it last reported, whether it needs a reboot and for which packages, the processes
+still running code from libraries an upgrade replaced, with their process ID, name, systemd unit and the library paths,
+and the automatic update settings and the time of the last apt update. For its Docker engine: the engine and API
+versions, storage driver, image store, whether it runs rootless, and its Swarm state and role.
 For its Docker networks: their names, drivers, scopes and subnets. For each container image: its digests, when it was
-built and its labels. Its labels include every `org.opencontainers.image.*` label whatever its value, so an image
-author who put a secret in one would see it returned. Don't put secrets in image labels.
+built, the OS it is based on, whether it could be scanned, with the registry's or scanner's error if not, and its
+labels. Its labels include every `org.opencontainers.image.*` label whatever its value, so an image author who put a
+secret in one would see it returned. Don't put secrets in image labels.
 
-For each agent: its name, status, version, platform, push interval and when it last reported, and for each host it reads: the
-host name and label, whether it is archived, whether it reads the machine itself or over SSH, when it was last collected, any
-collector error text, the collectors it skipped and why, and any SSH connection error with when the agent last tried. Refusals are
-included too (the latest per host, with the reason, the time and the host name the agent reported). Keys and key
-fingerprints are removed from these texts.
+For each agent: its name, status, version, platform, push interval and when it last reported, and for each host it
+reads: the host name and label, whether it is archived, whether it reads the machine itself or over SSH, when it was
+last collected, any collector error text, the collectors it skipped and why, and any SSH connection error with when the
+agent last tried. Refusals are included too (the latest per host, with the reason, the time and the host name the agent
+reported). Keys and key fingerprints are removed from these texts.
 
-For each alert: its title and what it is about (a port, package, finding or collector), the host it is on, when it fired and when
-it resolved, and the details the agent reported for it (the addresses and processes of a listening port, installed versions, the
-packages that need a reboot, a collector's error, when a host was last seen). For each alert rule: its name and condition in words,
-the hosts it covers (or that it covers all hosts), whether it is enabled, and how many of its alerts are firing. Resolved alerts
-are kept for 90 days, so older ones are not returned.
-Notification channels are never included: not their names, addresses, webhook URLs or tokens.
+For each alert: its title and what it is about (a port, package, finding or collector), the host it is on, when it fired
+and when it resolved, and the details the agent reported for it (the addresses and processes of a listening port,
+installed versions, the packages that need a reboot, a collector's error, when a host was last seen). For each alert
+rule: its name and condition in words, the hosts it covers (or that it covers all hosts), whether it is enabled, and how
+many of its alerts are firing. Resolved alerts are kept for 90 days, so older ones are not returned. Notification
+channels are never included: not their names, addresses, webhook URLs or tokens. The list of what needs attention only
+says when no channel is turned on, and how many notifications failed to arrive in the last 7 days.
 
 The history of your vulnerabilities is included too: how many were open, opened and fixed over time, and when each host
-was first read, went silent or came back. So are your stored [reports](/docs/core/reports), with everything in them as it was when they
-were generated (including the names of hosts, agents and containers), and the report schedules: their names, when they
-run and their time zone.
+was first read, went silent or came back. So are your stored [reports](/docs/core/reports), with everything in them as
+it was when they were generated (including the names of hosts, agents and containers), and the report schedules: their
+names, when they run and their time zone.
 
 Change history is shared too: what was added, removed or changed on a host or in a Docker Swarm, when the agent
 collected the list that showed it, the values before and after, and when a host or Swarm sent no list for a while. That
@@ -153,7 +159,7 @@ includes things that are no longer there. The values are:
   is, so when limpet.sh can't tell from the services it runs, the answer says so.
 
 No tool returns passwords, API tokens, agent credentials, SSH keys or environment variables. Where reports are sent
-isn't returned either: no channel names, email addresses, webhook URLs or delivery results.
+isn't returned either: no channel names, email addresses or webhook URLs, and not whether a report arrived.
 
 A connection reads data from the organization selected during authorization. Your role there does not change the data
 that the read-only tools return. Connect again and choose a different organization for a separate connection.

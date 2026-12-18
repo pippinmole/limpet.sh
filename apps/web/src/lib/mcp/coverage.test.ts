@@ -20,7 +20,7 @@ test("covered tables name tools that exist, excluded ones a reason", () => {
 });
 
 test("a table without an entry and an entry without a table are problems", () => {
-  const coverage = { hosts: { covered: ["list_hosts"] }, gone: { pending: 1 } };
+  const coverage = { hosts: { covered: ["list_hosts"] }, gone: { excluded: "not returned" } };
 
   expect(coverageProblems(["hosts", "gone"], coverage)).toEqual([]);
   expect(coverageProblems(["hosts", "added"], coverage)).toEqual([

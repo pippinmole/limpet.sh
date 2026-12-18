@@ -90,6 +90,10 @@ function fakes(
           rows: images.slice(0, q.limit),
           total: images.length,
           images: new Set(images.map((r) => r.key.imageId)).size,
+          vulnerableImages: new Set(images.filter((r) => r.vulns).map((r) => r.key.imageId)).size,
+          unassessedImages: new Set(
+            images.filter((r) => !r.vulns && !r.assessed).map((r) => r.key.imageId),
+          ).size,
         };
       },
       findPackageOnHosts: async (ws: string, q: PackageSearch) => {
@@ -100,6 +104,10 @@ function fakes(
           rows: rows.slice(0, q.limit),
           total: rows.length,
           hosts: new Set(rows.map((r) => r.hostId)).size,
+          vulnerableHosts: new Set(rows.filter((r) => r.openFindings).map((r) => r.hostId)).size,
+          unassessedHosts: new Set(
+            rows.filter((r) => !r.openFindings && !r.assessed).map((r) => r.hostId),
+          ).size,
         };
       },
     },
@@ -142,7 +150,7 @@ describe("find_package", () => {
     const { out, calls, res } = await call({ name: " openssl ", version: "3.0.13" }, fakes(rows));
 
     expect(calls).toEqual([{ name: "openssl", version: "3.0.13", limit: 15, offset: 0 }]);
-    expect(out).toMatchObject({ hosts: 2, total: 2, next_cursor: null });
+    expect(out).toMatchObject({ hosts: 2, vulnerable_hosts: 1, total: 2, next_cursor: null });
     expect(out!.dashboard_url).toBe(`${BASE}/dashboard/acme/packages/openssl`);
     expect(out!.matches[0]).toEqual({
       kind: "host",
@@ -213,7 +221,13 @@ describe("find_package", () => {
 
     expect(calls).toEqual([{ name: "openssl", version: null, limit: 15, offset: 0 }]);
     expect(imageCalls).toEqual(calls);
-    expect(out).toMatchObject({ hosts: 0, images: 1, total: 2, next_cursor: null });
+    expect(out).toMatchObject({
+      hosts: 0,
+      images: 1,
+      vulnerable_images: 1,
+      total: 2,
+      next_cursor: null,
+    });
     expect(out!.matches[0]).toEqual({
       kind: "image",
       image: {
@@ -340,6 +354,14 @@ describe("find_package", () => {
       fakes([install("old-01", { assessed: false })], [imagePkg({ assessed: false })]),
     );
 
+    expect(out).toMatchObject({
+      hosts: 1,
+      vulnerable_hosts: 0,
+      unassessed_hosts: 1,
+      images: 1,
+      vulnerable_images: 0,
+      unassessed_images: 1,
+    });
     expect(out!.matches[0]).toMatchObject({
       vulnerable: null,
       open_findings: null,
@@ -354,6 +376,9 @@ describe("find_package", () => {
     });
     const text = resultText(res);
 
+    expect(text).toContain(
+      "openssl is on 1 host(s), vulnerable on 0 and not assessed on 1, and in 1 image(s), vulnerable in 0 and not assessed in 1:",
+    );
     expect(text.match(/; not assessed, so its vulnerabilities aren't known/g)).toHaveLength(2);
     expect(text).not.toContain("no open findings");
     expect(text).not.toContain("no known vulnerabilities");

@@ -48,6 +48,10 @@ export type PackageSearch = {
 // find_package pages both queries with one offset, so one list can end
 // pages before the other. The totals are therefore a row of their own with
 // the page joined to it: an empty page still says how many there are.
+//
+// A host or image is vulnerable when any of its matches is, and unassessed
+// when none is and at least one wasn't compared with advisories. The rest
+// have no known vulnerabilities in the package.
 
 const DISTRO_JOIN =
   "LEFT JOIN distro_releases dr ON dr.distro = sv.distro AND dr.codename = sv.release";
@@ -57,7 +61,13 @@ const ASSESSED = assessedSql("sv.ecosystem", "sv.distro", "sv.release", "dr.supp
 export async function findPackageOnHosts(
   workspaceId: string,
   q: PackageSearch,
-): Promise<{ rows: PackageInstallRow[]; total: number; hosts: number }> {
+): Promise<{
+  rows: PackageInstallRow[];
+  total: number;
+  hosts: number;
+  vulnerableHosts: number;
+  unassessedHosts: number;
+}> {
   const { rows } = await pool.query<{
     host_id: string;
     hostname: string;
@@ -78,6 +88,8 @@ export async function findPackageOnHosts(
     assessed: boolean;
     total: string;
     hosts: string;
+    vulnerable_hosts: string;
+    unassessed_hosts: string;
   }>(
     `WITH m AS (
        SELECT h.id AS host_id, h.hostname, h.label, sv.id AS software_id, sv.ecosystem,
@@ -94,8 +106,15 @@ export async function findPackageOnHosts(
          AND ($3::text IS NULL OR starts_with(sv.version, $3)
               OR starts_with(coalesce(sv.source_version, ''), $3))
      )
-     SELECT p.*, t.total, t.hosts
-     FROM (SELECT count(*) AS total, count(DISTINCT host_id) AS hosts FROM m) t
+     SELECT p.*, t.total, t.hosts, t.vulnerable_hosts, t.unassessed_hosts
+     FROM (SELECT coalesce(sum(matches), 0) AS total, count(*) AS hosts,
+                  count(*) FILTER (WHERE vulnerable) AS vulnerable_hosts,
+                  count(*) FILTER (WHERE unassessed AND NOT vulnerable) AS unassessed_hosts
+           FROM (SELECT count(*) AS matches,
+                        bool_or(coalesce(open_findings, 0) > 0) AS vulnerable,
+                        bool_or(NOT assessed) AS unassessed
+                 FROM m
+                 GROUP BY host_id) per_host) t
      LEFT JOIN (
        SELECT m.*, row_number() OVER (
                 ORDER BY m.open_findings IS NULL, m.top_severity_key DESC NULLS LAST,
@@ -132,6 +151,8 @@ export async function findPackageOnHosts(
     })),
     total: first ? Number(first.total) : 0,
     hosts: first ? Number(first.hosts) : 0,
+    vulnerableHosts: first ? Number(first.vulnerable_hosts) : 0,
+    unassessedHosts: first ? Number(first.unassessed_hosts) : 0,
   };
 }
 
@@ -167,7 +188,13 @@ export type ImagePackageMatchRow = {
 export async function findPackageInImages(
   workspaceId: string,
   q: PackageSearch,
-): Promise<{ rows: ImagePackageMatchRow[]; total: number; images: number }> {
+): Promise<{
+  rows: ImagePackageMatchRow[];
+  total: number;
+  images: number;
+  vulnerableImages: number;
+  unassessedImages: number;
+}> {
   const { rows } = await pool.query<{
     image_id: string;
     os: string;
@@ -191,6 +218,8 @@ export async function findPackageInImages(
     assessed: boolean;
     total: string;
     images: string;
+    vulnerable_images: string;
+    unassessed_images: string;
   }>(
     `WITH hk AS (
        SELECT hi.host_id, hi.image_id, hi.os, hi.arch, hi.variant,
@@ -242,9 +271,14 @@ export async function findPackageInImages(
          WHERE iv.sbom_id = m.sbom_id AND m.software_id = ANY(iv.software_ids)
        ) v ON true
      )
-     SELECT p.*, t.total, t.images
-     FROM (SELECT count(*) AS total, count(DISTINCT (image_id, os, arch, variant)) AS images
-           FROM mv) t
+     SELECT p.*, t.total, t.images, t.vulnerable_images, t.unassessed_images
+     FROM (SELECT coalesce(sum(matches), 0) AS total, count(*) AS images,
+                  count(*) FILTER (WHERE vulnerable) AS vulnerable_images,
+                  count(*) FILTER (WHERE unassessed AND NOT vulnerable) AS unassessed_images
+           FROM (SELECT count(*) AS matches, bool_or(vulns > 0) AS vulnerable,
+                        bool_or(NOT assessed) AS unassessed
+                 FROM mv
+                 GROUP BY image_id, os, arch, variant) per_image) t
      LEFT JOIN (
        SELECT mv.*, row_number() OVER (
                 ORDER BY mv.vulns = 0, mv.top_key DESC NULLS LAST, mv.refs[1] NULLS LAST,
@@ -282,5 +316,7 @@ export async function findPackageInImages(
     })),
     total: first ? Number(first.total) : 0,
     images: first ? Number(first.images) : 0,
+    vulnerableImages: first ? Number(first.vulnerable_images) : 0,
+    unassessedImages: first ? Number(first.unassessed_images) : 0,
   };
 }

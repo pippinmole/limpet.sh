@@ -269,7 +269,8 @@ export function hostRemediationTool(
       "What to upgrade on one host to fix its open package vulnerabilities: one entry per source " +
       "package with the installed version, the version that fixes all its fixable findings, the CVEs " +
       "it clears (severity, KEV), whether it is a kernel package (reboot needed) and whether the fix " +
-      "needs Ubuntu Pro. Packages with no fix yet are listed separately. Data only, no commands: " +
+      "needs Ubuntu Pro. Packages with no fix yet are listed separately. A fixed kernel can be " +
+      "installed already and only need the reboot: get_host says so. Data only, no commands: " +
       "work out the upgrade for the host's package manager yourself.",
     questions: [
       "What should I upgrade on web-01?",

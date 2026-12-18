@@ -23,6 +23,8 @@ const BETA = name("beta");
 const GAMMA = name("gamma");
 const DELTA = name("delta");
 const sbomImage = "sha256:" + randomUUID().replaceAll("-", "");
+// Every image made here, deleted at the end.
+const images = [sbomImage];
 
 let ctx: ToolContext;
 let hostOne: string;
@@ -225,8 +227,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await cleanup();
-  await testPool.query("DELETE FROM image_sbom_state WHERE image_id = $1", [sbomImage]);
-  await testPool.query("DELETE FROM container_images WHERE image_id = $1", [sbomImage]);
+  await testPool.query("DELETE FROM image_sbom_state WHERE image_id = ANY($1)", [images]);
+  await testPool.query("DELETE FROM container_images WHERE image_id = ANY($1)", [images]);
   await testPool.query("DELETE FROM software_versions WHERE name LIKE '%' || $1 || '%'", [tag]);
 });
 
@@ -458,4 +460,239 @@ test("a filter that matches nothing says how many packages the image has", async
     "has 3 packages, and none match these filters",
   );
   expect((await read({ image: imageId, ecosystem: "npm" })).total).toBe(0);
+});
+
+async function find(args: Record<string, unknown>) {
+  const tool = MCP_TOOLS.find((t) => t.name === "find_package")!;
+  const res = await tool.call(args, ctx, testDeps().deps);
+
+  return res.structuredContent as Record<string, any>;
+}
+
+test("find_package counts a vulnerable host or image once, on every page", async () => {
+  const pair = name("pair");
+
+  // One source package with two binaries, so a host with both matches twice.
+  for (const binary of ["one", "two"]) {
+    software[pair + binary] = await one(
+      `INSERT INTO software_versions (ecosystem, distro, release, name, version, arch, source_name,
+                                      matcher_version)
+       VALUES ('deb', 'ubuntu', 'noble', $1, '1.0', 'amd64', $2, 1) RETURNING id`,
+      pair + binary,
+      pair,
+    );
+    await range(hostOne, pair + binary, "2026-10-01T00:00:00Z", null);
+    await range(hostBig, pair + binary, "2026-10-01T00:00:00Z", null);
+    await finding(hostOne, pair + binary, "CVE-2026-71" + binary, "critical");
+  }
+
+  const counts = { hosts: 2, vulnerable_hosts: 1, images: 0, vulnerable_images: 0, total: 4 };
+  const first = await find({ name: pair, limit: 1 });
+
+  expect(first).toMatchObject(counts);
+  expect(first.matches).toHaveLength(1);
+  expect(await find({ name: pair, limit: 1, cursor: first.next_cursor })).toMatchObject(counts);
+
+  // Alpha is vulnerable in the image; beta is there and isn't.
+  expect(await find({ name: ALPHA, kind: "image" })).toMatchObject({
+    images: 1,
+    vulnerable_images: 1,
+  });
+  expect(await find({ name: BETA, kind: "image" })).toMatchObject({
+    images: 1,
+    vulnerable_images: 0,
+  });
+});
+
+// A matched package in a release; bionic is out of support, so not assessed.
+async function packageIn(release: "noble" | "bionic", binary: string, source: string) {
+  software[binary] = await one(
+    `INSERT INTO software_versions (ecosystem, distro, release, name, version, arch, source_name,
+                                    matcher_version)
+     VALUES ('deb', 'ubuntu', $1, $2, '1.0', 'amd64', $3, 1) RETURNING id`,
+    release,
+    binary,
+    source,
+  );
+}
+
+test("find_package counts hosts that aren't assessed apart, and no archived host", async () => {
+  const src = name("split");
+  const [noble, bionic] = [src + "noble", src + "bionic"];
+  const since = "2026-10-01T00:00:00Z";
+  const ws = ctx.viewer.workspaceId;
+
+  await packageIn("noble", noble, src);
+  await packageIn("bionic", bionic, src);
+
+  const clean = await host(ws, "split-clean");
+  const vulnerable = await host(ws, "split-vulnerable");
+  const unassessed = await host(ws, "split-unassessed");
+  // One install with findings and one not assessed: vulnerable, and only that.
+  const both = await host(ws, "split-both");
+  // One install without findings and one not assessed: not known.
+  const partly = await host(ws, "split-partly");
+
+  for (const h of [clean, vulnerable, both, partly]) await range(h, noble, since, null);
+
+  for (const h of [unassessed, both, partly]) await range(h, bionic, since, null);
+
+  await finding(vulnerable, noble, "CVE-2026-7201", "critical");
+  await finding(both, noble, "CVE-2026-7201", "critical");
+
+  const counts = { hosts: 5, vulnerable_hosts: 2, unassessed_hosts: 2, total: 7 };
+
+  expect(await find({ name: src })).toMatchObject(counts);
+
+  // Archived hosts of both kinds change nothing.
+  const archivedVulnerable = await host(ws, "split-archived-1");
+  const archivedUnassessed = await host(ws, "split-archived-2");
+
+  await range(archivedVulnerable, noble, since, null);
+  await finding(archivedVulnerable, noble, "CVE-2026-7201", "critical");
+  await range(archivedUnassessed, bionic, since, null);
+  expect(await find({ name: src })).toMatchObject({
+    hosts: 7,
+    vulnerable_hosts: 3,
+    unassessed_hosts: 3,
+  });
+  await testPool.query(`UPDATE hosts SET archived_at = now() WHERE id = ANY($1::uuid[])`, [
+    [archivedVulnerable, archivedUnassessed],
+  ]);
+
+  const out = await find({ name: src });
+
+  expect(out).toMatchObject(counts);
+  expect(out.matches.map((m: any) => m.host.hostname)).not.toContain("split-archived-1");
+  expect(out.matches.map((m: any) => m.host.hostname)).not.toContain("split-archived-2");
+});
+
+// An image on a host with these packages; scored unless the matcher hasn't run.
+async function imageWith(hostId: string, packages: string[], scored: boolean) {
+  const image = "sha256:" + randomUUID().replaceAll("-", "");
+
+  images.push(image);
+  await testPool.query(
+    `INSERT INTO container_images (image_id, os, arch, variant) VALUES ($1, 'linux', 'amd64', '')`,
+    [image],
+  );
+  await testPool.query(
+    `INSERT INTO host_images (host_id, image_id, os, arch, variant, repo_tags, row_key, row_hash,
+                              detail_hash, live_hash, first_seen_at)
+     VALUES ($1, $2, 'linux', 'amd64', '', ARRAY['acme/' || $2], $2, $2, $2, $2, now())`,
+    [hostId, image],
+  );
+
+  const sbom = await one(
+    `INSERT INTO image_sbom_state (image_id, os, arch, variant, status, source, generated_at)
+     VALUES ($1, 'linux', 'amd64', '', 'ok', 'attestation', now()) RETURNING id`,
+    image,
+  );
+
+  await testPool.query(
+    `INSERT INTO image_software (sbom_id, software_id) SELECT $1, unnest($2::bigint[])`,
+    [sbom, packages.map((p) => software[p])],
+  );
+
+  if (scored)
+    await testPool.query(
+      `INSERT INTO image_sbom_scores (sbom_id, package_count, not_assessed_count, vuln_count,
+                                      matcher_version)
+       VALUES ($1, $2, 0, 0, 1)`,
+      [sbom, packages.length],
+    );
+
+  return sbom;
+}
+
+async function imageVuln(sbom: string, binary: string) {
+  await testPool.query(
+    `INSERT INTO image_sbom_vulns (sbom_id, source_package, vuln_key, ecosystem, installed_version,
+                                   packages, software_ids, severity, severity_rank, severity_key)
+     VALUES ($1, 'src-' || $2, 'CVE-2026-7301', 'deb', '1.0', ARRAY[$2], ARRAY[$3::bigint],
+             'critical', 5, 500)`,
+    [sbom, binary, software[binary]],
+  );
+}
+
+test("find_package counts images that aren't assessed apart", async () => {
+  const src = name("layer");
+  const [noble, bionic] = [src + "noble", src + "bionic"];
+
+  await packageIn("noble", noble, src);
+  await packageIn("bionic", bionic, src);
+
+  await imageWith(hostBig, [noble], true);
+  await imageVuln(await imageWith(hostBig, [noble], true), noble);
+  // Not scored yet, an unsupported release, and one vulnerable either way.
+  await imageWith(hostBig, [noble], false);
+  await imageWith(hostBig, [bionic], true);
+  await imageVuln(await imageWith(hostBig, [noble, bionic], true), noble);
+
+  expect(await find({ name: src, kind: "image" })).toMatchObject({
+    hosts: 0,
+    unassessed_hosts: 0,
+    images: 5,
+    vulnerable_images: 2,
+    unassessed_images: 2,
+    total: 6,
+  });
+});
+
+test("find_package counts nothing of another organization", async () => {
+  const src = name("tenant");
+  const [noble, bionic] = [src + "noble", src + "bionic"];
+  const since = "2026-10-01T00:00:00Z";
+
+  await packageIn("noble", noble, src);
+  await packageIn("bionic", bionic, src);
+
+  const { id: otherWorkspace, slug } = await createWorkspace();
+  const otherVulnerable = await host(otherWorkspace, "other-vulnerable");
+  const otherUnassessed = await host(otherWorkspace, "other-unassessed");
+
+  await range(otherVulnerable, noble, since, null);
+  await finding(otherVulnerable, noble, "CVE-2026-7401", "critical");
+  await range(otherUnassessed, bionic, since, null);
+  await imageVuln(await imageWith(otherVulnerable, [noble], true), noble);
+  await imageWith(otherUnassessed, [bionic], true);
+
+  expect(await find({ name: src })).toMatchObject({
+    hosts: 0,
+    vulnerable_hosts: 0,
+    unassessed_hosts: 0,
+    images: 0,
+    vulnerable_images: 0,
+    unassessed_images: 0,
+    total: 0,
+    matches: [],
+  });
+
+  // The same package on a host of this one: its own counts only.
+  await range(await host(ctx.viewer.workspaceId, "tenant-own"), noble, since, null);
+  expect(await find({ name: src })).toMatchObject({
+    hosts: 1,
+    vulnerable_hosts: 0,
+    unassessed_hosts: 0,
+    images: 0,
+    total: 1,
+  });
+
+  // The other organization does see its own.
+  const tool = MCP_TOOLS.find((t) => t.name === "find_package")!;
+  const res = await tool.call(
+    { name: src },
+    { ...ctx, viewer: { ...ctx.viewer, workspaceId: otherWorkspace, slug } },
+    testDeps().deps,
+  );
+
+  expect(res.structuredContent).toMatchObject({
+    hosts: 2,
+    vulnerable_hosts: 1,
+    unassessed_hosts: 1,
+    images: 2,
+    vulnerable_images: 1,
+    unassessed_images: 1,
+    total: 4,
+  });
 });

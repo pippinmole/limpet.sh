@@ -6,19 +6,18 @@
 //
 // covered:  tools return this table's data; names the ones that do.
 // excluded: no tool returns it, and why.
-// pending:  a tool is planned; the number of its ticket. A table stays
-//           pending until that ticket is done, even when a tool already reads
-//           part of it, and the ticket then names its tools here.
 //
 // The check works by table. A new column in a covered table isn't caught:
 // whoever adds one has to decide whether a tool should return it. Views are
 // left out, because they only show data from the tables here.
 
-export type TableCoverage = { covered: string[] } | { excluded: string } | { pending: number };
+export type TableCoverage = { covered: string[] } | { excluded: string };
 
 const SIGN_IN = "sign-in and connected apps";
 const MEMBERS = "who belongs to the organization";
-const DELIVERY = "notification delivery";
+const DELIVERY =
+  "notification delivery; get_workspace_summary and list_attention_items only say when no channel " +
+  "is on and how many notifications failed in the last 7 days";
 const JOB_QUEUE = "the server's job queue";
 const FEEDS = "feed bookkeeping";
 
