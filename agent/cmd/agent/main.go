@@ -105,6 +105,11 @@ func runDaemon() {
 
 	if os.Getenv("RUNTIME_DIRECTORY") == "/run/limpet" {
 		listener, err := control.Listen(control.SocketPath, func(op string) control.Response {
+			if op == "config" {
+				info, err := os.Stat(collect.DockerSocket)
+				return control.Response{IntervalSeconds: int(interval.Seconds()), Docker: err == nil && info.Mode()&os.ModeSocket != 0}
+			}
+
 			if op != "status" {
 				return control.Response{Error: "unsupported operation"}
 			}
