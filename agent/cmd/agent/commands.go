@@ -6,10 +6,15 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/pippinmole/limpet.sh/agent/internal/control"
 	"github.com/pippinmole/limpet.sh/agent/internal/terminal"
 )
 
 func dispatch(args []string, stdout, stderr io.Writer) int {
+	return dispatchAt(control.SocketPath, args, stdout, stderr)
+}
+
+func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int {
 	// Preserve the original agent's single-dash version flag.
 	if len(args) == 1 && args[0] == "-version" {
 		args = []string{"--version"}
@@ -52,6 +57,19 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 		Args:  cobra.NoArgs,
 		Run:   func(_ *cobra.Command, _ []string) { exitCode = checkMounts(stdout) },
 	})
+
+	var asJSON bool
+
+	status := &cobra.Command{
+		Use:   "status",
+		Short: "Show reporting state and last upload",
+		Args:  cobra.NoArgs,
+		Run: func(_ *cobra.Command, _ []string) {
+			exitCode = showStatus(socketPath, plain, asJSON, stdout, stderr)
+		},
+	}
+	status.Flags().BoolVar(&asJSON, "json", false, "Output JSON")
+	root.AddCommand(status)
 
 	cmd, err := root.ExecuteC()
 	if err != nil {
