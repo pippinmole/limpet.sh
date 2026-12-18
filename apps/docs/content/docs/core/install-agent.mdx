@@ -61,6 +61,8 @@ curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/a
 
 To leave out Docker collection, add `LIMPET_NO_DOCKER=1 \` on its own line before `sh`. Later upgrades keep that choice.
 
+To install the service now and supply the token later, follow [Enroll after installation](/docs/core/agent-cli#enroll-after-installation).
+
 </Tab>
 <Tab value="Docker">
 
@@ -104,7 +106,10 @@ docker compose up -d
 ### Check that it worked
 
 The limpet sends its first report as soon as it starts. The dialog changes to **Connected**, usually within a minute, and
-**Open host** takes you to the [new host](/docs/core/hosts). After that, the limpet reports every 15 minutes.
+**Open host** takes you to the [new host](/docs/core/hosts). After that, the limpet reports every 15 minutes by default.
+
+On a systemd host with the [Limpet CLI](/docs/core/agent-cli), run `limpet status` to see when the API last
+accepted a report. After patching the host, run `sudo limpet sync` to send a fresh snapshot immediately.
 
 </Step>
 </Steps>

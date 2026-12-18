@@ -1,0 +1,132 @@
+---
+title: Limpet CLI
+description: Check the last successful report, collect a fresh snapshot, change the interval, pause reporting and rotate credentials on a systemd host.
+icon: Terminal
+---
+
+Run these commands on the server where you [installed the limpet](/docs/core/install-agent) as a systemd service.
+The dashboard's host install command already enrolls the machine. You can go straight to checking its status.
+
+```sh
+limpet status
+limpet config show
+```
+
+**Version 0.3.0 and earlier** don't include the CLI. If the command is missing, [upgrade the host
+agent](/docs/core/upgrade#upgrade-a-limpet) to a [release](https://github.com/pippinmole/limpet.sh/releases)
+that includes the CLI. If the installer warned that another program owns the name `limpet`, use
+`/usr/local/bin/limpet-agent` instead. For Docker and Compose, use [container settings](/docs/core/configuration#limpet-settings)
+and [logs](/docs/core/troubleshooting#limpet).
+
+## Check the last report
+
+`limpet status` shows the running agent's version, reporting interval and recent upload history.
+For example, after an upload failed you might see
+
+```text
+! Upload failed
+  Daemon version dev
+  Interval       15m0s
+  Last attempt   2026-12-18T10:15:00Z
+  Last accepted  2026-12-18T10:00:00Z
+  Upload error   network unavailable
+```
+
+**Last accepted** tells you when the API last accepted a local snapshot. In this example the 10:15 attempt
+failed, so the dashboard still shows data from 10:00. Both timestamps start over when the service restarts.
+
+| State               | What to do                                                                                                  |
+| ------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Reporting           | Check **Last accepted** to see how recent the data is.                                                      |
+| Awaiting first push | Wait for the first report after startup. If it stalls, [check the logs](/docs/core/troubleshooting#limpet). |
+| Upload failed       | Check the API connection and [logs](/docs/core/troubleshooting#limpet), then retry with `sudo limpet sync`. |
+| Paused              | Run `sudo limpet up` when you're ready to resume.                                                           |
+| Unenrolled          | [Enroll the host](#enroll-after-installation) with a one-time token.                                        |
+| Daemon unavailable  | Run `sudo systemctl status limpet-agent`. The CLI couldn't reach the local service.                         |
+
+Use `limpet --version` to check the installed binary and `limpet --help` to list commands.
+Any local user can read status and the active interval and Docker collection settings. Changes require root.
+
+## Check a patch immediately
+
+After installing a package update, request a fresh snapshot instead of waiting for the next scheduled report.
+
+```sh
+sudo limpet sync
+```
+
+The command waits for the API to accept the report. It collects this machine only.
+[SSH hosts](/docs/core/remote-hosts) keep their own schedules. If the API asks the agent to wait, retry at
+the time shown. A sync won't resume a paused agent.
+
+## Change the reporting interval
+
+```sh
+sudo limpet config set interval 30m
+limpet config show
+```
+
+The default is `15m`. Choose a whole number of seconds from `1s` through `168h` (7 days).
+The API normally requires at least 10 seconds between uploads. The command saves the setting and restarts
+the service if it's running. For Docker access and SSH keys, see [Limpet settings](/docs/core/configuration#limpet-settings).
+
+## Pause and resume
+
+```sh
+sudo limpet down
+limpet status
+```
+
+This pauses collection and reporting for this machine **and all SSH hosts it monitors**. The service stays
+running so you can check its status. The pause survives restarts, reboots and upgrades.
+
+To resume with the same identity, run the following command without a token.
+
+```sh
+sudo limpet up
+```
+
+## Rotate credentials
+
+```sh
+sudo limpet rotate
+```
+
+The one-time token is spent at enrollment. This command replaces the agent's saved secret and keeps its
+identity. A successful rotation means the new secret was saved. To check that it works, run `sudo limpet sync`.
+If the agent was revoked, follow the [recovery steps](/docs/core/troubleshooting#agent-revoked-or-invalid-credentials).
+
+## Enroll after installation
+
+Use this workflow to prepare an unenrolled host before you have a token. Replace the example API URL and
+`X.Y.Z` with your server and a release that includes the CLI. Review [host permissions](/docs/core/agent-security)
+first. Add `--no-docker` to skip Docker collection.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/agent.sh |
+  sudo sh -s -- --install-only --server https://api.limpet.example.com --version X.Y.Z
+limpet status
+```
+
+When the state is **Unenrolled**, open **Limpets → Install a limpet** in the correct organization.
+Choose **Generate install command**, then **Show token only**. The token works once and expires after an hour.
+Save it in a private file readable only by root, then run
+
+```sh
+sudo limpet up --token-file /run/secrets/limpet-token
+limpet status
+```
+
+You can also pipe the token from a secret manager into `sudo limpet up --token-file -`.
+If enrollment succeeded but the first upload failed, the agent already has credentials. Fix the upload
+problem and run `sudo limpet sync`. An enrolled agent refuses a replacement token.
+
+## Use the CLI in scripts
+
+Use `limpet --plain status` for plain text or `--json` for structured output. Status, `config show`, `up`,
+`down`, `rotate` and `sync` support JSON. A successful status query can still report a paused agent or a
+failed upload. With `jq` installed, test the state directly.
+
+```sh
+limpet status --json | jq -e '.state == "reporting"'
+```

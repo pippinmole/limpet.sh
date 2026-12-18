@@ -23,6 +23,9 @@ The services are `web`, `api`, `worker`, `postgres` and `migrate`. `migrate` nor
 <Tabs items={["Host", "Docker", "Docker Compose"]}>
 <Tab value="Host">
 
+If you have the [Limpet CLI](/docs/core/agent-cli#check-the-last-report), start with `limpet status`.
+If it shows **Paused**, run `sudo limpet up` to resume. For **Upload failed**, check the service logs below.
+
 ```sh
 sudo journalctl -u limpet-agent -n 50
 ```

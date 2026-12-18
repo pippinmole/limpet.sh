@@ -83,6 +83,9 @@ curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/a
 ```
 
 You don't need a token. If the new version can't report to your platform, the script puts the previous one back.
+If you paused reporting with `sudo limpet down`, the installer checks that the service stays paused instead.
+
+On releases with the [Limpet CLI](/docs/core/agent-cli), run `limpet --version` and `limpet status` after the upgrade.
 
 If you installed Docker on this host after the limpet, upgrading turns on Docker collection, which is root-equivalent
 access. To prevent that, use `sudo LIMPET_NO_DOCKER=1 sh`.

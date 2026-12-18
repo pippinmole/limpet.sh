@@ -10,6 +10,7 @@
     "install-platform",
     "reverse-proxy",
     "install-agent",
+    "agent-cli",
     "---Use limpet.sh---",
     "organizations",
     "hosts",

@@ -128,14 +128,18 @@ Put the token itself in `.env` as `LIMPET_DOCKERHUB_TOKEN=<token>`, then run `su
 | ------------------------- | -------------------------------- | --------------------------------------------------------------------- |
 | `LIMPET_SERVER_URL`       | Required                         | Address of your limpet.sh API                                         |
 | `LIMPET_ENROLLMENT_TOKEN` | None                             | One-time token, needed only for the first start                       |
-| `LIMPET_INTERVAL`         | `15m`                            | Time between reports. An invalid value is ignored                     |
+| `LIMPET_INTERVAL`         | `15m`                            | Time between reports. Use whole seconds from `1s` to `168h`           |
 | `LIMPET_DOCKER_SOCKET`    | `/var/run/docker.sock`           | Socket to read. See [Docker and Podman](/docs/core/docker-collection) |
 | `LIMPET_SSH_KEY_FILE`     | `/var/lib/limpet/ssh/id_ed25519` | Your own key for [hosts over SSH](/docs/core/remote-hosts)            |
 
 <Tabs items={["Host", "Docker", "Docker Compose"]}>
 <Tab value="Host">
 
-Edit `/etc/limpet-agent/agent.env` on the host, then restart the limpet:
+With the [Limpet CLI](/docs/core/agent-cli#change-the-reporting-interval), run `limpet config show` to inspect
+the active interval and Docker collection state. Set the interval with `sudo limpet config set interval 30m`.
+Versions with the CLI reject invalid intervals at startup.
+
+For other settings, edit `/etc/limpet-agent/agent.env` on the host, then restart the limpet:
 
 ```sh
 sudo systemctl restart limpet-agent
