@@ -36,10 +36,16 @@ func envOr(key, fallback string) string {
 }
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "check-mounts" {
-		os.Exit(checkMounts(os.Stdout))
+	// systemd and the container image start the agent without arguments.
+	if len(os.Args) == 1 && filepath.Base(os.Args[0]) != "limpet" {
+		runDaemon()
+		return
 	}
 
+	os.Exit(dispatch(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+func runDaemon() {
 	serverURL := envOr("LIMPET_SERVER_URL", "")
 	if serverURL == "" {
 		log.Fatal("LIMPET_SERVER_URL is required")

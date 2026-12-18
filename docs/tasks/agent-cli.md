@@ -60,9 +60,8 @@ web-01 is reporting. Next report in 15m.
 
 ## Review and merge strategy
 
-Use **four short gh stacks**, starting each from updated `main` after the previous stack merges. This keeps
-at most three PRs open and lets us ship inspection and rotation before changing enrollment. Use branches like
-`feat/agent-cli/01-dispatch`. Target the preceding branch within a stack and review bottom up.
+Use **one gh stack with four review batches**. Open all twelve PRs together, starting from `main`.
+Target the preceding branch and review bottom up. Each batch contains three PRs.
 
 Aim for one behavior and roughly 100–200 changed production lines per PR. Include focused tests and command docs
 in the same diff. Split larger changes at the boundaries below. Each PR should build, pass CI and work independently
