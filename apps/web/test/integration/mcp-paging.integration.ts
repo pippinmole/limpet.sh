@@ -228,10 +228,10 @@ beforeAll(async () => {
       },
     ],
   );
-  // Packages, containers and images that all went in one push, the same on
-  // every host: list_changes has nothing but its key to tell them apart. Being
-  // older than its window, they also make the rows above additions and not a
-  // first inventory.
+  // Some of every kind that all went in one push, the same on every host:
+  // list_changes has nothing but its key to tell them apart. Being older than
+  // its window, they also make the rows above additions and not a first
+  // inventory.
   const gone = await ids(
     `INSERT INTO software_versions (ecosystem, distro, release, name, version, arch)
      SELECT 'deb', 'ubuntu', 'noble', $1 || n, '1', 'amd64' FROM generate_series(1, 3) n
@@ -258,6 +258,44 @@ beforeAll(async () => {
      SELECT h, 'gone' || n, ARRAY['gone:' || n], 'gone' || n, 'x', 'x', 'x', ${range}
      FROM unnest($1::uuid[]) h, generate_series(1, 3) n`,
     [hosts],
+  );
+  await testPool.query(
+    `INSERT INTO host_services (host_id, manager, name, start_mode, state, run_as, row_key, row_hash,
+                                first_seen_at, removed_at)
+     SELECT h, 'systemd', 'gone' || n, 'auto', 'running', 'root', 'gone' || n, 'x', ${range}
+     FROM unnest($1::uuid[]) h, generate_series(1, 3) n`,
+    [hosts],
+  );
+  // The same port over TCP, also on IPv6, and over UDP.
+  await testPool.query(
+    `INSERT INTO host_listeners (host_id, transport, proto, local_addr, port, process_name, row_key,
+                                 row_hash, first_seen_at, removed_at)
+     SELECT h, left(p, 3), p, a, 53, 'gone', p || a, 'x', ${range}
+     FROM unnest($1::uuid[]) h,
+          (VALUES ('tcp', '0.0.0.0'), ('tcp6', '::'), ('udp', '0.0.0.0')) v(p, a)`,
+    [hosts],
+  );
+  await testPool.query(
+    `INSERT INTO host_users (host_id, name, uid, gid, login_shell, admin, row_key, row_hash,
+                             first_seen_at, removed_at)
+     SELECT h, 'gone' || n, 1, 1, false, false, 'gone' || n, 'x', ${range}
+     FROM unnest($1::uuid[]) h, generate_series(1, 3) n`,
+    [hosts],
+  );
+  // Two Swarms with services of the same names.
+  await testPool.query(
+    `INSERT INTO swarm_clusters (workspace_id, cluster_id, last_manager_host_id, confirmed_at,
+                                 changed_at, first_seen_at)
+     SELECT $1, 'swarm' || n, ($2::uuid[])[n], now(), now(), now() - interval '40 days'
+     FROM generate_series(1, 2) n`,
+    [workspaceId, hosts],
+  );
+  await testPool.query(
+    `INSERT INTO swarm_services (workspace_id, cluster_id, service_id, name, row_key, row_hash,
+                                 live_hash, first_seen_at, removed_at)
+     SELECT $1, 'swarm' || c, 'gone' || n, 'gone' || n, 'gone' || n, 'x', 'x', ${range}
+     FROM generate_series(1, 2) c, generate_series(1, 3) n`,
+    [workspaceId],
   );
 }, 30_000);
 
@@ -289,6 +327,9 @@ async function read(name: string, args: Args): Promise<Out> {
 
   return res.structuredContent as Out;
 }
+
+// After what went and before what is there now.
+const yesterday = new Date(Date.now() - 12 * 60 * 60_000).toISOString();
 
 // images: the list holds the finding of every seeded image, which tie.
 type Case = { tool: string; args: Args; lists: string[]; limit?: number; images?: true };
@@ -338,10 +379,15 @@ const CASES: Case[] = [
   { tool: "list_reports", args: {}, lists: ["reports", "schedules"] },
   { tool: "get_report", args: {}, lists: ["host_actions", "image_actions", "hosts"] },
   { tool: "get_report", args: { section: "hosts" }, lists: ["hosts"] },
-  { tool: "list_changes", args: {}, lists: ["changes"] },
+  // Every kind, all at one time.
+  { tool: "list_changes", args: { until: yesterday }, lists: ["changes"] },
   { tool: "list_changes", args: { kinds: ["packages"] }, lists: ["changes"] },
   { tool: "list_changes", args: { kinds: ["containers"] }, lists: ["changes"] },
   { tool: "list_changes", args: { kinds: ["images"] }, lists: ["changes"] },
+  { tool: "list_changes", args: { kinds: ["services"] }, lists: ["changes"] },
+  { tool: "list_changes", args: { kinds: ["ports"] }, lists: ["changes"] },
+  { tool: "list_changes", args: { kinds: ["users"] }, lists: ["changes"] },
+  { tool: "list_changes", args: { kinds: ["swarm_services"] }, lists: ["changes"] },
 ];
 
 // find_package puts its two lists in one array, hosts first.
@@ -449,4 +495,17 @@ test("list_services pages through the tied services that sort first", async () =
   expect(whole.services.slice(0, tied.length).every((s) => s.name?.text === "aaa.service")).toBe(
     true,
   );
+});
+
+test("list_changes pages through ties of every kind", async () => {
+  const { changes } = (await read("list_changes", { until: yesterday, limit: 100 })) as Out & {
+    changes: { kind: string; at: string }[];
+  };
+  const count = (kind: string) => changes.filter((c) => c.kind === kind).length;
+
+  expect(new Set(changes.map((c) => c.at)).size).toBe(1);
+  expect(["packages", "containers", "images", "services", "ports", "users"].map(count)).toEqual(
+    Array(6).fill(15),
+  );
+  expect(count("swarm_services")).toBe(6);
 });

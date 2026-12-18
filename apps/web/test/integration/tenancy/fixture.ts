@@ -132,8 +132,8 @@ async function seed(label: string) {
     [host, marker + ".service"],
   );
   await testPool.query(
-    `INSERT INTO host_users (host_id,name,uid,gid,groups,login_shell,admin,row_key,row_hash,first_seen_at)
-    VALUES ($1,$2,1000,1000,ARRAY[$2],true,true,$2,$2,now())`,
+    `INSERT INTO host_users (host_id,name,uid,gid,groups,home,login_shell,admin,row_key,row_hash,first_seen_at)
+    VALUES ($1,$2,1000,1000,ARRAY[$2],'/home/' || $2,true,true,$2,$2,now())`,
     [host, marker],
   );
   const image = "sha256:" + randomUUID().replaceAll("-", "");
@@ -165,11 +165,26 @@ async function seed(label: string) {
     VALUES ($1,'old','{old:1}','old','x','x','x',now()-interval '30 days',now()-interval '20 days')`,
     [host],
   );
+  await testPool.query(
+    `INSERT INTO host_services (host_id,manager,name,row_key,row_hash,first_seen_at,removed_at)
+    VALUES ($1,'systemd','old','old','x',now()-interval '30 days',now()-interval '20 days')`,
+    [host],
+  );
+  await testPool.query(
+    `INSERT INTO host_listeners (host_id,transport,proto,local_addr,port,row_key,row_hash,first_seen_at,removed_at)
+    VALUES ($1,'tcp','tcp','0.0.0.0',1,'old','x',now()-interval '30 days',now()-interval '20 days')`,
+    [host],
+  );
+  await testPool.query(
+    `INSERT INTO host_users (host_id,name,uid,gid,home,login_shell,admin,row_key,row_hash,first_seen_at,removed_at)
+    VALUES ($1,'old',1,1,NULL,false,false,'old','x',now()-interval '30 days',now()-interval '20 days')`,
+    [host],
+  );
   const cluster = randomUUID().replaceAll("-", "");
 
   await testPool.query(
     `INSERT INTO swarm_clusters (workspace_id,cluster_id,last_manager_host_id,confirmed_at,changed_at,first_seen_at)
-    VALUES ($1,$2,$3,now(),now(),now())`,
+    VALUES ($1,$2,$3,now(),now(),now()-interval '30 days')`,
     [workspaceId, cluster, host],
   );
   await testPool.query(
