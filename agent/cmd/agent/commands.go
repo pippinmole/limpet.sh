@@ -31,7 +31,12 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 	var plain bool
 	root.PersistentFlags().BoolVar(&plain, "plain", false, "Disable terminal styling and progress")
 	root.SetHelpFunc(func(cmd *cobra.Command, _ []string) {
-		terminal.New(stdout, stderr, plain).Help(cmd.Short + "\n\n" + cmd.UsageString())
+		renderer := terminal.New(stdout, stderr, plain)
+		if cmd == root {
+			renderer.Banner(stdout)
+		}
+
+		renderer.Help(cmd.Short + "\n\n" + cmd.UsageString())
 	})
 
 	var exitCode int

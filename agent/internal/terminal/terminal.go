@@ -56,14 +56,16 @@ func (r *Renderer) color(code, s string) string {
 	return "\x1b[" + code + "m" + s + "\x1b[0m"
 }
 
-// Help prints help text without terminal decoration.
+// Help highlights Cobra section headings.
 func (r *Renderer) Help(s string) {
 	if r == nil {
 		return
 	}
 
 	if !r.Plain {
-		s = strings.Replace(s, "Usage:", r.color("1", "Usage:"), 1)
+		for _, heading := range []string{"Usage:", "Available Commands:", "Flags:", "Global Flags:", "Examples:"} {
+			s = strings.ReplaceAll(s, "\n"+heading, "\n"+r.color("1;38;5;209", heading))
+		}
 	}
 
 	fmt.Fprint(r.Out, s)
@@ -71,7 +73,7 @@ func (r *Renderer) Help(s string) {
 
 // Error prints an actionable error on stderr.
 func (r *Renderer) Error(message, next string) {
-	mark := r.color("31", "✖")
+	mark := r.color("31", "  ✖")
 	if r.Plain {
 		mark = "x"
 	}
@@ -85,7 +87,7 @@ func (r *Renderer) Error(message, next string) {
 
 // Success prints a successful result on stdout.
 func (r *Renderer) Success(message string) {
-	mark := r.color("32", "✔")
+	mark := r.color("32", "  ✔")
 	if r.Plain {
 		mark = "[ok]"
 	}
@@ -95,7 +97,7 @@ func (r *Renderer) Success(message string) {
 
 // Warn prints a warning on stdout.
 func (r *Renderer) Warn(message string) {
-	mark := r.color("33", "!")
+	mark := r.color("1;33", "  ⚠")
 	if r.Plain {
 		mark = "[!]"
 	}
@@ -133,7 +135,7 @@ func (r *Renderer) Step(message string) *Progress {
 				return
 			case <-t.C:
 				r.mu.Lock()
-				fmt.Fprintf(r.Err, "\r%s %s...", frames[i%len(frames)], p.message)
+				fmt.Fprintf(r.Err, "\r%s %s...", r.color("35", frames[i%len(frames)]), p.message)
 				r.mu.Unlock()
 
 				i++
@@ -189,4 +191,25 @@ func (r *Renderer) arrow() string {
 	}
 
 	return r.color("2", "→")
+}
+
+// Confirm writes a warning and a default-no prompt to stderr.
+func (r *Renderer) Confirm(title, action, consequence string) {
+	mark := r.color("1;33", "⚠  "+title)
+
+	prompt := r.color("1;35", "?")
+	if r.Plain {
+		mark = "Warning: " + title
+		prompt = "?"
+	}
+
+	fmt.Fprintf(r.Err, "\n  %s\n\n  %s\n  %s\n\n  %s Continue? [y/N] ", mark, action, consequence, prompt)
+}
+
+func (r *Renderer) Heading(title string) {
+	fmt.Fprintf(r.Out, "\n  %s\n\n", r.color("1", title))
+}
+
+func (r *Renderer) Number(n int) string {
+	return r.color("2", fmt.Sprintf("%d.", n))
 }

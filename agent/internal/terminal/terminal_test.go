@@ -44,3 +44,25 @@ func TestNarrowWrappingIsSafe(t *testing.T) {
 		t.Fatal("summary was truncated")
 	}
 }
+
+func TestBannerAndConfirmation(t *testing.T) {
+	for _, plain := range []bool{true, false} {
+		var out, errOut bytes.Buffer
+
+		r := &Renderer{Out: &out, Err: &errOut, Plain: plain}
+		r.Banner(r.Out)
+		r.Confirm("Log out?", "Reporting stops.", "History stays.")
+
+		if plain && (out.Len() != 0 || strings.Contains(errOut.String(), "\x1b")) {
+			t.Fatal("decorated plain output")
+		}
+
+		if !plain && (!strings.Contains(out.String(), "limpet") || !strings.Contains(errOut.String(), "⚠")) {
+			t.Fatal("missing banner or warning")
+		}
+
+		if !strings.Contains(errOut.String(), "Reporting stops.\n  History stays.") || !strings.HasSuffix(errOut.String(), "[y/N] ") {
+			t.Fatalf("unexpected prompt: %q", errOut.String())
+		}
+	}
+}
