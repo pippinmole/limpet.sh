@@ -1,3 +1,4 @@
+import { assessedSql } from "./assessed";
 import { pool } from "./db";
 import type { ImageKey } from "./image-key";
 
@@ -30,6 +31,9 @@ export type PackageInstallRow = {
   kevFindings: number;
   fixableFindings: number;
   topSeverity: string | null;
+  // Compared with advisories (assessed.ts): no findings means nothing
+  // when it isn't.
+  assessed: boolean;
 };
 
 export type PackageSearch = {
@@ -44,6 +48,10 @@ export type PackageSearch = {
 // find_package pages both queries with one offset, so one list can end
 // pages before the other. The totals are therefore a row of their own with
 // the page joined to it: an empty page still says how many there are.
+
+const DISTRO_JOIN =
+  "LEFT JOIN distro_releases dr ON dr.distro = sv.distro AND dr.codename = sv.release";
+const ASSESSED = assessedSql("sv.ecosystem", "sv.distro", "sv.release", "dr.supported");
 
 // Vulnerable installs first, then by hostname.
 export async function findPackageOnHosts(
@@ -67,6 +75,7 @@ export async function findPackageOnHosts(
     kev_count: string | null;
     fixable_count: string | null;
     top_severity: string | null;
+    assessed: boolean;
     total: string;
     hosts: string;
   }>(
@@ -74,10 +83,11 @@ export async function findPackageOnHosts(
        SELECT h.id AS host_id, h.hostname, h.label, sv.id AS software_id, sv.ecosystem,
               sv.distro, sv.release, sv.name, sv.version, sv.arch, sv.source_name, sv.source_version,
               hs.first_seen_at, v.open_findings, v.kev_count, v.fixable_count, v.top_severity,
-              v.top_severity_key
+              v.top_severity_key, ${ASSESSED} AS assessed
        FROM hosts h
        JOIN host_software hs ON hs.host_id = h.id AND hs.removed_at IS NULL
        JOIN software_versions sv ON sv.id = hs.software_id
+       ${DISTRO_JOIN}
        LEFT JOIN host_package_vuln_status v ON v.host_id = h.id AND v.software_id = sv.id
        WHERE h.workspace_id = $1 AND h.archived_at IS NULL
          AND (lower(sv.name) = lower($2) OR lower(sv.source_name) = lower($2))
@@ -118,6 +128,7 @@ export async function findPackageOnHosts(
       kevFindings: Number(r.kev_count ?? 0),
       fixableFindings: Number(r.fixable_count ?? 0),
       topSeverity: r.top_severity,
+      assessed: r.assessed,
     })),
     total: first ? Number(first.total) : 0,
     hosts: first ? Number(first.hosts) : 0,
@@ -145,6 +156,9 @@ export type ImagePackageMatchRow = {
   kevVulns: number;
   fixableVulns: number;
   topSeverity: string | null;
+  // The list's score is current and the package is compared with
+  // advisories (assessed.ts): no vulnerabilities means nothing otherwise.
+  assessed: boolean;
 };
 
 // Packages of the effective lists (image_sbom_effective(user)) of the
@@ -174,6 +188,7 @@ export async function findPackageInImages(
     kev: string;
     fixable: string;
     top_severity: string | null;
+    assessed: boolean;
     total: string;
     images: string;
   }>(
@@ -197,12 +212,17 @@ export async function findPackageInImages(
      m AS (
        SELECT k.image_id, k.os, k.arch, k.variant, k.refs, k.hosts, e.sbom_id,
               isw.software_id, isw.paths, sv.ecosystem, sv.distro, sv.release, sv.name,
-              sv.version, sv.arch AS pkg_arch, sv.source_name, sv.source_version
+              sv.version, sv.arch AS pkg_arch, sv.source_name, sv.source_version,
+              ${ASSESSED} AND EXISTS (
+                SELECT 1 FROM image_sbom_state st
+                JOIN image_sbom_scores sc ON sc.sbom_id = st.id AND sc.computed_at >= st.updated_at
+                WHERE st.id = e.sbom_id) AS assessed
        FROM k
        JOIN image_sbom_effective($1) e
          ON e.image_id = k.image_id AND e.os = k.os AND e.arch = k.arch AND e.variant = k.variant
        JOIN image_software isw ON isw.sbom_id = e.sbom_id
        JOIN software_versions sv ON sv.id = isw.software_id
+       ${DISTRO_JOIN}
        WHERE (lower(sv.name) = lower($2) OR lower(sv.source_name) = lower($2))
          AND ($3::text IS NULL OR starts_with(sv.version, $3)
               OR starts_with(coalesce(sv.source_version, ''), $3))
@@ -258,6 +278,7 @@ export async function findPackageInImages(
       kevVulns: Number(r.kev),
       fixableVulns: Number(r.fixable),
       topSeverity: r.top_severity,
+      assessed: r.assessed,
     })),
     total: first ? Number(first.total) : 0,
     images: first ? Number(first.images) : 0,

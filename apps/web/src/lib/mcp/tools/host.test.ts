@@ -10,6 +10,7 @@ import { emptySeverityCounts } from "@/lib/severity";
 import {
   BASE,
   expectHostErrors,
+  fakeDataStatus,
   fakeResolveHost,
   HOST,
   resultText,
@@ -92,6 +93,7 @@ function deps(over: Partial<HostDeps> = {}): HostDeps {
 
   return {
     resolveHost: fakeResolveHost,
+    getHostDataStatus: fakeDataStatus().getHostDataStatus,
     getHost: async (ws, id) => (ok(ws, id), detail),
     getHostSystem: async (ws, id) => (ok(ws, id), system),
     getHostKernels: async (ws, id) => (
@@ -116,6 +118,7 @@ function deps(over: Partial<HostDeps> = {}): HostDeps {
       })
     ),
     getHostImageVulnSummary: async (ws, id) => (ok(ws, id), summary({ open: 2 })),
+    countUnassessedImages: async (ws, id) => (ok(ws, id!), 0),
     ...over,
   };
 }
@@ -204,7 +207,7 @@ describe("get_host", () => {
     expect(out).toMatchObject({
       os: null,
       kernel: { running: null, installed: [] },
-      reboot: { pending: false, packages: [] },
+      reboot: { pending: null, packages: [] },
       last_snapshot: null,
       collectors: [],
       automatic_updates: null,
@@ -221,5 +224,74 @@ describe("get_host", () => {
     }
 
     await expectHostErrors(async (host) => (await call({ host })).res);
+  });
+
+  test('gaps first; a reboot nobody could check isn\'t "no reboot"', async () => {
+    const status = fakeDataStatus("unavailable");
+    const unchecked = {
+      ...detail,
+      latestSnapshot: {
+        ...detail.latestSnapshot!,
+        rebootRequired: false,
+        collectorStatus: { reboot_required: { status: "skipped", reason: "unreadable" } },
+      },
+    } as HostDetail;
+    const { out, res } = await call(
+      { host: "web-01" },
+      deps({ getHostDataStatus: status.getHostDataStatus, getHost: async () => unchecked }),
+    );
+
+    expect(status.asked).toEqual([
+      [
+        ["packages:host", "advisories:host", "reboot:host", "images:docker", "containers:docker"],
+        [HOST.id],
+      ],
+    ]);
+    expect(out).toMatchObject({ reboot: { pending: null } });
+    expect(resultText(res)).toStartWith("Missing or out-of-date data");
+    expect(resultText(res)).toContain("Reboot pending: not known.");
+  });
+
+  test("no known findings, on a host that can't be assessed: null, never 0", async () => {
+    const none = async () => summary({ resolved: 2 });
+    const status = fakeDataStatus("no_advisories", HOST.id);
+    const { out, res } = await call(
+      { host: "web-01" },
+      deps({
+        getHostDataStatus: status.getHostDataStatus,
+        getHostVulnSummary: none,
+        getHostImageVulnSummary: none,
+      }),
+    );
+    const unknown = { open: null, kev: null, by_severity: null, fixable: null, resolved: 2 };
+
+    expect(out).toMatchObject({ host_findings: unknown, image_findings: unknown });
+    expect(resultText(res)).toContain("not known; 2 resolved");
+    expect(resultText(res)).not.toContain("0 open");
+  });
+
+  test("no reboot pending, when the collector says so", async () => {
+    const clear = {
+      ...detail,
+      latestSnapshot: {
+        ...detail.latestSnapshot!,
+        rebootRequired: false,
+        collectorStatus: { reboot_required: { status: "ok" } },
+      },
+    } as HostDetail;
+    const { out, res } = await call({ host: "web-01" }, deps({ getHost: async () => clear }));
+
+    expect(out).toMatchObject({ reboot: { pending: false } });
+    expect(resultText(res)).toContain("No reboot pending.");
+  });
+
+  test("images on the host that aren't assessed are counted, next to their findings", async () => {
+    const { out, res } = await call(
+      { host: "web-01" },
+      deps({ countUnassessedImages: async () => 4 }),
+    );
+
+    expect(out).toMatchObject({ images_not_assessed: 4 });
+    expect(resultText(res)).toContain("4 images aren't assessed");
   });
 });

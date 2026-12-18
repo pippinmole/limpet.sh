@@ -215,6 +215,8 @@ test.each(CASES)("$tool $args: next_cursor returns every item once", async (c) =
 
     if ("totals" in whole) expect(out.totals).toEqual(whole.totals);
 
+    if ("data_status" in whole) expect(out.data_status).toEqual(whole.data_status);
+
     cursor = out.next_cursor;
     expect(++pages).toBeLessThanOrEqual(50);
   } while (cursor);

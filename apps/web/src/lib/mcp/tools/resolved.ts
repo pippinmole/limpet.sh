@@ -5,6 +5,14 @@ import { getResolvedFindings } from "@/lib/queries-finding-status";
 import { isSeverity } from "@/lib/severity";
 
 import { cursorArg, hostArg, kindOf, limitArg, nextCursor, severityEnum } from "../args";
+import {
+  dataStatusField,
+  getDataStatus,
+  HOST_VULN_SOURCES,
+  IMAGE_USE_SOURCES,
+  renderDataStatus,
+  type GetDataStatus,
+} from "../data-status";
 import { renderNext } from "../paging";
 import { hostName, hostRef, hostRefOf, resolveHost, type ResolvedHost } from "../resolve";
 import { defineTool } from "../tool";
@@ -41,6 +49,7 @@ const item = z.object({
 });
 
 const output = z.object({
+  data_status: dataStatusField,
   since: z.string(),
   host: hostRef.nullable().describe("The host the list is for; null for the whole fleet"),
   items: z.array(item).describe("Newest resolve first"),
@@ -67,9 +76,17 @@ const input = z.object({
 function render(r: Result): string {
   const scope = r.host ? `on ${hostName(r.host)}` : "across the fleet";
 
-  if (r.total === 0) return `No findings resolved ${scope} since ${r.since} (${r.dashboard_url}).`;
+  const missing = renderDataStatus(r.data_status);
+
+  if (r.total === 0)
+    return [
+      ...missing,
+      `No findings resolved ${scope} since ${r.since}` +
+        `${missing.length ? " in the data limpet.sh has" : ""} (${r.dashboard_url}).`,
+    ].join("\n");
 
   const lines = [
+    ...missing,
     `Findings resolved ${scope} since ${r.since}, newest first: ${r.items.length} of ${r.total} on this page ` +
       `(${r.dashboard_url}).`,
   ];
@@ -93,12 +110,13 @@ function render(r: Result): string {
 
 export type ResolvedDeps = {
   getResolvedFindings: typeof getResolvedFindings;
+  getDataStatus: GetDataStatus;
   resolveHost: (workspaceId: string, ref: string) => Promise<ResolvedHost>;
   now: () => number;
 };
 
 export function resolvedTool(
-  deps: ResolvedDeps = { getResolvedFindings, resolveHost, now: () => Date.now() },
+  deps: ResolvedDeps = { getResolvedFindings, getDataStatus, resolveHost, now: () => Date.now() },
 ) {
   return defineTool({
     name: "list_resolved",
@@ -121,17 +139,22 @@ export function resolvedTool(
       const since = new Date(
         args.since ?? deps.now() - DEFAULT_SINCE_DAYS * 24 * 60 * 60 * 1000,
       ).toISOString();
-      const { rows, total } = await deps.getResolvedFindings(ws, {
-        since,
-        hostId: host?.id ?? null,
-        limit: args.limit,
-        offset: page.offset,
-      });
+      const [{ rows, total }, dataStatus] = await Promise.all([
+        deps.getResolvedFindings(ws, {
+          since,
+          hostId: host?.id ?? null,
+          limit: args.limit,
+          offset: page.offset,
+        }),
+        // Findings resolve when a new list is read, so an old one hides it.
+        deps.getDataStatus(ctx, [...HOST_VULN_SOURCES, ...IMAGE_USE_SOURCES], host && [host.id]),
+      ]);
       const list = host
         ? `/hosts/${host.id}/vulnerabilities?status=resolved`
         : "/vulnerabilities?status=resolved";
 
       return {
+        data_status: dataStatus,
         since,
         host: host ? hostRefOf(host, ctx) : null,
         items: rows.map((r) => {

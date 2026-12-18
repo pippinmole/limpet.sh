@@ -1,3 +1,4 @@
+import { assessedSql, releaseAssessedSql } from "./assessed";
 import { pool } from "./db";
 import type { ImageKey } from "./image-key";
 import { isUuid } from "./queries-inventory";
@@ -37,6 +38,8 @@ export type InstalledPackage = {
   sourceName: string | null;
   sourceVersion: string | null;
   since: string;
+  // Compared with advisories at all (assessedSql).
+  assessed: boolean;
 };
 
 export type HostFreshness = {
@@ -142,12 +145,15 @@ export async function getFindingStatus(
           source_name: string | null;
           source_version: string | null;
           first_seen_at: Date;
+          assessed: boolean;
         }>(
           `SELECT sv.name, sv.version, sv.arch, sv.source_name, sv.source_version,
-                  hs.first_seen_at
+                  hs.first_seen_at,
+                  ${assessedSql("sv.ecosystem", "sv.distro", "sv.release", "dr.supported")} AS assessed
            FROM hosts h
            JOIN host_software hs ON hs.host_id = h.id AND hs.removed_at IS NULL
            JOIN software_versions sv ON sv.id = hs.software_id
+           LEFT JOIN distro_releases dr ON dr.distro = sv.distro AND dr.codename = sv.release
            WHERE h.id = $2 AND h.workspace_id = $1
              AND (lower(sv.name) = lower($3) OR lower(sv.source_name) = lower($3))
            ORDER BY sv.name, sv.arch, sv.version`,
@@ -203,6 +209,7 @@ export async function getFindingStatus(
       sourceName: r.source_name,
       sourceVersion: r.source_version,
       since: r.first_seen_at.toISOString(),
+      assessed: r.assessed,
     })),
     freshness: {
       snapshotCollectedAt: iso(fresh?.collected_at ?? null),
@@ -340,6 +347,10 @@ export type ImageScan = {
   // The list's score (and so its vulnerabilities) is current.
   scored: boolean;
   scoredAt: string | null;
+  // False when the image's distro release has no advisories here.
+  releaseAssessed: boolean;
+  // Packages of the scored list that aren't compared with advisories.
+  packagesNotAssessed: number;
 };
 
 export type ImageFindingStatus = {
@@ -347,7 +358,13 @@ export type ImageFindingStatus = {
   total: number;
   // Matching vulnerabilities with no fix published.
   unfixed: number;
-  installed: { name: string; version: string; ecosystem: string; paths: string[] }[];
+  installed: {
+    name: string;
+    version: string;
+    ecosystem: string;
+    paths: string[];
+    assessed: boolean;
+  }[];
   scan: ImageScan;
 };
 
@@ -404,11 +421,13 @@ export async function getImageFindingStatus(
     ),
     q.package === null
       ? Promise.resolve({ rows: [] })
-      : pool.query<{ name: string; version: string; ecosystem: string; paths: string[] }>(
-          `SELECT sv.name, sv.version, sv.ecosystem, isw.paths
+      : pool.query<ImageFindingStatus["installed"][number]>(
+          `SELECT sv.name, sv.version, sv.ecosystem, isw.paths,
+                  ${assessedSql("sv.ecosystem", "sv.distro", "sv.release", "dr.supported")} AS assessed
            FROM image_sbom_effective($1) e
            JOIN image_software isw ON isw.sbom_id = e.sbom_id
            JOIN software_versions sv ON sv.id = isw.software_id
+           LEFT JOIN distro_releases dr ON dr.distro = sv.distro AND dr.codename = sv.release
            WHERE e.image_id = $2 AND e.os = $3 AND e.arch = $4 AND e.variant = $5
              AND (lower(sv.name) = lower($6) OR lower(sv.source_name) = lower($6))
            ORDER BY sv.name, sv.version`,
@@ -421,10 +440,15 @@ export async function getImageFindingStatus(
       generated_at: Date | null;
       computed_at: Date | null;
       scored: boolean;
+      release_assessed: boolean;
+      not_assessed_count: number | null;
     }>(
       `SELECT st.status, st.generated_at, sc.computed_at,
-              coalesce(sc.computed_at >= st.updated_at, false) AS scored
+              coalesce(sc.computed_at >= st.updated_at, false) AS scored,
+              ${releaseAssessedSql("st.distro", "dr.supported")} AS release_assessed,
+              sc.not_assessed_count
        FROM image_sbom_state st
+       LEFT JOIN distro_releases dr ON dr.distro = st.distro AND dr.codename = st.release
        LEFT JOIN image_sbom_scores sc ON sc.sbom_id = st.id
        WHERE st.image_id = $2 AND st.os = $3 AND st.arch = $4 AND st.variant = $5
          AND (st.owner_workspace_id IS NULL OR st.owner_workspace_id = $1)
@@ -457,6 +481,8 @@ export async function getImageFindingStatus(
       listGeneratedAt: iso(sc?.generated_at ?? null),
       scored: sc?.status === "ok" && sc.scored,
       scoredAt: iso(sc?.computed_at ?? null),
+      releaseAssessed: sc?.release_assessed ?? false,
+      packagesNotAssessed: sc?.not_assessed_count ?? 0,
     },
   };
 }

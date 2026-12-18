@@ -4,9 +4,11 @@ import { describe, expect, test } from "bun:test";
 
 import type { ResolvedFindingRow, ResolvedQuery } from "@/lib/queries-finding-status";
 
+import type { GapReason } from "../data-status";
 import {
   BASE,
   expectHostErrors,
+  fakeDataStatus,
   fakeResolveHost,
   HOST,
   resultText,
@@ -38,12 +40,15 @@ function row(vulnKey: string, over: Partial<ResolvedFindingRow> = {}): ResolvedF
   };
 }
 
-function fakes(rows: ResolvedFindingRow[] = []) {
+function fakes(rows: ResolvedFindingRow[] = [], gap?: GapReason) {
+  const status = fakeDataStatus(gap);
   const calls: ResolvedQuery[] = [];
 
   return {
     calls,
+    asked: status.asked,
     deps: {
+      getDataStatus: status.getDataStatus,
       resolveHost: fakeResolveHost,
       now: () => NOW,
       getResolvedFindings: async (ws: string, q: ResolvedQuery) => {
@@ -178,6 +183,22 @@ describe("list_resolved results", () => {
 
     expect(resultText(res)).toContain(
       "No findings resolved on web-01 since 2026-09-27T12:00:00.000Z",
+    );
+  });
+
+  test("nothing resolved, but hosts are out of date: says so first", async () => {
+    const f = fakes([], "stale");
+    const text = resultText((await call({ host: "web-01" }, f)).res);
+
+    expect(f.asked).toEqual([
+      [
+        ["packages:host", "advisories:host", "images:docker", "containers:docker"],
+        [expect.any(String)],
+      ],
+    ]);
+    expect(text).toStartWith("Missing or out-of-date data");
+    expect(text).toContain(
+      "No findings resolved on web-01 since 2026-09-27T12:00:00.000Z in the data",
     );
   });
 });

@@ -3,6 +3,7 @@ import * as z from "zod";
 import type { FleetVulnFilters } from "@/lib/fleet-vulns-filters";
 import type { HostVulnFilters } from "@/lib/host-vulns-filters";
 import { imageHref, platformLabel } from "@/lib/image-key";
+import { countUnassessedImages } from "@/lib/queries-image-list";
 import { getFleetVulnList, getHostVulnList, type FleetVulnRow } from "@/lib/queries-vuln-list";
 import type { FindingRow } from "@/lib/queries-vulns";
 import { formatEpss, isSeverity } from "@/lib/severity";
@@ -21,6 +22,17 @@ import {
   severityEnum,
   vulnKinds,
 } from "../args";
+import {
+  dataStatusField,
+  getDataStatus,
+  imagesNotAssessedField,
+  renderDataStatus,
+  renderImagesNotAssessed,
+  type GetDataStatus,
+  HOST_VULN_SOURCES,
+  IMAGE_USE_SOURCES,
+  type DataSource,
+} from "../data-status";
 import { renderNext } from "../paging";
 import { resolveHost, type ResolvedHost } from "../resolve";
 import { defineTool, type ToolContext } from "../tool";
@@ -95,6 +107,8 @@ const item = z.object({
 });
 
 const output = z.object({
+  data_status: dataStatusField,
+  images_not_assessed: imagesNotAssessedField,
   host: z
     .object({
       id: z.string(),
@@ -274,10 +288,20 @@ function renderItem(it: Result["items"][number]): string[] {
 function render(r: Result): string {
   const scope = r.host ? `on ${r.host.hostname}` : "across the fleet";
 
+  const missing = [
+    ...renderDataStatus(r.data_status),
+    ...renderImagesNotAssessed(r.images_not_assessed),
+  ];
+
   if (r.total === 0)
-    return `No open vulnerabilities ${scope} match these filters (${r.dashboard_url}).`;
+    return [
+      ...missing,
+      `No open vulnerabilities ${scope} match these filters` +
+        `${missing.length ? " in the data limpet.sh has" : ""} (${r.dashboard_url}).`,
+    ].join("\n");
 
   const lines = [
+    ...missing,
     `Top open vulnerabilities ${scope}, most urgent first: ${r.items.length} of ${r.total} on this page ` +
       `(${r.dashboard_url}).`,
     ...r.items.flatMap(renderItem),
@@ -289,14 +313,28 @@ function render(r: Result): string {
   return lines.join("\n");
 }
 
+const SOURCES = {
+  host: HOST_VULN_SOURCES,
+  image: IMAGE_USE_SOURCES,
+  all: [...HOST_VULN_SOURCES, ...IMAGE_USE_SOURCES],
+} satisfies Record<string, readonly DataSource[]>;
+
 export type TopVulnDeps = {
+  getDataStatus: GetDataStatus;
   getFleetVulnList: typeof getFleetVulnList;
   getHostVulnList: typeof getHostVulnList;
+  countUnassessedImages: typeof countUnassessedImages;
   resolveHost: (workspaceId: string, ref: string) => Promise<ResolvedHost>;
 };
 
 export function topVulnerabilitiesTool(
-  deps: TopVulnDeps = { getFleetVulnList, getHostVulnList, resolveHost },
+  deps: TopVulnDeps = {
+    getDataStatus,
+    getFleetVulnList,
+    getHostVulnList,
+    countUnassessedImages,
+    resolveHost,
+  },
 ) {
   return defineTool({
     name: "list_top_vulnerabilities",
@@ -321,9 +359,15 @@ export function topVulnerabilitiesTool(
 
       if (args.host) {
         const host = await deps.resolveHost(ws, args.host);
-        const { rows, total } = await deps.getHostVulnList(ws, host.id, query);
+        const [{ rows, total }, dataStatus, notAssessed] = await Promise.all([
+          deps.getHostVulnList(ws, host.id, query),
+          deps.getDataStatus(ctx, SOURCES[args.kind], [host.id]),
+          args.kind === "host" ? 0 : deps.countUnassessedImages(ws, host.id),
+        ]);
 
         return {
+          data_status: dataStatus,
+          images_not_assessed: notAssessed,
           host: {
             id: host.id,
             hostname: host.hostname,
@@ -337,9 +381,15 @@ export function topVulnerabilitiesTool(
         };
       }
 
-      const { rows, total } = await deps.getFleetVulnList(ws, query);
+      const [{ rows, total }, dataStatus, notAssessed] = await Promise.all([
+        deps.getFleetVulnList(ws, query),
+        deps.getDataStatus(ctx, SOURCES[args.kind]),
+        args.kind === "host" ? 0 : deps.countUnassessedImages(ws, null),
+      ]);
 
       return {
+        data_status: dataStatus,
+        images_not_assessed: notAssessed,
         host: null,
         items: rows.map((r, i) => fleetItem(r, page.offset + i, ctx)),
         total,

@@ -2,10 +2,21 @@ import * as z from "zod";
 
 import { osLabel } from "@/lib/os";
 import { getHosts } from "@/lib/queries";
-import { getEstateHealth, type HostHealthState } from "@/lib/queries-overview";
+import { getEstateHealth } from "@/lib/queries-overview";
 import { isSeverity } from "@/lib/severity";
 
 import { cursorArg, limitArg, nextCursor, severityEnum } from "../args";
+import {
+  dataStatusField,
+  getHostDataStatus,
+  HOST_VULN_SOURCES,
+  missingDataField,
+  renderDataStatus,
+  renderMissingData,
+  type GetHostDataStatus,
+  type MissingData,
+} from "../data-status";
+import { HOST_STATES, hostStateOf, stateRank, vulnCount } from "../host-state";
 import { renderNext } from "../paging";
 import { hostName } from "../resolve";
 import { defineTool } from "../tool";
@@ -14,20 +25,14 @@ import { defineTool } from "../tool";
 // state, worst first. The state is the Overview's health grid
 // (getEstateHealth: KEV, critical, reboot, stale, waiting, ok); OS, kernel,
 // finding counts, agents and last seen come from the Hosts page's own
-// query (getHosts). Archived hosts are left out, as on both pages.
-
-export const HOST_STATES = [
-  "kev",
-  "critical",
-  "reboot",
-  "stale",
-  "waiting",
-  "ok",
-] as const satisfies readonly HostHealthState[];
+// query (getHosts). Archived hosts are left out, as on both pages. Unlike the
+// dashboard's "ok", this one needs the data to be there (host-state.ts).
 
 const STATE_HELP =
   "kev: open KEV findings; critical: open critical findings; reboot: a reboot is pending; " +
-  "stale: no agent reporting it is online; waiting: no snapshot yet; ok: none of these";
+  "stale: no agent reporting it is online; waiting: no snapshot yet; " +
+  "unknown: none of these in the data limpet.sh has, but some is missing or out of date " +
+  "(missing_data); ok: none of these";
 
 const host = z.object({
   id: z.string().describe("Pass it (or the hostname) to get_host, get_host_remediation, ..."),
@@ -36,12 +41,22 @@ const host = z.object({
   state: z.enum(HOST_STATES).describe(`The worst that applies. ${STATE_HELP}`),
   os: z.string().nullable().describe('e.g. "Ubuntu 24.04 (noble)"; null before the first snapshot'),
   kernel: z.string().nullable(),
-  reboot_pending: z.boolean(),
+  reboot_pending: z
+    .boolean()
+    .nullable()
+    .describe("Null when the host's newest snapshot doesn't say"),
   stale: z.boolean(),
-  open_vulnerabilities: z.number().describe("Open host package findings"),
-  kev_findings: z.number(),
-  critical_findings: z.number(),
+  open_vulnerabilities: z
+    .number()
+    .nullable()
+    .describe(
+      "Open host package findings; null when none are known, but the host's packages were never " +
+        "read or limpet.sh has no vulnerability data for its OS release",
+    ),
+  kev_findings: z.number().nullable().describe("Null like open_vulnerabilities"),
+  critical_findings: z.number().nullable().describe("Null like open_vulnerabilities"),
   top_severity: severityEnum.nullable(),
+  missing_data: missingDataField,
   last_seen_at: z.string().nullable(),
   agents: z.array(
     z.object({
@@ -54,6 +69,7 @@ const host = z.object({
 });
 
 const output = z.object({
+  data_status: dataStatusField,
   hosts: z.array(host),
   total: z.number().describe("Hosts matching the filters"),
   next_cursor: nextCursor,
@@ -76,22 +92,35 @@ const input = z.object({
 });
 
 function render(r: Result): string {
-  if (r.total === 0) return `No hosts match (${r.dashboard_url}).`;
+  const missing = renderDataStatus(r.data_status);
+
+  if (r.total === 0)
+    return [
+      ...missing,
+      missing.length
+        ? `No hosts match in the data limpet.sh has (${r.dashboard_url}).`
+        : `No hosts match (${r.dashboard_url}).`,
+    ].join("\n");
 
   const lines = [
+    ...missing,
     `Hosts, worst state first: ${r.hosts.length} of ${r.total} on this page (${r.dashboard_url}).`,
   ];
 
   for (const h of r.hosts) {
     const counts = [
-      `${h.open_vulnerabilities} open`,
+      h.open_vulnerabilities === null
+        ? "open vulnerabilities not known"
+        : `${h.open_vulnerabilities} open`,
       ...(h.kev_findings ? [`${h.kev_findings} KEV`] : []),
       ...(h.critical_findings ? [`${h.critical_findings} critical`] : []),
     ].join(", ");
 
     lines.push(
       `- ${hostName(h)} [${h.state}] ${h.os ?? "OS not reported"}: ${counts}` +
-        `${h.reboot_pending ? "; reboot pending" : ""}; last seen ${h.last_seen_at ?? "never"}. ` +
+        `${h.reboot_pending ? "; reboot pending" : ""}` +
+        `${h.reboot_pending === null ? "; not known if a reboot is pending" : ""}` +
+        `${h.missing_data.length ? `; missing: ${renderMissingData(h.missing_data)}` : ""}; last seen ${h.last_seen_at ?? "never"}. ` +
         h.dashboard_url,
     );
   }
@@ -105,15 +134,25 @@ function render(r: Result): string {
 export type HostsDeps = {
   getEstateHealth: typeof getEstateHealth;
   getHosts: typeof getHosts;
+  getHostDataStatus: GetHostDataStatus;
 };
 
-export function hostsTool(deps: HostsDeps = { getEstateHealth, getHosts }) {
+const NOTHING_MISSING: MissingData = [];
+
+// A "no" only means that when the data was read.
+function rebootOf(pending: boolean, missing: MissingData): boolean | null {
+  if (pending) return true;
+
+  return missing.some((m) => m.source === "reboot:host" && m.reason !== "stale") ? null : false;
+}
+
+export function hostsTool(deps: HostsDeps = { getEstateHealth, getHosts, getHostDataStatus }) {
   return defineTool({
     name: "list_hosts",
     title: "Hosts",
     description:
       "The workspace's hosts, worst health state first (KEV, critical, reboot pending, stale, " +
-      "waiting for a first snapshot, ok), with OS, kernel, open vulnerability counts, the agents " +
+      "waiting for a first snapshot, unknown for lack of data, ok), with OS, kernel, open vulnerability counts, the agents " +
       "collecting them and when they were last seen. Filter by name or state.",
     questions: [
       "Which hosts are in the worst shape?",
@@ -126,42 +165,55 @@ export function hostsTool(deps: HostsDeps = { getEstateHealth, getHosts }) {
       const ws = ctx.viewer.workspaceId;
       const [estate, hosts] = await Promise.all([deps.getEstateHealth(ws), deps.getHosts(ws)]);
       const byId = new Map(hosts.map((h) => [h.id, h]));
-      const rank = (s: HostHealthState) => HOST_STATES.indexOf(s);
       const q = args.query?.toLowerCase();
       // Estate health is already non-archived and in name order; a stable
       // sort keeps that order within a state.
-      const matching = estate.hosts
+      const named = estate.hosts
         .flatMap((e) => {
           const h = byId.get(e.id);
 
           return h && !h.archivedAt ? [{ e, h }] : [];
         })
-        .filter(({ e }) => !args.state || e.state === args.state)
         .filter(
           ({ h }) =>
             !q ||
             h.hostname.toLowerCase().includes(q) ||
             (h.label?.toLowerCase().includes(q) ?? false),
-        )
-        .toSorted((a, b) => rank(a.e.state) - rank(b.e.state));
+        );
+      // Not narrowed by state: missing data can be why a host isn't in it.
+      const data = await deps.getHostDataStatus(
+        ctx,
+        [...HOST_VULN_SOURCES, "reboot:host"],
+        named.map(({ h }) => h.id),
+      );
+      const matching = named
+        .map(({ e, h }) => {
+          const missing = data.missing.get(h.id) ?? NOTHING_MISSING;
+
+          return { e, h, missing, state: hostStateOf(e.state, missing) };
+        })
+        .filter(({ state }) => !args.state || state === args.state)
+        .toSorted((a, b) => stateRank(a.state) - stateRank(b.state));
 
       return {
-        hosts: page.slice(matching).map(({ e, h }) => {
+        data_status: data.status,
+        hosts: page.slice(matching).map(({ e, h, missing, state }) => {
           const os = osLabel(h.osId, h.osVersion);
 
           return {
             id: h.id,
             hostname: h.hostname,
             label: h.label,
-            state: e.state,
+            state,
             os: os && h.osCodename ? `${os} (${h.osCodename})` : os,
             kernel: h.kernel,
-            reboot_pending: e.reboot,
+            reboot_pending: rebootOf(e.reboot, missing),
             stale: e.stale,
-            open_vulnerabilities: h.openVulns,
-            kev_findings: e.kev,
-            critical_findings: e.critical,
+            open_vulnerabilities: vulnCount(h.openVulns, missing),
+            kev_findings: vulnCount(e.kev, missing),
+            critical_findings: vulnCount(e.critical, missing),
             top_severity: isSeverity(h.topVulnSeverity) ? h.topVulnSeverity : null,
+            missing_data: missing,
             last_seen_at: h.lastSeenAt,
             agents: h.agents.map((a) => ({ name: a.name, mode: a.mode, status: a.status })),
             dashboard_url: ctx.dashboardUrl(`/hosts/${h.id}`),

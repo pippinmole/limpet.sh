@@ -1,3 +1,4 @@
+import { releaseAssessedSql } from "./assessed";
 import { pool } from "./db";
 import type { ImageKey } from "./image-key";
 import type { ImageScore } from "./image-score";
@@ -126,6 +127,94 @@ export async function getImageList(
     })),
     total: rows[0] ? Number(rows[0].total) : 0,
   };
+}
+
+// Images getImageList leaves out for the same q: no host has inspected them,
+// so their platform and contents aren't known.
+export async function countUninspectedImages(
+  workspaceId: string,
+  q: string | null,
+): Promise<number> {
+  const { rows } = await pool.query<{ n: string }>(
+    `WITH cur AS (
+       SELECT hi.image_id, hi.os, hi.repo_tags || hi.repo_digests AS refs
+       FROM hosts h
+       JOIN host_images hi ON hi.host_id = h.id AND hi.removed_at IS NULL
+       WHERE h.workspace_id = $1 AND h.archived_at IS NULL
+     )
+     SELECT count(DISTINCT cur.image_id) AS n
+     FROM cur
+     WHERE NOT EXISTS (SELECT 1 FROM cur i WHERE i.image_id = cur.image_id AND i.os IS NOT NULL)
+       AND ($2::text IS NULL
+            OR strpos(cur.image_id, lower($2)) > 0
+            OR EXISTS (SELECT 1 FROM unnest(cur.refs) r
+                       WHERE r NOT IN ('<none>:<none>', '<none>@<none>')
+                         AND strpos(lower(r), lower($2)) > 0))`,
+    [workspaceId, q],
+  );
+
+  return Number(rows[0].n);
+}
+
+// Images whose packages aren't known: not inspected, or without a package
+// list. A package search can't find anything in them.
+export async function countImagesWithoutPackages(workspaceId: string): Promise<number> {
+  const { rows } = await pool.query<{ n: string }>(
+    `WITH cur AS (
+       SELECT DISTINCT hi.image_id, hi.os, hi.arch, hi.variant
+       FROM hosts h
+       JOIN host_images hi ON hi.host_id = h.id AND hi.removed_at IS NULL
+       WHERE h.workspace_id = $1 AND h.archived_at IS NULL
+     )
+     SELECT count(*) AS n
+     FROM cur
+     LEFT JOIN image_sbom_effective($1) e
+       ON e.image_id = cur.image_id AND e.os = cur.os AND e.arch = cur.arch
+      AND e.variant = cur.variant
+     WHERE e.sbom_id IS NULL
+       AND (cur.os IS NOT NULL
+            OR NOT EXISTS (SELECT 1 FROM cur i
+                           WHERE i.image_id = cur.image_id AND i.os IS NOT NULL))`,
+    [workspaceId],
+  );
+
+  return Number(rows[0].n);
+}
+
+// Images that containers use and whose vulnerabilities aren't known: not
+// inspected, without a package list, not scored since it last changed, or
+// on a distro release without advisories. They have no (or not all)
+// findings, so a list of findings can't show them. hostId null: the
+// workspace's hosts without the archived ones; otherwise exactly that one.
+export async function countUnassessedImages(
+  workspaceId: string,
+  hostId: string | null,
+): Promise<number> {
+  const { rows } = await pool.query<{ n: string }>(
+    `WITH used AS (
+       SELECT DISTINCT hc.image_id, hi.os, hi.arch, hi.variant
+       FROM hosts h
+       JOIN host_containers hc ON hc.host_id = h.id AND hc.removed_at IS NULL
+       LEFT JOIN host_images hi
+         ON hi.host_id = h.id AND hi.image_id = hc.image_id AND hi.removed_at IS NULL
+       WHERE h.workspace_id = $1
+         AND CASE WHEN $2::uuid IS NULL THEN h.archived_at IS NULL ELSE h.id = $2 END
+     )
+     SELECT count(*) AS n
+     FROM used u
+     LEFT JOIN image_scores($1) s
+       ON s.image_id = u.image_id AND s.os = u.os AND s.arch = u.arch AND s.variant = u.variant
+     LEFT JOIN distro_releases dr ON dr.distro = s.distro AND dr.codename = s.release
+     WHERE CASE
+       WHEN u.os IS NULL
+         THEN NOT EXISTS (SELECT 1 FROM used i WHERE i.image_id = u.image_id AND i.os IS NOT NULL)
+       ELSE s.sbom_id IS NULL OR s.scored IS NOT TRUE
+            OR NOT ${releaseAssessedSql("s.distro", "dr.supported")}
+     END`,
+    [workspaceId, hostId],
+  );
+
+  return Number(rows[0].n);
 }
 
 export type ImageEcosystemCount = {

@@ -17,6 +17,13 @@ import {
   severitiesAtLeast,
   severityEnum,
 } from "../args";
+import {
+  dataStatusField,
+  getDataStatus,
+  HOST_VULN_SOURCES,
+  renderDataStatus,
+  type GetDataStatus,
+} from "../data-status";
 import { renderNext } from "../paging";
 import { hostName, hostRef, hostRefOf, resolveHost, type ResolvedHost } from "../resolve";
 import { defineTool, type ToolContext } from "../tool";
@@ -78,6 +85,7 @@ const pkg = z.object({
 });
 
 const output = z.object({
+  data_status: dataStatusField,
   host: hostRef,
   running_kernel: z.string().nullable().describe("The running kernel release; null when unknown"),
   reboot_after_upgrade: z
@@ -207,10 +215,17 @@ function renderNoFix(p: Pkg): string {
 function render(r: Result): string {
   const name = hostName(r.host);
 
+  const missing = renderDataStatus(r.data_status);
+
   if (r.totals.findings === 0)
-    return `No open host package vulnerabilities on ${name} match these filters (${r.dashboard_url}).`;
+    return [
+      ...missing,
+      `No open host package vulnerabilities on ${name} match these filters` +
+        `${missing.length ? " in the data limpet.sh has" : ""} (${r.dashboard_url}).`,
+    ].join("\n");
 
   const lines = [
+    ...missing,
     `Remediation for ${name}: ${r.totals.upgrades} package(s) to upgrade, ${r.totals.no_fix} with no fix ` +
       `yet, from ${r.totals.findings} open finding(s) (${r.dashboard_url}).`,
     `Running kernel: ${r.running_kernel ?? "unknown"}.` +
@@ -240,10 +255,13 @@ function render(r: Result): string {
 
 export type RemediationDeps = {
   getHostRemediation: typeof getHostRemediation;
+  getDataStatus: GetDataStatus;
   resolveHost: (workspaceId: string, ref: string) => Promise<ResolvedHost>;
 };
 
-export function hostRemediationTool(deps: RemediationDeps = { getHostRemediation, resolveHost }) {
+export function hostRemediationTool(
+  deps: RemediationDeps = { getHostRemediation, getDataStatus, resolveHost },
+) {
   return defineTool({
     name: "get_host_remediation",
     title: "Host remediation",
@@ -263,10 +281,14 @@ export function hostRemediationTool(deps: RemediationDeps = { getHostRemediation
     async run(args, ctx, page) {
       const host = await deps.resolveHost(ctx.viewer.workspaceId, args.host);
       const f = remediationFilters(args);
-      const plan = await deps.getHostRemediation(ctx.viewer.workspaceId, host.id, f);
+      const [plan, dataStatus] = await Promise.all([
+        deps.getHostRemediation(ctx.viewer.workspaceId, host.id, f),
+        deps.getDataStatus(ctx, HOST_VULN_SOURCES, [host.id]),
+      ]);
       const findings = [...plan.upgrades, ...plan.noFix].reduce((n, p) => n + p.cves.length, 0);
 
       return {
+        data_status: dataStatus,
         host: hostRefOf(host, ctx),
         running_kernel: plan.runningKernel,
         reboot_after_upgrade: plan.upgrades.some((p) => p.kernel),

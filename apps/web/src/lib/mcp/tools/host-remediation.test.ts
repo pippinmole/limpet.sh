@@ -13,6 +13,7 @@ import type { KernelPackage } from "@/lib/queries-vulns";
 import {
   BASE,
   expectHostErrors,
+  fakeDataStatus,
   fakeResolveHost,
   HOST,
   resultText,
@@ -57,6 +58,7 @@ function fakes(findings: RemediationFinding[] = [], kernels: KernelPackage[] = [
   return {
     calls,
     deps: {
+      getDataStatus: fakeDataStatus().getDataStatus,
       resolveHost: fakeResolveHost,
       getHostRemediation: async (ws: string, hostId: string, f: RemediationFilters) => {
         expect(ws).toBe(WORKSPACE);
@@ -256,5 +258,18 @@ describe("get_host_remediation results", () => {
 
     expect(out).toMatchObject({ upgrades: [], no_fix: [], next_cursor: null });
     expect(resultText(res)).toContain("No open host package vulnerabilities on web-01");
+  });
+
+  test("nothing open, but the packages weren't read", async () => {
+    const f = fakes();
+    const status = fakeDataStatus("failed");
+    const { res } = await call(
+      { host: "web-01" },
+      { ...f, deps: { ...f.deps, getDataStatus: status.getDataStatus } },
+    );
+
+    expect(status.asked).toEqual([[["packages:host", "advisories:host"], [HOST.id]]]);
+    expect(resultText(res)).toStartWith("Missing or out-of-date data");
+    expect(resultText(res)).toContain("match these filters in the data limpet.sh has");
   });
 });

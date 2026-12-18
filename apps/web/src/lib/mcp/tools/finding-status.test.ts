@@ -15,6 +15,7 @@ import {
   BASE,
   expectHostErrors,
   expectImageErrors,
+  fakeDataStatus,
   fakeResolveHost,
   fakeResolveImage,
   HOST,
@@ -55,9 +56,15 @@ const SCANNED = {
   listGeneratedAt: "2026-10-04T09:00:00.000Z",
   scored: true,
   scoredAt: "2026-10-04T09:05:00.000Z",
+  releaseAssessed: true,
+  packagesNotAssessed: 0,
 };
 
-function fakes(status: Partial<FindingStatus> = {}, image: Partial<ImageFindingStatus> = {}) {
+function fakes(
+  status: Partial<FindingStatus> = {},
+  image: Partial<ImageFindingStatus> = {},
+  getHostDataStatus = fakeDataStatus().getHostDataStatus,
+) {
   const calls: [string, FindingStatusQuery][] = [];
   const imageCalls: [ImageKey, FindingStatusQuery][] = [];
 
@@ -65,6 +72,7 @@ function fakes(status: Partial<FindingStatus> = {}, image: Partial<ImageFindingS
     calls,
     imageCalls,
     deps: {
+      getHostDataStatus,
       resolveHost: fakeResolveHost,
       resolveImage: fakeResolveImage,
       getImageFindingStatus: async (ws: string, key: ImageKey, q: FindingStatusQuery) => {
@@ -180,6 +188,48 @@ describe("get_finding_status results", () => {
     expect(out!.status).toBe(status);
   });
 
+  const debPackage = {
+    name: "libssl3",
+    version: "1",
+    arch: "amd64",
+    sourceName: "openssl",
+    sourceVersion: "1",
+    since: "2026-10-01T00:00:00.000Z",
+    assessed: false,
+  };
+  const resolvedRow = row("A", { status: "resolved", resolvedAt: "2026-10-04T10:00:30.000Z" });
+
+  // Findings can be resolved because a release lost its advisories.
+  test.each([
+    ["never read", { package: "openssl" }, {}, "not_reported"],
+    [
+      "installed, not assessed",
+      { package: "openssl" },
+      { installed: [debPackage] },
+      "no_advisories",
+    ],
+    ["by vulnerability", { vulnerability: "CVE-2024-1" }, {}, "no_advisories"],
+    [
+      "resolved before",
+      { vulnerability: "CVE-2024-1" },
+      { findings: [resolvedRow] },
+      "no_advisories",
+    ],
+  ] as const)("%s: not_assessed, never none", async (_, args, status, reason) => {
+    const { out, res } = await call(
+      { host: "web-01", ...args },
+      fakes(
+        status as Partial<FindingStatus>,
+        {},
+        fakeDataStatus(reason, HOST.id).getHostDataStatus,
+      ),
+    );
+
+    expect(out!.status).toBe("not_assessed");
+    expect(resultText(res)).toStartWith("Missing or out-of-date data");
+    expect(resultText(res)).toContain("on web-01: not known. None open");
+  });
+
   test("resolved findings carry when, and link to the resolved tab", async () => {
     const { out, res } = await call(
       { host: "web-01", vulnerability: "CVE-2024-1" },
@@ -222,6 +272,7 @@ describe("get_finding_status results", () => {
         sourceName: "openssl",
         sourceVersion: "3.0.13-0ubuntu3.4",
         since: "2026-10-04T09:59:00.000Z",
+        assessed: true,
       },
     ];
     const upgraded = await call(
@@ -249,6 +300,7 @@ describe("get_finding_status results", () => {
         source_package: "openssl",
         source_version: "3.0.13-0ubuntu3.4",
         installed_since: "2026-10-04T09:59:00.000Z",
+        assessed: true,
       },
     ]);
     expect(resultText(upgraded.res)).toContain("they update once the server re-matches");
@@ -344,7 +396,13 @@ describe("get_finding_status for an image", () => {
         {
           rows,
           installed: [
-            { name: "libssl3", version: "3.0.11-1~deb12u2", ecosystem: "deb", paths: [] },
+            {
+              name: "libssl3",
+              version: "3.0.11-1~deb12u2",
+              ecosystem: "deb",
+              paths: [],
+              assessed: true,
+            },
           ],
         },
       ),
@@ -392,12 +450,99 @@ describe("get_finding_status for an image", () => {
     expect(resultText(res)).toContain("CVE-2024-1 in nginx:1.27 (linux/amd64): not present");
   });
 
+  test("not found on a release without advisories: not_assessed, never not present", async () => {
+    const { out, res } = await call(
+      { image: "nginx:1.27", vulnerability: "CVE-2024-1" },
+      fakes({}, { scan: { ...SCANNED, releaseAssessed: false } }),
+    );
+
+    expect(out!.status).toBe("not_assessed");
+    expect(resultText(res)).toContain("CVE-2024-1 in nginx:1.27 (linux/amd64): not known.");
+    expect(resultText(res)).not.toContain("not present");
+  });
+
+  // A package is judged by its own rows: an npm package on an unsupported
+  // release is still compared, a Maven one on a supported release never is.
+  test.each([
+    ["maven", false, true, "not_assessed", "no vulnerability data for the installed package"],
+    ["npm", true, false, "no_findings", "no known vulnerabilities match"],
+  ] as const)(
+    "an installed %s package without matches (assessed %p): %p, %s",
+    async (ecosystem, assessed, releaseAssessed, status, text) => {
+      const { out, res } = await call(
+        { image: "nginx:1.27", package: "lib" },
+        fakes(
+          {},
+          {
+            installed: [{ name: "lib", version: "1", ecosystem, paths: [], assessed }],
+            scan: { ...SCANNED, releaseAssessed },
+          },
+        ),
+      );
+
+      expect(out).toMatchObject({ status, installed_now: [{ assessed }] });
+      expect(resultText(res)).toContain(text);
+      expect(resultText(res)).not.toContain("not present");
+    },
+  );
+
+  test("a package that isn't in the list isn't present, whatever the release", async () => {
+    const { out, res } = await call(
+      { image: "nginx:1.27", package: "lib" },
+      fakes({}, { scan: { ...SCANNED, releaseAssessed: false, packagesNotAssessed: 90 } }),
+    );
+
+    expect(out!.status).toBe("no_findings");
+    expect(resultText(res)).toContain("not present");
+  });
+
+  test("a vulnerability alone can be in the packages that aren't assessed", async () => {
+    const { out, res } = await call(
+      { image: "nginx:1.27", vulnerability: "CVE-2024-1" },
+      fakes({}, { scan: { ...SCANNED, packagesNotAssessed: 3 } }),
+    );
+
+    expect(out).toMatchObject({
+      status: "not_assessed",
+      latest_scan: { packages_not_assessed: 3 },
+    });
+    expect(resultText(res)).toContain("no vulnerability data for 3 package(s) in the image");
+  });
+
+  test("the same tag is another image elsewhere that wasn't inspected: said first", async () => {
+    const f = fakes();
+    const { out, res } = await call(
+      { image: "nginx:1.27", vulnerability: "CVE-2024-1" },
+      {
+        ...f,
+        deps: {
+          ...f.deps,
+          resolveImage: async () => ({ ...IMAGE, notInspectedOn: [HOST] }),
+        },
+      },
+    );
+
+    expect(out).toMatchObject({
+      image_not_inspected_on: { hosts: [{ id: HOST.id }], more_hosts: 0 },
+    });
+    expect(resultText(res)).toStartWith("The same reference is a different image on web-01");
+  });
+
   test("an image whose scan isn't current: not_scanned, whatever the rows", async () => {
     const { out, res } = await call(
       { image: "nginx:1.27", package: "openssl" },
       fakes(
         {},
-        { scan: { listStatus: "ok", listGeneratedAt: null, scored: false, scoredAt: null } },
+        {
+          scan: {
+            listStatus: "ok",
+            listGeneratedAt: null,
+            scored: false,
+            scoredAt: null,
+            releaseAssessed: true,
+            packagesNotAssessed: 0,
+          },
+        },
       ),
     );
 

@@ -15,7 +15,8 @@ import { ToolError, type ToolContext } from "./tool";
 
 // Hosts are addressed by id or hostname (docs/MCP.md#tools). A hostname
 // several hosts share is an error listing the candidates, never a guess.
-// Archived hosts aren't addressable, as on the dashboard's lists.
+// An archived host has to be named: its id always works, its hostname when
+// no active host has it. A host merged into another has no data of its own.
 
 export type ResolvedHost = { id: string; hostname: string; label: string | null };
 
@@ -27,9 +28,13 @@ const lookupHosts: HostLookup = async (workspaceId, ref) => {
   const { rows } = await pool.query<ResolvedHost>(
     isUuid(ref)
       ? `SELECT id, hostname, label FROM hosts
-         WHERE workspace_id = $1 AND archived_at IS NULL AND id = $2::uuid`
-      : `SELECT id, hostname, label FROM hosts
-         WHERE workspace_id = $1 AND archived_at IS NULL AND lower(hostname) = lower($2)
+         WHERE workspace_id = $1 AND merged_into IS NULL AND id = $2::uuid`
+      : `WITH named AS (
+           SELECT id, hostname, label, archived_at IS NULL AS active FROM hosts
+           WHERE workspace_id = $1 AND merged_into IS NULL AND lower(hostname) = lower($2)
+         )
+         SELECT id, hostname, label FROM named
+         WHERE active OR NOT EXISTS (SELECT 1 FROM named WHERE active)
          ORDER BY hostname, id
          LIMIT ${CANDIDATES_LISTED + 1}`,
     [workspaceId, ref],
@@ -156,9 +161,46 @@ export function parseImageRef(ref: string): { tags: string[]; digests: string[];
   return { tags: [], digests: [], repos: repoForms(ref) };
 }
 
-const lookupImages: ImageLookup = async (workspaceId, ref, platform) => {
+// Whether a row of hk is the image: $2 to $6 are matchParams(ref).
+const IMAGE_MATCH = `(image_id = $2
+              OR ($3::text IS NOT NULL AND starts_with(image_id, 'sha256:' || $3))
+              OR EXISTS (SELECT 1 FROM unnest(repo_digests) d
+                         WHERE d = ANY($5) OR split_part(d, '@', 2) = $2)
+              OR EXISTS (SELECT 1 FROM unnest(repo_tags) t
+                         WHERE t = ANY($4) OR regexp_replace(t, ':[^:/]+$', '') = ANY($6)))`;
+
+function matchParams(ref: string) {
   const { tags, digests, repos } = parseImageRef(ref);
   const shortId = SHORT_ID_RE.test(ref) ? ref.replace(/^sha256:/, "") : null;
+
+  return [ref, shortId, tags, digests, repos];
+}
+
+// An image that matches a reference, on a host where it wasn't inspected.
+export type UninspectedImage = ResolvedHost & { imageId: string };
+
+// The hosts with the image where it was never inspected, so its platform
+// isn't known and lookupImages doesn't find it.
+export async function lookupUninspected(
+  workspaceId: string,
+  ref: string,
+): Promise<UninspectedImage[]> {
+  const { rows } = await pool.query<UninspectedImage>(
+    `SELECT host_id AS id, hostname, label, image_id AS "imageId"
+     FROM (SELECT h.id AS host_id, h.hostname, h.label, hi.image_id, hi.repo_tags, hi.repo_digests
+           FROM hosts h
+           JOIN host_images hi ON hi.host_id = h.id AND hi.removed_at IS NULL
+           WHERE h.workspace_id = $1 AND h.archived_at IS NULL AND hi.os IS NULL) hk
+     WHERE ${IMAGE_MATCH}
+     GROUP BY host_id, hostname, label, image_id
+     ORDER BY lower(coalesce(label, hostname)), host_id, image_id`,
+    [workspaceId, ...matchParams(ref)],
+  );
+
+  return rows;
+}
+
+export const lookupImages: ImageLookup = async (workspaceId, ref, platform) => {
   const { rows } = await pool.query<{
     image_id: string;
     os: string;
@@ -174,12 +216,7 @@ const lookupImages: ImageLookup = async (workspaceId, ref, platform) => {
      ),
      m AS (
        SELECT DISTINCT image_id, os, arch, variant FROM hk
-       WHERE (image_id = $2
-              OR ($3::text IS NOT NULL AND starts_with(image_id, 'sha256:' || $3))
-              OR EXISTS (SELECT 1 FROM unnest(repo_digests) d
-                         WHERE d = ANY($5) OR split_part(d, '@', 2) = $2)
-              OR EXISTS (SELECT 1 FROM unnest(repo_tags) t
-                         WHERE t = ANY($4) OR regexp_replace(t, ':[^:/]+$', '') = ANY($6)))
+       WHERE ${IMAGE_MATCH}
          AND ($7::text IS NULL OR (os = $7 AND arch = $8 AND variant = $9))
      )
      SELECT m.image_id, m.os, m.arch, m.variant,
@@ -192,11 +229,7 @@ const lookupImages: ImageLookup = async (workspaceId, ref, platform) => {
      LIMIT ${CANDIDATES_LISTED + 1}`,
     [
       workspaceId,
-      ref,
-      shortId,
-      tags,
-      digests,
-      repos,
+      ...matchParams(ref),
       platform?.os ?? null,
       platform?.arch ?? null,
       platform?.variant ?? null,
@@ -209,12 +242,47 @@ const lookupImages: ImageLookup = async (workspaceId, ref, platform) => {
   }));
 };
 
+export type ImageDeps = {
+  lookup: ImageLookup;
+  // Why the image can be on the workspace's hosts all the same; onHosts
+  // when it is known to be. whyImageMissing in resolve-image.ts.
+  whyMissing: (
+    workspaceId: string,
+    ref: string,
+  ) => Promise<{ onHosts: boolean; text: string } | null>;
+  // lookupUninspected: a reference can be another image on each host.
+  uninspected: (workspaceId: string, ref: string) => Promise<UninspectedImage[]>;
+};
+
+export type FoundImage = ResolvedImage & {
+  // Hosts where the reference is a different image that wasn't inspected, so
+  // an answer about this one doesn't hold there.
+  notInspectedOn: ResolvedHost[];
+};
+
+// The hosts of the images, each once.
+export const hostsOf = (images: UninspectedImage[]): ResolvedHost[] => [
+  ...new Map(
+    images.map(({ id, hostname, label }) => [id, { id, hostname, label }] as const),
+  ).values(),
+];
+
+const HOSTS_NAMED = 10;
+
+// "web-01, db-01 (eu) and 3 more"
+export const namedHosts = (hosts: { hostname: string; label: string | null }[], more = 0) => {
+  const rest = Math.max(0, hosts.length - HOSTS_NAMED) + more;
+
+  return hosts.slice(0, HOSTS_NAMED).map(hostName).join(", ") + (rest ? ` and ${rest} more` : "");
+};
+
+// Tools call findImage (resolve-image.ts), which brings the dependencies.
 export async function resolveImage(
   workspaceId: string,
   ref: string,
-  platform: string | null = null,
-  lookup: ImageLookup = lookupImages,
-): Promise<ResolvedImage> {
+  platform: string | null,
+  { lookup, whyMissing, uninspected }: ImageDeps,
+): Promise<FoundImage> {
   const p = platform === null ? null : parsePlatform(platform);
 
   if (platform !== null && !p) {
@@ -225,14 +293,27 @@ export async function resolveImage(
 
   const images = await lookup(workspaceId, ref, p);
 
-  if (images.length === 1) return images[0];
+  if (images.length === 1) {
+    const [image] = images;
+    const others = await uninspected(workspaceId, ref);
+
+    return {
+      ...image,
+      notInspectedOn: hostsOf(others.filter((o) => o.imageId !== image.key.imageId)),
+    };
+  }
 
   const on = platform === null ? "" : ` for ${platform}`;
 
   if (images.length === 0) {
+    const why = await whyMissing(workspaceId, ref);
+
+    if (why?.onHosts) throw new ToolError(why.text);
+
     throw new ToolError(
       `No image with the id, digest or reference ${JSON.stringify(ref)}${on} on this ` +
-        "workspace's hosts. list_images shows the images and their ids.",
+        `workspace's hosts${why ? " in the data limpet.sh has" : ""}. ` +
+        `${why ? `${why.text} ` : ""}list_images shows the images and their ids.`,
     );
   }
 
@@ -240,10 +321,17 @@ export async function resolveImage(
     .slice(0, CANDIDATES_LISTED)
     .map((im) => `${imageName(im)}: ${im.key.imageId} platform ${platformParam(im.key)}`);
   const more = images.length > CANDIDATES_LISTED ? "; and more" : "";
+  const known = new Set(images.map((im) => im.key.imageId));
+  const unknown = hostsOf(
+    (await uninspected(workspaceId, ref)).filter((o) => !known.has(o.imageId)),
+  );
 
   throw new ToolError(
     `Several images match ${JSON.stringify(ref)}${on}; pass one of their ids, with platform when ` +
-      `an id has several: ${shown.join("; ")}${more}.`,
+      `an id has several: ${shown.join("; ")}${more}.` +
+      (unknown.length
+        ? ` It also matches an image that hasn't been inspected on ${namedHosts(unknown)}.`
+        : ""),
   );
 }
 
@@ -271,6 +359,43 @@ export function imageRefOf(
     dashboard_url: ctx.dashboardUrl(imageHref(im.key.imageId, { platform: im.key, tab })),
   };
 }
+
+// For a tool that answers for one image (findImage): the hosts that its
+// answer doesn't cover.
+export const notInspectedField = z
+  .object({
+    hosts: z.array(hostRef).describe(`At most ${HOSTS_NAMED}`),
+    more_hosts: z.number(),
+  })
+  .nullable()
+  .describe(
+    "Hosts where the same reference is a different image that hasn't been inspected, so its " +
+      "packages and vulnerabilities aren't known: this answer isn't about that one. Null when " +
+      "there are none",
+  );
+
+export function notInspectedOf(
+  im: FoundImage,
+  ctx: ToolContext,
+): z.input<typeof notInspectedField> {
+  const hosts = im.notInspectedOn;
+
+  if (!hosts.length) return null;
+
+  return {
+    hosts: hosts.slice(0, HOSTS_NAMED).map((h) => hostRefOf(h, ctx)),
+    more_hosts: Math.max(0, hosts.length - HOSTS_NAMED),
+  };
+}
+
+export const renderNotInspected = (r: z.output<typeof notInspectedField>): string[] =>
+  r
+    ? [
+        `The same reference is a different image on ${namedHosts(r.hosts, r.more_hosts)}, which ` +
+          "hasn't been inspected there: its packages and vulnerabilities aren't known, and this " +
+          "answer isn't about it.",
+      ]
+    : [];
 
 // "nginx:1.27 (linux/amd64)", or the short id for an untagged image, for
 // the text renderings.

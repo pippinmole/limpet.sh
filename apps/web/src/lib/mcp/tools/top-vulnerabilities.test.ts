@@ -14,7 +14,7 @@ import type { FindingRow } from "@/lib/queries-vulns";
 import { DEFAULT_LIMIT, severitiesAtLeast } from "../args";
 import type { ResolvedHost } from "../resolve";
 import { ToolError } from "../tool";
-import { BASE, resultText, testCtx, testDeps, WORKSPACE } from "../test-utils";
+import { BASE, fakeDataStatus, resultText, testCtx, testDeps, WORKSPACE } from "../test-utils";
 import { topVulnerabilitiesTool, type TopVulnDeps } from "./top-vulnerabilities";
 
 const HOST: ResolvedHost = {
@@ -79,11 +79,20 @@ function finding(vulnKey: string, over: Partial<FindingRow> = {}): FindingRow {
 
 // Fake queries that record the filters they were called with.
 function fakes(fleet: FleetVulnRow[] = [], hostRows: FindingRow[] = [], total?: number) {
+  const counted: (string | null)[] = [];
   const calls: { fleet: FleetVulnListFilters[]; host: [string, HostVulnListFilters][] } = {
     fleet: [],
     host: [],
   };
+  const status = fakeDataStatus();
   const deps: TopVulnDeps = {
+    getDataStatus: status.getDataStatus,
+    countUnassessedImages: async (ws, hostId) => {
+      expect(ws).toBe(WORKSPACE);
+      counted.push(hostId);
+
+      return 0;
+    },
     getFleetVulnList: async (ws, f) => {
       expect(ws).toBe(WORKSPACE);
       calls.fleet.push(f);
@@ -103,7 +112,7 @@ function fakes(fleet: FleetVulnRow[] = [], hostRows: FindingRow[] = [], total?: 
     },
   };
 
-  return { deps, calls };
+  return { deps, calls, asked: status.asked, counted };
 }
 
 type Out = {
@@ -357,5 +366,45 @@ describe("list_top_vulnerabilities results", () => {
 
     expect(out).toMatchObject({ items: [], total: 0, next_cursor: null });
     expect(resultText(res)).toContain("No open vulnerabilities across the fleet");
+  });
+
+  test("asks for the data behind the kind and the host", async () => {
+    const f = fakes();
+
+    await call({}, f);
+    await call({ kind: "host" }, f);
+    await call({ host: "web-01", kind: "image" }, f);
+
+    expect(f.asked).toEqual([
+      [["packages:host", "advisories:host", "images:docker", "containers:docker"], null],
+      [["packages:host", "advisories:host"], null],
+      [["images:docker", "containers:docker"], [HOST.id]],
+    ]);
+    // Host packages only: images don't matter.
+    expect(f.counted).toEqual([null, HOST.id]);
+  });
+
+  test.each([[{}], [{ host: "web-01" }]])(
+    "nothing open, but images aren't assessed: %p",
+    async (args) => {
+      const f = fakes();
+
+      f.deps.countUnassessedImages = async () => 3;
+      const { res, out } = await call(args, f);
+
+      expect(out).toMatchObject({ total: 0, images_not_assessed: 3 });
+      expect(resultText(res)).toStartWith("3 images aren't assessed");
+      expect(resultText(res)).toContain("in the data limpet.sh has");
+    },
+  );
+
+  test("nothing open, but hosts weren't read", async () => {
+    const f = fakes();
+
+    f.deps.getDataStatus = fakeDataStatus("remote_host").getDataStatus;
+    const text = resultText((await call({}, f)).res);
+
+    expect(text).toStartWith("Missing or out-of-date data");
+    expect(text).toContain("in the data limpet.sh has");
   });
 });

@@ -7,9 +7,17 @@ import {
   type ImagePackageMatchRow,
   type PackageInstallRow,
 } from "@/lib/queries-package-search";
+import { countImagesWithoutPackages } from "@/lib/queries-image-list";
 import { isSeverity } from "@/lib/severity";
 
 import { cursorArg, kindArg, limitArg, nextCursor, severityEnum } from "../args";
+import {
+  dataStatusField,
+  getDataStatus,
+  renderDataStatus,
+  type GetDataStatus,
+  type DataSource,
+} from "../data-status";
 import { ORIGIN_HELP, ORIGINS, originOf } from "../image-origin";
 import { renderNext } from "../paging";
 import { hostName, hostRef, hostRefOf, imageRef, imageRefOf, refLabel } from "../resolve";
@@ -21,6 +29,10 @@ import { defineTool, type ToolContext } from "../tool";
 // (findPackageInImages). `limit` and `cursor` apply to each kind.
 
 const PATHS_LISTED = 3;
+
+const NOT_ASSESSED =
+  "Null, like the counts, when that isn't known: limpet.sh has no advisories for its " +
+  "ecosystem or distro release";
 
 const hostMatch = z.object({
   kind: z.literal("host").describe("host: installed on a host"),
@@ -34,10 +46,10 @@ const hostMatch = z.object({
   distro: z.string(),
   release: z.string(),
   installed_since: z.string(),
-  vulnerable: z.boolean().describe("This install has open findings"),
-  open_findings: z.number(),
-  kev_findings: z.number(),
-  fixable_findings: z.number().describe("Open findings fixed in the normal archive"),
+  vulnerable: z.boolean().nullable().describe(`This install has open findings. ${NOT_ASSESSED}`),
+  open_findings: z.number().nullable(),
+  kev_findings: z.number().nullable(),
+  fixable_findings: z.number().nullable().describe("Open findings fixed in the normal archive"),
   top_severity: severityEnum.nullable(),
   dashboard_url: z.string().describe("The host's Packages tab, searched for the package"),
 });
@@ -55,10 +67,16 @@ const imageMatch = z.object({
   paths: z.array(z.string()),
   more_paths: z.number(),
   hosts: z.number().describe("Hosts that have the image"),
-  vulnerable: z.boolean().describe("The package has known vulnerabilities in this image"),
-  vulnerabilities: z.number(),
-  kev_vulnerabilities: z.number(),
-  fixable_vulnerabilities: z.number(),
+  vulnerable: z
+    .boolean()
+    .nullable()
+    .describe(
+      `The package has known vulnerabilities in this image. ${NOT_ASSESSED}, or the image's ` +
+        "packages weren't matched yet",
+    ),
+  vulnerabilities: z.number().nullable(),
+  kev_vulnerabilities: z.number().nullable(),
+  fixable_vulnerabilities: z.number().nullable(),
   top_severity: severityEnum.nullable(),
   dashboard_url: z.string().describe("The image's Packages tab, searched for the package"),
 });
@@ -66,8 +84,16 @@ const imageMatch = z.object({
 const match = z.discriminatedUnion("kind", [hostMatch, imageMatch]);
 
 const output = z.object({
+  data_status: dataStatusField,
+  images_without_packages: z
+    .number()
+    .describe(
+      "Images not searched, because they weren't inspected or have no package list; list_images " +
+        'has the scan state of the inspected ones. 0 with kind "host"',
+    ),
   name: z.string(),
   version: z.string().nullable(),
+  kind: kindArg.unwrap().describe("What was searched"),
   matches: z
     .array(match)
     .describe("Host installs, then image packages; vulnerable ones first within each"),
@@ -109,12 +135,16 @@ function sourceOf(m: Match): string {
     : "";
 }
 
+// A match's state when it isn't vulnerable.
+const stateOf = (vulnerable: boolean | null, none: string) =>
+  vulnerable === null ? "not assessed, so its vulnerabilities aren't known" : none;
+
 function renderMatch(m: Match): string {
   if (m.kind === "host") {
     const state = m.vulnerable
       ? `vulnerable: ${m.open_findings} open finding(s)` +
         `${m.top_severity ? `, worst ${m.top_severity}` : ""}${m.kev_findings ? `, ${m.kev_findings} KEV` : ""}`
-      : "no open findings";
+      : stateOf(m.vulnerable, "no open findings");
 
     return `- host ${hostName(m.host)}: ${m.package} ${m.version} ${m.arch}${sourceOf(m)}; ${state}. ${m.dashboard_url}`;
   }
@@ -122,7 +152,7 @@ function renderMatch(m: Match): string {
   const state = m.vulnerable
     ? `vulnerable: ${m.vulnerabilities} vulnerabilities` +
       `${m.top_severity ? `, worst ${m.top_severity}` : ""}${m.kev_vulnerabilities ? `, ${m.kev_vulnerabilities} KEV` : ""}`
-    : "no known vulnerabilities";
+    : stateOf(m.vulnerable, "no known vulnerabilities");
   const at = m.paths.length
     ? ` at ${m.paths.join(", ")}${m.more_paths ? ` +${m.more_paths}` : ""}`
     : "";
@@ -137,11 +167,31 @@ function renderMatch(m: Match): string {
 function render(r: Result): string {
   const what = `${r.name}${r.version ? ` ${r.version}*` : ""}`;
 
-  if (r.total === 0)
-    return `${what} is not installed on any host or in any image on them (${r.dashboard_url}).`;
+  const missing = [
+    ...renderDataStatus(r.data_status),
+    ...(r.images_without_packages
+      ? [`${r.images_without_packages} image(s) weren't searched: their packages aren't known.`]
+      : []),
+  ];
+
+  if (r.total === 0) {
+    const where = {
+      host: "on any host",
+      image: "in any image on the hosts",
+      all: "on any host or in any image on them",
+    }[r.kind];
+
+    return [
+      ...missing,
+      missing.length
+        ? `${what} wasn't found in the data limpet.sh has, which doesn't mean it isn't installed (${r.dashboard_url}).`
+        : `${what} is not installed ${where} (${r.dashboard_url}).`,
+    ].join("\n");
+  }
 
   const vulnerable = r.matches.filter((m) => m.vulnerable).length;
   const lines = [
+    ...missing,
     `${what} is on ${r.hosts} host(s) and in ${r.images} image(s): ${r.matches.length} of ` +
       `${r.total} match(es) on this page, ${vulnerable} vulnerable among them (${r.dashboard_url}).`,
     ...r.matches.map(renderMatch),
@@ -154,7 +204,13 @@ function render(r: Result): string {
   return lines.join("\n");
 }
 
+// No findings only means not vulnerable when the package was assessed.
+const vulnerableOf = (found: number, assessed: boolean) =>
+  found > 0 ? true : assessed ? false : null;
+
 function hostMatchOf(r: PackageInstallRow, ctx: ToolContext): z.input<typeof hostMatch> {
+  const vulnerable = vulnerableOf(r.openFindings, r.assessed);
+
   return {
     kind: "host",
     host: hostRefOf({ id: r.hostId, hostname: r.hostname, label: r.label }, ctx),
@@ -167,10 +223,10 @@ function hostMatchOf(r: PackageInstallRow, ctx: ToolContext): z.input<typeof hos
     distro: r.distro,
     release: r.release,
     installed_since: r.since,
-    vulnerable: r.openFindings > 0,
-    open_findings: r.openFindings,
-    kev_findings: r.kevFindings,
-    fixable_findings: r.fixableFindings,
+    vulnerable,
+    open_findings: vulnerable === null ? null : r.openFindings,
+    kev_findings: vulnerable === null ? null : r.kevFindings,
+    fixable_findings: vulnerable === null ? null : r.fixableFindings,
     top_severity: isSeverity(r.topSeverity) ? r.topSeverity : null,
     dashboard_url: ctx.dashboardUrl(
       `/hosts/${r.hostId}/packages?${new URLSearchParams({ q: r.name })}`,
@@ -179,6 +235,8 @@ function hostMatchOf(r: PackageInstallRow, ctx: ToolContext): z.input<typeof hos
 }
 
 function imageMatchOf(r: ImagePackageMatchRow, ctx: ToolContext): z.input<typeof imageMatch> {
+  const vulnerable = vulnerableOf(r.vulns, r.assessed);
+
   return {
     kind: "image",
     image: imageRefOf(r, ctx),
@@ -192,10 +250,10 @@ function imageMatchOf(r: ImagePackageMatchRow, ctx: ToolContext): z.input<typeof
     paths: r.paths.slice(0, PATHS_LISTED),
     more_paths: Math.max(0, r.paths.length - PATHS_LISTED),
     hosts: r.hosts,
-    vulnerable: r.vulns > 0,
-    vulnerabilities: r.vulns,
-    kev_vulnerabilities: r.kevVulns,
-    fixable_vulnerabilities: r.fixableVulns,
+    vulnerable,
+    vulnerabilities: vulnerable === null ? null : r.vulns,
+    kev_vulnerabilities: vulnerable === null ? null : r.kevVulns,
+    fixable_vulnerabilities: vulnerable === null ? null : r.fixableVulns,
     top_severity: isSeverity(r.topSeverity) ? r.topSeverity : null,
     dashboard_url: ctx.dashboardUrl(imageHref(r.key.imageId, { platform: r.key, q: r.name })),
   };
@@ -206,10 +264,23 @@ const NONE = { rows: [], total: 0, hosts: 0, images: 0 };
 export type FindPackageDeps = {
   findPackageOnHosts: typeof findPackageOnHosts;
   findPackageInImages: typeof findPackageInImages;
+  countImagesWithoutPackages: typeof countImagesWithoutPackages;
+  getDataStatus: GetDataStatus;
 };
 
+const SOURCES = {
+  host: ["packages:host"],
+  image: ["images:docker"],
+  all: ["packages:host", "images:docker"],
+} satisfies Record<string, DataSource[]>;
+
 export function findPackageTool(
-  deps: FindPackageDeps = { findPackageOnHosts, findPackageInImages },
+  deps: FindPackageDeps = {
+    findPackageOnHosts,
+    findPackageInImages,
+    countImagesWithoutPackages,
+    getDataStatus,
+  },
 ) {
   return defineTool({
     name: "find_package",
@@ -234,14 +305,19 @@ export function findPackageTool(
         limit: args.limit,
         offset: page.offset,
       };
-      const [onHosts, inImages] = await Promise.all([
+      const [onHosts, inImages, imagesWithoutPackages, dataStatus] = await Promise.all([
         args.kind === "image" ? NONE : deps.findPackageOnHosts(ws, q),
         args.kind === "host" ? NONE : deps.findPackageInImages(ws, q),
+        args.kind === "host" ? 0 : deps.countImagesWithoutPackages(ws),
+        deps.getDataStatus(ctx, SOURCES[args.kind]),
       ]);
 
       return {
+        data_status: dataStatus,
+        images_without_packages: imagesWithoutPackages,
         name: args.name,
         version: args.version ?? null,
+        kind: args.kind,
         matches: [
           ...onHosts.rows.map((r) => hostMatchOf(r, ctx)),
           ...inImages.rows.map((r) => imageMatchOf(r, ctx)),

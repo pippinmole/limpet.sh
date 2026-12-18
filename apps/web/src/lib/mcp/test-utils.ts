@@ -1,6 +1,14 @@
 import { orgPath } from "@/lib/organizations/path";
 import type { McpViewer } from "@/lib/viewer";
 
+import {
+  gapsByHost,
+  listGaps,
+  type DataSource,
+  type GapReason,
+  type GetDataStatus,
+  type GetHostDataStatus,
+} from "./data-status";
 import type { McpCallRecord } from "./log";
 import { createRateLimiter } from "./rate-limit";
 import { resolveHost, resolveImage, type ResolvedHost, type ResolvedImage } from "./resolve";
@@ -114,14 +122,18 @@ const MULTI: ResolvedImage[] = [
 ];
 
 export const fakeResolveImage = (workspaceId: string, ref: string, platform: string | null) =>
-  resolveImage(workspaceId, ref, platform, async (ws, r, p) => {
-    if (ws !== WORKSPACE) return [];
+  resolveImage(workspaceId, ref, platform, {
+    lookup: async (ws, r, p) => {
+      if (ws !== WORKSPACE) return [];
 
-    if (r === "nginx:1.27" || r === IMAGE.key.imageId) return [IMAGE];
+      if (r === "nginx:1.27" || r === IMAGE.key.imageId) return [IMAGE];
 
-    if (r !== "multi") return [];
+      if (r !== "multi") return [];
 
-    return MULTI.filter((m) => !p || (m.key.arch === p.arch && m.key.variant === p.variant));
+      return MULTI.filter((m) => !p || (m.key.arch === p.arch && m.key.variant === p.variant));
+    },
+    whyMissing: async () => null,
+    uninspected: async () => [],
   });
 
 // Each image tool's image argument: one image resolves, an unknown or
@@ -143,4 +155,49 @@ export async function expectImageErrors(
     )
   )
     throw new Error(`ambiguous image: ${resultText(multi)}`);
+}
+
+// data_status for the tool tests: every source current, or with `reason` a
+// gap on "unread-01" in each. Records the sources and hosts asked for.
+export function fakeDataStatus(reason?: GapReason, hostId = "unread") {
+  const asked: [readonly string[], string[] | null][] = [];
+
+  const factsOf = (sources: readonly DataSource[]) =>
+    sources.map((source) => ({
+      source,
+      current: 1,
+      notApplicable: 0,
+      gaps: reason
+        ? [
+            {
+              host: {
+                id: hostId,
+                hostname: "unread-01",
+                label: null,
+                reports: [],
+                latest: null,
+                releaseAssessed: null,
+                stored: {},
+              },
+              clusterId: null,
+              reason,
+              confirmedAt: null,
+              detail: null,
+            },
+          ]
+        : [],
+    }));
+
+  const getDataStatus: GetDataStatus = async (ctx, sources, hostIds = null) => {
+    asked.push([sources, hostIds]);
+
+    return factsOf(sources).map((s) => listGaps(s, ctx));
+  };
+
+  const getHostDataStatus: GetHostDataStatus = async (ctx, sources, hostIds = null) => ({
+    status: await getDataStatus(ctx, sources, hostIds),
+    missing: gapsByHost(factsOf(sources)),
+  });
+
+  return { getDataStatus, getHostDataStatus, asked };
 }
