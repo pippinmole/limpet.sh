@@ -126,7 +126,7 @@ func runDaemon() {
 				return control.Response{IntervalSeconds: int(interval.Seconds()), Docker: err == nil && info.Mode()&os.ModeSocket != 0}
 			}
 
-			if op == "rotate" || op == "down" || op == "up" {
+			if op == "sync" || op == "rotate" || op == "down" || op == "up" {
 				return ops.request(op)
 			}
 
@@ -158,7 +158,10 @@ func runDaemon() {
 		retry     retryState
 	)
 
-	var command string
+	var (
+		retryUntil time.Time
+		command    string
+	)
 	for {
 		op := command
 		command = ""
@@ -196,14 +199,42 @@ func runDaemon() {
 		now := time.Now()
 		rotate := false
 
-		if !now.Before(nextLocal) {
+		if op == "sync" {
+			if err := syncAllowed(paused.Load(), creds.AgentID != "", retryUntil, now); err != nil {
+				ops.complete(op, control.Response{Error: err.Error()})
+				op = ""
+			} else {
+				nextLocal = time.Time{}
+			}
+		}
+
+		if !now.Before(nextLocal) && !now.Before(retryUntil) {
 			var pushErr error
 
 			tracker.Attempt()
 
-			rotate, pushErr = pushLocal(ctx, client, collect, local, creds)
+			var summary string
+
+			rotate, summary, pushErr = pushLocal(ctx, client, collect, local, creds)
 			tracker.Result(pushErr)
 			nextLocal = time.Now().Add(retry.next(pushErr, interval))
+
+			var delay *transport.RetryAfterError
+			if errors.As(pushErr, &delay) {
+				retryUntil = time.Now().Add(delay.After)
+				if nextLocal.Before(retryUntil) {
+					nextLocal = retryUntil
+				}
+			}
+
+			if op == "sync" {
+				result := control.Response{State: summary + ". Report sent"}
+				if pushErr != nil {
+					result = control.Response{Error: tracker.Snapshot().Error}
+				}
+
+				ops.complete(op, result)
+			}
 		}
 
 		if remote != nil {
@@ -231,6 +262,9 @@ func runDaemon() {
 		}
 
 		wake := nextLocal
+		if wake.Before(retryUntil) {
+			wake = retryUntil
+		}
 
 		if remote != nil && !remote.unsupported {
 			for _, t := range remote.targets {
@@ -269,20 +303,20 @@ func (r *retryState) next(err error, interval time.Duration) time.Duration {
 
 // pushLocal collects and pushes the agent's own machine. It returns
 // whether the server asked the agent to rotate its credential.
-func pushLocal(ctx context.Context, client *transport.Client, collect *snapshot.Collector, t target.Target, creds storedCredentials) (bool, error) {
+func pushLocal(ctx context.Context, client *transport.Client, collect *snapshot.Collector, t target.Target, creds storedCredentials) (bool, string, error) {
 	snap := collect.Collect(ctx, t)
 	logCollectorErrors(t, snap)
 
 	res, err := client.PushSnapshot(creds.AgentID, creds.AgentSecret, &snap)
 	if err != nil {
 		log.Printf("[%s] push failed: %v", t.Ref(), err)
-		return false, err
+		return false, "", err
 	}
 
 	log.Printf("[%s] pushed snapshot: os=%s/%s, %d packages, %d listening sockets, %d services, %d users",
 		t.Ref(), snap.Host.OSFamily, snap.OS.ID, len(snap.Packages), len(snap.ListeningSockets), len(snap.Services), len(snap.Users))
 
-	return res.RotateCredentials, nil
+	return res.RotateCredentials, syncSummary(snap), nil
 }
 
 // Data directory: credentials.json and the ssh key. It must be a
