@@ -146,6 +146,15 @@ beforeAll(async () => {
           unnest(ARRAY['running', 'stopped']) st`,
     [hosts],
   );
+  // The same account name on every host, sorting first, with each admin and
+  // login shell combination: equal on the name and different on the rest.
+  await testPool.query(
+    `INSERT INTO host_users (host_id, name, uid, gid, groups, login_shell, admin, row_key, row_hash,
+                             first_seen_at)
+     SELECT h, 'aaa', 1000, 1000, ARRAY['aaa'], l, a, 'aaa-' || l || a || '-' || h, 'x', now()
+     FROM unnest($1::uuid[]) h, unnest(ARRAY[true, false]) l, unnest(ARRAY[true, false]) a`,
+    [hosts],
+  );
 }, 30_000);
 
 afterAll(async () => {
@@ -203,6 +212,9 @@ const CASES: Case[] = [
   { tool: "list_services", args: {}, lists: ["services"] },
   { tool: "list_services", args: { state: "running" }, lists: ["services"] },
   { tool: "list_services", args: { start_mode: "manual" }, lists: ["services"] },
+  { tool: "list_host_users", args: {}, lists: ["users"] },
+  { tool: "list_host_users", args: { admin_only: true }, lists: ["users"] },
+  { tool: "list_host_users", args: { login_only: true }, lists: ["users"] },
 ];
 
 // find_package puts its two lists in one array, hosts first.
@@ -277,6 +289,20 @@ test.each(CASES)("$tool $args: refuses a cursor from another call", async (c) =>
     expect(res.isError).toBe(true);
     expect(resultText(res)).toContain("This cursor belongs to a different call");
   }
+});
+
+test("list_host_users pages through the tied accounts that sort first", async () => {
+  const whole = (await read("list_host_users", { limit: 100 })) as Out & {
+    users: { name: { text: string } | null; admin: boolean; login_shell: boolean }[];
+  };
+  const tied = whole.users.filter((u) => u.name?.text === "aaa");
+
+  // Every host, each admin and login shell combination.
+  expect(tied).toHaveLength(5 * 2 * 2);
+  expect(new Set(tied.map((u) => `${u.admin}/${u.login_shell}`))).toEqual(
+    new Set(["true/true", "true/false", "false/true", "false/false"]),
+  );
+  expect(whole.users.slice(0, tied.length).every((u) => u.name?.text === "aaa")).toBe(true);
 });
 
 test("list_services pages through the tied services that sort first", async () => {
