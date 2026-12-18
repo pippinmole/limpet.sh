@@ -5,6 +5,8 @@ import (
 	"io"
 
 	"github.com/spf13/cobra"
+
+	"github.com/pippinmole/limpet.sh/agent/internal/terminal"
 )
 
 func dispatch(args []string, stdout, stderr io.Writer) int {
@@ -26,6 +28,12 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 
+	var plain bool
+	root.PersistentFlags().BoolVar(&plain, "plain", false, "Disable terminal styling and progress")
+	root.SetHelpFunc(func(cmd *cobra.Command, _ []string) {
+		terminal.New(stdout, stderr, plain).Help(cmd.Short + "\n\n" + cmd.UsageString())
+	})
+
 	var exitCode int
 
 	root.AddCommand(&cobra.Command{
@@ -42,7 +50,7 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 
 	cmd, err := root.ExecuteC()
 	if err != nil {
-		fmt.Fprintf(stderr, "%v\nRun %s --help for usage.\n", err, cmd.CommandPath())
+		terminal.New(stdout, stderr, plain).Error(err.Error(), "Run "+cmd.CommandPath()+" --help for usage.")
 		return 2
 	}
 
