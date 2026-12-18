@@ -137,11 +137,7 @@ export function CreateTokenButton({ mcpUrl }: { mcpUrl: string }) {
                 </AlertDescription>
               </Alert>
               <CopyField id="token-value" label="Token" value={created.token} />
-              <CopyField
-                id="token-command"
-                label="Add it to Claude Code"
-                value={`claude mcp add --transport http limpet ${mcpUrl} --header "Authorization: Bearer ${created.token}"`}
-              />
+              <CopyField id="token-url" label="MCP server URL" value={mcpUrl} />
               <DialogFooter>
                 <Button type="button" onClick={() => change(false)} autoFocus>
                   Done
@@ -153,7 +149,7 @@ export function CreateTokenButton({ mcpUrl }: { mcpUrl: string }) {
               <DialogHeader className="text-left">
                 <DialogTitle>Create API token</DialogTitle>
                 <DialogDescription>
-                  For an agent without a browser. It reads the workspace with your permissions.
+                  Anyone with this token can read this workspace with your permissions.
                 </DialogDescription>
               </DialogHeader>
               <div className="flex flex-col gap-1.5">

@@ -34,8 +34,8 @@ export default async function ConnectedAppsPage({ params }: { params: Promise<{ 
           title="No connected apps"
           description={
             viewer.isAdmin
-              ? "Nobody has connected an app yet. Once someone signs in to Claude Code with this install, it shows up here."
-              : "Once you sign in to Claude Code with this install, it shows up here."
+              ? "Apps appear here when someone authorizes them in the browser."
+              : "Apps appear here when you authorize them in the browser."
           }
           action={
             <Button asChild variant="outline">
