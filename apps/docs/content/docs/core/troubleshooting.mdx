@@ -95,7 +95,7 @@ Check your spam folder and confirm that you used the intended address. If you ru
 ## "invalid or expired enrollment token"
 
 Each token works once and expires after 1 hour. Open **Limpets > Install a limpet** and click
-**Generate install command** for a new one.
+**Generate enrollment token** for a new one. On an unenrolled CLI host, run `sudo limpet up` and paste it at the prompt.
 
 ## "enrollment failed" or "push failed"
 
@@ -144,8 +144,7 @@ sudo systemctl restart limpet-agent
 
 The host's **Containers** tab says why. The usual messages are:
 
-- **Docker collection isn't enabled on this limpet:** if you installed Docker after the limpet (agent), run the install command
-  again. A container limpet needs the Docker socket mounted.
+- **Docker collection isn't enabled on this limpet:** if you installed Docker after the limpet (agent), follow the [Docker collection instructions](/docs/core/docker-collection#turn-it-on-or-off). A container limpet needs the Docker socket mounted.
 - **The Docker engine isn't reachable:** check that Docker is running, then read the error below the title.
 
 Docker access is root-equivalent, so read [Docker collection](/docs/core/docker-collection) first.

@@ -12,7 +12,7 @@ const PIPE_AGENT = `curl -fsSL ${INSTALL_BASE_URL}/agent.sh | sudo`;
 
 export const PLATFORM_INSTALL_COMMAND = `curl -fsSL ${INSTALL_BASE_URL}/platform.sh | sudo sh`;
 
-export const AGENT_INSTALL_EXAMPLE = `${PIPE_AGENT} LIMPET_SERVER=URL LIMPET_TOKEN=… sh`;
+export const AGENT_INSTALL_EXAMPLE = `${PIPE_AGENT} sh -s -- --install-only --server URL && sudo limpet up`;
 
 // shellQuote leaves plain values as they are and single-quotes anything else,
 // so a pasted command can't run more than the installer.
@@ -22,16 +22,10 @@ export function shellQuote(value: string): string {
 
 // Pins this dashboard's release, so the host gets the agent version the
 // server runs, not whatever main has moved on to.
-export function agentInstallCommand(
-  serverUrl: string,
-  token: string,
-  version: string = AGENT_VERSION,
-): string {
+export function agentInstallCommand(serverUrl: string, version: string = AGENT_VERSION): string {
   return [
-    PIPE_AGENT,
-    `  LIMPET_SERVER=${shellQuote(serverUrl)}`,
-    `  LIMPET_TOKEN=${shellQuote(token)}`,
-    `  LIMPET_VERSION=${shellQuote(version)}`,
-    "  sh",
+    `${PIPE_AGENT} sh -s -- --install-only`,
+    `  --server ${shellQuote(serverUrl)} --version ${shellQuote(version)}`,
+    "  && sudo limpet up",
   ].join(" \\\n");
 }

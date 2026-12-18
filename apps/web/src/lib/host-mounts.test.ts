@@ -1,15 +1,15 @@
 /// <reference types="bun" />
 
-// The dashboard's `docker run` snippet and agent/docker-compose.example.yml
-// must mount the host filesystem the same way, or one of the two docs
-// would drift into an insecure recursive mount. This checks the docker run
-// flags (HOST_MOUNTS) against the bind volumes in the compose file.
-
+// Keep the documented Docker mounts in sync with Compose.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { HOST_MOUNTS } from "@/lib/host-mounts";
+const guide = readFileSync(
+  join(import.meta.dir, "../../../docs/content/docs/core/install-agent.mdx"),
+  "utf8",
+);
+const HOST_MOUNTS = guide.match(/--mount type=bind,\S+/g) ?? [];
 
 const composePath = join(import.meta.dir, "../../../../agent/docker-compose.example.yml");
 const compose = readFileSync(composePath, "utf8");

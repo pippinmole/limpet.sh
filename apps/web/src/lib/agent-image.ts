@@ -1,4 +1,4 @@
-// The agent image the dashboard's install command runs. The one place
+// The agent image shown in the dashboard's install dialog. The one place
 // the web app pins it: bump it (and agent/docker-compose.example.yml's
 // `image:` line) with `scripts/check-version-pins.sh --set X.Y.Z`, and
 // release.yml refuses a `vX.Y.Z` tag that doesn't match both

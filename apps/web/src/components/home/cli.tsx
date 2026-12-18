@@ -18,8 +18,8 @@ const steps = [
     body: (
       <>
         Put a limpet (agent) on each server you want to monitor. Limpets → Install a limpet gives
-        you a one-time token and a ready-to-paste command. A limpet runs as a systemd service, only
-        reads and opens no ports.{" "}
+        you an install command. Paste the separate token at the hidden prompt. A limpet runs as a
+        systemd service, only reads and opens no ports.{" "}
         <a href={AGENT_ACCESS_URL} className="underline underline-offset-4">
           See what it can access
         </a>

@@ -18,7 +18,7 @@ container panel.
 <Callout type="warn" title="Docker collection gives the limpet root-equivalent access">
   Anything that can use the Docker socket can take over the host, and mounting the socket read-only doesn't change that.
 
-- **Host:** on by default if the server has a `docker` group. Add `LIMPET_NO_DOCKER=1` to the command to turn it off.
+- **Host:** on by default if the server has a `docker` group. Add `--no-docker` to the command to turn it off.
 - **Docker and Docker Compose:** off unless you mount the Docker socket.
 
 Without Docker collection, the host service can still read any file and other processes' memory. The container can read
@@ -26,54 +26,69 @@ files owned by root, including `/etc/shadow`.
 
 </Callout>
 
-## Install your limpet
+## Get an enrollment token
 
-<Steps>
-<Step>
+As an admin, switch to the organization that will own the server. Open **Limpets → Install a limpet** and
+click **Generate enrollment token**. Keep the dialog open while you install. The token works once and expires
+after an hour.
 
-### Get the command
+Choose [systemd](#install-with-systemd), [Docker](#run-in-docker) or [Docker Compose](#use-docker-compose).
+If the host is already enrolled, follow the [upgrade instructions](/docs/core/upgrade#upgrade-a-limpet) instead.
 
-In the dashboard, switch to the organization that will own the server. Open **Limpets** and click **Install a limpet**. Only admins see the button. Then click
-**Generate install command**.
+## Install with systemd
 
-The command contains a token that works once and expires after 1 hour. Keep the dialog open, because it won't show the
-token again.
-
-{/* IMAGE: the "Install the limpet" dialog after generating a command, with the host command, "Run it as a container instead" and "Waiting for the limpet to connect…" visible and the token blurred */}
-
-</Step>
-<Step>
-
-### Run it on the server
-
-<Tabs items={["Host", "Docker", "Docker Compose"]}>
-<Tab value="Host">
-
-Copy the command under **Run this on the machine you want to monitor**. It looks like this:
+Copy the first command from the dialog and run it on your server. On a release with the CLI, it looks like this
+with your API URL and release in place of the example values.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/agent.sh | sudo \
-  LIMPET_SERVER=https://api.limpet.example.com \
-  LIMPET_TOKEN=<token> \
-  LIMPET_VERSION=<version> \
-  sh
+curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/agent.sh | sudo sh -s -- --install-only \
+  --server https://api.limpet.example.com --version X.Y.Z \
+  && sudo limpet up
 ```
 
-To leave out Docker collection, add `LIMPET_NO_DOCKER=1 \` on its own line before `sh`. Later upgrades keep that choice.
+To skip Docker collection, insert `--no-docker` after `--install-only`. Upgrades keep that choice.
 
-To install the service now and supply the token later, follow [Enroll after installation](/docs/core/agent-cli#enroll-after-installation).
+Wait for **Enrollment token** before pasting the token from the dialog. The terminal hides your input.
+Press Enter. If you need to try again after installation, run `sudo limpet up` without reinstalling.
 
-</Tab>
-<Tab value="Docker">
+Versions through 0.3.0 lack the CLI. For these versions, use the [Docker instructions](#run-in-docker)
+or upgrade to a release that includes the CLI before using `--install-only`.
 
-Open **Run it as a container instead** and copy the `docker run` command. It needs Docker CLI 25 or later.
+## Run in Docker
 
-For Docker collection, tick **Collect Docker containers and images** before you copy.
+Use Docker CLI 25 or later. In **Limpets → Install a limpet**, click **Generate enrollment token**.
+Skip the systemd command. Use the API URL after `--server` and the image under **Host permissions and options**.
+Replace the example URL and `X.Y.Z` below, or use your organization's full mirror image.
 
-If the host has no systemd, delete the `--mount` line for `/run/systemd/system`, or the container won't start.
+- On hosts without systemd, remove the mount for `/run/systemd/system`.
+- To collect containers and images, add `-v /var/run/docker.sock:/var/run/docker.sock` before the image.
+  This grants root-equivalent access. See [Docker and Podman](/docs/core/docker-collection) for other socket paths.
+- Keep the non-recursive root mount to avoid exposing host sockets. Keep the `limpet-agent-data` volume across
+  upgrades. It stores credentials and the SSH key for remote hosts.
 
-</Tab>
-<Tab value="Docker Compose">
+Run this block in Bash. Paste the token when prompted and press Enter. The prompt hides the token.
+Docker stores the enrollment token in the container configuration, where Docker administrators can inspect it.
+
+```bash
+(
+  read -rs -p 'Enrollment token: ' LIMPET_ENROLLMENT_TOKEN || exit 1
+  echo
+  export LIMPET_ENROLLMENT_TOKEN
+  docker run -d --restart unless-stopped \
+    --pid host --network host --read-only \
+    --cap-drop ALL --security-opt no-new-privileges:true \
+    --mount type=bind,src=/,dst=/host,readonly,bind-recursive=disabled \
+    --mount type=bind,src=/var/lib/dpkg,dst=/host-extra/var/lib/dpkg,readonly \
+    --mount type=bind,src=/var/lib/apt,dst=/host-extra/var/lib/apt,readonly \
+    --mount type=bind,src=/run/systemd/system,dst=/host-extra/run/systemd/system,readonly \
+    -v limpet-agent-data:/var/lib/limpet \
+    -e LIMPET_SERVER_URL=https://api.limpet.example.com \
+    -e LIMPET_ENROLLMENT_TOKEN \
+    ghcr.io/pippinmole/limpet-agent:X.Y.Z
+)
+```
+
+## Use Docker Compose
 
 You need Docker Compose 2.30 or later. Download the example file, or paste its contents into your container panel:
 
@@ -83,7 +98,8 @@ curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/agent/doc
   -o docker-compose.yml
 ```
 
-Set these two values. The token is under **Show token only** in the dialog:
+Set `image` to the image under **Host permissions and options**. Use the URL after `--server` and
+the separate enrollment token from the same dialog. Keep the file private.
 
 ```yaml
 LIMPET_SERVER_URL: "https://api.limpet.example.com"
@@ -97,13 +113,7 @@ host has no systemd, delete the `/run/systemd/system` volume entry. Then start i
 docker compose up -d
 ```
 
-</Tab>
-</Tabs>
-
-</Step>
-<Step>
-
-### Check that it worked
+## Check that it worked
 
 The limpet sends its first report as soon as it starts. The dialog changes to **Connected**, usually within a minute, and
 **Open host** takes you to the [new host](/docs/core/hosts). After that, the limpet reports every 15 minutes by default.
@@ -111,13 +121,10 @@ The limpet sends its first report as soon as it starts. The dialog changes to **
 On a systemd host with the [Limpet CLI](/docs/core/agent-cli), run `limpet status` to see when the API last
 accepted a report. After patching the host, run `sudo limpet sync` to send a fresh snapshot immediately.
 
-</Step>
-</Steps>
-
 ## If the host doesn't appear
 
 Check **Hosts** and **Limpets** for refused snapshots. If the organization is at its server limit, archive or delete an
-existing server and wait for the next limpet push. Keep each install command's `LIMPET_SERVER` value pointed at the API
+existing server and wait for the next limpet push. Keep the server URL pointed at the API
 for that dashboard.
 
 Look for `enrollment failed` or `push failed` in the limpet's logs.
@@ -152,7 +159,7 @@ docker compose logs limpet-agent
 
 If the token expired or was already used, close the dialog and generate a new one. Then:
 
-- **Host:** run the new command.
+- **Host:** run `sudo limpet up` and paste the new token at the prompt.
 - **Docker:** remove the old container with `docker rm -f $(docker ps -aq --filter volume=limpet-agent-data)`, then run
   the new command. Otherwise both containers keep reporting.
 - **Docker Compose:** replace the token in the file and run `docker compose up -d` again.

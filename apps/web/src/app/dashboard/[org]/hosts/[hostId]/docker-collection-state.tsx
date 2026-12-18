@@ -100,7 +100,6 @@ export async function DockerCollectionState({
             serverUrl={serverUrl}
             triggerLabel="Install the limpet on this host"
             triggerVariant="outline"
-            defaultWithDocker
           />
         )
       }
@@ -149,8 +148,16 @@ function describe(
           body: (
             <p>
               No Docker socket on this host, or the limpet was installed with{" "}
-              <code>LIMPET_NO_DOCKER=1</code>. After installing Docker, run the limpet&apos;s
-              install command again.
+              <code>LIMPET_NO_DOCKER=1</code>. After installing Docker, follow the{" "}
+              <a
+                className="underline"
+                href="https://docs.limpet.sh/docs/core/docker-collection#turn-it-on-or-off"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Docker collection instructions
+              </a>
+              .
             </p>
           ),
         };
@@ -207,7 +214,7 @@ function describe(
             <p className="text-xs">
               Common causes: the engine isn&apos;t running,{" "}
               {hostInstall ? (
-                "Docker was installed after the limpet (run the install command again)"
+                "Docker was installed after the limpet (enable collection in the service settings)"
               ) : (
                 <>
                   the socket isn&apos;t owned by root (add <code>--group-add</code> with the

@@ -5,7 +5,7 @@ icon: Terminal
 ---
 
 Run these commands on the server where you [installed the limpet](/docs/core/install-agent) as a systemd service.
-The dashboard's host install command already enrolls the machine. You can go straight to checking its status.
+The dashboard command runs `sudo limpet up` after installation. Paste the token at its hidden prompt, then check the agent's status.
 
 ```sh
 limpet status
@@ -109,7 +109,7 @@ limpet status
 ```
 
 When the state is **Unenrolled**, open **Limpets → Install a limpet** in the correct organization.
-Choose **Generate install command**, then **Show token only**. The token works once and expires after an hour.
+Choose **Generate enrollment token**. The token works once and expires after an hour.
 Run the command below and paste the token at the hidden prompt. If you're already root, run `limpet up`.
 
 ```sh
