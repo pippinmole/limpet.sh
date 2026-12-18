@@ -48,7 +48,7 @@ func setInterval(value string, plain bool, stdout, stderr io.Writer) int {
 		waitReady: waitForInterval,
 	})
 	if err != nil {
-		renderer.Error(err.Error(), "Check the service with systemctl status limpet-agent")
+		renderer.Error(err.Error(), daemonGuidance())
 		return 1
 	}
 

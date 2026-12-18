@@ -172,7 +172,11 @@ func runDaemon() {
 
 			if op == "sync" || op == "rotate" || op == "down" || op == "up" {
 				if !enrolled.Load() {
-					return control.Response{Error: "not enrolled. Run sudo limpet up --token-file PATH"}
+					if op == "up" {
+						return control.Response{State: "unenrolled", Error: "Run limpet up in a terminal or use --token-file PATH or --token-file -"}
+					}
+
+					return control.Response{State: "unenrolled", Error: "Run limpet up to enroll this host"}
 				}
 
 				return ops.request(op)

@@ -44,7 +44,7 @@ failed, so the dashboard still shows data from 10:00. Both timestamps start over
 | Unenrolled          | [Enroll the host](#enroll-after-installation) with a one-time token.                                        |
 | Daemon unavailable  | Run `sudo systemctl status limpet-agent`. The CLI couldn't reach the local service.                         |
 
-Use `limpet --version` to check the installed binary and `limpet --help` to list commands.
+Use `limpet --version` to check the installed binary and `limpet` to list commands.
 Any local user can read status and the active interval and Docker collection settings. Changes require root.
 
 ## Check a patch immediately
@@ -110,18 +110,21 @@ limpet status
 
 When the state is **Unenrolled**, open **Limpets → Install a limpet** in the correct organization.
 Choose **Generate install command**, then **Show token only**. The token works once and expires after an hour.
-Save it in a private file readable only by root, then run
+Run the command below and paste the token at the hidden prompt. If you're already root, run `limpet up`.
 
 ```sh
-sudo limpet up --token-file /run/secrets/limpet-token
+sudo limpet up
 limpet status
 ```
 
-You can also pipe the token from a secret manager into `sudo limpet up --token-file -`.
 If enrollment succeeded but the first upload failed, the agent already has credentials. Fix the upload
 problem and run `sudo limpet sync`. An enrolled agent refuses a replacement token.
 
 ## Use the CLI in scripts
+
+For automated enrollment, use `sudo limpet up --token-file /run/secrets/limpet-token` with a private
+file readable only by root, or pipe the token from a secret manager into `sudo limpet up --token-file -`.
+Pass an explicit token source when enrolling in JSON mode.
 
 Use `limpet --plain status` for plain text or `--json` for structured output. Status, `config show`, `up`,
 `down`, `rotate` and `sync` support JSON. A successful status query can still report a paused agent or a

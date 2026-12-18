@@ -373,13 +373,13 @@ while the limpet runs under a rootful engine), add its group id
 
 On a CLI-capable release, the systemd installer adds `limpet` alongside `limpet-agent`. If another program
 already uses that name, use `limpet-agent` directly. The existing unattended install still works. To enroll
-separately, pass `--install-only --server https://api.example.com` to the installer in place of a token.
+separately, pass `--install-only --server https://api.example.com` to the installer. Create a one-time token
+in the dashboard and paste it at the hidden prompt from `sudo limpet up` (`limpet up` as root).
 
 ```sh
 limpet --version
 limpet status --json
 limpet config show
-sudo limpet up --token-file /run/secrets/limpet-token
 sudo limpet sync
 sudo limpet config set interval 30m
 sudo limpet rotate
@@ -387,7 +387,9 @@ sudo limpet down
 sudo limpet up
 ```
 
-Use `--token-file -` to read the single-use token from stdin. If the first upload fails after enrollment, the
+Run `limpet` to list commands. For automated enrollment, pass `--token-file /run/secrets/limpet-token`
+to `up` or use `--token-file -` to read the token from stdin. JSON mode requires an explicit token source
+for first enrollment. If the first upload fails after enrollment, the
 credentials are already saved. Inspect `limpet status` and retry with `sudo limpet sync`. Sync collects this host
 immediately and respects API backoff. Rotation saves a new secret for the same identity.
 

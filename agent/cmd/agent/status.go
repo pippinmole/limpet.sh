@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
+	"os/exec"
 	"time"
 
 	"github.com/pippinmole/limpet.sh/agent/internal/control"
@@ -54,10 +56,18 @@ func showStatus(socketPath string, plain, asJSON bool, stdout, stderr io.Writer)
 }
 
 func renderStatus(renderer *terminal.Renderer, response control.Response) {
+	run := func(command, purpose string) {
+		if os.Geteuid() != 0 {
+			command = "sudo " + command
+		}
+
+		fmt.Fprintf(renderer.Out, "  Run %s to %s.\n", renderer.Command(command), purpose)
+	}
+
 	switch response.State {
 	case "daemon unavailable":
 		renderer.Warn("Daemon unavailable")
-		fmt.Fprintln(renderer.Out, "  Check the service with systemctl status limpet-agent")
+		fmt.Fprintln(renderer.Out, "  "+daemonGuidance())
 
 		return
 	case "reporting":
@@ -72,24 +82,38 @@ func renderStatus(renderer *terminal.Renderer, response control.Response) {
 		renderer.Warn("Upload failed")
 	}
 
-	interval := "unknown"
-	if response.IntervalSeconds > 0 {
-		interval = (time.Duration(response.IntervalSeconds) * time.Second).String()
-	}
-
 	row := func(label, value string) {
-		if value == "" {
-			value = "unknown"
+		if value != "" {
+			fmt.Fprintf(renderer.Out, "  %-14s %s\n", label, terminal.Clean(value))
 		}
-
-		fmt.Fprintf(renderer.Out, "  %-14s %s\n", label, terminal.Clean(value))
 	}
 	row("Daemon version", response.Version)
-	row("Interval", interval)
+
+	if response.State == "unenrolled" {
+		run("limpet up", "enroll this host")
+		return
+	}
+
+	if response.IntervalSeconds > 0 {
+		row("Interval", (time.Duration(response.IntervalSeconds) * time.Second).String())
+	}
+
 	row("Last attempt", response.LastAttempt)
 	row("Last accepted", response.LastSuccess)
+	row("Upload error", response.Error)
 
-	if response.Error != "" {
-		row("Upload error", response.Error)
+	switch response.State {
+	case "paused":
+		run("limpet up", "resume reporting")
+	case "upload failed":
+		run("limpet sync", "retry the upload")
 	}
+}
+
+func daemonGuidance() string {
+	if _, err := exec.LookPath("systemctl"); err != nil {
+		return "Check the agent process and its logs. In Docker, run docker logs <container> on the host."
+	}
+
+	return "Check the service with systemctl status limpet-agent"
 }

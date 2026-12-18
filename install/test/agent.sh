@@ -469,7 +469,7 @@ case_install_only() {
   exits 0
   check "service active before enrollment" active
   check "service enabled before enrollment" systemctl is-enabled --quiet limpet-agent
-  check "installer shows enrollment command" said 'sudo limpet up --token-file'
+  check "installer shows interactive enrollment command" said 'Run sudo limpet up (or limpet up as root) and paste the token when prompted.'
   check "unenrolled through socket" status_is unenrolled
   check "no saved credentials" [ ! -e "$state/credentials.json" ]
   check "no token in agent.env" lacks LIMPET_ENROLLMENT_TOKEN "$etc/agent.env"

@@ -543,8 +543,8 @@ main() {
   if paused; then
     echo "Reporting is paused. Resume with sudo limpet up."
   elif [ -n "$install_only" ]; then
-    echo "The agent is unenrolled. Create an enrollment token in the dashboard and save it in a private file."
-    echo "Run sudo limpet up --token-file PATH to enroll and send the first report."
+    echo "The agent is unenrolled. Create an enrollment token in the dashboard."
+    echo "Run sudo limpet up (or limpet up as root) and paste the token when prompted."
   else
     echo "To see whether its reports arrive: journalctl -u limpet-agent."
   fi

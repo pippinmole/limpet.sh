@@ -112,7 +112,7 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 	for name, short := range map[string]string{
 		"rotate": "Rotate credentials now (sudo)",
 		"down":   "Pause reporting across restarts (sudo)",
-		"up":     "Enroll or resume reporting (sudo)",
+		"up":     "Enroll interactively or resume reporting (sudo)",
 		"sync":   "Collect and upload now (sudo)",
 	} {
 		var tokenFile string
@@ -128,6 +128,7 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 		operation.Flags().BoolVar(&asJSON, "json", false, "Output JSON")
 
 		if name == "up" {
+			operation.Example = "  sudo limpet up\n  sudo limpet up --token-file /run/secrets/limpet-token"
 			operation.SetFlagErrorFunc(func(_ *cobra.Command, _ error) error { return errors.New("invalid up flags") })
 			operation.Flags().StringVar(&tokenFile, "token-file", "", "Read the enrollment token from a file or - for stdin")
 		}

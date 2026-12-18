@@ -2,6 +2,7 @@ package control
 
 import (
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -112,4 +113,47 @@ func TestTrackerConcurrentSnapshot(t *testing.T) {
 	if tracker.Snapshot().LastSuccess == "" {
 		t.Fatal("missing success")
 	}
+}
+
+func TestListenerProtectsActiveSocketAndRecoversStaleSocket(t *testing.T) {
+	dir, err := os.MkdirTemp("/tmp", "limpet-sock-") //nolint:usetesting // Short paths for Unix sockets on macOS.
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { os.RemoveAll(dir) })
+
+	path := filepath.Join(dir, "agent.sock")
+
+	original, err := net.ListenUnix("unix", &net.UnixAddr{Net: "unix", Name: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	original.SetUnlinkOnClose(false)
+	defer original.Close()
+
+	handle := func(string, string) Response { return Response{} }
+	if other, err := Listen(path, handle); err == nil {
+		other.Close()
+		t.Fatal("second daemon replaced a live socket")
+	}
+
+	conn, err := net.Dial("unix", path)
+	if err != nil {
+		t.Fatalf("original socket inaccessible: %v", err)
+	}
+
+	conn.Close()
+
+	if err := original.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	replacement, err := Listen(path, handle)
+	if err != nil {
+		t.Fatalf("recover stale socket: %v", err)
+	}
+
+	replacement.Close()
 }

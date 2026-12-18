@@ -13,14 +13,19 @@ import (
 )
 
 func TestStatusDisplaysDaemonState(t *testing.T) {
+	sudo := ""
+	if os.Geteuid() != 0 {
+		sudo = "sudo "
+	}
+
 	for _, tc := range []struct {
-		state, summary string
+		state, summary, guidance string
 	}{
-		{"paused", "Paused"},
-		{"unenrolled", "Unenrolled"},
-		{"awaiting first push", "Awaiting first push"},
-		{"reporting", "Reporting"},
-		{"upload failed", "Upload failed"},
+		{"paused", "Paused", "Run " + sudo + "limpet up to resume reporting."},
+		{"unenrolled", "Unenrolled", "Run " + sudo + "limpet up to enroll this host."},
+		{"awaiting first push", "Awaiting first push", ""},
+		{"reporting", "Reporting", ""},
+		{"upload failed", "Upload failed", "Run " + sudo + "limpet sync to retry the upload."},
 	} {
 		t.Run(tc.state, func(t *testing.T) {
 			path := statusTestSocket(t)
@@ -30,9 +35,19 @@ func TestStatusDisplaysDaemonState(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 
 			code := dispatchAt(path, []string{"--plain", "status"}, &stdout, &stderr)
-			for _, expected := range []string{tc.summary, "v1.2.3", "30m0s", "Last accepted  unknown"} {
+			for _, expected := range []string{tc.summary, "v1.2.3", tc.guidance} {
 				if !strings.Contains(stdout.String(), expected) {
 					t.Errorf("status missing %q in %q", expected, stdout.String())
+				}
+			}
+
+			if gotInterval := strings.Contains(stdout.String(), "30m0s"); gotInterval != (tc.state != "unenrolled") {
+				t.Errorf("unexpected interval visibility in %q", stdout.String())
+			}
+
+			for _, unexpected := range []string{"Last attempt", "Last accepted", "unknown"} {
+				if strings.Contains(stdout.String(), unexpected) {
+					t.Errorf("status contains %q in %q", unexpected, stdout.String())
 				}
 			}
 
@@ -40,6 +55,33 @@ func TestStatusDisplaysDaemonState(t *testing.T) {
 				t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 			}
 		})
+	}
+}
+
+func TestStatusDisplaysKnownUploadDetails(t *testing.T) {
+	path := statusTestSocket(t)
+	serveStatusOnce(t, path, control.Response{
+		State:       "upload failed",
+		LastAttempt: "2026-12-18T12:30:00Z",
+		LastSuccess: "2026-12-18T12:00:00Z",
+		Error:       "timeout",
+	})
+
+	var stdout, stderr bytes.Buffer
+
+	code := dispatchAt(path, []string{"status"}, &stdout, &stderr)
+	for _, expected := range []string{
+		"Last attempt   2026-12-18T12:30:00Z",
+		"Last accepted  2026-12-18T12:00:00Z",
+		"Upload error   timeout",
+	} {
+		if !strings.Contains(stdout.String(), expected) {
+			t.Errorf("status missing %q in %q", expected, stdout.String())
+		}
+	}
+
+	if code != 0 || stderr.Len() != 0 || strings.Contains(stdout.String(), "\x1b") {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 	}
 }
 

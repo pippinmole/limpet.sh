@@ -105,6 +105,11 @@ func (r *Renderer) Warn(message string) {
 	fmt.Fprintf(r.Out, "%s %s\n", mark, Clean(message))
 }
 
+// Command formats a command for inclusion in terminal guidance.
+func (r *Renderer) Command(command string) string {
+	return r.color("1;36", Clean(command))
+}
+
 // Step begins a live progress step. Call Finish to replace it with a stable result.
 func (r *Renderer) Step(message string) *Progress {
 	p := &Progress{r: r, message: Clean(message), stop: make(chan struct{}), done: make(chan struct{})}
