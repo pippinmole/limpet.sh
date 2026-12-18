@@ -271,6 +271,8 @@ test("every MCP tool stays inside the API token's organization", async () => {
       const res = await fetch(app.origin + "/api/mcp", {
         method: "POST",
         headers: {
+          // A conflicting browser session must never override the token.
+          ...(name === "get_workspace_summary" ? { cookie: alpha.cookie } : {}),
           authorization: "Bearer " + key.token,
           accept: "application/json, text/event-stream",
           "content-type": "application/json",

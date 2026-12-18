@@ -47,7 +47,17 @@ function withoutCookies(request: Request): Request {
 
   headers.delete("cookie");
 
-  return new Request(request, { headers });
+  // Next can pass a proxy that Node's Request constructor cannot copy.
+  // Forward the POST body as a stream while dropping only the cookies.
+  const init = {
+    method: request.method,
+    headers,
+    body: request.body,
+    duplex: "half" as const,
+    signal: request.signal,
+  };
+
+  return new Request(request.url, init);
 }
 
 // A credential that verified but no longer maps to an enabled user who
