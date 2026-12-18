@@ -112,7 +112,7 @@ function expectContent(page: string, body: string, org: Organization) {
     page === "/settings/general"
       ? org.slug
       : page === "/settings/integrations"
-        ? "Without a browser"
+        ? "Connect an AI assistant"
         : page === "/vulnerabilities"
           ? "CVE-2026-12345"
           : org.marker;

@@ -1,37 +1,58 @@
 "use client";
 
 import { SettingsIcon } from "@limpet/ui/lib/chatcn-icons";
-import { usePathname } from "next/navigation";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 
-import { OrgLink, useOrgPath } from "@/components/org-link";
+import { OrgLink } from "@/components/org-link";
 import {
+  SidebarContent,
+  SidebarGroup,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  useSidebar,
 } from "@/components/ui/sidebar";
 
-import { checkIsActive } from "./nav-group";
-import { SETTINGS_URL, settingsSections } from "./settings-sections";
+import { NavGroup } from "./nav-group";
+import { settingsSections } from "./settings-sections";
 
-// Settings sits in the sidebar footer, just above the user menu, rather
-// than in the main nav list. It opens the first section directly.
-export function NavSettings() {
-  const { setOpenMobile } = useSidebar();
-  const pathname = usePathname();
-  const settings = useOrgPath()(SETTINGS_URL);
-  const active = checkIsActive(pathname, { url: settings }, [settings]);
-
+// Leave the mobile drawer open when switching levels. NavGroup closes it
+// when the user chooses a destination.
+export function SettingsLink() {
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        <SidebarMenuButton asChild isActive={active} tooltip="Settings">
-          <OrgLink href={settingsSections[0].url} onClick={() => setOpenMobile(false)}>
+        <SidebarMenuButton asChild tooltip="Settings">
+          <OrgLink href={settingsSections[0].url}>
             <SettingsIcon />
             <span>Settings</span>
+            <ChevronRight className="ml-auto group-data-[collapsible=icon]:hidden" />
           </OrgLink>
         </SidebarMenuButton>
       </SidebarMenuItem>
     </SidebarMenu>
+  );
+}
+
+export function NavSettings() {
+  return (
+    <SidebarContent>
+      <SidebarGroup>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild tooltip="Back to dashboard">
+              <OrgLink href="/">
+                <ArrowLeft />
+                <span>Back to dashboard</span>
+              </OrgLink>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarGroup>
+      <NavGroup
+        title="Settings"
+        items={settingsSections}
+        navUrls={settingsSections.map((section) => section.url)}
+      />
+    </SidebarContent>
   );
 }
