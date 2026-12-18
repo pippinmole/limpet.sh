@@ -4,7 +4,8 @@
 usage: stub-api.py PORT OUTDIR
 
 Appends each enrollment to OUTDIR/enroll.jsonl and keeps the last snapshot
-in OUTDIR/snapshot.json. Anything else is 404, which the agent treats as a
+in OUTDIR/snapshot.json. Rotation changes the expected bearer secret.
+Unknown routes return 404, which the agent treats as a
 server without remote targets.
 """
 
@@ -24,7 +25,13 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/v1/enroll":
             with open(os.path.join(outdir, "enroll.jsonl"), "ab") as f:
                 f.write(body + b"\n")
+            self.server.secret = "s"
             self.reply(200, b'{"agent_id":"a","agent_secret":"s"}')
+        elif self.headers.get("Authorization") != "Bearer " + self.server.secret:
+            self.send_error(401)
+        elif self.path == "/v1/agent/rotate":
+            self.server.secret = "rotated"
+            self.reply(200, b'{"agent_id":"a","agent_secret":"rotated"}')
         elif self.path == "/v1/snapshots":
             # Renamed into place, so the test never reads half a file.
             tmp = os.path.join(outdir, "snapshot.tmp")

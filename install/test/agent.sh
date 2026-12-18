@@ -178,10 +178,6 @@ case_bad_signature() {
 case_warns_about_container() {
   stub=$top/docker
   mkdir "$stub"
-  if [ -e "$cli" ] || [ -L "$cli" ]; then
-    fail "CLI path still in use"
-    return
-  fi
   printf '#!/bin/sh\necho "web nginx:1"\necho "old-agent ghcr.io/pippinmole/limpet-agent:0.1.2"\n' >"$stub/docker"
   chmod +x "$stub/docker"
   run --server "$api" --token tok --version 8.8.8
@@ -486,6 +482,12 @@ case_install_only() {
   check "enrollment sent token to API" [ "$(jq -r .enrollment_token "$api_out/enroll.jsonl")" = cli_tok ]
   check "status reporting" status_is reporting
   check "first snapshot received" snapshot_from 1.0.1
+  check "public status" runuser -u nobody -- "$cli" status --json
+  check "public settings" runuser -u nobody -- "$cli" config show --json
+  if runuser -u nobody -- "$cli" down; then
+    fail "unprivileged down succeeded"
+  fi
+  check "rotate succeeds" "$cli" rotate
 
   rm -f "$api_out/snapshot.json"
   check "sync succeeds" "$cli" sync
@@ -493,8 +495,15 @@ case_install_only() {
   before=$(sha "$state/credentials.json")
   check "down succeeds" "$cli" down
   check "status paused" status_is paused
+  check "change interval while paused" "$cli" config set interval 30m
+  check "still paused after restart" status_is paused
+  if "$cli" sync; then
+    fail "sync while paused succeeded"
+  fi
+  rm -f "$api_out/snapshot.json"
   check "up resumes without a token" "$cli" up
-  check "status reporting after up" status_is reporting
+  wait_for 60 status_is reporting || fail "no successful upload after resume"
+  check "new credential survives restart" snapshot_from 1.0.1
   check "credentials preserved" [ "$(sha "$state/credentials.json")" = "$before" ]
   check "enrolled once" [ "$(enrollments)" = 1 ]
 }
@@ -508,10 +517,6 @@ cp -r "$rel/v1.0.0" "$rel/v6.6.6"
 mkdir "$rel/v7.7.7"
 for a in amd64 arm64; do
   echo corrupted >>"$rel/v6.6.6/limpet-agent_linux_$a"
-  if [ -e "$cli" ] || [ -L "$cli" ]; then
-    fail "CLI path still in use"
-    return
-  fi
   printf '#!/bin/sh\necho crashing\nexit 1\n' >"$rel/v7.7.7/limpet-agent_linux_$a"
 done
 (cd "$rel/v7.7.7" && sha256sum limpet-agent_linux_* >SHA256SUMS)
