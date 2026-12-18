@@ -159,7 +159,11 @@ export async function expectImageErrors(
 
 // data_status for the tool tests: every source current, or with `reason` a
 // gap on "unread-01" in each. Records the sources and hosts asked for.
-export function fakeDataStatus(reason?: GapReason, hostId = "unread") {
+export function fakeDataStatus(
+  reason?: GapReason,
+  hostId = "unread",
+  confirmedAt: string | null = null,
+) {
   const asked: [readonly string[], string[] | null][] = [];
 
   const factsOf = (sources: readonly DataSource[]) =>
@@ -181,7 +185,7 @@ export function fakeDataStatus(reason?: GapReason, hostId = "unread") {
               },
               clusterId: null,
               reason,
-              confirmedAt: null,
+              confirmedAt,
               detail: null,
             },
           ]

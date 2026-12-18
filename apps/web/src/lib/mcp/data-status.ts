@@ -100,6 +100,15 @@ export const IMAGE_USE_SOURCES = [
   "containers:docker",
 ] as const satisfies readonly DataSource[];
 
+// What the listening ports and which of them Docker publishes depend on:
+// listening sockets, published ports of containers, and Swarm's ingress ports.
+export const LISTENING_PORT_SOURCES = [
+  "listeners:tcp",
+  "listeners:udp",
+  "containers:docker",
+  SWARM,
+] as const satisfies readonly DataSource[];
+
 export const GAP_REASONS = [
   "remote_host",
   "not_enabled",
@@ -477,7 +486,7 @@ export function gapsByHost(facts: SourceFacts[]): Map<string, MissingData> {
 // data_status together with every host's own gaps.
 export async function getHostDataStatus(
   ctx: ToolContext,
-  sources: readonly HostSource[],
+  sources: readonly DataSource[],
   hostIds: string[] | null = null,
 ) {
   const facts = await getSourceFacts(ctx, sources, hostIds);
@@ -486,6 +495,15 @@ export async function getHostDataStatus(
 }
 
 export type GetHostDataStatus = typeof getHostDataStatus;
+
+// True when the source has any gap on the host: never read, but also cut at
+// the size limit, out of date, failed or not collected any more. A "no", 0 or
+// false from that source says nothing then; give null or "unknown". Use this
+// for a per-host answer, and neverRead only when the last known data still
+// counts. Not for services:swarm: a cluster's gaps have no host, so they are
+// not in a host's missing data; check data_status for those.
+export const hasGap = (missing: MissingData, ...sources: HostSource[]) =>
+  missing.some((m) => (sources as DataSource[]).includes(m.source));
 
 // True when the data was never read, so a count of 0 or a "no" says nothing.
 export const neverRead = (missing: MissingData, source: DataSource) =>

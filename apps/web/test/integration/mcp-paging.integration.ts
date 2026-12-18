@@ -115,6 +115,17 @@ beforeAll(async () => {
      SELECT unnest($1::bigint[]), 2, 0, 5, 1`,
     [sboms],
   );
+  // The same port on every host, all interfaces, first in the list: equal
+  // but for the host. The same again over UDP, then a loopback one.
+  await testPool.query(
+    `INSERT INTO host_listeners (host_id, transport, proto, local_addr, port, process_name, row_key,
+                                 row_hash, first_seen_at)
+     SELECT h, t, t, a, p, 'svc', t || a || p, t || a || p, now()
+     FROM unnest($1::uuid[]) h,
+          (VALUES ('tcp', '0.0.0.0', 1), ('udp', '0.0.0.0', 1), ('tcp', '0.0.0.0', 22),
+                  ('tcp', '127.0.0.1', 631)) v(t, a, p)`,
+    [hosts],
+  );
 }, 30_000);
 
 afterAll(async () => {
@@ -165,6 +176,8 @@ const CASES: Case[] = [
     lists: ["image_vulnerabilities"],
   },
   { tool: "list_resolved", args: {}, lists: ["items"], images: true },
+  { tool: "list_listening_ports", args: {}, lists: ["ports"] },
+  { tool: "list_listening_ports", args: { port: 1 }, lists: ["ports"] },
 ];
 
 // find_package puts its two lists in one array, hosts first.

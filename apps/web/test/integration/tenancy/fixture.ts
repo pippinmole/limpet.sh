@@ -116,6 +116,11 @@ async function seed(label: string) {
     VALUES ($1,'vulnerable_package',$2,'CVE-2026-12345','openssl','{openssl}',ARRAY[$3::bigint],$2,'high')`,
     [host, marker, software],
   );
+  await testPool.query(
+    `INSERT INTO host_listeners (host_id,transport,proto,local_addr,port,process_name,row_key,row_hash,first_seen_at)
+    VALUES ($1,'tcp','tcp','0.0.0.0',8443,$2,$2,$2,now())`,
+    [host, marker],
+  );
   const image = "sha256:" + randomUUID().replaceAll("-", "");
 
   images.push(image);

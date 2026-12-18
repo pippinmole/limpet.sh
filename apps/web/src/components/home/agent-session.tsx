@@ -189,43 +189,42 @@ const CONVERSATIONS: Conversation[] = [
     ],
   },
   {
-    question: "Is anything exposed to the internet that shouldn't be?",
+    question: "What is listening on all interfaces on my servers?",
     tools: [
       {
-        name: "list_exposed_ports",
-        args: '(scope: "public")',
-        result: "3 ports reachable from the internet",
+        name: "list_listening_ports",
+        args: '(binding: "all_interfaces")',
+        result: "3 ports on all interfaces",
       },
     ],
-    answer:
-      "Two of them shouldn't be. Docker publishes them directly, so your ufw rules never apply:",
-    cols: "9ch 11ch 11ch 12ch auto",
+    answer: "Docker publishes two of them, and ufw rules don't apply to ports Docker publishes:",
+    cols: "9ch 11ch 11ch 18ch auto",
     rows: [
       [
         { text: "db-01", tone: "strong" },
         { text: "5432/tcp", tone: "amber" },
         { text: "postgres", tone: "muted" },
-        { text: "bypasses ufw", tone: "red", pill: true },
+        { text: "published by Docker", tone: "amber", pill: true },
         { text: "bind to 127.0.0.1 in compose", arrow: true },
       ],
       [
         { text: "web-02", tone: "strong" },
         { text: "6379/tcp", tone: "amber" },
         { text: "redis", tone: "muted" },
-        { text: "bypasses ufw", tone: "red", pill: true },
+        { text: "published by Docker", tone: "amber", pill: true },
         { text: "bind to 127.0.0.1 in compose", arrow: true },
       ],
       [
         { text: "web-01", tone: "strong" },
         { text: "22/tcp", tone: "amber" },
         { text: "sshd", tone: "muted" },
-        { text: "allowed", tone: "green", pill: true },
-        { text: "expected, key-only auth", tone: "subtle" },
+        { text: "not Docker", tone: "muted" },
+        { text: "limpet.sh can't see its firewall rules", tone: "subtle" },
       ],
     ],
     offer: [
       "Want me to change both compose files?",
-      "I'll show you the diff first, then check limpet.sh until both ports are closed.",
+      "I'll show you the diff first, then check limpet.sh until both ports are bound to 127.0.0.1.",
     ],
   },
 ];

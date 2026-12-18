@@ -7,6 +7,7 @@ import { getHostRemediationTool } from "./tools/host-remediation";
 import { getImageVulnerabilities } from "./tools/image-vulnerabilities";
 import { listImages } from "./tools/images";
 import { listHosts } from "./tools/hosts";
+import { listListeningPorts } from "./tools/listening-ports";
 import { listResolved } from "./tools/resolved";
 import { listTopVulnerabilities } from "./tools/top-vulnerabilities";
 import { getVulnerability } from "./tools/vulnerability";
@@ -29,4 +30,5 @@ export const MCP_TOOLS: McpTool[] = [
   findPackage,
   getFindingStatusTool,
   listResolved,
+  listListeningPorts,
 ];
