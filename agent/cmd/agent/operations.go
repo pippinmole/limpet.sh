@@ -68,7 +68,9 @@ type operationOptions struct {
 	force, localOnly, yes bool
 }
 
-func confirmLogout(options operationOptions, jsonMode bool, stderr io.Writer) error {
+func confirmLogout(options operationOptions, jsonMode bool, renderer *terminal.Renderer) error {
+	stderr := renderer.Err
+
 	if options.yes {
 		return nil
 	}
@@ -77,17 +79,14 @@ func confirmLogout(options operationOptions, jsonMode bool, stderr io.Writer) er
 		return errors.New("pass --yes to confirm logout without an interactive terminal")
 	}
 
-	message := "This will stop reporting and revoke this agent. Hosts and history will be preserved. " + loginHint
-	if options.localOnly {
-		message = "This will clear local credentials only. Revoke this agent in the dashboard to prevent further use."
+	switch {
+	case options.force:
+		renderer.Confirm("Replace this enrollment?", "This will revoke this agent before enrolling again.", "If enrollment fails, this machine will stay logged out.")
+	case options.localOnly:
+		renderer.Confirm("Log out locally?", "This will clear local credentials only.", "Revoke this agent in the dashboard to prevent further use.")
+	default:
+		renderer.Confirm("Log out of Limpet?", "This will stop reporting and revoke this agent.", "Your hosts and history will be preserved.")
 	}
-
-	if options.force {
-		message = "This will revoke this agent before enrolling again. If enrollment fails, this machine will stay logged out."
-	}
-
-	fmt.Fprintln(stderr, message)
-	fmt.Fprint(stderr, "Continue? [y/N] ")
 
 	var answer string
 	if _, err := fmt.Fscanln(os.Stdin, &answer); err != nil || (!strings.EqualFold(answer, "y") && !strings.EqualFold(answer, "yes")) {
@@ -109,7 +108,7 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 
 	var confirmErr error
 	if os.Geteuid() == 0 && (op == "logout" || options.force) {
-		confirmErr = confirmLogout(options, asJSON, stderr)
+		confirmErr = confirmLogout(options, asJSON, renderer)
 	}
 
 	switch {
@@ -190,9 +189,15 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 	case op == "logout" && !options.localOnly && result.State == logoutComplete && result.Error == "":
 		progress.Finish(true, "Credentials revoked")
 		renderer.Success("Local credentials cleared")
-		renderer.Success("Logged out")
+		fmt.Fprintln(stdout)
+		renderer.Success("Successfully logged out")
 	case result.Error == "" && progress != nil:
 		progress.Finish(true, result.State)
+
+		if op == "up" && result.State == "First report sent" {
+			fmt.Fprintln(stdout)
+			renderer.Success("You're up and running!")
+		}
 	case result.Error == "":
 		renderer.Success(result.State)
 	case progress == nil:
@@ -205,7 +210,9 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 		progress.Finish(false, result.Error+guidance)
 	}
 
-	if result.Hint != "" && !asJSON {
+	if op == "logout" && result.Error == "" && !asJSON {
+		renderLoginSteps(renderer)
+	} else if result.Hint != "" && !asJSON {
 		output := stdout
 		if result.Error != "" {
 			output = stderr
@@ -254,4 +261,18 @@ func firstUp(socketPath, token string, force bool, ui *terminal.Renderer, jsonMo
 	}
 
 	return control.Response{State: "enrolled", Error: "credentials saved, first upload unconfirmed"}
+}
+
+func renderLoginSteps(r *terminal.Renderer) {
+	r.Heading("To log back in")
+
+	path := "Limpets → Install a limpet"
+	if r.Plain {
+		path = "Limpets > Install a limpet"
+	}
+
+	fmt.Fprintf(r.Out, "    %s Open %s in the dashboard.\n", r.Number(1), path)
+	fmt.Fprintf(r.Out, "    %s Generate a new enrollment token.\n", r.Number(2))
+	fmt.Fprintf(r.Out, "    %s Run %s\n", r.Number(3), r.Command("sudo limpet up"))
+	fmt.Fprintf(r.Out, "    %s Paste the token when prompted.\n\n", r.Number(4))
 }

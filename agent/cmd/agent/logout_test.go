@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pippinmole/limpet.sh/agent/internal/terminal"
 	"github.com/pippinmole/limpet.sh/agent/internal/transport"
 )
 
@@ -83,7 +84,25 @@ func TestLogoutCommands(t *testing.T) {
 		}
 	}
 
-	if confirmLogout(operationOptions{}, true, &bytes.Buffer{}) == nil || confirmLogout(operationOptions{tokenFile: "-"}, false, &bytes.Buffer{}) == nil {
+	renderer := terminal.New(nil, nil, true)
+	if confirmLogout(operationOptions{}, true, renderer) == nil || confirmLogout(operationOptions{tokenFile: "-"}, false, renderer) == nil {
 		t.Fatal("noninteractive logout did not require confirmation")
+	}
+}
+
+func TestLoginSteps(t *testing.T) {
+	for _, plain := range []bool{true, false} {
+		var out bytes.Buffer
+		renderLoginSteps(&terminal.Renderer{Out: &out, Plain: plain})
+
+		got := out.String()
+		if strings.Contains(got, "\x1b") == plain || strings.Count(got, "sudo limpet up") != 1 {
+			t.Fatalf("unexpected login instructions: %q", got)
+		}
+
+		lines := strings.Split(strings.TrimSpace(got), "\n")
+		if len(lines) != 6 || !strings.Contains(lines[2], "Install a limpet") || !strings.Contains(lines[3], "Generate") || !strings.Contains(lines[4], "sudo limpet up") || !strings.Contains(lines[5], "Paste") {
+			t.Fatalf("expected four separate steps: %q", got)
+		}
 	}
 }
