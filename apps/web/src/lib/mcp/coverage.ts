@@ -39,12 +39,12 @@ export const TABLE_COVERAGE: Record<string, TableCoverage> = {
   },
 
   // Docker and images
-  host_docker: { covered: ["get_host"] },
+  host_docker: { covered: ["get_host", "list_swarm_services"] },
   host_containers: { covered: ["list_containers"] },
   host_images: { covered: ["list_images", "get_host"] },
   container_images: { covered: ["list_images"] },
-  swarm_clusters: { pending: 102 },
-  swarm_services: { pending: 102 },
+  swarm_clusters: { covered: ["list_swarm_services"] },
+  swarm_services: { covered: ["list_swarm_services"] },
   image_sbom_state: { covered: ["list_images", "get_image_vulnerabilities"] },
   image_sbom_scores: { covered: ["list_images", "get_image_vulnerabilities"] },
   image_sbom_vulns: { covered: ["get_image_vulnerabilities", "get_finding_status"] },

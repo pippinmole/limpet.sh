@@ -155,6 +155,28 @@ beforeAll(async () => {
      FROM unnest($1::uuid[]) h, unnest(ARRAY[true, false]) l, unnest(ARRAY[true, false]) a`,
     [hosts],
   );
+  // Two Swarms with the same service names, in each real mode: equal but for
+  // the ids. Those short of tasks (replicated, global) come first. More
+  // clusters than a page, and Swarm hosts that are in none of them.
+  await testPool.query(
+    `INSERT INTO swarm_clusters (workspace_id, cluster_id, set_hash, confirmed_at, changed_at,
+                                 first_seen_at, last_manager_host_id)
+     SELECT $1, 'page' || n, 'h', now(), now(), now(), $2 FROM generate_series(1, 3) n`,
+    [workspaceId, hosts[0]],
+  );
+  await testPool.query(
+    `INSERT INTO swarm_services (workspace_id, cluster_id, service_id, name, mode, running_tasks,
+                                 desired_tasks, row_key, row_hash, live_hash, first_seen_at)
+     SELECT $1, c, m || n || c, 'aaa', m, 0, 1, m || n || c, 'x', 'x', now()
+     FROM unnest(ARRAY['page1', 'page2']) c, generate_series(1, 2) n,
+          unnest(ARRAY['replicated', 'global', 'replicated-job', 'global-job']) m`,
+    [workspaceId],
+  );
+  await testPool.query(
+    `INSERT INTO host_docker (host_id, swarm_state, swarm_role)
+     SELECT h, 'active', 'worker' FROM unnest($1::uuid[]) h`,
+    [hosts],
+  );
 }, 30_000);
 
 afterAll(async () => {
@@ -217,6 +239,12 @@ const CASES: Case[] = [
   { tool: "list_host_users", args: {}, lists: ["users"] },
   { tool: "list_host_users", args: { admin_only: true }, lists: ["users"] },
   { tool: "list_host_users", args: { login_only: true }, lists: ["users"] },
+  {
+    tool: "list_swarm_services",
+    args: {},
+    lists: ["clusters", "services", "hosts_without_cluster"],
+  },
+  { tool: "list_swarm_services", args: { cluster: "page1", query: "aaa" }, lists: ["services"] },
 ];
 
 // find_package puts its two lists in one array, hosts first.
