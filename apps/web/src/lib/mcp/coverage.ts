@@ -40,7 +40,7 @@ export const TABLE_COVERAGE: Record<string, TableCoverage> = {
 
   // Docker and images
   host_docker: { pending: 101 },
-  host_containers: { pending: 97 },
+  host_containers: { covered: ["list_containers"] },
   host_images: { pending: 101 },
   container_images: { pending: 101 },
   swarm_clusters: { pending: 102 },

@@ -109,6 +109,9 @@ export const LISTENING_PORT_SOURCES = [
   SWARM,
 ] as const satisfies readonly DataSource[];
 
+// What the containers of a host and their inspect details depend on.
+export const CONTAINER_SOURCES = ["containers:docker"] as const satisfies readonly DataSource[];
+
 export const GAP_REASONS = [
   "remote_host",
   "not_enabled",

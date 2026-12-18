@@ -250,4 +250,10 @@ export const TOOL_CASES: Record<
   ],
   list_resolved: ({ ids }) => [{}, { host: ids.host }],
   list_listening_ports: ({ ids }) => [{}, { host: ids.host }, { binding: "all_interfaces" }],
+  list_containers: ({ ids, marker }) => [
+    {},
+    { host: ids.host },
+    { state: "running" },
+    { query: marker },
+  ],
 };

@@ -121,6 +121,11 @@ async function seed(label: string) {
     VALUES ($1,'tcp','tcp','0.0.0.0',8443,$2,$2,$2,now())`,
     [host, marker],
   );
+  await testPool.query(
+    `INSERT INTO host_containers (host_id,container_id,name,state,privileged,row_key,row_hash,detail_hash,live_hash,first_seen_at)
+    VALUES ($1,$2,$2,'running',true,$2,$2,$2,$2,now())`,
+    [host, marker],
+  );
   const image = "sha256:" + randomUUID().replaceAll("-", "");
 
   images.push(image);
