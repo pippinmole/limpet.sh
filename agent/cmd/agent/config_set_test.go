@@ -1,0 +1,173 @@
+package main
+
+import (
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestParseInterval(t *testing.T) {
+	for value, want := range map[string]time.Duration{
+		"1s": time.Second, "1000ms": time.Second, "1m30s": 90 * time.Second, "168h": 7 * 24 * time.Hour,
+	} {
+		got, err := parseInterval(value)
+		if err != nil || got != want {
+			t.Errorf("parseInterval(%q) = %v, %v, want %v", value, got, err, want)
+		}
+	}
+
+	for _, value := range []string{"", "0s", "-1s", "999ms", "1.1s", "168h1s", "90", "1s\nOTHER=value"} {
+		if _, err := parseInterval(value); err == nil {
+			t.Errorf("parseInterval(%q) accepted an invalid interval", value)
+		}
+	}
+}
+
+func TestWithInterval(t *testing.T) {
+	t.Run("replace assignments only", func(t *testing.T) {
+		before := "# LIMPET_INTERVAL=1s\r\nOTHER='start\r\nLIMPET_INTERVAL=2s\r\nend'\r\n" +
+			"MORE=start\\\nLIMPET_INTERVAL=3s\n  LIMPET_INTERVAL = '4s'\r\nLIMPET_INTERVAL=5s"
+
+		want := "# LIMPET_INTERVAL=1s\r\nOTHER='start\r\nLIMPET_INTERVAL=2s\r\nend'\r\n" +
+			"MORE=start\\\nLIMPET_INTERVAL=3s\nLIMPET_INTERVAL=30m\r\nLIMPET_INTERVAL=30m"
+		if got := withInterval(before, "30m"); got != want {
+			t.Errorf("updated environment = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("append after unterminated line", func(t *testing.T) {
+		if got := withInterval("OTHER=value", "30m"); got != "OTHER=value\nLIMPET_INTERVAL=30m\n" {
+			t.Errorf("updated environment = %q", got)
+		}
+	})
+}
+
+func TestUpdateInterval(t *testing.T) {
+	const (
+		before = "# Keep\nLIMPET_INTERVAL=15m\nOTHER=value\n"
+		after  = "# Keep\nLIMPET_INTERVAL=30m\nOTHER=value\n"
+	)
+
+	for _, test := range []struct {
+		name        string
+		state       string
+		restartFail bool
+		startupFail bool
+		restarts    int
+	}{
+		{name: "inactive", state: "inactive"},
+		{name: "paused agent with active service", state: "active", restarts: 1},
+		{name: "rollback after restart error", state: "active", restartFail: true, restarts: 2},
+		{name: "rollback after failed startup", state: "active", startupFail: true, restarts: 2},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			dir := t.TempDir()
+			envPath := filepath.Join(dir, "agent.env")
+
+			marker := filepath.Join(dir, pauseMarker)
+			if err := os.WriteFile(marker, nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			if err := os.WriteFile(envPath, []byte(before), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			restarts := 0
+			service := installedIntervalService{
+				systemctl: func(args ...string) (string, error) {
+					if slices.Equal(args, []string{"show", "--property=ActiveState", "--value", "limpet-agent"}) {
+						return test.state, nil
+					}
+
+					if !slices.Equal(args, []string{"restart", "limpet-agent"}) {
+						t.Fatalf("unexpected systemctl arguments %v", args)
+					}
+
+					restarts++
+					if restarts == 1 && test.restartFail {
+						return "", errors.New("restart failed")
+					}
+
+					return "", nil
+				},
+				waitReady: func(seconds int) error {
+					wantContent, wantSeconds := after, 1800
+					if restarts == 2 {
+						wantContent, wantSeconds = before, 0
+					}
+
+					if seconds != wantSeconds {
+						t.Errorf("readiness interval = %d, want %d", seconds, wantSeconds)
+					}
+
+					checkIntervalEnv(t, envPath, wantContent)
+
+					if paused, err := loadPaused(dir); err != nil || !paused {
+						t.Errorf("pause state = %v, %v, want paused", paused, err)
+					}
+
+					if restarts == 1 && test.startupFail {
+						return errors.New("startup failed")
+					}
+
+					return nil
+				},
+			}
+
+			err := updateInterval(envPath, "30m", 1800, service)
+			if test.startupFail || test.restartFail {
+				if err == nil || !strings.Contains(err.Error(), "previous configuration restored") {
+					t.Errorf("updateInterval error = %v, want rollback confirmation", err)
+				}
+
+				checkIntervalEnv(t, envPath, before)
+			} else {
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				checkIntervalEnv(t, envPath, after)
+			}
+
+			if restarts != test.restarts {
+				t.Errorf("restarts = %d, want %d", restarts, test.restarts)
+			}
+		})
+	}
+}
+
+func checkIntervalEnv(t *testing.T, path, want string) {
+	t.Helper()
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if string(data) != want {
+		t.Errorf("environment file = %q, want %q", data, want)
+	}
+
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Errorf("environment file mode = %o, want 640", got)
+	}
+}
+
+func TestSetConfigRejectsInvalidArguments(t *testing.T) {
+	for _, args := range [][]string{{"server", "30m"}, {"interval", "1ms"}, {"interval", "1m", "extra"}} {
+		if got := dispatch(append([]string{"config", "set"}, args...), io.Discard, io.Discard); got != 2 {
+			t.Errorf("config set %q = %d, want 2", args, got)
+		}
+	}
+}

@@ -60,9 +60,12 @@ func runDaemon() {
 	interval := 15 * time.Minute
 
 	if v := os.Getenv("LIMPET_INTERVAL"); v != "" {
-		if d, err := time.ParseDuration(v); err == nil {
-			interval = d
+		d, err := parseInterval(v)
+		if err != nil {
+			log.Fatalf("invalid LIMPET_INTERVAL: %v", err)
 		}
+
+		interval = d
 	}
 
 	client := transport.New(serverURL)
