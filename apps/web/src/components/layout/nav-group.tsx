@@ -28,51 +28,60 @@ export function NavGroup({ title, items, navUrls }: NavGroup & { navUrls: string
   const { setOpenMobile } = useSidebar();
   const pathname = usePathname();
   const orgPath = useOrgPath();
+  const urls = navUrls.map(orgPath);
 
   return (
     <SidebarGroup>
       {title && <SidebarGroupLabel>{title}</SidebarGroupLabel>}
       <SidebarMenu>
-        {items.map((item) => (
-          <SidebarMenuItem key={item.url}>
-            <SidebarMenuButton
-              asChild
-              isActive={checkIsActive(pathname, { url: orgPath(item.url) }, navUrls.map(orgPath))}
-              tooltip={
-                item.badge ? `${item.title} · ${item.badge.count} need attention` : item.title
-              }
-              className="relative"
-            >
-              <OrgLink href={item.url} onClick={() => setOpenMobile(false)}>
-                <item.icon />
-                {item.badge && (
-                  // The badge's stand-in when the sidebar is collapsed to icons.
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "absolute top-1 right-1 hidden size-2 rounded-full group-data-[collapsible=icon]:block",
-                      DOT_TONE[item.badge.tone],
-                    )}
-                  />
-                )}
-                <span>
-                  {item.title}
-                  {item.badge && (
-                    <span className="sr-only">, {item.badge.count} need attention</span>
-                  )}
-                </span>
-              </OrgLink>
-            </SidebarMenuButton>
-            {item.badge && (
-              <SidebarMenuBadge
-                aria-hidden="true"
-                className={cn("rounded-full px-1.5", BADGE_TONE[item.badge.tone])}
+        {items.map((item) => {
+          const active = checkIsActive(pathname, { url: orgPath(item.url) }, urls);
+
+          return (
+            <SidebarMenuItem key={item.url}>
+              <SidebarMenuButton
+                asChild
+                isActive={active}
+                tooltip={
+                  item.badge ? `${item.title} · ${item.badge.count} need attention` : item.title
+                }
+                className="relative"
               >
-                {item.badge.count > 99 ? "99+" : item.badge.count}
-              </SidebarMenuBadge>
-            )}
-          </SidebarMenuItem>
-        ))}
+                <OrgLink
+                  href={item.url}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => setOpenMobile(false)}
+                >
+                  <item.icon />
+                  {item.badge && (
+                    // The badge's stand-in when the sidebar is collapsed to icons.
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "absolute top-1 right-1 hidden size-2 rounded-full group-data-[collapsible=icon]:block",
+                        DOT_TONE[item.badge.tone],
+                      )}
+                    />
+                  )}
+                  <span>
+                    {item.title}
+                    {item.badge && (
+                      <span className="sr-only">, {item.badge.count} need attention</span>
+                    )}
+                  </span>
+                </OrgLink>
+              </SidebarMenuButton>
+              {item.badge && (
+                <SidebarMenuBadge
+                  aria-hidden="true"
+                  className={cn("rounded-full px-1.5", BADGE_TONE[item.badge.tone])}
+                >
+                  {item.badge.count > 99 ? "99+" : item.badge.count}
+                </SidebarMenuBadge>
+              )}
+            </SidebarMenuItem>
+          );
+        })}
       </SidebarMenu>
     </SidebarGroup>
   );
