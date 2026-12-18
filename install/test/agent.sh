@@ -17,6 +17,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 script=$root/install/agent.sh
 bin=/usr/local/bin/limpet-agent
+cli=/usr/local/bin/limpet
+if [ -e "$cli" ] || [ -L "$cli" ]; then
+  echo "refusing to overwrite $cli" >&2
+  exit 2
+fi
 etc=/etc/limpet-agent
 unit=/etc/systemd/system/limpet-agent.service
 state=/var/lib/limpet
@@ -29,6 +34,7 @@ pids=()
 
 remove_agent() {
   systemctl disable --now limpet-agent 2>/dev/null
+  rm -f "$cli"
   rm -rf "$unit" "$bin" "$bin".?* "$etc" "$state"
   systemctl daemon-reload
   systemctl reset-failed limpet-agent 2>/dev/null
@@ -166,6 +172,10 @@ case_bad_signature() {
 case_warns_about_container() {
   stub=$top/docker
   mkdir "$stub"
+  if [ -e "$cli" ] || [ -L "$cli" ]; then
+    fail "CLI path still in use"
+    return
+  fi
   printf '#!/bin/sh\necho "web nginx:1"\necho "old-agent ghcr.io/pippinmole/limpet-agent:0.1.2"\n' >"$stub/docker"
   chmod +x "$stub/docker"
   run --server "$api" --token tok --version 8.8.8
@@ -204,6 +214,7 @@ case_fresh_install() {
   check "agent.env mode 600" [ "$(stat -c '%a %U' "$etc/agent.env")" = "600 root" ]
   check "unit mode 644" [ "$(stat -c %a "$unit")" = 644 ]
   check "binary mode 755" [ "$(stat -c '%a %U' "$bin")" = "755 root" ]
+  check "limpet CLI link" [ "$(readlink "$cli")" = "$bin" ]
   check "no token in agent.env" lacks LIMPET_ENROLLMENT_TOKEN "$etc/agent.env"
   check "token not printed" lacks -e -tok_1 "$top/out"
   check "server saved without the trailing slash" grep -qx "LIMPET_SERVER_URL=$api" "$etc/agent.env"
@@ -246,6 +257,7 @@ case_upgrade_keeps_credentials() {
   run --version 1.0.1
   exits 0
   check "credentials unchanged" [ "$(sha "$state/credentials.json")" = "$before" ]
+  check "CLI link survives upgrade" [ "$(readlink "$cli")" = "$bin" ]
   wait_for 60 snapshot_from 1.0.1 || fail "no snapshot from 1.0.1"
   check "one enrollment" [ "$(enrollments)" = 1 ]
   check "the user's line is kept" grep -qx LIMPET_INTERVAL=10m "$etc/agent.env"
@@ -303,6 +315,7 @@ case_crashing_upgrade_rolls_back() {
   exits 1
   check "says it went back" said 'previous version'
   check "binary restored" [ "$(sha "$bin")" = "$before" ]
+  check "CLI link survives rollback" [ "$(readlink "$cli")" = "$bin" ]
   check "service active" active
   check "no backup left" [ ! -e "$bin.old" ]
 }
@@ -375,11 +388,20 @@ case_uninstall() {
   check "no process left" [ -z "$(pgrep -u limpet-agent)" ]
   check "unit, binary and settings gone" [ "$(find "$unit" "$unit.old" "$bin" "$bin.old" "$bin.new" "$etc" 2>/dev/null | wc -l)" = 0 ]
   check "credentials kept" [ -s "$state/credentials.json" ]
+  check "our CLI link removed" [ ! -L "$cli" ]
   check "user kept" id limpet-agent >/dev/null
   check "says the --no-docker choice is gone" said 'saved --no-docker choice is gone'
   check "prints the cleanup command" said 'rm -rf /var/lib/limpet && userdel limpet-agent'
+  if [ -e "$cli" ] || [ -L "$cli" ]; then
+    fail "CLI path still in use"
+    return
+  fi
+  printf '#!/bin/sh\nexit 0\n' >/usr/local/bin/limpet
+  chmod 755 /usr/local/bin/limpet
   run --uninstall
   exits 0
+  check "uninstall preserves unrelated CLI" [ -f "$cli" ]
+  rm -f /usr/local/bin/limpet
 }
 
 # No token: the credentials the uninstall kept are enough. Settings as variables, as in `| sudo LIMPET_SERVER=... sh`.
@@ -410,6 +432,10 @@ cp -r "$rel/v1.0.0" "$rel/v6.6.6"
 mkdir "$rel/v7.7.7"
 for a in amd64 arm64; do
   echo corrupted >>"$rel/v6.6.6/limpet-agent_linux_$a"
+  if [ -e "$cli" ] || [ -L "$cli" ]; then
+    fail "CLI path still in use"
+    return
+  fi
   printf '#!/bin/sh\necho crashing\nexit 1\n' >"$rel/v7.7.7/limpet-agent_linux_$a"
 done
 (cd "$rel/v7.7.7" && sha256sum limpet-agent_linux_* >SHA256SUMS)

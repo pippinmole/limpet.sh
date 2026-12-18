@@ -12,6 +12,7 @@ set -eu
 DEFAULT_VERSION="0.3.0"
 RELEASE_URL=${LIMPET_RELEASE_URL:-https://github.com/pippinmole/limpet.sh/releases/download}
 BIN=/usr/local/bin/limpet-agent
+CLI=/usr/local/bin/limpet
 ETC=/etc/limpet-agent
 ENV_FILE=$ETC/agent.env
 UNIT=/etc/systemd/system/limpet-agent.service
@@ -154,7 +155,7 @@ check_support() {
     aarch64 | arm64) asset=limpet-agent_linux_arm64 ;;
     *) die "unsupported CPU architecture: $(uname -m) (amd64 and arm64 only)" ;;
   esac
-  for _c in curl sha256sum useradd; do
+  for _c in curl sha256sum useradd runuser; do
     command -v "$_c" >/dev/null 2>&1 || die "$_c is required"
   done
   grep -Eq '^ID(_LIKE)?=.*(debian|ubuntu)' /etc/os-release 2>/dev/null ||
@@ -376,6 +377,29 @@ install_agent() {
   fi
   drop_token
   changing=
+  install_cli
+}
+
+remove_cli() {
+  if [ -L "$CLI" ] && [ "$(readlink "$CLI")" = "$BIN" ]; then
+    rm -f "$CLI"
+  fi
+}
+
+# Only change the link after a successful install, so rollback leaves it alone.
+# Older binaries fall through to daemon mode on unknown flags. With an empty
+# environment they exit at the missing server check, before collecting anything.
+install_cli() {
+  if ! runuser -u limpet-agent -- env -i "$BIN" --version 2>/dev/null | grep -q '^limpet-agent '; then
+    remove_cli
+    return 0
+  fi
+  if [ -L "$CLI" ] && [ "$(readlink "$CLI")" = "$BIN" ]; then
+    return 0
+  fi
+  if ! ln -sT "$BIN" "$CLI" 2>/dev/null; then
+    echo "warning: could not create $CLI, leaving existing paths unchanged. Use $BIN directly." >&2
+  fi
 }
 
 uninstall_agent() {
@@ -387,6 +411,7 @@ uninstall_agent() {
   _opted_out=
   ! opted_out || _opted_out=1
   rm -rf "$BIN" "$BIN.old" "$BIN.new" "$UNIT.old" "$ETC"
+  remove_cli
   echo "The limpet.sh agent is removed."
   [ -z "$_opted_out" ] || echo "Its saved --no-docker choice is gone too: pass --no-docker again if you reinstall."
   if [ -d "$STATE" ]; then
