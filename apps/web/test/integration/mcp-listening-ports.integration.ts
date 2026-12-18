@@ -325,7 +325,8 @@ type Out = {
   total: number;
   by_published: Record<string, number>;
   hosts_with_gaps: number;
-  data_status: { gaps: { host: { id: string } | null }[]; more_gaps: number }[];
+  hosts_with_listener_gaps: number;
+  data_status: { source: string; gaps: { host: { id: string } | null }[]; more_gaps: number }[];
   notes: string[];
   next_cursor: string | null;
 };
@@ -441,7 +442,8 @@ test("the counts per published state cover every page and follow the filters", a
   const one = await read({ host: "docker-plain" });
 
   expect(one.by_published).toEqual({ yes: 0, no: 1, unknown: 0 });
-  expect(one.notes).toEqual([]);
+  expect(one.hosts_with_listener_gaps).toBe(0);
+  expect(one.notes).toEqual([expect.stringContaining("gaps only in Docker or Swarm data: 1")]);
 
   const idle = await read({ host: "wrk-idle" });
 
@@ -510,6 +512,13 @@ test("hosts that were never read are named in data_status, and counted once each
   expect(out.data_status.every((s) => s.more_gaps === 0)).toBe(true);
   expect(named.length).toBeGreaterThan(new Set(named).size);
   expect(out.hosts_with_gaps).toBe(new Set(named).size);
+  const listeners = out.data_status
+    .filter((s) => s.source.startsWith("listeners:"))
+    .flatMap((s) => s.gaps.flatMap((g) => g.host?.id ?? []));
+
+  expect(out.hosts_with_listener_gaps).toBe(new Set(listeners).size);
+  expect(out.hosts_with_listener_gaps).toBeLessThan(out.hosts_with_gaps);
+  expect(resultText(res)).toContain("gaps only in Docker or Swarm data");
   expect((await read({ host: "mgr-b" })).hosts_with_gaps).toBe(0);
 
   expect(resultText(res)).toStartWith("Missing or out-of-date data");

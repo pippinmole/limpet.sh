@@ -624,13 +624,11 @@ describe("get_host", () => {
         ],
       });
 
-    test("a newer one than the running one only needs a reboot", async () => {
+    test("a newer kernel alone does not prove a reboot fixes a vulnerability", async () => {
       const { out } = await call({ host: "web-01" }, kernels("6.8.0-50-generic", true));
 
       expect(out).toMatchObject({ kernel: { newer_installed: "6.8.0-50-generic" } });
-      expect(out!.notes).toContainEqual(
-        expect.stringContaining("A newer kernel than the running one is installed already"),
-      );
+      expect(out!.notes).toContainEqual(expect.stringContaining("check get_vulnerability"));
     });
 
     test("a kernel the matcher hasn't been over counts as installed, with no counts", async () => {
@@ -643,6 +641,7 @@ describe("get_host", () => {
       const { out } = await call({ host: "web-01" }, d);
 
       expect(out).toMatchObject({ kernel: { newer_installed: release } });
+      expect(JSON.stringify(out!.notes)).not.toContain("only needs a reboot");
       expect((out!.kernel as { installed: unknown[] }).installed).toContainEqual({
         release,
         running: false,

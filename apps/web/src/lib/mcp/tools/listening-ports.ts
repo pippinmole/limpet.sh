@@ -101,6 +101,9 @@ const output = z.object({
       "Hosts whose listeners or Docker data is missing, cut or out of date, so ports of theirs can be " +
         "missing here; data_status says which and why",
     ),
+  hosts_with_listener_gaps: z
+    .number()
+    .describe("Hosts with gaps in TCP or UDP listener data, counted once even if both have gaps"),
   next_cursor: nextCursor,
   dashboard_url: z.string(),
 });
@@ -204,6 +207,9 @@ function notes(r: Result) {
   const unknown = r.by_published.unknown;
 
   return [
+    r.hosts_with_gaps > r.hosts_with_listener_gaps &&
+      `Hosts with TCP or UDP listener gaps: ${r.hosts_with_listener_gaps}. ` +
+        `Hosts with gaps only in Docker or Swarm data: ${r.hosts_with_gaps - r.hosts_with_listener_gaps}.`,
     noSocket > 0 &&
       `The agent reported no listening socket for ${noSocket} port(s) on this page ` +
         "(listener_reported false): a container publishes them, which Docker can do without a socket, " +
@@ -270,6 +276,9 @@ export function listeningPortsTool(
         total,
         by_published: byPublished,
         hosts_with_gaps: [...missing.values()].filter((m) => m.length).length,
+        hosts_with_listener_gaps: [...missing.values()].filter((m) =>
+          hasGap(m, "listeners:tcp", "listeners:udp"),
+        ).length,
         next_cursor: page.next(total),
         dashboard_url: ctx.dashboardUrl(host ? `/hosts/${host.id}/listeners` : "/hosts"),
       };

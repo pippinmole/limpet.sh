@@ -252,8 +252,8 @@ function render(r: Result): string {
 function notes(r: Result) {
   return [
     r.reboot_after_upgrade &&
-      "A fixed kernel can be installed already and only need the reboot: check get_host before " +
-        "upgrading the kernel.",
+      "A fixed kernel may already be installed. Check fixed_kernel_installed in get_vulnerability " +
+        "for each kernel finding before recommending an upgrade.",
     r.running_kernel === null &&
       [...r.upgrades, ...r.no_fix].some((p) => p.kernel) &&
       "It isn't known which kernel runs, so the kernel findings cover every installed one.",

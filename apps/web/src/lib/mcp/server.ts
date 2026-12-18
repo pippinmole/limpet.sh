@@ -27,7 +27,7 @@ Where to start:
 - A host that stopped reporting: list_agents. Alerts and their rules: list_alerts.
 - Over time: list_changes for what was added, removed or changed, list_resolved for what was fixed, get_vulnerability_trends for counts, list_reports and get_report for past reports.
 
-To patch a host: get_host_remediation, and for a kernel get_host, which says whether a newer one is installed and only a reboot is missing. Upgrade with your own tools, then get_finding_status after the host's next snapshot.
+To patch a host: get_host_remediation, get_host for installed kernels, and get_vulnerability for whether a reboot alone fixes a specific kernel finding. Upgrade with your own tools, then get_finding_status after the host's next snapshot.
 To patch an image: get_image_vulnerabilities, move FROM to a newer base image tag (or upgrade the vulnerable packages), rebuild, then get_finding_status once the new image is scanned. limpet.sh doesn't suggest tags: find them yourself.`;
 
 export function toolContext(viewer: McpViewer): ToolContext {

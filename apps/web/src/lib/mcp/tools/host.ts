@@ -115,8 +115,8 @@ const output = z.object({
       .string()
       .nullable()
       .describe(
-        "The newest installed kernel release that's newer than the running one: only a reboot is " +
-          "missing. Null when there's none, or the running kernel is unknown or isn't among the installed",
+        "The newest installed kernel release that's newer than the running one. " +
+          "Null when there's none, or the running kernel is unknown or isn't among the installed",
       ),
   }),
   reboot: z.object({
@@ -407,8 +407,8 @@ function notes(r: Result) {
 
   return [
     newer_installed !== null &&
-      "A newer kernel than the running one is installed already (kernel.newer_installed): it only " +
-        "needs a reboot.",
+      "A newer kernel is already installed (kernel.newer_installed). Before recommending a reboot " +
+        "for a vulnerability, check get_vulnerability for fixed_kernel_installed on this host.",
     running === null &&
       installed.length > 0 &&
       "The running kernel isn't known, so it isn't known whether a newer one only needs a reboot.",

@@ -653,7 +653,16 @@ export async function getFixedInstalledKernels(
       affected: new Set(r.affected_keys),
     }));
 
-    for (const [release, pkgs] of byRelease(unmatchedKernels(list[0].unmatched ?? [])))
+    for (const [release, pkgs] of byRelease(unmatchedKernels(list[0].unmatched ?? []))) {
+      // An assessed image and unassessed modules belong to the same bootable release.
+      const existing = kernels.find((k) => k.release === release);
+
+      if (existing) {
+        existing.matched = false;
+        existing.packages.push(...pkgs.map((p) => p.name));
+        continue;
+      }
+
       kernels.push({
         release,
         running: false,
@@ -661,6 +670,7 @@ export async function getFixedInstalledKernels(
         matched: false,
         affected: new Set(),
       });
+    }
 
     for (const key of list[0].open_keys) {
       // The one that boots, unless it's known to have the vulnerability.

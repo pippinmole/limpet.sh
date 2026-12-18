@@ -117,6 +117,7 @@ beforeAll(async () => {
   await kernel("k45", 45, { cves: [BOTH, OLD_ONLY] });
   await kernel("k48", 48, { cves: [BOTH] });
   await kernel("k51", 51);
+  await kernel("k51mod", 51, { matched: false, modules: true, name: `linux-modules-${rel(51)}` });
   await kernel("k55raw", 55, { matched: false });
   await kernel("k40raw", 40, { matched: false });
   await kernel("k55dbg", 55, { matched: false, name: `linux-image-${rel(55)}-dbg` });
@@ -127,6 +128,7 @@ beforeAll(async () => {
   await host("one-newer", ["k45", "k48"]);
   await host("two-newer", ["k45", "k48", "k51"]);
   await host("only-older", ["k40", "k45"]);
+  await host("partial-release", ["k45", "k51", "k51mod"]);
   await host("not-matched", ["k45", "k55raw"]);
   // A reboot boots 55 or 60, not the fixed 51.
   await host("newest-not-matched", ["k45", "k51", "k55raw"]);
@@ -164,6 +166,7 @@ test("names the kernel a reboot brings if it's without the vulnerability, per ho
   // Null: a reboot brings a kernel that the matcher hasn't been over.
   const unknown = {
     "not-matched": null,
+    "partial-release": null,
     "newest-not-matched": null,
     "newest-is-proxmox": null,
   };
@@ -233,9 +236,9 @@ test("get_vulnerability says where only a reboot is missing", async () => {
       .filter((h) => h.newer_kernel_not_assessed)
       .map((h) => h.hostname)
       .toSorted(),
-  ).toEqual(["newest-is-proxmox", "newest-not-matched", "not-matched"]);
+  ).toEqual(["newest-is-proxmox", "newest-not-matched", "not-matched", "partial-release"]);
   expect(out.notes.join("\n")).toContain(
-    "3 hosts have a newer kernel installed that isn't assessed",
+    "4 hosts have a newer kernel installed that isn't assessed",
   );
   expect(
     out.affected_hosts.items.filter((h) => !h.running_kernel_known).map((h) => h.hostname),
@@ -255,7 +258,7 @@ test("list_top_vulnerabilities counts those hosts, for all hosts and for one", a
       ]),
     );
 
-  expect(await of({})).toEqual({ [BOTH]: [2, 3], [OLD_ONLY]: [4, 3] });
+  expect(await of({})).toEqual({ [BOTH]: [2, 4], [OLD_ONLY]: [4, 4] });
   expect(await of({ host: "one-newer" })).toEqual({
     [BOTH]: [0, 0],
     [OLD_ONLY]: [1, 0],

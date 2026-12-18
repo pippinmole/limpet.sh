@@ -280,6 +280,8 @@ describe("get_report", () => {
     expect(out.stale_agents?.[0]).toMatchObject({ name: { text: "backup-agent" } });
     expect(out.hosts_without_docker?.[0].host.name).toBe("backup-1");
     expect(out.images_not_scored?.[0].status).toBe("unavailable");
+    // Saved false values include hosts that never reported their reboot state.
+    expect(out.hosts?.map((h) => h.reboot_required)).toEqual([null, null, null, true]);
     expect(out.hosts?.map((h) => h.total_open_findings)).toEqual([1, 9, 18, 14]);
     expect(out.hosts_added?.[0].contribution).toContainEqual({ metric: "patch_now", value: 1 });
     expect(out.hosts_archived).toEqual([]);
