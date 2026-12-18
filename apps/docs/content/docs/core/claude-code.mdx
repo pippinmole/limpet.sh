@@ -81,7 +81,7 @@ Claude Code saves the token in `~/.claude.json`. Anyone who has it can read the 
 
 ## What it can look up
 
-Hosts, listening ports, containers, container images, packages and vulnerabilities, what needs attention, and whether a fix has
+Hosts, listening ports, containers, container images, systemd services, packages and vulnerabilities, what needs attention, and whether a fix has
 landed. Claude Code
 picks the right tool for your question. [MCP tools](/docs/core/mcp-tools) lists each one, with example questions, its
 arguments and what it returns.
@@ -95,6 +95,8 @@ Docker container that includes its image, state, published ports, networks, rest
 its Compose project and service, its Swarm stack and service, and its mounts with the paths on the host that are mounted
 into it. The labels the agent keeps are included too, and they can hold host paths, such as a Compose project's working
 directory, config files and env files (the paths, not the contents).
+For each systemd service: its unit name and description, whether it is running, its start mode, the user it runs as,
+the program it runs (the path, not its arguments) and the socket, timer or path unit that starts it.
 
 No tool returns passwords, API tokens or environment variables.
 

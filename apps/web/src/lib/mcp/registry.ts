@@ -10,6 +10,7 @@ import { listHosts } from "./tools/hosts";
 import { listContainers } from "./tools/containers";
 import { listListeningPorts } from "./tools/listening-ports";
 import { listResolved } from "./tools/resolved";
+import { listServices } from "./tools/services";
 import { listTopVulnerabilities } from "./tools/top-vulnerabilities";
 import { getVulnerability } from "./tools/vulnerability";
 import { getWorkspaceSummary } from "./tools/workspace-summary";
@@ -33,4 +34,5 @@ export const MCP_TOOLS: McpTool[] = [
   listResolved,
   listListeningPorts,
   listContainers,
+  listServices,
 ];
