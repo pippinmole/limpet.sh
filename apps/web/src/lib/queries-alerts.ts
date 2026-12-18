@@ -245,3 +245,156 @@ export async function getHostFiringAlerts(workspaceId: string, hostId: string): 
 
   return Number(rows[0]?.n ?? 0);
 }
+
+// The alerts list_alerts returns, with the host they are on. `host_id` is
+// NOT NULL with ON DELETE CASCADE, so every alert has its host. An alert whose
+// rule was deleted has rule_id NULL and keeps rule_name.
+export type AlertListRow = {
+  id: string;
+  state: AlertState;
+  title: string;
+  subject: string;
+  property: string;
+  ruleId: string | null;
+  ruleName: string;
+  hostId: string;
+  hostname: string;
+  label: string | null;
+  hostArchived: boolean;
+  firedAt: string;
+  resolvedAt: string | null;
+  resolvedReason: string | null;
+  details: Record<string, unknown>;
+};
+
+export type AlertListQuery = {
+  // Only this host, archived or not; otherwise every host, archived ones too.
+  hostId: string | null;
+  state: AlertState | null;
+  // Case-insensitive text in the title, rule name, subject or host name.
+  query: string | null;
+  limit: number;
+  offset: number;
+};
+
+// One page of the organization's alerts, firing first, then newest first. The
+// order ends in the alert's id, which is unique.
+export async function getAlertList(
+  workspaceId: string,
+  q: AlertListQuery,
+): Promise<{ rows: AlertListRow[]; total: number }> {
+  const { rows } = await pool.query<{
+    id: string;
+    state: AlertState;
+    title: string;
+    subject: string;
+    property: string;
+    rule_id: string | null;
+    rule_name: string;
+    host_id: string;
+    hostname: string;
+    label: string | null;
+    host_archived: boolean;
+    fired_at: Date;
+    resolved_at: Date | null;
+    resolved_reason: string | null;
+    details: Record<string, unknown>;
+    total: string;
+  }>(
+    `SELECT i.id, i.state, i.title, i.subject, i.property, i.rule_id, i.rule_name, i.host_id,
+            h.hostname, h.label, h.archived_at IS NOT NULL AS host_archived, i.fired_at,
+            i.resolved_at, i.resolved_reason, i.details,
+            count(*) OVER () AS total
+     FROM alert_instances i
+     JOIN hosts h ON h.id = i.host_id AND h.workspace_id = i.workspace_id
+     WHERE i.workspace_id = $1
+       AND ($2::uuid IS NULL OR i.host_id = $2)
+       AND ($3::text IS NULL OR i.state = $3)
+       AND ($4::text IS NULL
+            OR strpos(lower(i.title), lower($4)) > 0
+            OR strpos(lower(i.rule_name), lower($4)) > 0
+            OR strpos(lower(i.subject), lower($4)) > 0
+            OR strpos(lower(h.hostname), lower($4)) > 0
+            OR strpos(lower(coalesce(h.label, '')), lower($4)) > 0)
+     ORDER BY i.state, i.fired_at DESC, i.id
+     LIMIT $5 OFFSET $6`,
+    [workspaceId, q.hostId, q.state, q.query, q.limit, q.offset],
+  );
+
+  return {
+    rows: rows.map((r) => ({
+      id: r.id,
+      state: r.state,
+      title: r.title,
+      subject: r.subject,
+      property: r.property,
+      ruleId: r.rule_id,
+      ruleName: r.rule_name,
+      hostId: r.host_id,
+      hostname: r.hostname,
+      label: r.label,
+      hostArchived: r.host_archived,
+      firedAt: r.fired_at.toISOString(),
+      resolvedAt: r.resolved_at?.toISOString() ?? null,
+      resolvedReason: r.resolved_reason,
+      details: r.details ?? {},
+    })),
+    total: rows.length ? Number(rows[0].total) : 0,
+  };
+}
+
+// An alert rule as list_alerts shows it. Notification channels are not
+// selected at all: they are not part of this answer.
+export type AlertRuleSummary = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  condition: Condition;
+  // null = every host, including future ones.
+  allHosts: boolean;
+  // The hosts it names that still exist, archived ones included.
+  hosts: { id: string; hostname: string; label: string | null; archived: boolean }[];
+  // Hosts it names that no longer exist.
+  missingHosts: number;
+  firing: number;
+};
+
+// Every rule of the workspace in one query; each host it names is looked up
+// in the same workspace.
+export async function getAlertRuleSummaries(workspaceId: string): Promise<AlertRuleSummary[]> {
+  const { rows } = await pool.query<{
+    id: string;
+    name: string;
+    enabled: boolean;
+    condition: Condition;
+    all_hosts: boolean;
+    hosts: AlertRuleSummary["hosts"];
+    scoped: string;
+    firing: string;
+  }>(
+    `SELECT r.id, r.name, r.enabled, r.condition, r.host_ids IS NULL AS all_hosts,
+            COALESCE((SELECT json_agg(json_build_object('id', h.id, 'hostname', h.hostname,
+                                                        'label', h.label,
+                                                        'archived', h.archived_at IS NOT NULL)
+                                      ORDER BY lower(coalesce(h.label, h.hostname)), h.id)
+                      FROM hosts h
+                      WHERE h.workspace_id = r.workspace_id AND h.id = ANY(r.host_ids)), '[]') AS hosts,
+            (SELECT count(DISTINCT x) FROM unnest(r.host_ids) x) AS scoped,
+            (SELECT count(*) FROM alert_instances i WHERE i.rule_id = r.id AND i.state = 'firing') AS firing
+     FROM alert_rules r
+     WHERE r.workspace_id = $1
+     ORDER BY r.name, r.created_at, r.id`,
+    [workspaceId],
+  );
+
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    enabled: r.enabled,
+    condition: r.condition,
+    allHosts: r.all_hosts,
+    hosts: r.hosts,
+    missingHosts: Math.max(0, Number(r.scoped ?? 0) - r.hosts.length),
+    firing: Number(r.firing),
+  }));
+}

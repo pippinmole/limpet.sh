@@ -89,6 +89,19 @@ beforeAll(async () => {
      FROM unnest($2::text[]) i, unnest(ARRAY['open', 'resolved']) s`,
     [hosts[0], imageIds, PKG],
   );
+  // Alerts that tie on state, fired and resolved times: each host has firing
+  // and resolved ones, and only the id tells them apart.
+  await testPool.query(
+    `INSERT INTO alert_instances (workspace_id, rule_id, rule_name, host_id, subject, property,
+                                  condition, state, title, details, fired_at, updated_at,
+                                  resolved_at, resolved_reason)
+     SELECT $1, NULL, 'tie ' || $2, h, s || '-' || $2, 'listening_port', '{"property":"listening_port","operator":"in","value":[22]}',
+            st, 'tie ' || s, '{}', '2026-10-01T00:00:00Z', '2026-10-01T00:00:00Z',
+            CASE WHEN st = 'resolved' THEN '2026-10-02T00:00:00Z'::timestamptz END,
+            CASE WHEN st = 'resolved' THEN 'cleared' END
+     FROM unnest($3::uuid[]) h, unnest(ARRAY['a', 'b', 'c']) s, unnest(ARRAY['firing', 'resolved']) st`,
+    [workspaceId, tag, hosts.slice(0, 2)],
+  );
   const sboms = await ids(
     `INSERT INTO image_sbom_state (image_id, os, arch, variant, status, source, generated_at)
      SELECT unnest($1::text[]), 'linux', 'amd64', '', 'ok', 'attestation', now() RETURNING id`,
@@ -257,6 +270,9 @@ const CASES: Case[] = [
   { tool: "list_swarm_services", args: { cluster: "page1", query: "aaa" }, lists: ["services"] },
   { tool: "list_agents", args: {}, lists: ["agents"] },
   { tool: "list_agents", args: { status: "online" }, lists: ["agents"] },
+  { tool: "list_alerts", args: {}, lists: ["alerts"] },
+  { tool: "list_alerts", args: { state: "firing" }, lists: ["alerts"] },
+  { tool: "list_alerts", args: { state: "resolved" }, lists: ["alerts"] },
 ];
 
 // find_package puts its two lists in one array, hosts first.
