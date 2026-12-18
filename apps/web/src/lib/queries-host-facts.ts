@@ -237,6 +237,9 @@ export type HostSystem = {
   bootedAt: string | null;
   needsRestart: NeedsRestart | null;
   unattendedUpgrades: UnattendedUpgrades | null;
+  // As the agent reported them (best effort; null when not reported).
+  publicIpv4: string | null;
+  publicIpv6: string | null;
 };
 
 // cache(): the layout's header badges and the overview page share it.
@@ -250,12 +253,14 @@ export const getHostSystem = cache(async function getHostSystem(
     arch: string | null;
     collected_at: Date | null;
     uptime_seconds: string | null;
+    public_ipv4: string | null;
+    public_ipv6: string | null;
     facts: { needs_restart?: NeedsRestart; unattended_upgrades?: UnattendedUpgrades } | null;
   }>(
-    `SELECT h.arch, s.collected_at, s.uptime_seconds, s.facts
+    `SELECT h.arch, s.collected_at, s.uptime_seconds, s.public_ipv4, s.public_ipv6, s.facts
      FROM hosts h
      LEFT JOIN LATERAL (
-       SELECT collected_at, uptime_seconds, facts FROM snapshots
+       SELECT collected_at, uptime_seconds, public_ipv4, public_ipv6, facts FROM snapshots
        WHERE host_id = h.id
        ORDER BY collected_at DESC   -- snapshots_host_collected_idx
        LIMIT 1
@@ -279,6 +284,8 @@ export const getHostSystem = cache(async function getHostSystem(
         : null,
     needsRestart: r.facts?.needs_restart ?? null,
     unattendedUpgrades: r.facts?.unattended_upgrades ?? null,
+    publicIpv4: r.public_ipv4,
+    publicIpv6: r.public_ipv6,
   };
 });
 

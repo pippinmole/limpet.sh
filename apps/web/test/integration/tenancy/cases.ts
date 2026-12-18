@@ -238,7 +238,7 @@ export const TOOL_CASES: Record<
   list_hosts: () => [{}],
   get_host: ({ ids }) => [{ host: ids.host }, { host: "web-1" }, { host: "db-1" }],
   get_host_remediation: ({ ids }) => [{ host: ids.host }, { host: "web-1" }, { host: "db-1" }],
-  list_images: ({ ids }) => [{}, { query: ids.image }],
+  list_images: ({ ids }) => [{}, { query: ids.image }, { host: ids.host }, { host: "web-1" }],
   get_image_vulnerabilities: ({ ids, marker }) => [
     { image: ids.image },
     { image: "acme/web:" + marker },

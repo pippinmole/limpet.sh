@@ -1,9 +1,10 @@
 import * as z from "zod";
 
+import { imageHref, platformLabel } from "@/lib/image-key";
 import { imageScoreState, releaseName, type ImageScoreState } from "@/lib/image-score";
-import { countUninspectedImages, getImageList, type ImageListRow } from "@/lib/queries-image-list";
+import { getImageList, type ImageListRow } from "@/lib/queries-image-list";
 
-import { cursorArg, limitArg, nextCursor, severityEnum } from "../args";
+import { cursorArg, hostArg, limitArg, nextCursor, severityEnum } from "../args";
 import {
   dataStatusField,
   getDataStatus,
@@ -12,14 +13,24 @@ import {
   IMAGE_USE_SOURCES,
 } from "../data-status";
 import { renderNext } from "../paging";
-import { hostName, hostRef, hostRefOf, imageRef, imageRefOf, refLabel } from "../resolve";
+import {
+  hostName,
+  hostRef,
+  hostRefOf,
+  imageRef,
+  refLabel,
+  resolveHost,
+  type ResolvedHost,
+} from "../resolve";
 import { defineTool, type ToolContext } from "../tool";
-import { renderUntrusted, untrusted, untrustedText } from "../untrusted";
+import { renderUntrusted, untrusted, untrustedText, type UntrustedText } from "../untrusted";
 
 // list_images (docs/MCP.md#tools): the images on the workspace's hosts,
 // most urgent score first, with the score the fleet Images page and the
 // Overview show (image_scores(user), getImageList), the open findings of
-// the containers using them and the hosts that have them.
+// the containers using them and the hosts that have them. An image not
+// inspected on some of its hosts has a row for those hosts too, with a null
+// platform and not_inspected, next to any row for the hosts that inspected it.
 
 const HOSTS_LISTED = 10;
 const CONTAINERS_LISTED = 10;
@@ -33,6 +44,7 @@ export const SCAN_STATES = [
   "needs_agent",
   "unavailable",
   "error",
+  "not_inspected",
 ] as const;
 
 export type ScanState = (typeof SCAN_STATES)[number];
@@ -42,7 +54,8 @@ const SCAN_HELP =
   "release_not_assessed: the base OS release is out of support or unknown, so its packages " +
   "aren't matched (not clean); scoring: being matched; not_scanned: no package list yet; " +
   "needs_agent: a private or local image only the agent can list; unavailable / error: no " +
-  "package list, see scan_note";
+  "package list, see scan_note; not_inspected: the image isn't inspected yet on the " +
+  "hosts listed, so its platform and package list there aren't known";
 
 // The image's package list and score state, as one word.
 export function scanStateOf(s: ImageScoreState): ScanState {
@@ -66,6 +79,9 @@ export function scanStateOf(s: ImageScoreState): ScanState {
 }
 
 const NOTE_SOURCE = "package list status reported by the scanner or registry";
+const LABEL_SOURCE = "image label reported by the host's agent";
+const q = (t: UntrustedText | null) => (t ? JSON.stringify(t.text) : "unknown");
+const REFS_LISTED = 5;
 
 // Why there is no list, or why its release isn't assessed; null otherwise.
 function scanNote(s: ImageScoreState) {
@@ -90,7 +106,14 @@ function scanNote(s: ImageScoreState) {
 }
 
 const image = z.object({
-  image: imageRef,
+  image: imageRef.extend({
+    platform: z
+      .string()
+      .nullable()
+      .describe(
+        'os/arch[/variant], e.g. "linux/amd64"; null when not inspected on the hosts listed',
+      ),
+  }),
   scan_state: z.enum(SCAN_STATES).describe(SCAN_HELP),
   scan_note: untrustedText.nullable(),
   base_os: z
@@ -106,11 +129,26 @@ const image = z.object({
   vulnerabilities: z.number().nullable().describe("Known vulnerabilities; null until scored"),
   top_severity: severityEnum.nullable(),
   by_severity: z.record(severityEnum, z.number()).nullable().describe("null until scored"),
-  kev: z.number(),
-  fixable: z.number().describe("Vulnerabilities with a fix in the normal archive or registry"),
+  digests: z.array(z.string()).describe("Repo digests on the workspace's hosts"),
+  created: z.string().nullable().describe("When the image was built, as its engine reports it"),
+  labels: z
+    .array(z.object({ key: untrustedText, value: untrustedText.nullable() }))
+    .describe(
+      "Image labels: org.opencontainers.image.* and the agent's allowlist; null values are empty. " +
+        "Empty when the image is not inspected",
+    ),
+  kev: z.number().nullable().describe("null until scored"),
+  fixable: z
+    .number()
+    .nullable()
+    .describe("Vulnerabilities with a fix in the normal archive or registry; null until scored"),
   open_findings: z
     .number()
-    .describe("Open findings for containers using the image, one per host and vulnerability"),
+    .nullable()
+    .describe(
+      "Open findings for containers using the image, one per host and vulnerability; " +
+        "null when not known: the image is not inspected, or is not scored and has none yet",
+    ),
   hosts: z.array(
     z.object({
       host: hostRef,
@@ -125,9 +163,6 @@ const output = z.object({
   data_status: dataStatusField,
   images: z.array(image).describe("Most urgent first: worst severity, then most vulnerabilities"),
   total: z.number().describe("Images matching the query"),
-  images_not_inspected: z
-    .number()
-    .describe("More images match, but are left out because the agent hasn't inspected them yet"),
   next_cursor: nextCursor,
   dashboard_url: z.string(),
 });
@@ -136,6 +171,9 @@ type Result = z.output<typeof output>;
 type Item = Result["images"][number];
 
 const input = z.object({
+  host: hostArg
+    .optional()
+    .describe("Only images on this host (id or hostname); an archived host has to be named"),
   query: z
     .string()
     .trim()
@@ -149,15 +187,23 @@ const input = z.object({
 
 function itemOf(r: ImageListRow, ctx: ToolContext): z.input<typeof image> {
   const s = r.score;
-  const state = imageScoreState(s, { inspected: true, hasRepoDigest: r.hasRepoDigest });
-  const scored = s?.listStatus === "ok" && s.scored;
+  const inspected = r.platform !== null;
+  const state = imageScoreState(s, { inspected, hasRepoDigest: r.hasRepoDigest });
+  const scored = inspected && s?.listStatus === "ok" && s.scored;
+  const href = imageHref(r.imageId, { platform: r.platform, tab: "vulnerabilities" });
 
   return {
-    image: imageRefOf(r, ctx, "vulnerabilities"),
-    scan_state: scanStateOf(state),
+    image: {
+      id: r.imageId,
+      platform: r.platform ? platformLabel(r.platform) : null,
+      refs: r.refs.slice(0, REFS_LISTED),
+      more_refs: Math.max(0, r.refs.length - REFS_LISTED),
+      dashboard_url: ctx.dashboardUrl(href),
+    },
+    scan_state: inspected ? scanStateOf(state) : "not_inspected",
     scan_note: scanNote(state),
     base_os:
-      s?.listStatus === "ok" && s.distro
+      inspected && s?.listStatus === "ok" && s.distro
         ? {
             name: releaseName(s.distro, s.distroVersion, s.release, s.distroName),
             distro: s.distro,
@@ -169,9 +215,17 @@ function itemOf(r: ImageListRow, ctx: ToolContext): z.input<typeof image> {
     vulnerabilities: scored ? (s.vulns ?? 0) : null,
     top_severity: scored ? s.worst : null,
     by_severity: scored ? s.counts : null,
-    kev: scored ? s.kev : 0,
-    fixable: scored ? s.fixable : 0,
-    open_findings: r.openFindings,
+    kev: scored ? s.kev : null,
+    fixable: scored ? s.fixable : null,
+    digests: r.digests,
+    created: r.created,
+    labels: Object.entries(r.labels).flatMap(([k, v]) => {
+      const key = untrusted(k, LABEL_SOURCE);
+
+      return key ? [{ key, value: untrusted(v, LABEL_SOURCE) }] : [];
+    }),
+    // None yet says nothing until the image is scored.
+    open_findings: inspected && (scored || r.openFindings > 0) ? r.openFindings : null,
     hosts: r.hosts.slice(0, HOSTS_LISTED).map((h) => ({
       host: hostRefOf({ id: h.hostId, hostname: h.hostname, label: h.label }, ctx),
       running_containers: h.containers.slice(0, CONTAINERS_LISTED),
@@ -190,21 +244,25 @@ function renderItem(it: Item): string[] {
   const running = it.hosts.flatMap((h) => h.running_containers).length;
   const where = it.hosts.map((h) => hostName(h.host)).join(", ");
 
+  const inspected = it.image.platform !== null;
+  const findings =
+    it.open_findings === null ? "open findings not known" : `${it.open_findings} open finding(s)`;
+
   return [
-    `- ${name} (${it.image.platform})${it.base_os ? ` on ${it.base_os.name}` : ""}: ${vulns}; ` +
-      `${it.open_findings} open finding(s); on ${where}${it.more_hosts ? ` and ${it.more_hosts} more` : ""}` +
+    `- ${name} (${it.image.platform ?? "platform not known"})${it.base_os ? ` on ${it.base_os.name}` : ""}: ${vulns}; ` +
+      `${findings}; on ${where}${it.more_hosts ? ` and ${it.more_hosts} more` : ""}` +
       `${running ? `, ${running} running container(s)` : ""}. id ${it.image.id} ${it.image.dashboard_url}`,
     ...renderUntrusted("note", it.scan_note, "    "),
+    ...(it.digests.length ? [`    digests: ${it.digests.join(", ")}`] : []),
+    `    created: ${it.created ?? "not known"}`,
+    inspected
+      ? `    labels: ${it.labels.length ? it.labels.map((l) => `${q(l.key)}=${q(l.value)}`).join(", ") : "none"}`
+      : "    labels not known",
   ];
 }
 
 function render(r: Result): string {
-  const missing = [
-    ...renderDataStatus(r.data_status),
-    ...(r.images_not_inspected
-      ? [`${r.images_not_inspected} matching image(s) left out: they weren't inspected yet.`]
-      : []),
-  ];
+  const missing = renderDataStatus(r.data_status);
 
   if (r.total === 0)
     return [
@@ -229,44 +287,48 @@ function render(r: Result): string {
 
 export type ImagesDeps = {
   getImageList: typeof getImageList;
-  countUninspectedImages: typeof countUninspectedImages;
   getDataStatus: GetDataStatus;
+  resolveHost: (workspaceId: string, ref: string) => Promise<ResolvedHost>;
 };
 
-export function imagesTool(
-  deps: ImagesDeps = { getImageList, countUninspectedImages, getDataStatus },
-) {
+export function imagesTool(deps: ImagesDeps = { getImageList, getDataStatus, resolveHost }) {
   return defineTool({
     name: "list_images",
     title: "Images",
     description:
       "The container images on the workspace's hosts, most urgent first, with their scan state, " +
       "base OS release, vulnerability counts (severity, KEV, fixable), open findings of the " +
-      "containers using them, and the hosts and running containers that have them. Filter by tag, " +
-      "digest or id.",
+      "containers using them, the hosts and running containers that have them, digests, creation " +
+      "time and labels. An image not inspected yet on some hosts is listed for those hosts " +
+      "with a null platform and scan_state not_inspected. Filter by tag, digest or id, or by host.",
     questions: [
       "Which container images have the most serious vulnerabilities?",
       "Which hosts are running the redis image?",
       "Are any of my images not scanned yet?",
+      "What images are on web-01, and when were they built?",
     ],
     input,
     output,
     async run(args, ctx, page) {
       const ws = ctx.viewer.workspaceId;
       const q = args.query ?? null;
-      const [{ rows, total }, notInspected, dataStatus] = await Promise.all([
-        deps.getImageList(ws, { q, limit: args.limit, offset: page.offset }),
-        deps.countUninspectedImages(ws, q),
-        deps.getDataStatus(ctx, IMAGE_USE_SOURCES),
+      const host = args.host ? await deps.resolveHost(ws, args.host) : null;
+      const [{ rows, total }, dataStatus] = await Promise.all([
+        deps.getImageList(ws, {
+          q,
+          hostId: host?.id ?? null,
+          limit: args.limit,
+          offset: page.offset,
+        }),
+        deps.getDataStatus(ctx, IMAGE_USE_SOURCES, host ? [host.id] : null),
       ]);
 
       return {
         data_status: dataStatus,
         images: rows.map((r) => itemOf(r, ctx)),
         total,
-        images_not_inspected: notInspected,
         next_cursor: page.next(total),
-        dashboard_url: ctx.dashboardUrl("/images"),
+        dashboard_url: ctx.dashboardUrl(host ? `/hosts/${host.id}/images` : "/images"),
       };
     },
     render,

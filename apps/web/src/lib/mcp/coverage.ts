@@ -25,7 +25,7 @@ const FEEDS = "feed bookkeeping";
 export const TABLE_COVERAGE: Record<string, TableCoverage> = {
   // Hosts
   hosts: { covered: ["list_hosts", "get_host"] },
-  snapshots: { pending: 101 },
+  snapshots: { covered: ["get_host"] },
   host_fact_state: { covered: ["list_images", "get_host"] },
   host_inventory_state: { covered: ["find_package", "list_hosts", "get_host", "list_packages"] },
   host_software: { covered: ["find_package", "get_finding_status", "list_packages"] },
@@ -39,10 +39,10 @@ export const TABLE_COVERAGE: Record<string, TableCoverage> = {
   },
 
   // Docker and images
-  host_docker: { pending: 101 },
+  host_docker: { covered: ["get_host"] },
   host_containers: { covered: ["list_containers"] },
-  host_images: { pending: 101 },
-  container_images: { pending: 101 },
+  host_images: { covered: ["list_images", "get_host"] },
+  container_images: { covered: ["list_images"] },
   swarm_clusters: { pending: 102 },
   swarm_services: { pending: 102 },
   image_sbom_state: { covered: ["list_images", "get_image_vulnerabilities"] },

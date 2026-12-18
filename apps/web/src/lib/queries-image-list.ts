@@ -29,10 +29,19 @@ export type ImageListHost = {
 };
 
 export type ImageListRow = {
-  key: ImageKey;
+  imageId: string;
+  // null when the image isn't inspected yet on this row's hosts: its platform
+  // and contents there aren't known, even if another row has them.
+  platform: Omit<ImageKey, "imageId"> | null;
   // Tags and repo digests across the workspace's hosts, sorted.
   refs: string[];
+  // Repo digests only, as the hosts list them.
+  digests: string[];
   hasRepoDigest: boolean;
+  // container_images: when the image was created, and its labels (the
+  // agent's allowlist). Null / {} until inspected.
+  created: string | null;
+  labels: Record<string, string>;
   score: ImageScore | null;
   // Open vulnerable_image findings (images a container uses).
   openFindings: number;
@@ -42,12 +51,15 @@ export type ImageListRow = {
 export type ImageListQuery = {
   // Substring of a tag, digest or the image id, case-insensitive.
   q: string | null;
+  // One host, archived or not; null for every non-archived host.
+  hostId: string | null;
   limit: number;
   offset: number;
 };
 
 // Most urgent first: the score's top severity, then the most
-// vulnerabilities, then by name.
+// vulnerabilities, then by name. Rows for hosts that haven't inspected the
+// image come last of all, with a null platform.
 export async function getImageList(
   workspaceId: string,
   f: ImageListQuery,
@@ -55,20 +67,27 @@ export async function getImageList(
   const { rows } = await pool.query<
     ImageScoreDbRow & {
       image_id: string;
-      os: string;
-      arch: string;
-      variant: string;
+      os: string | null;
+      arch: string | null;
+      variant: string | null;
       refs: string[] | null;
+      digests: string[] | null;
       has_digest: boolean;
+      created: Date | null;
+      labels: Record<string, string> | null;
       open_findings: string;
       hosts: ImageListHost[];
       total: string;
     }
   >(
     `WITH hk AS (
-       SELECT h.id AS host_id, h.hostname, h.label, hi.image_id, hi.os, hi.arch, hi.variant,
+       SELECT h.id AS host_id, h.hostname, h.label, hi.image_id,
+              -- NULL until this host inspected the image: containerd image ids
+              -- are shared across platforms, so another host's platform isn't this one's.
+              hi.os, hi.arch, hi.variant,
               array_remove(array_remove(hi.repo_tags || hi.repo_digests, '<none>:<none>'),
                            '<none>@<none>') AS refs,
+              array_remove(hi.repo_digests, '<none>@<none>') AS digests,
               cardinality(array_remove(hi.repo_digests, '<none>@<none>')) > 0 AS has_digest,
               ARRAY(SELECT c.name FROM host_containers c
                     WHERE c.host_id = h.id AND c.image_id = hi.image_id
@@ -76,7 +95,8 @@ export async function getImageList(
                     ORDER BY c.name) AS running
        FROM hosts h
        JOIN host_images hi ON hi.host_id = h.id AND hi.removed_at IS NULL
-       WHERE h.workspace_id = $1 AND h.archived_at IS NULL AND hi.os IS NOT NULL
+       WHERE h.workspace_id = $1
+         AND CASE WHEN $5::uuid IS NULL THEN h.archived_at IS NULL ELSE h.id = $5 END
      ),
      k AS (
        SELECT image_id, os, arch, variant, bool_or(has_digest) AS has_digest,
@@ -90,70 +110,59 @@ export async function getImageList(
        SELECT k.*,
               (SELECT array_agg(DISTINCT r ORDER BY r)
                FROM hk, unnest(hk.refs) r
-               WHERE hk.image_id = k.image_id AND hk.os = k.os AND hk.arch = k.arch
-                 AND hk.variant = k.variant) AS refs
+               WHERE hk.image_id = k.image_id AND hk.os IS NOT DISTINCT FROM k.os
+                 AND hk.arch IS NOT DISTINCT FROM k.arch
+                 AND hk.variant IS NOT DISTINCT FROM k.variant) AS refs,
+              (SELECT array_agg(DISTINCT d ORDER BY d)
+               FROM hk, unnest(hk.digests) d
+               WHERE hk.image_id = k.image_id AND hk.os IS NOT DISTINCT FROM k.os
+                 AND hk.arch IS NOT DISTINCT FROM k.arch
+                 AND hk.variant IS NOT DISTINCT FROM k.variant) AS digests
        FROM k
      )
-     SELECT kr.image_id, kr.os, kr.arch, kr.variant, kr.refs, kr.has_digest, kr.hosts,
+     SELECT kr.image_id, kr.os, kr.arch, kr.variant, kr.refs, kr.digests, kr.has_digest,
+            kr.hosts, ci.created, ci.labels,
             (SELECT count(*) FROM hosts h
              JOIN findings f ON f.host_id = h.id
-             WHERE h.workspace_id = $1 AND h.archived_at IS NULL
+             WHERE h.workspace_id = $1
+               AND CASE WHEN $5::uuid IS NULL THEN h.archived_at IS NULL ELSE h.id = $5 END
                AND f.kind = 'vulnerable_image' AND f.status = 'open'
                AND f.image_id = kr.image_id AND f.image_os = kr.os
                AND f.image_arch = kr.arch AND f.image_variant = kr.variant) AS open_findings,
             ${IMAGE_SCORE_COLUMNS},
             count(*) OVER () AS total
      FROM kr
+     LEFT JOIN container_images ci
+       ON ci.image_id = kr.image_id AND ci.os = kr.os AND ci.arch = kr.arch
+          AND ci.variant = kr.variant
      LEFT JOIN image_scores($1) s
        ON s.image_id = kr.image_id AND s.os = kr.os AND s.arch = kr.arch AND s.variant = kr.variant
      ${RELEASE_JOIN}
      WHERE $2::text IS NULL
         OR strpos(kr.image_id, lower($2)) > 0
         OR EXISTS (SELECT 1 FROM unnest(kr.refs) r WHERE strpos(lower(r), lower($2)) > 0)
-     ORDER BY s.top_severity_key DESC NULLS LAST, s.vuln_count DESC NULLS LAST,
-              kr.refs[1] NULLS LAST, kr.image_id, kr.os, kr.arch, kr.variant
+     ORDER BY kr.os IS NULL, s.top_severity_key DESC NULLS LAST, s.vuln_count DESC NULLS LAST,
+              kr.refs[1] NULLS LAST, kr.image_id, kr.os NULLS LAST, kr.arch NULLS LAST,
+              kr.variant NULLS LAST
      LIMIT $3 OFFSET $4`,
-    [workspaceId, f.q, f.limit, f.offset],
+    [workspaceId, f.q, f.limit, f.offset, f.hostId],
   );
 
   return {
     rows: rows.map((r) => ({
-      key: { imageId: r.image_id, os: r.os, arch: r.arch, variant: r.variant },
+      imageId: r.image_id,
+      platform: r.os === null ? null : { os: r.os, arch: r.arch ?? "", variant: r.variant ?? "" },
       refs: r.refs ?? [],
+      digests: r.digests ?? [],
       hasRepoDigest: r.has_digest,
-      score: mapImageScore(r),
+      created: r.created?.toISOString() ?? null,
+      labels: r.labels ?? {},
+      score: r.os === null ? null : mapImageScore(r),
       openFindings: Number(r.open_findings),
       hosts: r.hosts,
     })),
     total: rows[0] ? Number(rows[0].total) : 0,
   };
-}
-
-// Images getImageList leaves out for the same q: no host has inspected them,
-// so their platform and contents aren't known.
-export async function countUninspectedImages(
-  workspaceId: string,
-  q: string | null,
-): Promise<number> {
-  const { rows } = await pool.query<{ n: string }>(
-    `WITH cur AS (
-       SELECT hi.image_id, hi.os, hi.repo_tags || hi.repo_digests AS refs
-       FROM hosts h
-       JOIN host_images hi ON hi.host_id = h.id AND hi.removed_at IS NULL
-       WHERE h.workspace_id = $1 AND h.archived_at IS NULL
-     )
-     SELECT count(DISTINCT cur.image_id) AS n
-     FROM cur
-     WHERE NOT EXISTS (SELECT 1 FROM cur i WHERE i.image_id = cur.image_id AND i.os IS NOT NULL)
-       AND ($2::text IS NULL
-            OR strpos(cur.image_id, lower($2)) > 0
-            OR EXISTS (SELECT 1 FROM unnest(cur.refs) r
-                       WHERE r NOT IN ('<none>:<none>', '<none>@<none>')
-                         AND strpos(lower(r), lower($2)) > 0))`,
-    [workspaceId, q],
-  );
-
-  return Number(rows[0].n);
 }
 
 // Images whose packages aren't known: not inspected, or without a package

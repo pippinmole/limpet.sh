@@ -65,6 +65,11 @@ const HOST_SOURCES = {
   "containers:docker": fact("docker_containers", "containers:docker", { localOnly: true }),
   "images:docker": fact("docker_images", "images:docker", { localOnly: true }),
   "reboot:host": fact("reboot_required", null),
+  "restart:host": fact("deleted_libs", null),
+  "updates:host": fact("unattended_upgrades", null),
+  "engine:docker": fact("docker_engine", null, { localOnly: true }),
+  "networks:docker": fact("docker_networks", null, { localOnly: true }),
+  "public_ip:host": fact("public_ip", null),
 } satisfies Record<string, Source>;
 
 // Judged per cluster: one manager that reports is enough.
