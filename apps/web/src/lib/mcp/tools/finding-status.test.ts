@@ -91,6 +91,11 @@ function fakes(status: Partial<FindingStatus> = {}, image: Partial<ImageFindingS
           open: findings.filter((f) => f.status === "open").length,
           openUnfixed: findings.filter((f) => f.status === "open" && f.fixedVersion === null)
             .length,
+          openVersions:
+            status.openVersions ??
+            findings.flatMap((f) =>
+              f.status === "open" && f.installedVersion ? [f.installedVersion] : [],
+            ),
           installed: status.installed ?? [],
           freshness,
         };
@@ -133,7 +138,9 @@ describe("get_finding_status arguments", () => {
       vulnerability: "cve-2024-1",
     });
 
-    expect(calls).toEqual([[HOST.id, { package: "openssl", vulnKey: "cve-2024-1", limit: 15 }]]);
+    expect(calls).toEqual([
+      [HOST.id, { package: "openssl", vulnKey: "cve-2024-1", limit: 15, offset: 0 }],
+    ]);
   });
 
   test.each([
@@ -223,6 +230,17 @@ describe("get_finding_status results", () => {
     );
 
     expect(upgraded.out).toMatchObject({ status: "open", awaiting_rematch: true });
+
+    // Also when the finding raised against the old version is on another page.
+    const elsewhere = await call(
+      { host: "web-01", package: "openssl", limit: 1 },
+      fakes({
+        findings: [row("CVE-2024-1", { installedVersion: "3.0.13-0ubuntu3.4" }), row("CVE-2024-2")],
+        installed,
+      }),
+    );
+
+    expect(elsewhere.out!.awaiting_rematch).toBe(true);
     expect(upgraded.out!.installed_now).toEqual([
       {
         package: "libssl3",
@@ -270,7 +288,7 @@ describe("get_finding_status results", () => {
     expect(text).not.toContain("wait for the next snapshot");
   });
 
-  test("truncated", async () => {
+  test("next_cursor when the limit cuts the list", async () => {
     const findings = Array.from({ length: 5 }, (_, i) => row(`CVE-2024-${i}`));
     const { out, logged } = await call(
       { host: "web-01", package: "linux", limit: 2 },
@@ -278,7 +296,7 @@ describe("get_finding_status results", () => {
     );
 
     expect(out!.findings).toHaveLength(2);
-    expect(out).toMatchObject({ truncated: true, open: 5 });
+    expect(out).toMatchObject({ next_cursor: expect.any(String), open: 5 });
     expect(logged[0].resultItems).toBe(2);
   });
 });
@@ -333,7 +351,9 @@ describe("get_finding_status for an image", () => {
     );
 
     expect(calls).toHaveLength(0);
-    expect(imageCalls).toEqual([[IMAGE.key, { package: "OpenSSL", vulnKey: null, limit: 15 }]]);
+    expect(imageCalls).toEqual([
+      [IMAGE.key, { package: "OpenSSL", vulnKey: null, limit: 15, offset: 0 }],
+    ]);
     expect(out).toMatchObject({
       host: null,
       image: { id: IMAGE.key.imageId, platform: "linux/amd64" },

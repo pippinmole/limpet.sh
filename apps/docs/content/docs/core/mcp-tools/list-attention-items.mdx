@@ -14,22 +14,23 @@ The limpet.sh Overview's 'Needs attention' list, most urgent first: KEV and crit
 
 ## Arguments
 
-| Argument | Type      | Default | Meaning                                               |
-| -------- | --------- | ------- | ----------------------------------------------------- |
-| `limit`  | `integer` | `15`    | Maximum number of items to return (1-100, default 15) |
+| Argument | Type      | Default  | Meaning                                                                                                                                                                    |
+| -------- | --------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `limit`  | `integer` | `15`     | Maximum number of items to return (1-100, default 15)                                                                                                                      |
+| `cursor` | `string`  | optional | next_cursor from the last result, to get the next page. Repeat that call's other arguments unchanged. If the data changes between pages, an item can be missed or repeated |
 
 ## Result
 
-| Field                   | Type                                        | Meaning                                                      |
-| ----------------------- | ------------------------------------------- | ------------------------------------------------------------ |
-| `items`                 | `object[]`                                  | Most urgent first, as on the Overview                        |
-| `items[].key`           | `string`                                    | The kind of item (kev, critical-fixable, stale, reboot, ...) |
-| `items[].severity`      | `"critical" \| "high" \| "medium" \| "low"` |                                                              |
-| `items[].title`         | `string`                                    |                                                              |
-| `items[].subject`       | `string \| null`                            | What it is about: host names, collectors, ...                |
-| `items[].why`           | `string`                                    | Why it matters or what to do                                 |
-| `items[].count`         | `number \| null`                            |                                                              |
-| `items[].dashboard_url` | `string`                                    | Where the action is taken                                    |
-| `total`                 | `number`                                    |                                                              |
-| `truncated`             | `boolean`                                   |                                                              |
-| `dashboard_url`         | `string`                                    |                                                              |
+| Field                   | Type                                        | Meaning                                                                |
+| ----------------------- | ------------------------------------------- | ---------------------------------------------------------------------- |
+| `items`                 | `object[]`                                  | Most urgent first, as on the Overview                                  |
+| `items[].key`           | `string`                                    | The kind of item (kev, critical-fixable, stale, reboot, ...)           |
+| `items[].severity`      | `"critical" \| "high" \| "medium" \| "low"` |                                                                        |
+| `items[].title`         | `string`                                    |                                                                        |
+| `items[].subject`       | `string \| null`                            | What it is about: host names, collectors, ...                          |
+| `items[].why`           | `string`                                    | Why it matters or what to do                                           |
+| `items[].count`         | `number \| null`                            |                                                                        |
+| `items[].dashboard_url` | `string`                                    | Where the action is taken                                              |
+| `total`                 | `number`                                    |                                                                        |
+| `next_cursor`           | `string \| null`                            | Pass it as cursor to get the next page; null when this is the last one |
+| `dashboard_url`         | `string`                                    |                                                                        |

@@ -38,7 +38,12 @@ export type PackageSearch = {
   // Version prefix of the binary or source version; null = any.
   version: string | null;
   limit: number;
+  offset: number;
 };
+
+// find_package pages both queries with one offset, so one list can end
+// pages before the other. The totals are therefore a row of their own with
+// the page joined to it: an empty page still says how many there are.
 
 // Vulnerable installs first, then by hostname.
 export async function findPackageOnHosts(
@@ -66,8 +71,8 @@ export async function findPackageOnHosts(
     hosts: string;
   }>(
     `WITH m AS (
-       SELECT h.id AS host_id, h.hostname, h.label, sv.ecosystem, sv.distro, sv.release,
-              sv.name, sv.version, sv.arch, sv.source_name, sv.source_version,
+       SELECT h.id AS host_id, h.hostname, h.label, sv.id AS software_id, sv.ecosystem,
+              sv.distro, sv.release, sv.name, sv.version, sv.arch, sv.source_name, sv.source_version,
               hs.first_seen_at, v.open_findings, v.kev_count, v.fixable_count, v.top_severity,
               v.top_severity_key
        FROM hosts h
@@ -79,18 +84,24 @@ export async function findPackageOnHosts(
          AND ($3::text IS NULL OR starts_with(sv.version, $3)
               OR starts_with(coalesce(sv.source_version, ''), $3))
      )
-     SELECT m.*, (SELECT count(*) FROM m) AS total,
-            (SELECT count(DISTINCT host_id) FROM m) AS hosts
-     FROM m
-     ORDER BY m.open_findings IS NULL, m.top_severity_key DESC NULLS LAST,
-              m.hostname, m.host_id, m.name, m.arch
-     LIMIT $4`,
-    [workspaceId, q.name, q.version, q.limit],
+     SELECT p.*, t.total, t.hosts
+     FROM (SELECT count(*) AS total, count(DISTINCT host_id) AS hosts FROM m) t
+     LEFT JOIN (
+       SELECT m.*, row_number() OVER (
+                ORDER BY m.open_findings IS NULL, m.top_severity_key DESC NULLS LAST,
+                         m.hostname, m.host_id, m.name, m.arch, m.software_id) AS n
+       FROM m
+       ORDER BY n
+       LIMIT $4 OFFSET $5
+     ) p ON true
+     ORDER BY p.n`,
+    [workspaceId, q.name, q.version, q.limit, q.offset],
   );
   const first = rows[0];
+  const matched = rows.filter((r) => r.host_id !== null);
 
   return {
-    rows: rows.map((r) => ({
+    rows: matched.map((r) => ({
       hostId: r.host_id,
       hostname: r.hostname,
       label: r.label,
@@ -211,18 +222,26 @@ export async function findPackageInImages(
          WHERE iv.sbom_id = m.sbom_id AND m.software_id = ANY(iv.software_ids)
        ) v ON true
      )
-     SELECT mv.*, (SELECT count(*) FROM mv) AS total,
-            (SELECT count(DISTINCT (image_id, os, arch, variant)) FROM mv) AS images
-     FROM mv
-     ORDER BY mv.vulns = 0, mv.top_key DESC NULLS LAST, mv.refs[1] NULLS LAST, mv.image_id,
-              mv.os, mv.arch, mv.variant, mv.name, mv.pkg_arch
-     LIMIT $4`,
-    [workspaceId, q.name, q.version, q.limit],
+     SELECT p.*, t.total, t.images
+     FROM (SELECT count(*) AS total, count(DISTINCT (image_id, os, arch, variant)) AS images
+           FROM mv) t
+     LEFT JOIN (
+       SELECT mv.*, row_number() OVER (
+                ORDER BY mv.vulns = 0, mv.top_key DESC NULLS LAST, mv.refs[1] NULLS LAST,
+                         mv.image_id, mv.os, mv.arch, mv.variant, mv.name, mv.pkg_arch,
+                         mv.software_id) AS n
+       FROM mv
+       ORDER BY n
+       LIMIT $4 OFFSET $5
+     ) p ON true
+     ORDER BY p.n`,
+    [workspaceId, q.name, q.version, q.limit, q.offset],
   );
   const first = rows[0];
+  const matched = rows.filter((r) => r.image_id !== null);
 
   return {
-    rows: rows.map((r) => ({
+    rows: matched.map((r) => ({
       key: { imageId: r.image_id, os: r.os, arch: r.arch, variant: r.variant },
       refs: r.refs ?? [],
       ecosystem: r.ecosystem,

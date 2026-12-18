@@ -13,44 +13,45 @@ Findings resolved since a time (default the last 7 days), newest first, across t
 
 ## Arguments
 
-| Argument | Type                | Default  | Meaning                                                                               |
-| -------- | ------------------- | -------- | ------------------------------------------------------------------------------------- |
-| `since`  | `date-time \| date` | optional | ISO 8601 date or date-time ("2026-10-01", "2026-10-01T12:00:00Z"); default 7 days ago |
-| `host`   | `string`            | optional | Only this host's findings (id or hostname)                                            |
-| `limit`  | `integer`           | `15`     | Maximum number of items to return (1-100, default 15)                                 |
+| Argument | Type                | Default  | Meaning                                                                                                                                                                    |
+| -------- | ------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `since`  | `date-time \| date` | optional | ISO 8601 date or date-time ("2026-10-01", "2026-10-01T12:00:00Z"); default 7 days ago                                                                                      |
+| `host`   | `string`            | optional | Only this host's findings (id or hostname)                                                                                                                                 |
+| `limit`  | `integer`           | `15`     | Maximum number of items to return (1-100, default 15)                                                                                                                      |
+| `cursor` | `string`            | optional | next_cursor from the last result, to get the next page. Repeat that call's other arguments unchanged. If the data changes between pages, an item can be missed or repeated |
 
 ## Result
 
-| Field                         | Type                                                                             | Meaning                                                |
-| ----------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `since`                       | `string`                                                                         |                                                        |
-| `host`                        | `object \| null`                                                                 | The host the list is for; null for the whole fleet     |
-| `host.id`                     | `string`                                                                         |                                                        |
-| `host.hostname`               | `string`                                                                         |                                                        |
-| `host.label`                  | `string \| null`                                                                 |                                                        |
-| `host.dashboard_url`          | `string`                                                                         |                                                        |
-| `items`                       | `object[]`                                                                       | Newest resolve first                                   |
-| `items[].kind`                | `"host" \| "image"`                                                              | host: a package on the host; image: inside an image    |
-| `items[].host`                | `object`                                                                         |                                                        |
-| `items[].host.id`             | `string`                                                                         |                                                        |
-| `items[].host.hostname`       | `string`                                                                         |                                                        |
-| `items[].host.label`          | `string \| null`                                                                 |                                                        |
-| `items[].host.dashboard_url`  | `string`                                                                         |                                                        |
-| `items[].id`                  | `string`                                                                         | CVE or advisory id                                     |
-| `items[].package`             | `string \| null`                                                                 | Source package                                         |
-| `items[].binary_packages`     | `string[]`                                                                       |                                                        |
-| `items[].installed_version`   | `string \| null`                                                                 | The version the finding was raised against             |
-| `items[].fixed_version`       | `string \| null`                                                                 |                                                        |
-| `items[].severity`            | `"critical" \| "high" \| "medium" \| "unknown" \| "low" \| "negligible" \| null` |                                                        |
-| `items[].kev`                 | `boolean`                                                                        |                                                        |
-| `items[].first_seen_at`       | `string`                                                                         |                                                        |
-| `items[].resolved_at`         | `string`                                                                         |                                                        |
-| `items[].image`               | `object \| null`                                                                 | The image, for image findings                          |
-| `items[].image.id`            | `string`                                                                         |                                                        |
-| `items[].image.platform`      | `string`                                                                         |                                                        |
-| `items[].image.refs`          | `string[]`                                                                       |                                                        |
-| `items[].image.dashboard_url` | `string`                                                                         |                                                        |
-| `items[].dashboard_url`       | `string`                                                                         |                                                        |
-| `total`                       | `number`                                                                         |                                                        |
-| `truncated`                   | `boolean`                                                                        | More findings were resolved than returned; raise limit |
-| `dashboard_url`               | `string`                                                                         |                                                        |
+| Field                         | Type                                                                             | Meaning                                                                |
+| ----------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `since`                       | `string`                                                                         |                                                                        |
+| `host`                        | `object \| null`                                                                 | The host the list is for; null for the whole fleet                     |
+| `host.id`                     | `string`                                                                         |                                                                        |
+| `host.hostname`               | `string`                                                                         |                                                                        |
+| `host.label`                  | `string \| null`                                                                 |                                                                        |
+| `host.dashboard_url`          | `string`                                                                         |                                                                        |
+| `items`                       | `object[]`                                                                       | Newest resolve first                                                   |
+| `items[].kind`                | `"host" \| "image"`                                                              | host: a package on the host; image: inside an image                    |
+| `items[].host`                | `object`                                                                         |                                                                        |
+| `items[].host.id`             | `string`                                                                         |                                                                        |
+| `items[].host.hostname`       | `string`                                                                         |                                                                        |
+| `items[].host.label`          | `string \| null`                                                                 |                                                                        |
+| `items[].host.dashboard_url`  | `string`                                                                         |                                                                        |
+| `items[].id`                  | `string`                                                                         | CVE or advisory id                                                     |
+| `items[].package`             | `string \| null`                                                                 | Source package                                                         |
+| `items[].binary_packages`     | `string[]`                                                                       |                                                                        |
+| `items[].installed_version`   | `string \| null`                                                                 | The version the finding was raised against                             |
+| `items[].fixed_version`       | `string \| null`                                                                 |                                                                        |
+| `items[].severity`            | `"critical" \| "high" \| "medium" \| "unknown" \| "low" \| "negligible" \| null` |                                                                        |
+| `items[].kev`                 | `boolean`                                                                        |                                                                        |
+| `items[].first_seen_at`       | `string`                                                                         |                                                                        |
+| `items[].resolved_at`         | `string`                                                                         |                                                                        |
+| `items[].image`               | `object \| null`                                                                 | The image, for image findings                                          |
+| `items[].image.id`            | `string`                                                                         |                                                                        |
+| `items[].image.platform`      | `string`                                                                         |                                                                        |
+| `items[].image.refs`          | `string[]`                                                                       |                                                                        |
+| `items[].image.dashboard_url` | `string`                                                                         |                                                                        |
+| `items[].dashboard_url`       | `string`                                                                         |                                                                        |
+| `total`                       | `number`                                                                         |                                                                        |
+| `next_cursor`                 | `string \| null`                                                                 | Pass it as cursor to get the next page; null when this is the last one |
+| `dashboard_url`               | `string`                                                                         |                                                                        |

@@ -4,8 +4,17 @@ import { imageHref } from "@/lib/image-key";
 import { getFindingStatus, getImageFindingStatus } from "@/lib/queries-finding-status";
 import { isSeverity } from "@/lib/severity";
 
-import { hostArg, imageArg, limitArg, platformArg, severityEnum } from "../args";
+import {
+  cursorArg,
+  hostArg,
+  imageArg,
+  limitArg,
+  nextCursor,
+  platformArg,
+  severityEnum,
+} from "../args";
 import { ORIGIN_HELP, ORIGINS, originOf } from "../image-origin";
+import { renderNext, type Page } from "../paging";
 import {
   hostName,
   hostRef,
@@ -92,7 +101,7 @@ const output = z.object({
   image_vulnerabilities: z
     .array(imageVuln)
     .describe("Image: the matching vulnerabilities in the image, most urgent first"),
-  truncated: z.boolean().describe("More findings match than were returned; raise limit"),
+  next_cursor: nextCursor,
   installed_now: z
     .array(
       z.object({
@@ -164,6 +173,7 @@ const input = z
       .optional()
       .describe("CVE or advisory id (case-insensitive). Pass package, vulnerability or both"),
     limit: limitArg,
+    cursor: cursorArg,
   })
   .refine((a) => (a.host === undefined) !== (a.image === undefined), {
     message: "pass host or image, not both",
@@ -214,7 +224,7 @@ function renderHost(r: Result, host: NonNullable<Result["host"]>): string {
     );
   }
 
-  if (r.truncated) lines.push("More findings match; raise limit.");
+  lines.push(...renderNext(r.next_cursor));
 
   if (r.installed_now.length)
     lines.push(
@@ -271,7 +281,7 @@ function renderImage(r: Result, image: NonNullable<Result["image"]>): string {
     );
   }
 
-  if (r.truncated) lines.push("More vulnerabilities match; raise limit.");
+  lines.push(...renderNext(r.next_cursor));
 
   if (r.installed_now.length)
     lines.push(
@@ -310,12 +320,14 @@ async function hostStatus(
   args: Args,
   hostRefArg: string,
   ctx: ToolContext,
+  page: Page,
 ): Promise<z.input<typeof output>> {
   const host = await deps.resolveHost(ctx.viewer.workspaceId, hostRefArg);
   const s = await deps.getFindingStatus(ctx.viewer.workspaceId, host.id, {
     package: args.package ?? null,
     vulnKey: args.vulnerability ?? null,
     limit: args.limit,
+    offset: page.offset,
   });
   const installedVersions = new Set(
     s.installed.flatMap((p) => [p.version, ...(p.sourceVersion ? [p.sourceVersion] : [])]),
@@ -362,7 +374,7 @@ async function hostStatus(
       ),
     })),
     image_vulnerabilities: [],
-    truncated: s.total > s.findings.length,
+    next_cursor: page.next(s.total),
     installed_now: s.installed.map((p) => ({
       package: p.name,
       version: p.version,
@@ -374,12 +386,7 @@ async function hostStatus(
     awaiting_rematch:
       args.package !== undefined &&
       s.installed.length > 0 &&
-      s.findings.some(
-        (f) =>
-          f.status === "open" &&
-          f.installedVersion !== null &&
-          !installedVersions.has(f.installedVersion),
-      ),
+      s.openVersions.some((v) => !installedVersions.has(v)),
     latest_snapshot: fresh.snapshotCollectedAt
       ? { collected_at: fresh.snapshotCollectedAt, received_at: fresh.snapshotReceivedAt }
       : null,
@@ -395,12 +402,14 @@ async function imageStatus(
   args: Args,
   imageRefArg: string,
   ctx: ToolContext,
+  page: Page,
 ): Promise<z.input<typeof output>> {
   const im = await deps.resolveImage(ctx.viewer.workspaceId, imageRefArg, args.platform ?? null);
   const s = await deps.getImageFindingStatus(ctx.viewer.workspaceId, im.key, {
     package: args.package ?? null,
     vulnKey: args.vulnerability ?? null,
     limit: args.limit,
+    offset: page.offset,
   });
 
   return {
@@ -434,7 +443,7 @@ async function imageStatus(
         imageHref(im.key.imageId, { platform: im.key, tab: "vulnerabilities", q: v.vulnKey }),
       ),
     })),
-    truncated: s.total > s.rows.length,
+    next_cursor: page.next(s.total),
     installed_now: s.installed.map((p) => ({
       package: p.name,
       version: p.version,
@@ -488,10 +497,10 @@ export function findingStatusTool(
     ],
     input,
     output,
-    run: (args, ctx) =>
+    run: (args, ctx, page) =>
       args.image !== undefined
-        ? imageStatus(deps, args, args.image, ctx)
-        : hostStatus(deps, args, args.host ?? "", ctx),
+        ? imageStatus(deps, args, args.image, ctx, page)
+        : hostStatus(deps, args, args.host ?? "", ctx, page),
     render,
     countItems: (r) => r.findings.length + r.image_vulnerabilities.length,
   });

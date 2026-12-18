@@ -42,6 +42,7 @@ export type ImageListQuery = {
   // Substring of a tag, digest or the image id, case-insensitive.
   q: string | null;
   limit: number;
+  offset: number;
 };
 
 // Most urgent first: the score's top severity, then the most
@@ -110,8 +111,8 @@ export async function getImageList(
         OR EXISTS (SELECT 1 FROM unnest(kr.refs) r WHERE strpos(lower(r), lower($2)) > 0)
      ORDER BY s.top_severity_key DESC NULLS LAST, s.vuln_count DESC NULLS LAST,
               kr.refs[1] NULLS LAST, kr.image_id, kr.os, kr.arch, kr.variant
-     LIMIT $3`,
-    [workspaceId, f.q, f.limit],
+     LIMIT $3 OFFSET $4`,
+    [workspaceId, f.q, f.limit, f.offset],
   );
 
   return {

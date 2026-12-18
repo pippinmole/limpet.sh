@@ -9,8 +9,8 @@ import type { VulnKind } from "@/lib/vuln-tables";
 export const DEFAULT_LIMIT = 15;
 export const MAX_LIMIT = 100;
 
-// Lists take a limit and report `truncated` rather than paging, so a client
-// can't walk the whole database by accident.
+// Every list takes limitArg and cursorArg and returns nextCursor, so a
+// client can read all of it, a page at a time (paging.ts).
 export const limitArg = z
   .number()
   .int()
@@ -18,6 +18,20 @@ export const limitArg = z
   .max(MAX_LIMIT)
   .default(DEFAULT_LIMIT)
   .describe(`Maximum number of items to return (1-${MAX_LIMIT}, default ${DEFAULT_LIMIT})`);
+
+export const cursorArg = z
+  .string()
+  .max(500)
+  .optional()
+  .describe(
+    "next_cursor from the last result, to get the next page. Repeat that call's other arguments " +
+      "unchanged. If the data changes between pages, an item can be missed or repeated",
+  );
+
+export const nextCursor = z
+  .string()
+  .nullable()
+  .describe("Pass it as cursor to get the next page; null when this is the last one");
 
 export const severityEnum = z.enum(SEVERITIES);
 

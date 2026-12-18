@@ -55,6 +55,8 @@ export type FindingStatus = {
   open: number;
   // Open findings with no fix published: an upgrade can't close them.
   openUnfixed: number;
+  // The versions the open findings were raised against.
+  openVersions: string[];
   // The package's binaries installed now (package lookups only).
   installed: InstalledPackage[];
   freshness: HostFreshness;
@@ -66,6 +68,7 @@ export type FindingStatusQuery = {
   // CVE or advisory id, case-insensitive.
   vulnKey: string | null;
   limit: number;
+  offset: number;
 };
 
 // Host package findings (vulnerable_package) of one host matching the
@@ -80,6 +83,7 @@ export async function getFindingStatus(
     total: 0,
     open: 0,
     openUnfixed: 0,
+    openVersions: [],
     installed: [],
     freshness: { snapshotCollectedAt: null, snapshotReceivedAt: null, pushIntervalSeconds: null },
   };
@@ -103,24 +107,31 @@ export async function getFindingStatus(
       total: string;
       open_total: string;
       open_unfixed: string;
+      open_versions: string[] | null;
     }>(
-      `SELECT f.vuln_key, f.source_package, f.packages, f.status, f.installed_version,
+      `WITH m AS (
+         SELECT f.*
+         FROM hosts h
+         JOIN findings f ON f.host_id = h.id AND f.kind = 'vulnerable_package'
+         WHERE h.id = $2 AND h.workspace_id = $1
+           AND ($3::text IS NULL
+                OR lower(f.source_package) = lower($3)
+                OR EXISTS (SELECT 1 FROM unnest(f.packages) p WHERE lower(p) = lower($3)))
+           AND ($4::text IS NULL OR lower(f.vuln_key) = lower($4))
+       )
+       SELECT f.vuln_key, f.source_package, f.packages, f.status, f.installed_version,
               f.fixed_version, f.fix_channel, f.severity, f.is_kev, f.first_seen_at,
               f.resolved_at, f.reopened_at,
               count(*) OVER () AS total,
               count(*) FILTER (WHERE f.status = 'open') OVER () AS open_total,
               count(*) FILTER (WHERE f.status = 'open' AND f.fixed_version IS NULL) OVER ()
-                AS open_unfixed
-       FROM hosts h
-       JOIN findings f ON f.host_id = h.id AND f.kind = 'vulnerable_package'
-       WHERE h.id = $2 AND h.workspace_id = $1
-         AND ($3::text IS NULL
-              OR lower(f.source_package) = lower($3)
-              OR EXISTS (SELECT 1 FROM unnest(f.packages) p WHERE lower(p) = lower($3)))
-         AND ($4::text IS NULL OR lower(f.vuln_key) = lower($4))
-       ORDER BY f.status = 'open' DESC, f.severity_key DESC, f.vuln_key, f.source_package
-       LIMIT $5`,
-      [workspaceId, hostId, q.package, q.vulnKey, q.limit],
+                AS open_unfixed,
+              (SELECT array_agg(DISTINCT installed_version) FROM m
+               WHERE status = 'open' AND installed_version IS NOT NULL) AS open_versions
+       FROM m f
+       ORDER BY f.status = 'open' DESC, f.severity_key DESC, f.vuln_key, f.source_package, f.id
+       LIMIT $5 OFFSET $6`,
+      [workspaceId, hostId, q.package, q.vulnKey, q.limit, q.offset],
     ),
     q.package === null
       ? Promise.resolve({ rows: [] })
@@ -184,6 +195,7 @@ export async function getFindingStatus(
     total: first ? Number(first.total) : 0,
     open: first ? Number(first.open_total) : 0,
     openUnfixed: first ? Number(first.open_unfixed) : 0,
+    openVersions: first?.open_versions ?? [],
     installed: installed.rows.map((r) => ({
       name: r.name,
       version: r.version,
@@ -219,7 +231,12 @@ export type ResolvedFindingRow = {
   image: { id: string; os: string; arch: string; variant: string; refs: string[] } | null;
 };
 
-export type ResolvedQuery = { since: string; hostId: string | null; limit: number };
+export type ResolvedQuery = {
+  since: string;
+  hostId: string | null;
+  limit: number;
+  offset: number;
+};
 
 // Findings of both kinds resolved at or after `since`, newest first.
 export async function getResolvedFindings(
@@ -260,9 +277,9 @@ export async function getResolvedFindings(
        AND (($2::uuid IS NULL AND h.archived_at IS NULL) OR h.id = $2::uuid)
        AND f.kind = ANY($3::text[]) AND f.status = 'resolved'
        AND f.resolved_at >= $4::timestamptz
-     ORDER BY f.resolved_at DESC, h.hostname, f.vuln_key, f.source_package
-     LIMIT $5`,
-    [workspaceId, q.hostId, [FINDING_KIND.package, FINDING_KIND.image], q.since, q.limit],
+     ORDER BY f.resolved_at DESC, h.hostname, f.vuln_key, f.source_package, f.id
+     LIMIT $5 OFFSET $6`,
+    [workspaceId, q.hostId, [FINDING_KIND.package, FINDING_KIND.image], q.since, q.limit, q.offset],
   );
 
   return {
@@ -382,8 +399,8 @@ export async function getImageFindingStatus(
               OR EXISTS (SELECT 1 FROM unnest(v.packages) p WHERE lower(p) = lower($6)))
          AND ($7::text IS NULL OR lower(v.vuln_key) = lower($7))
        ORDER BY v.severity_key DESC, v.vuln_key, v.source_package
-       LIMIT $8`,
-      [...k, q.package, q.vulnKey, q.limit],
+       LIMIT $8 OFFSET $9`,
+      [...k, q.package, q.vulnKey, q.limit, q.offset],
     ),
     q.package === null
       ? Promise.resolve({ rows: [] })

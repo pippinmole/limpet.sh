@@ -191,7 +191,7 @@ export async function getHostRemediationFindings(
        AND f.kind = 'vulnerable_package' AND f.status = 'open'
        AND ($3::text[] IS NULL OR f.severity = ANY($3))
        AND (NOT $4::boolean OR f.is_kev)
-     ORDER BY f.severity_key DESC, f.vuln_key, f.source_package`,
+     ORDER BY f.severity_key DESC, f.vuln_key, f.source_package, f.id`,
     [workspaceId, hostId, f.severities, f.kev],
   );
 
