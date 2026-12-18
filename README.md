@@ -369,6 +369,33 @@ If the socket belongs to another user (for example, a rootless socket
 while the limpet runs under a rootful engine), add its group id
 (`stat -c %g <socket>`) with `--group-add` or Compose's `group_add`.
 
+## Manage the host agent
+
+On a CLI-capable release, the systemd installer adds `limpet` alongside `limpet-agent`. If another program
+already uses that name, use `limpet-agent` directly. The existing unattended install still works. To enroll
+separately, pass `--install-only --server https://api.example.com` to the installer in place of a token.
+
+```sh
+limpet --version
+limpet status --json
+limpet config show
+sudo limpet up --token-file /run/secrets/limpet-token
+sudo limpet sync
+sudo limpet config set interval 30m
+sudo limpet rotate
+sudo limpet down
+sudo limpet up
+```
+
+Use `--token-file -` to read the single-use token from stdin. If the first upload fails after enrollment, the
+credentials are already saved. Inspect `limpet status` and retry with `sudo limpet sync`. Sync collects this host
+immediately and respects API backoff. Rotation saves a new secret for the same identity.
+
+`down` pauses local and remote reporting across reboots and upgrades. The daemon remains available for
+inspection. Run `up` without a token to resume. Read-only status and active configuration are available to
+all local users. Run `limpet --plain status` for plain text. The container keeps its existing entrypoint and
+environment-based configuration.
+
 ## Configuration
 
 - **Platform:** every setting is documented inline in
