@@ -81,20 +81,9 @@ Claude Code saves the token in `~/.claude.json`. Anyone who has it can read the 
 
 ## What it can look up
 
-| Tool                        | What it returns                                                       |
-| --------------------------- | --------------------------------------------------------------------- |
-| `get_workspace_summary`     | Host, image and finding counts, the most urgent items, latest report  |
-| `list_attention_items`      | The **Needs attention** list from your Overview                       |
-| `list_top_vulnerabilities`  | Open vulnerabilities, most urgent first                               |
-| `get_vulnerability`         | One CVE: scores, fixed versions, affected hosts and images            |
-| `list_hosts`                | Your hosts, with OS, kernel, finding counts and last check-in         |
-| `get_host`                  | One host: pending reboot, uptime, automatic updates, collector status |
-| `get_host_remediation`      | Packages to upgrade on a host, with installed and fixed versions      |
-| `list_images`               | Container images, their scan state and the hosts using them           |
-| `get_image_vulnerabilities` | Vulnerabilities in one image                                          |
-| `find_package`              | Where a package is installed, and whether it's vulnerable             |
-| `get_finding_status`        | Whether a fix has landed on a host or image                           |
-| `list_resolved`             | Findings resolved recently, in the last 7 days by default             |
+Hosts, container images, packages and vulnerabilities, what needs attention, and whether a fix has landed. Claude Code
+picks the right tool for your question. [MCP tools](/docs/core/mcp-tools) lists each one, with example questions, its
+arguments and what it returns.
 
 ## What gets shared
 

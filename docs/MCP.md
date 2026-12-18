@@ -131,20 +131,11 @@ repository for any of its tags), plus `platform` when one id has several; an unk
 error listing the candidates. Lists take `limit` (default 15, maximum 100) and
 return a `truncated` flag rather than paging, so a client can't walk the whole database by accident.
 
-| Tool | Arguments | Returns | Built on |
-| --- | --- | --- | --- |
-| `get_workspace_summary` | none | Hosts and images by state, open findings by severity, KEV count, hosts needing a reboot, stale hosts, latest report | `getOverviewStats`, `getEstateHealth`, `getFleetVulnCounts`, `getLatestReport` |
-| `list_attention_items` | `limit` | The overview's "Needs attention" list | `getAttentionItems` |
-| `list_top_vulnerabilities` | `limit`, `kind` (`host`, `image`, `all`), `min_severity`, `kev_only`, `fixable_only`, `host` | Vulnerabilities in the dashboard's rank order (`severity_rank`: KEV, EPSS, CVSS), each with affected host and image counts and whether a fix exists | `getFleetVulnList` |
-| `get_vulnerability` | `id` (CVE or advisory id) | Summary, CVSS, EPSS, KEV, fixed version per distro release, affected hosts and images | `getFleetVulnDetail` |
-| `list_hosts` | `query`, `state`, `limit` | Hosts with OS, health state, open findings, agents, last seen, worst state first | `getEstateHealth`, `getHosts` |
-| `get_host` | `host` | OS and kernel (running and installed), reboot pending, uptime, automatic updates, last snapshot time, collector status, finding counts | `getHost`, `getHostSystem`, `getHostVulnSummary`, `getHostImageVulnSummary`, `getHostKernels` |
-| `get_host_remediation` | `host`, `min_severity`, `kev_only`, `limit` | One entry per vulnerable package: installed version, the highest fixed version across its findings (dpkg order), CVEs closed with severity and KEV, whether it's a kernel package (reboot needed) and whether the fix needs Ubuntu Pro. Packages without a fix are listed separately; `limit` applies to each list | `getHostRemediation` (`queries-remediation.ts`): the host tab's open package findings grouped by source package, kernels from `getHostKernels` |
-| `find_package` | `name`, `version` (prefix), `kind` (`host`, `image`, `all`) | Hosts and images that have the package, by binary or source name, with versions and whether each is vulnerable; image matches carry the package's origin and paths. `limit` applies to each kind | `findPackageOnHosts` over `host_software`, `findPackageInImages` over `image_software` (`queries-package-search.ts`) |
-| `list_images` | `query`, `limit` | Images on the workspace's hosts, most urgent first: scan state, base OS release, vulnerability counts (severity, KEV, fixable), open findings, and the hosts and running containers that have them | `getImageList` (`queries-image-list.ts`) on `image_scores` (`queries-image-scores.ts`) |
-| `get_image_vulnerabilities` | `image`, `platform`, `min_severity`, `kev_only`, `limit` | Vulnerabilities with package, versions and **origin**: the image's OS packages (deb, apk, rpm: nearly always the base image, fixed by a newer `FROM`) or application packages at their paths; counts per origin and the base OS release. limpet.sh doesn't record which layer installed a package, so origin goes by ecosystem, not layer | `getImageVulns`, `getImageVulnEcosystems`, `getImageOverview` |
-| `get_finding_status` | `host` or `image` (and `platform`), plus `package` or `vulnerability` | Host: open or resolved (with when), and the time of the latest snapshot, so Claude can tell "not fixed" from "not re-scanned yet": the agent's push interval and the package's versions installed now come along. Image: whether the image still has it and how current its scan is; a rebuilt image is a new id, so Claude asks by tag | `getFindingStatus`, `getImageFindingStatus` (`queries-finding-status.ts`) |
-| `list_resolved` | `since` (default 7 days ago), `host`, `limit` | Host package and image findings resolved since a time, newest first | `getResolvedFindings` over `findings` |
+**Reference:** every tool, with example questions, arguments and result fields, is in
+[apps/docs/content/docs/core/mcp-tools](../apps/docs/content/docs/core/mcp-tools/index.mdx), published at
+[docs.limpet.sh/docs/core/mcp-tools](https://docs.limpet.sh/docs/core/mcp-tools). It is generated from the tool
+definitions (`apps/web/src/lib/mcp/tools/`): after changing one, run `bun run mcp:docs` in `apps/web` and commit the
+pages. A unit test fails when they are out of date. The tools are listed in `apps/web/src/lib/mcp/registry.ts`.
 
 **Data only, no commands.** `get_host_remediation` returns packages and versions, never `apt-get …` or
 `apk …` lines. Claude works out the command for the host it's on, which keeps distro quirks (held packages,

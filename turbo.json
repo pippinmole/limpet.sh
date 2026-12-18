@@ -22,6 +22,9 @@
     "lint": {},
     "typecheck": {},
     "test": {},
+    "web#test": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/docs/content/docs/core/mcp-tools/**"]
+    },
     "format": {
       "cache": false
     },

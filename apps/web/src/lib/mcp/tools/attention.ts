@@ -55,6 +55,11 @@ export function attentionTool(deps: AttentionDeps = { getEstateHealth, getAttent
       "The limpet.sh Overview's 'Needs attention' list, most urgent first: KEV and critical " +
       "vulnerabilities with a fix, stale or never-seen hosts, pending reboots, failing collectors, " +
       "end-of-life releases, firing alerts and similar actions to take, each with a dashboard link.",
+    questions: [
+      "What needs my attention today?",
+      "Is anything broken or overdue across my servers?",
+      "Are any hosts no longer reporting in?",
+    ],
     input: z.object({ limit: limitArg }),
     output,
     async run({ limit }, { viewer, dashboardUrl }) {

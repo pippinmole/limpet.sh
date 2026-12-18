@@ -1,0 +1,32 @@
+import type { McpTool } from "./tool";
+import { listAttentionItems } from "./tools/attention";
+import { findPackage } from "./tools/find-package";
+import { getFindingStatusTool } from "./tools/finding-status";
+import { getHostTool } from "./tools/host";
+import { getHostRemediationTool } from "./tools/host-remediation";
+import { getImageVulnerabilities } from "./tools/image-vulnerabilities";
+import { listImages } from "./tools/images";
+import { listHosts } from "./tools/hosts";
+import { listResolved } from "./tools/resolved";
+import { listTopVulnerabilities } from "./tools/top-vulnerabilities";
+import { getVulnerability } from "./tools/vulnerability";
+import { getWorkspaceSummary } from "./tools/workspace-summary";
+
+// Every MCP tool. Apart from server.ts so that scripts (the generated tool
+// reference, docs.ts) can load the tools without sign-in code or a database:
+// nothing here may import @/lib/auth.
+
+export const MCP_TOOLS: McpTool[] = [
+  getWorkspaceSummary,
+  listAttentionItems,
+  listTopVulnerabilities,
+  getVulnerability,
+  listHosts,
+  getHostTool,
+  getHostRemediationTool,
+  listImages,
+  getImageVulnerabilities,
+  findPackage,
+  getFindingStatusTool,
+  listResolved,
+];

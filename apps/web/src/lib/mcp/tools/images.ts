@@ -213,6 +213,11 @@ export function imagesTool(deps: ImagesDeps = { getImageList }) {
       "base OS release, vulnerability counts (severity, KEV, fixable), open findings of the " +
       "containers using them, and the hosts and running containers that have them. Filter by tag, " +
       "digest or id.",
+    questions: [
+      "Which container images have the most serious vulnerabilities?",
+      "Which hosts are running the redis image?",
+      "Are any of my images not scanned yet?",
+    ],
     input,
     output,
     async run(args, ctx) {

@@ -305,6 +305,11 @@ export function topVulnerabilitiesTool(
       "with affected host counts, affected packages, whether a fix exists and, for container images " +
       "or a single host, installed and fixed versions. Use it for 'what should I fix first'. " +
       "Data only: work out the upgrade commands yourself.",
+    questions: [
+      "What should I fix first?",
+      "Which known exploited vulnerabilities affect my hosts?",
+      "What are the most urgent vulnerabilities on web-01 that have a fix?",
+    ],
     input,
     output,
     async run(args, ctx) {

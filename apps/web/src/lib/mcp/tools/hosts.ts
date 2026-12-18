@@ -115,6 +115,11 @@ export function hostsTool(deps: HostsDeps = { getEstateHealth, getHosts }) {
       "The workspace's hosts, worst health state first (KEV, critical, reboot pending, stale, " +
       "waiting for a first snapshot, ok), with OS, kernel, open vulnerability counts, the agents " +
       "collecting them and when they were last seen. Filter by name or state.",
+    questions: [
+      "Which hosts are in the worst shape?",
+      "Which of my servers have stopped reporting?",
+      "What OS is each host running?",
+    ],
     input,
     output,
     async run(args, ctx) {

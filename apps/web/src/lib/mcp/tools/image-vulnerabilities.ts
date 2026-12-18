@@ -210,6 +210,11 @@ export function imageVulnerabilitiesTool(
       "image, fixed by a newer base tag in FROM) or application packages at their paths (fixed by " +
       "bumping the dependency), plus counts per origin and the base OS release. Address the image " +
       "by id, digest or reference (list_images has them).",
+    questions: [
+      "Why is my nginx:1.27 image flagged?",
+      "Do the vulnerabilities in ghcr.io/acme/api come from the base image or from our dependencies?",
+      "Which critical vulnerabilities in the postgres:16 image have a fix?",
+    ],
     input,
     output,
     async run(args, ctx) {

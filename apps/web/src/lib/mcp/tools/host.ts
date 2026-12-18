@@ -211,6 +211,12 @@ export function hostTool(
       "One host's state: OS, running and installed kernels, reboot pending, uptime, automatic " +
       "updates, the latest snapshot time and collector status, and open finding counts for host " +
       "packages and for container images. Use get_host_remediation for what to upgrade.",
+    questions: [
+      "Does web-01 need a reboot?",
+      "Which kernel is db-01 running, and is a newer one installed?",
+      "Are automatic updates turned on for web-01?",
+      "When did web-01 last send a snapshot?",
+    ],
     input: z.object({ host: hostArg }),
     output,
     async run(args, ctx) {

@@ -42,10 +42,18 @@ const defaultDeps: ToolDeps = {
   now: () => performance.now(),
 };
 
+// Two to four things a person might ask that the tool answers, for the
+// generated tool reference (docs.ts).
+export type ToolQuestions =
+  | readonly [string, string]
+  | readonly [string, string, string]
+  | readonly [string, string, string, string];
+
 type ToolSpec<I extends z.ZodObject, O extends z.ZodObject> = {
   name: string;
   title: string;
   description: string;
+  questions: ToolQuestions;
   input: I;
   output: O;
   run: (args: z.output<I>, ctx: ToolContext) => Promise<z.input<O>>;
@@ -60,6 +68,7 @@ export type McpTool = {
   name: string;
   title: string;
   description: string;
+  questions: ToolQuestions;
   input: z.ZodObject;
   output: z.ZodObject;
   call: (rawArgs: unknown, ctx: ToolContext, deps?: ToolDeps) => Promise<CallToolResult>;
@@ -92,6 +101,7 @@ export function defineTool<I extends z.ZodObject, O extends z.ZodObject>(
     name: spec.name,
     title: spec.title,
     description: spec.description,
+    questions: spec.questions,
     input: spec.input,
     output: spec.output,
     async call(rawArgs, ctx, deps = defaultDeps) {

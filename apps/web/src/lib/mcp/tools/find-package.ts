@@ -217,6 +217,11 @@ export function findPackageTool(
       "hosts, with the installed versions and whether each install has open vulnerabilities, and " +
       "inside the container images on them, with the image, the package's origin (OS or " +
       "application) and whether it is vulnerable there. Vulnerable matches come first.",
+    questions: [
+      "Which hosts have openssl installed, and is it vulnerable?",
+      "Do any of my container images include lodash?",
+      "Where is version 3.0.13 of libssl3 still installed?",
+    ],
     input,
     output,
     async run(args, ctx) {
