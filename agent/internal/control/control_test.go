@@ -16,7 +16,7 @@ func TestAuthorization(t *testing.T) {
 		}
 	}
 
-	for _, op := range []string{"rotate", "down", "up", "sync", "unknown", ""} {
+	for _, op := range []string{"enroll", "rotate", "down", "up", "sync", "unknown", ""} {
 		if authorized(1000, op) {
 			t.Errorf("uid 1000 allowed %s", op)
 		}
@@ -39,7 +39,7 @@ func TestListenCallAndDirectoryGuard(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "agent.sock")
 
-	s, err := Listen(path, func(op string) Response { return Response{State: op} })
+	s, err := Listen(path, func(op, _ string) Response { return Response{State: op} })
 	if err != nil {
 		if errors.Is(err, os.ErrPermission) {
 			t.Skipf("Unix socket unavailable in sandbox: %v", err)
@@ -67,7 +67,7 @@ func TestListenCallAndDirectoryGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := Listen(file, func(string) Response { return Response{} }); err == nil {
+	if _, err := Listen(file, func(string, string) Response { return Response{} }); err == nil {
 		t.Fatal("replaced non-socket")
 	}
 }

@@ -43,10 +43,21 @@ func TestConfigHelpHierarchy(t *testing.T) {
 		{[]string{"help", "config", "show"}, "--json", "daemon"},
 		{[]string{"--plain", "config", "-h"}, "set ", "daemon"},
 		{[]string{"config", "set", "--help"}, "interval DURATION", "--json"},
+		{[]string{"up", "--help"}, "--token-file", "daemon"},
+		{[]string{"--help"}, "config ", "config set"},
 	} {
 		var out, errOut bytes.Buffer
 		if code := dispatch(tc.args, &out, &errOut); code != 0 || errOut.Len() != 0 || !strings.Contains(out.String(), tc.want) || strings.Contains(out.String(), tc.absent) {
 			t.Errorf("%v: status %d stdout %q stderr %q", tc.args, code, out.String(), errOut.String())
+		}
+	}
+}
+
+func TestUpRejectsInlineSecrets(t *testing.T) {
+	for _, arg := range []string{"dummy-secret", "--token=dummy-secret", "--json=dummy-secret"} {
+		var out, errOut bytes.Buffer
+		if code := dispatch([]string{"up", arg}, &out, &errOut); code != 2 || out.Len() != 0 || strings.Contains(errOut.String(), "dummy-secret") {
+			t.Fatalf("status %d stdout %q stderr %q", code, out.String(), errOut.String())
 		}
 	}
 }

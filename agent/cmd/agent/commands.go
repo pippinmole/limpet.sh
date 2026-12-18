@@ -112,18 +112,26 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 	for name, short := range map[string]string{
 		"rotate": "Rotate credentials now (sudo)",
 		"down":   "Pause reporting across restarts (sudo)",
-		"up":     "Resume reporting (sudo)",
+		"up":     "Enroll or resume reporting (sudo)",
 		"sync":   "Collect and upload now (sudo)",
 	} {
+		var tokenFile string
+
 		operation := &cobra.Command{
 			Use:   name,
 			Short: short,
 			Args:  cobra.ExactArgs(0),
 			Run: func(cmd *cobra.Command, _ []string) {
-				exitCode = runOperation(cmd.Name(), plain, asJSON, stdout, stderr)
+				exitCode = runOperation(cmd.Name(), tokenFile, plain, asJSON, stdout, stderr)
 			},
 		}
 		operation.Flags().BoolVar(&asJSON, "json", false, "Output JSON")
+
+		if name == "up" {
+			operation.SetFlagErrorFunc(func(_ *cobra.Command, _ error) error { return errors.New("invalid up flags") })
+			operation.Flags().StringVar(&tokenFile, "token-file", "", "Read the enrollment token from a file or - for stdin")
+		}
+
 		root.AddCommand(operation)
 	}
 
