@@ -16,10 +16,11 @@ import (
 )
 
 const (
-	SocketPath      = "/run/limpet/agent.sock"
-	maxRequestBytes = 4096
-	maxConcurrent   = 32
-	requestTimeout  = 3 * time.Second
+	SocketPath       = "/run/limpet/agent.sock"
+	maxRequestBytes  = 4096
+	maxConcurrent    = 32
+	operationTimeout = 3 * time.Minute
+	requestTimeout   = 3 * time.Second
 )
 
 // Response is the intentionally small, redacted status/config projection.
@@ -98,7 +99,12 @@ func Call(path, op string) (Response, error) {
 	}
 	defer c.Close()
 
-	_ = c.SetDeadline(time.Now().Add(requestTimeout))
+	timeout := requestTimeout
+	if op != "config" && op != "status" {
+		timeout = operationTimeout
+	}
+
+	_ = c.SetDeadline(time.Now().Add(timeout))
 	if err := json.NewEncoder(c).Encode(request{Operation: op}); err != nil {
 		return zero, err
 	}
@@ -178,6 +184,10 @@ func (s *server) serveConn(c net.Conn) {
 
 	if !authorized(uid, req.Operation) {
 		return
+	}
+
+	if uid == 0 {
+		_ = c.SetWriteDeadline(time.Now().Add(operationTimeout))
 	}
 
 	enc := json.NewEncoder(c)

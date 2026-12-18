@@ -89,6 +89,21 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 	config.AddCommand(show)
 	root.AddCommand(config)
 
+	for name, short := range map[string]string{
+		"rotate": "Rotate credentials now (sudo)",
+	} {
+		operation := &cobra.Command{
+			Use:   name,
+			Short: short,
+			Args:  cobra.ExactArgs(0),
+			Run: func(cmd *cobra.Command, _ []string) {
+				exitCode = runOperation(cmd.Name(), plain, asJSON, stdout, stderr)
+			},
+		}
+		operation.Flags().BoolVar(&asJSON, "json", false, "Output JSON")
+		root.AddCommand(operation)
+	}
+
 	cmd, err := root.ExecuteC()
 	if err != nil {
 		terminal.New(stdout, stderr, plain).Error(err.Error(), "Run "+cmd.CommandPath()+" --help for usage.")

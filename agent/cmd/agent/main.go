@@ -103,11 +103,17 @@ func runDaemon() {
 
 	var tracker control.Tracker
 
+	ops := newOperations()
+
 	if os.Getenv("RUNTIME_DIRECTORY") == "/run/limpet" {
 		listener, err := control.Listen(control.SocketPath, func(op string) control.Response {
 			if op == "config" {
 				info, err := os.Stat(collect.DockerSocket)
 				return control.Response{IntervalSeconds: int(interval.Seconds()), Docker: err == nil && info.Mode()&os.ModeSocket != 0}
+			}
+
+			if op == "rotate" {
+				return ops.request(op)
 			}
 
 			if op != "status" {
@@ -133,7 +139,10 @@ func runDaemon() {
 		retry     retryState
 	)
 
+	var command string
 	for {
+		op := command
+		command = ""
 		now := time.Now()
 		rotate := false
 
@@ -153,11 +162,19 @@ func runDaemon() {
 		}
 		// Credential rotation is agent-initiated: the server only asks (a
 		// push response header); nothing it sends is ever executed.
-		if rotate {
+		if rotate || op == "rotate" {
 			if next, err := rotateCredentials(client, credPath, creds); err != nil {
 				log.Printf("credential rotation failed: %v", err)
+
+				if op == "rotate" {
+					ops.complete(op, control.Response{Error: "rotation failed"})
+				}
 			} else {
 				creds = next
+
+				if op == "rotate" {
+					ops.complete(op, control.Response{State: "credentials rotated"})
+				}
 
 				log.Printf("credentials rotated and saved to %s", credPath)
 			}
@@ -177,7 +194,10 @@ func runDaemon() {
 			}
 		}
 
-		time.Sleep(time.Until(wake))
+		select {
+		case command = <-ops.wake:
+		case <-time.After(time.Until(wake)):
+		}
 	}
 }
 
