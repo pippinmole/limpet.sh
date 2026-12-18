@@ -74,7 +74,7 @@ func runOperation(op string, plain, asJSON bool, stdout, stderr io.Writer) int {
 		guidance = "Run sudo limpet " + op
 	} else {
 		if !asJSON {
-			progress = renderer.Step("Rotating credentials")
+			progress = renderer.Step(map[string]string{"rotate": "Rotating credentials", "down": "Pausing reporting", "up": "Resuming reporting"}[op])
 		}
 
 		result, err = control.Call(control.SocketPath, op)
@@ -82,9 +82,9 @@ func runOperation(op string, plain, asJSON bool, stdout, stderr io.Writer) int {
 		case err != nil:
 			result = control.Response{Error: "daemon unavailable"}
 			guidance = "Check the service with systemctl status limpet-agent"
-		case result.Error != "" || result.State != "credentials rotated":
+		case result.Error != "" || result.State == "":
 			if result.Error == "" {
-				result.Error = "rotation failed"
+				result.Error = "operation failed"
 			}
 
 			guidance = "Check the logs with journalctl -u limpet-agent"
@@ -97,11 +97,11 @@ func runOperation(op string, plain, asJSON bool, stdout, stderr io.Writer) int {
 			return 1
 		}
 	case result.Error == "":
-		progress.Finish(true, "Credentials rotated")
+		progress.Finish(true, result.State)
 	case progress == nil:
-		renderer.Error("Rotation requires root", guidance)
+		renderer.Error(op+" requires root", guidance)
 	default:
-		progress.Finish(false, "Could not rotate credentials ("+result.Error+"). "+guidance)
+		progress.Finish(false, result.Error+". "+guidance)
 	}
 
 	if result.Error != "" {
