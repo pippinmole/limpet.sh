@@ -207,8 +207,9 @@ check_support() {
 resolve_settings() {
   if [ -n "$install_only" ]; then
     [ -z "$token" ] || die "--install-only cannot be used with --token or LIMPET_TOKEN"
-    [ ! -e "$CREDENTIALS" ] && [ ! -L "$CREDENTIALS" ] ||
+    if [ -e "$CREDENTIALS" ] || [ -L "$CREDENTIALS" ]; then
       die "--install-only requires a host without saved credentials"
+    fi
   elif [ -z "$server" ] && [ -f "$ENV_FILE" ]; then
     server=$(sed -n 's/^LIMPET_SERVER_URL=//p' "$ENV_FILE" | tail -n 1)
   fi
