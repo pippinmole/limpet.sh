@@ -4,6 +4,7 @@ import { findPackage } from "./tools/find-package";
 import { getFindingStatusTool } from "./tools/finding-status";
 import { getHostTool } from "./tools/host";
 import { getHostRemediationTool } from "./tools/host-remediation";
+import { listAgents } from "./tools/agents";
 import { getImageVulnerabilities } from "./tools/image-vulnerabilities";
 import { listImages } from "./tools/images";
 import { listHosts } from "./tools/hosts";
@@ -41,4 +42,5 @@ export const MCP_TOOLS: McpTool[] = [
   listHostUsers,
   listPackages,
   listSwarmServices,
+  listAgents,
 ];

@@ -270,4 +270,5 @@ export const TOOL_CASES: Record<
     { admin_only: true },
     { query: marker },
   ],
+  list_agents: ({ marker }) => [{}, { query: marker }, { status: "online" }],
 };

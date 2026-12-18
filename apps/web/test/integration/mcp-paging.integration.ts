@@ -177,6 +177,16 @@ beforeAll(async () => {
      SELECT h, 'active', 'worker' FROM unnest($1::uuid[]) h`,
     [hosts],
   );
+  // The same agent name, sorting first, three agents in each status: equal
+  // but for the id, and each status has more than one page of them.
+  await testPool.query(
+    `INSERT INTO agents (workspace_id, name, last_seen_at, revoked_at)
+     SELECT $1, 'aaa-agent',
+            CASE s WHEN 'never' THEN NULL WHEN 'stale' THEN now() - interval '1 day' ELSE now() END,
+            CASE WHEN s = 'revoked' THEN now() END
+     FROM unnest(ARRAY['online', 'stale', 'revoked', 'never']) s, generate_series(1, 3) n`,
+    [workspaceId],
+  );
 }, 30_000);
 
 afterAll(async () => {
@@ -245,6 +255,8 @@ const CASES: Case[] = [
     lists: ["clusters", "services", "hosts_without_cluster"],
   },
   { tool: "list_swarm_services", args: { cluster: "page1", query: "aaa" }, lists: ["services"] },
+  { tool: "list_agents", args: {}, lists: ["agents"] },
+  { tool: "list_agents", args: { status: "online" }, lists: ["agents"] },
 ];
 
 // find_package puts its two lists in one array, hosts first.

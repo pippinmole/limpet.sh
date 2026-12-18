@@ -81,10 +81,11 @@ Claude Code saves the token in `~/.claude.json`. Anyone who has it can read the 
 
 ## What it can look up
 
-Hosts, their reboot and restart needs and automatic update settings, listening ports, containers, container images, the
-Docker engine and its networks, systemd services, local user accounts, Docker Swarm clusters and services, packages and
-vulnerabilities, what needs attention, and whether a fix has landed. Claude Code picks the right tool for your question.
-[MCP tools](/docs/core/mcp-tools) lists each one, with example questions, its arguments and what it returns.
+Hosts, their reboot and restart needs and automatic update settings, the agents that report them, listening ports,
+containers, container images, the Docker engine and its networks, systemd services, local user accounts, Docker Swarm
+clusters and services, packages and vulnerabilities, what needs attention, and whether a fix has landed. Claude Code
+picks the right tool for your question. [MCP tools](/docs/core/mcp-tools) lists each one, with example questions, its
+arguments and what it returns.
 
 ## What gets shared
 
@@ -114,7 +115,13 @@ For its Docker networks: their names, drivers, scopes and subnets. For each cont
 built and its labels. Its labels include every `org.opencontainers.image.*` label whatever its value, so an image
 author who put a secret in one would see it returned. Don't put secrets in image labels.
 
-No tool returns passwords, API tokens or environment variables.
+For each agent: its name, status, version, platform, push interval and when it last reported, and for each host it reads: the
+host name and label, whether it is archived, whether it reads the machine itself or over SSH, when it was last collected, any
+collector error text, the collectors it skipped and why, and any SSH connection error with when the agent last tried. Refusals are
+included too (the latest per host, with the reason, the time and the host name the agent reported). Keys and key
+fingerprints are removed from these texts.
+
+No tool returns passwords, API tokens, agent credentials, SSH keys or environment variables.
 
 A connection reads data from the organization selected during authorization. Your role there does not change the data
 that the read-only tools return. Connect again and choose a different organization for a separate connection.

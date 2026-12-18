@@ -71,9 +71,9 @@ export const TABLE_COVERAGE: Record<string, TableCoverage> = {
   feed_sync_state: { excluded: FEEDS },
 
   // Agents
-  agents: { pending: 103 },
-  agent_hosts: { pending: 103 },
-  agent_refusals: { pending: 103 },
+  agents: { covered: ["list_agents"] },
+  agent_hosts: { covered: ["list_agents"] },
+  agent_refusals: { covered: ["list_agents"] },
   agent_credentials: { excluded: "agent credentials" },
   enrollment_tokens: { excluded: "agent credentials" },
 
