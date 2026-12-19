@@ -61,7 +61,7 @@ func (r *Renderer) Help(s string) {
 	}
 
 	if !r.Plain {
-		for _, heading := range []string{"Usage:", "Available Commands:", "Flags:", "Global Flags:", "Examples:"} {
+		for _, heading := range []string{"Usage:", "Reporting:", "Setup and maintenance:", "Available Commands:", "Flags:", "Global Flags:", "Examples:"} {
 			s = strings.ReplaceAll(s, "\n"+heading, "\n"+r.color("1;38;5;209", heading))
 		}
 	}

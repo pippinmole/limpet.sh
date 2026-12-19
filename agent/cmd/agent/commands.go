@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -28,6 +29,11 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
+	root.AddGroup(
+		&cobra.Group{ID: "reporting", Title: "Reporting:"},
+		&cobra.Group{ID: "management", Title: "Setup and maintenance:"},
+	)
+	root.SetHelpCommandGroupID("management")
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.SetVersionTemplate("limpet-agent {{.Version}}\n")
 	root.SetArgs(args)
@@ -38,22 +44,29 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 	root.PersistentFlags().BoolVar(&plain, "plain", false, "Disable terminal styling and progress")
 	root.SetHelpFunc(func(cmd *cobra.Command, _ []string) {
 		renderer := terminal.New(stdout, stderr, plain)
-		defer renderer.Frame(cmd.CommandPath() + "  ·  Help")()
+		if cmd == root {
+			defer renderer.Frame("limpet  ·  Help")()
+		}
 
-		renderer.Help(cmd.Short + "\n\n" + cmd.UsageString())
+		renderer.Help(cmp.Or(cmd.Long, cmd.Short) + "\n\n" + cmd.UsageString())
 	})
 
 	var exitCode int
 
 	root.AddCommand(&cobra.Command{
-		Use:   "daemon",
-		Short: "Collect and report host facts",
-		Args:  cobra.NoArgs,
-		Run:   func(_ *cobra.Command, _ []string) { runDaemon() },
+		Use:     "daemon",
+		GroupID: "management",
+		Short:   "Run the agent in the foreground",
+		Long:    "Run the collector until stopped. The installed service starts it automatically.\nUse limpet status to check a running agent.",
+		Args:    cobra.NoArgs,
+		Run:     func(_ *cobra.Command, _ []string) { runDaemon() },
 	}, &cobra.Command{
-		Use:   "check-mounts",
-		Short: "Inspect host mounts",
-		Args:  cobra.NoArgs,
+		Use:     "check-mounts",
+		GroupID: "management",
+		Short:   "Inspect host paths and socket exposure",
+		Long:    "Inspect host paths without enrolling. Exposed host sockets return exit code 1.\nMissing OS-specific paths are informational.",
+		Example: "  docker compose run --rm limpet-agent check-mounts",
+		Args:    cobra.NoArgs,
 		Run: func(_ *cobra.Command, _ []string) {
 			ui := terminal.New(stdout, stderr, plain)
 			exitCode = checkMounts(ui)
@@ -63,9 +76,10 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 	var asJSON bool
 
 	status := &cobra.Command{
-		Use:   "status",
-		Short: "Show reporting state and last upload",
-		Args:  cobra.NoArgs,
+		Use:     "status",
+		GroupID: "reporting",
+		Short:   "Show reporting state and last upload",
+		Args:    cobra.NoArgs,
 		Run: func(_ *cobra.Command, _ []string) {
 			exitCode = showStatus(socketPath, plain, asJSON, stdout, stderr)
 		},
@@ -74,10 +88,11 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 	root.AddCommand(status)
 
 	config := &cobra.Command{
-		Use:   "config",
-		Short: "Manage agent settings",
-		Args:  cobra.NoArgs,
-		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+		Use:     "config",
+		GroupID: "management",
+		Short:   "Manage agent settings",
+		Args:    cobra.NoArgs,
+		RunE:    func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	show := &cobra.Command{
 		Use:   "show",
@@ -92,7 +107,7 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 	config.AddCommand(&cobra.Command{
 		Use:     "set interval DURATION | server URL",
 		Short:   "Change the reporting interval or API URL (sudo)",
-		Example: "  sudo limpet config set interval 30m\n  sudo limpet config set server https://api.example.com",
+		Example: "  " + asRoot("limpet config set interval 30m") + "\n  " + asRoot("limpet config set server https://api.example.com"),
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.ExactArgs(2)(cmd, args); err != nil {
 				return err
@@ -124,9 +139,10 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 		var options operationOptions
 
 		operation := &cobra.Command{
-			Use:   name,
-			Short: short,
-			Args:  cobra.ExactArgs(0),
+			Use:     name,
+			GroupID: "reporting",
+			Short:   short,
+			Args:    cobra.ExactArgs(0),
 			Run: func(cmd *cobra.Command, _ []string) {
 				options.serverSet = cmd.Flags().Changed("server")
 				exitCode = runOperation(socketPath, cmd.Name(), options, plain, asJSON, stdout, stderr)
@@ -134,8 +150,17 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 		}
 		operation.Flags().BoolVar(&asJSON, "json", false, "Output JSON")
 
-		if name == "logout" || name == "up" {
-			operation.Flags().BoolVarP(&options.yes, "yes", "y", false, "Confirm logout or forced reauthentication without prompting")
+		switch name {
+		case "down":
+			operation.Long = "Pause reporting across restarts and keep this host enrolled.\nResume with " + asRoot("limpet up") + "."
+		case "sync":
+			operation.Long = "Collect and upload a report now. Use limpet status to check the last upload."
+		case "logout":
+			operation.GroupID = "management"
+			operation.Long = "Revoke this enrollment and remove local credentials. You will need a new token to reconnect.\nTo pause temporarily, use " + asRoot("limpet down") + "."
+			operation.Flags().BoolVarP(&options.yes, "yes", "y", false, "Confirm logout without prompting")
+		case "up":
+			operation.Flags().BoolVarP(&options.yes, "yes", "y", false, "Confirm forced reauthentication without prompting")
 		}
 
 		if name == "logout" {
@@ -146,7 +171,7 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 			operation.Flags().StringVar(&options.server, "server", "", "API URL for enrollment")
 			operation.Flags().BoolVar(&options.force, "force-reauth", false, "Revoke the current registration and enroll with a fresh token")
 
-			operation.Example = "  sudo limpet up\n  sudo limpet up --server https://api.example.com --token-file /run/secrets/limpet-token"
+			operation.Example = "  " + asRoot("limpet up") + "\n  " + asRoot("limpet up --server https://api.example.com --token-file /run/secrets/limpet-token")
 			operation.SetFlagErrorFunc(func(_ *cobra.Command, _ error) error { return errors.New("invalid up flags") })
 			operation.Flags().StringVar(&options.tokenFile, "token-file", "", "Read the enrollment token from a file or - for stdin")
 		}
@@ -157,8 +182,6 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 	cmd, err := root.ExecuteC()
 	if err != nil {
 		ui := terminal.New(stdout, stderr, plain || asJSON)
-		defer ui.Frame(cmd.CommandPath())()
-
 		ui.Error(err.Error(), "Run "+cmd.CommandPath()+" --help for usage.")
 
 		return 2

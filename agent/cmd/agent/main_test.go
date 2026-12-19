@@ -61,3 +61,18 @@ func TestUpRejectsInlineSecrets(t *testing.T) {
 		}
 	}
 }
+
+func TestHelpDescribesRelatedCommands(t *testing.T) {
+	for _, tc := range []struct{ cmd, want string }{
+		{"down", "limpet up"},
+		{"logout", "limpet down"},
+		{"daemon", "limpet status"},
+		{"check-mounts", "exit code 1"},
+		{"sync", "limpet status"},
+	} {
+		var out bytes.Buffer
+		if code := dispatch([]string{tc.cmd, "--help"}, &out, nil); code != 0 || !strings.Contains(out.String(), tc.want) {
+			t.Errorf("%s: %d %q", tc.cmd, code, out.String())
+		}
+	}
+}
