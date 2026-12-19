@@ -38,17 +38,17 @@ You'll get notified straight away.
 
 ## 🚀 Getting started
 
-[Start free on limpet.sh](https://limpet.sh/) or [self-host the platform](https://docs.limpet.sh/docs/core/install-platform)
-with one command on a server running Docker Compose.
+1. **Set up your dashboard.** [Sign up for free](https://limpet.sh/) or
+   [self-host](https://docs.limpet.sh/docs/core/install-platform) by running this command on a server with Docker Compose.
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/platform.sh | sudo sh
-```
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/platform.sh | sudo sh
+   ```
 
-Next, [add your first Debian or Ubuntu server](https://docs.limpet.sh/docs/core/install-agent).
-Use the [host install script](https://docs.limpet.sh/docs/core/install-agent#install-with-systemd) **(recommended)** or run it with
-[Docker](https://docs.limpet.sh/docs/core/install-agent#run-in-docker "ghcr.io/pippinmole/limpet-agent:0.3.1")
-or [Docker Compose](agent/docker-compose.example.yml).
+2. **[Add your first server](https://docs.limpet.sh/docs/core/install-agent).** On Debian or Ubuntu, install the agent
+   with the [host script](https://docs.limpet.sh/docs/core/install-agent#install-with-systemd) **(recommended)** or run it with
+   [Docker](https://docs.limpet.sh/docs/core/install-agent#run-in-docker "ghcr.io/pippinmole/limpet-agent:0.3.1")
+   or [Docker Compose](agent/docker-compose.example.yml).
 
 ## 🛠️ Development
 
