@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 
 // storedCredentials is LIMPET_DATA_DIR/credentials.json.
 type storedCredentials struct {
+	ServerURL   string `json:"server_url,omitempty"`
 	AgentID     string `json:"agent_id"`
 	AgentSecret string `json:"agent_secret"`
 }
@@ -100,10 +102,27 @@ func rotateCredentials(client *transport.Client, credPath string, cur storedCred
 		return cur, err
 	}
 
-	next := storedCredentials{AgentID: cur.AgentID, AgentSecret: resp.AgentSecret}
+	next := cur
+
+	next.AgentSecret = resp.AgentSecret
 	if err := saveCredentials(credPath, next); err != nil {
 		return cur, fmt.Errorf("persist rotated credentials (keeping the old secret, will retry): %w", err)
 	}
 
 	return next, nil
+}
+
+// Pin legacy credentials to their configured origin on the first upgrade.
+// Never use the same credentials after reinstalling with a different API.
+func bindServer(path, server string, creds *storedCredentials) error {
+	if server == "" || (creds.ServerURL != "" && creds.ServerURL != server) {
+		return errors.New("restore the original LIMPET_SERVER_URL and log out before changing servers")
+	}
+
+	if creds.ServerURL == "" {
+		creds.ServerURL = server
+		return saveCredentials(path, *creds)
+	}
+
+	return nil
 }

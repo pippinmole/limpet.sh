@@ -61,7 +61,7 @@ func TestEnrollWithTokenPersistsAndRefusesReplacement(t *testing.T) {
 	credPath := filepath.Join(t.TempDir(), "data", "credentials.json")
 
 	creds, err := enrollWithToken(client, credPath, "test-token")
-	if err != nil || creds != (storedCredentials{AgentID: "agent-1", AgentSecret: "test-secret"}) {
+	if err != nil || creds != (storedCredentials{ServerURL: client.BaseURL, AgentID: "agent-1", AgentSecret: "test-secret"}) {
 		t.Fatalf("enroll = %+v, %v", creds, err)
 	}
 

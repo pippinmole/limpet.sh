@@ -64,7 +64,8 @@ func (o *operations) complete(op string, response control.Response) {
 }
 
 type operationOptions struct {
-	tokenFile             string
+	serverSet             bool
+	tokenFile, server     string
 	force, localOnly, yes bool
 }
 
@@ -107,7 +108,7 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 	)
 
 	var confirmErr error
-	if os.Geteuid() == 0 && (op == "logout" || options.force) {
+	if os.Geteuid() == 0 && op == "logout" {
 		confirmErr = confirmLogout(options, asJSON, renderer)
 	}
 
@@ -117,32 +118,11 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 	case os.Geteuid() != 0:
 		result.Error = "root required"
 		guidance = "Run sudo limpet " + op
-	case options.tokenFile != "" || options.force:
-		var (
-			token   string
-			readErr error
-		)
-
-		switch {
-		case options.tokenFile != "":
-			token, readErr = readToken(options.tokenFile, os.Stdin)
-		case !asJSON && canPromptForToken(os.Stdin, stderr):
-			token, readErr = promptForToken(os.Stdin, stderr)
-		default:
-			readErr = errors.New("use --token-file PATH or --token-file - to supply a fresh enrollment token")
-		}
-
-		if readErr != nil {
-			result.Error = readErr.Error()
-			break
-		}
-
-		result = firstUp(socketPath, token, options.force, renderer, asJSON, &progress)
-		guidance = "Run limpet status to check the agent."
+	case op == "up":
+		result = runUp(socketPath, options, renderer, asJSON, &progress)
 	default:
-		prompt := op == "up" && !asJSON && canPromptForToken(os.Stdin, renderer.Err)
-		if !asJSON && !prompt {
-			progress = renderer.Step(map[string]string{"sync": "Collecting and sending a fresh report", "logout": "Logging out", "down": "Pausing reporting", "up": "Resuming reporting"}[op])
+		if !asJSON {
+			progress = renderer.Step(map[string]string{"sync": "Collecting and sending a fresh report", "logout": "Logging out", "down": "Pausing reporting"}[op])
 		}
 
 		operation := op
@@ -155,17 +135,6 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 		case err != nil:
 			result = control.Response{Error: "daemon unavailable"}
 			guidance = daemonGuidance()
-		case prompt && result.State == "unenrolled":
-			renderer.Banner(renderer.Err)
-
-			token, promptErr := promptForToken(os.Stdin, renderer.Err)
-			if promptErr != nil {
-				result.Error = promptErr.Error()
-				break
-			}
-
-			result = firstUp(socketPath, token, false, renderer, false, &progress)
-			guidance = "Run limpet status to check the agent."
 		case result.Error != "" || result.State == "":
 			if result.Error == "" {
 				result.Error = "operation failed"
@@ -228,12 +197,12 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 	return 0
 }
 
-func firstUp(socketPath, token string, force bool, ui *terminal.Renderer, jsonMode bool, progress **terminal.Progress) control.Response {
+func firstUp(socketPath, token, server string, force bool, ui *terminal.Renderer, jsonMode bool, progress **terminal.Progress) control.Response {
 	if !jsonMode {
 		*progress = ui.Step("Enrolling")
 	}
 
-	result, err := control.Enroll(socketPath, token, force)
+	result, err := control.Enroll(socketPath, token, server, force)
 	if err != nil {
 		return control.Response{Error: "daemon unavailable"}
 	}

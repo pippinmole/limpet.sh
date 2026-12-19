@@ -16,7 +16,11 @@ import (
 	"github.com/pippinmole/limpet.sh/agent/internal/terminal"
 )
 
-const intervalKey = "LIMPET_INTERVAL"
+const (
+	intervalKey     = "LIMPET_INTERVAL"
+	serverKey       = "LIMPET_SERVER_URL"
+	environmentPath = "/etc/limpet-agent/agent.env"
+)
 
 func parseInterval(value string) (time.Duration, error) {
 	interval, err := time.ParseDuration(value)
@@ -43,9 +47,11 @@ func setInterval(value string, plain bool, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	err = updateInterval("/etc/limpet-agent/agent.env", value, int(interval/time.Second), installedIntervalService{
+	err = updateSetting(environmentPath, intervalKey, value, installedService{
 		systemctl: agentSystemctl,
-		waitReady: waitForInterval,
+		waitReady: func(rollback bool) error {
+			return waitForConfig(func(r control.Response) bool { return rollback || r.IntervalSeconds == int(interval/time.Second) })
+		},
 	})
 	if err != nil {
 		renderer.Error(err.Error(), daemonGuidance())
@@ -57,12 +63,12 @@ func setInterval(value string, plain bool, stdout, stderr io.Writer) int {
 	return 0
 }
 
-type installedIntervalService struct {
+type installedService struct {
 	systemctl func(args ...string) (string, error)
-	waitReady func(seconds int) error
+	waitReady func(rollback bool) error
 }
 
-func updateInterval(path, value string, seconds int, service installedIntervalService) error {
+func updateSetting(path, key, value string, service installedService) error {
 	dir, err := os.Open(filepath.Dir(path))
 	if err != nil {
 		return err
@@ -99,7 +105,7 @@ func updateInterval(path, value string, seconds int, service installedIntervalSe
 		return errors.New("limpet-agent service is changing state")
 	}
 
-	if err := replaceAgentEnvironment(path, withInterval(string(before), value), info); err != nil {
+	if err := replaceAgentEnvironment(path, withSetting(string(before), key, value), info); err != nil {
 		return fmt.Errorf("save agent environment: %w", err)
 	}
 
@@ -107,12 +113,12 @@ func updateInterval(path, value string, seconds int, service installedIntervalSe
 		return nil
 	}
 
-	if err := service.restart(seconds); err != nil {
+	if err := service.restart(false); err != nil {
 		if restoreErr := replaceAgentEnvironment(path, string(before), info); restoreErr != nil {
 			return errors.Join(err, fmt.Errorf("restore agent environment: %w", restoreErr))
 		}
 
-		if restartErr := service.restart(0); restartErr != nil {
+		if restartErr := service.restart(true); restartErr != nil {
 			return errors.Join(err, fmt.Errorf("previous configuration restored but recovery failed: %w", restartErr))
 		}
 
@@ -122,12 +128,12 @@ func updateInterval(path, value string, seconds int, service installedIntervalSe
 	return nil
 }
 
-func (s installedIntervalService) restart(seconds int) error {
+func (s installedService) restart(rollback bool) error {
 	if _, err := s.systemctl("restart", "limpet-agent"); err != nil {
 		return fmt.Errorf("restart limpet-agent: %w", err)
 	}
 
-	return s.waitReady(seconds)
+	return s.waitReady(rollback)
 }
 
 func agentSystemctl(args ...string) (string, error) {
@@ -139,17 +145,17 @@ func agentSystemctl(args ...string) (string, error) {
 	return strings.TrimSpace(string(out)), err
 }
 
-func waitForInterval(seconds int) error {
+func waitForConfig(matches func(control.Response) bool) error {
 	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); {
 		response, err := control.Call(control.SocketPath, "config")
-		if err == nil && response.IntervalSeconds > 0 && (seconds == 0 || response.IntervalSeconds == seconds) {
+		if err == nil && response.IntervalSeconds > 0 && matches(response) {
 			return nil
 		}
 
 		time.Sleep(200 * time.Millisecond)
 	}
 
-	return errors.New("limpet-agent did not report the configured interval after restart")
+	return errors.New("limpet-agent did not report the expected settings after restart")
 }
 
 func replaceAgentEnvironment(path, content string, info os.FileInfo) error {
@@ -184,7 +190,7 @@ func replaceAgentEnvironment(path, content string, info os.FileInfo) error {
 	return os.Rename(file.Name(), path)
 }
 
-func withInterval(content, value string) string {
+func withSetting(content, setting, value string) string {
 	var (
 		updated  strings.Builder
 		replaced bool
@@ -192,14 +198,14 @@ func withInterval(content, value string) string {
 
 	for record := range environmentRecords(content) {
 		key, _, _ := strings.Cut(record, "=")
-		if strings.TrimSpace(key) != intervalKey {
+		if strings.TrimSpace(key) != setting {
 			updated.WriteString(record)
 			continue
 		}
 
 		replaced = true
 
-		updated.WriteString(intervalKey + "=" + value)
+		updated.WriteString(setting + "=" + value)
 
 		if strings.HasSuffix(record, "\r\n") {
 			updated.WriteString("\r\n")
@@ -213,7 +219,7 @@ func withInterval(content, value string) string {
 			updated.WriteByte('\n')
 		}
 
-		updated.WriteString(intervalKey + "=" + value + "\n")
+		updated.WriteString(setting + "=" + value + "\n")
 	}
 
 	return updated.String()

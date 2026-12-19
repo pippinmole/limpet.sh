@@ -21,6 +21,7 @@ func TestStatusDisplaysDaemonState(t *testing.T) {
 	for _, tc := range []struct {
 		state, summary, guidance string
 	}{
+		{"unconfigured", "Unconfigured", "Run " + sudo + "limpet up to configure and enroll this host."},
 		{"paused", "Paused", "Run " + sudo + "limpet up to resume reporting."},
 		{"unenrolled", "Unenrolled", "Run " + sudo + "limpet up to enroll this host."},
 		{"awaiting first push", "Awaiting first push", ""},
@@ -41,7 +42,7 @@ func TestStatusDisplaysDaemonState(t *testing.T) {
 				}
 			}
 
-			if gotInterval := strings.Contains(stdout.String(), "30m0s"); gotInterval != (tc.state != "unenrolled") {
+			if gotInterval := strings.Contains(stdout.String(), "30m0s"); gotInterval != (tc.state != "unenrolled" && tc.state != "unconfigured") {
 				t.Errorf("unexpected interval visibility in %q", stdout.String())
 			}
 
@@ -61,6 +62,7 @@ func TestStatusDisplaysDaemonState(t *testing.T) {
 func TestStatusDisplaysKnownUploadDetails(t *testing.T) {
 	path := statusTestSocket(t)
 	serveStatusOnce(t, path, control.Response{
+		ServerURL:   "https://api.example.org",
 		State:       "upload failed",
 		LastAttempt: "2026-12-18T12:30:00Z",
 		LastSuccess: "2026-12-18T12:00:00Z",
@@ -71,6 +73,7 @@ func TestStatusDisplaysKnownUploadDetails(t *testing.T) {
 
 	code := dispatchAt(path, []string{"status"}, &stdout, &stderr)
 	for _, expected := range []string{
+		"API URL        https://api.example.org",
 		"Last attempt   2026-12-18T12:30:00Z",
 		"Last accepted  2026-12-18T12:00:00Z",
 		"Upload error   timeout",

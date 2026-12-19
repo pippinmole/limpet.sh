@@ -21,13 +21,14 @@ func TestShowConfigRedaction(t *testing.T) {
 		{
 			name:     "plain",
 			args:     []string{"--plain"},
-			response: `"docker":true,`,
-			want:     "  Interval          15m0s\n  Docker collection enabled\n",
+			response: `"server_url":"https://api.example.org","docker":true,`,
+			want:     "  API URL           https://api.example.org\n  Interval          15m0s\n  Docker collection enabled\n",
 		},
 		{
-			name: "json",
-			args: []string{"--json"},
-			want: "{\"interval_seconds\":900,\"docker\":false}\n",
+			name:     "json",
+			response: `"server_url":"https://api.example.org",`,
+			args:     []string{"--json"},
+			want:     "{\"server_url\":\"https://api.example.org\",\"interval_seconds\":900,\"docker\":false}\n",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {

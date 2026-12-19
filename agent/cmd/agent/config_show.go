@@ -28,9 +28,11 @@ func showConfig(socketPath string, plain, asJSON bool, stdout, stderr io.Writer)
 
 	if asJSON {
 		settings := struct {
-			IntervalSeconds int  `json:"interval_seconds"`
-			Docker          bool `json:"docker"`
+			ServerURL       string `json:"server_url,omitempty"`
+			IntervalSeconds int    `json:"interval_seconds"`
+			Docker          bool   `json:"docker"`
 		}{
+			ServerURL:       response.ServerURL,
 			IntervalSeconds: response.IntervalSeconds,
 			Docker:          response.Docker,
 		}
@@ -41,12 +43,22 @@ func showConfig(socketPath string, plain, asJSON bool, stdout, stderr io.Writer)
 		return 0
 	}
 
+	if !renderer.Plain {
+		renderer.Heading("Configuration")
+	}
+
+	server := response.ServerURL
+	if server == "" {
+		server = "Not configured"
+	}
+
 	docker := "disabled"
 	if response.Docker {
 		docker = "enabled"
 	}
 
-	if _, err := fmt.Fprintf(stdout, "  %-17s %s\n  %-17s %s\n",
+	if _, err := fmt.Fprintf(stdout, "  %-17s %s\n  %-17s %s\n  %-17s %s\n",
+		"API URL", renderer.Command(server),
 		"Interval", (time.Duration(response.IntervalSeconds) * time.Second).String(),
 		"Docker collection", docker); err != nil {
 		return 1

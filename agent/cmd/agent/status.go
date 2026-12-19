@@ -15,7 +15,7 @@ import (
 func showStatus(socketPath string, plain, asJSON bool, stdout, stderr io.Writer) int {
 	response, err := control.Call(socketPath, "status")
 	switch response.State {
-	case "paused", "unenrolled", "awaiting first push", "reporting", "upload failed":
+	case "unconfigured", "paused", "unenrolled", "awaiting first push", "reporting", "upload failed":
 	default:
 		response = control.Response{State: "daemon unavailable"}
 	}
@@ -27,6 +27,7 @@ func showStatus(socketPath string, plain, asJSON bool, stdout, stderr io.Writer)
 	if asJSON {
 		// Project the status fields explicitly so config fields stay out of this output.
 		result := struct {
+			ServerURL       string `json:"server_url,omitempty"`
 			State           string `json:"state"`
 			Version         string `json:"version,omitempty"`
 			IntervalSeconds int    `json:"interval_seconds,omitempty"`
@@ -34,6 +35,7 @@ func showStatus(socketPath string, plain, asJSON bool, stdout, stderr io.Writer)
 			LastSuccess     string `json:"last_success,omitempty"`
 			Error           string `json:"error,omitempty"`
 		}{
+			ServerURL:       response.ServerURL,
 			State:           response.State,
 			Version:         response.Version,
 			IntervalSeconds: response.IntervalSeconds,
@@ -74,6 +76,8 @@ func renderStatus(renderer *terminal.Renderer, response control.Response) {
 		renderer.Success("Reporting")
 	case "paused":
 		renderer.Warn("Paused")
+	case "unconfigured":
+		renderer.Warn("Unconfigured")
 	case "unenrolled":
 		renderer.Warn("Unenrolled")
 	case "awaiting first push":
@@ -87,7 +91,13 @@ func renderStatus(renderer *terminal.Renderer, response control.Response) {
 			fmt.Fprintf(renderer.Out, "  %-14s %s\n", label, terminal.Clean(value))
 		}
 	}
+	row("API URL", response.ServerURL)
 	row("Daemon version", response.Version)
+
+	if response.State == "unconfigured" {
+		run("limpet up", "configure and enroll this host")
+		return
+	}
 
 	if response.State == "unenrolled" {
 		run("limpet up", "enroll this host")

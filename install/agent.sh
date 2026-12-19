@@ -125,12 +125,12 @@ undo() {
 
 usage() {
   cat <<USAGE
-Usage: install/agent.sh --server URL --token TOKEN [--no-docker] [--version X.Y.Z]
-       install/agent.sh --install-only --server URL [--no-docker] [--version X.Y.Z]
+Usage: install/agent.sh [--server URL] [--token TOKEN] [--no-docker] [--version X.Y.Z]
+       install/agent.sh --install-only [--server URL] [--no-docker] [--version X.Y.Z]
        install/agent.sh --uninstall
 
   --server URL     LIMPET_SERVER       public URL of the limpet.sh API (kept on later runs)
-  --token TOKEN    LIMPET_TOKEN        one-time enrollment token from the dashboard (first install only)
+  --token TOKEN    LIMPET_TOKEN        one-time enrollment token (omit to enroll with sudo limpet up)
   --install-only                       start the service and enroll later with limpet up
   --no-docker      LIMPET_NO_DOCKER=1  don't collect Docker data, and don't join the docker group (kept on later runs)
   --version X.Y.Z  LIMPET_VERSION      release to install (default: $DEFAULT_VERSION)
@@ -148,11 +148,14 @@ check_server() {
     http://?* | https://?*) ;;
     *) return 1 ;;
   esac
+  case ${1#*://} in
+    */* | *@* | *'?'* | *'#'* | *'%'*) return 1 ;;
+    *) return 0 ;;
+  esac
 }
 
 parse_flags() {
   server=${LIMPET_SERVER:-}
-  server=${server%/}
   token=${LIMPET_TOKEN:-}
   version=${LIMPET_VERSION:-$version}
   version=${version#v}
@@ -169,7 +172,7 @@ parse_flags() {
       --server | --token | --version)
         [ -n "${2:-}" ] || die "$1 needs a value"
         case $1 in
-          --server) server=${2%/} ;;
+          --server) server=$2 ;;
           --token) token=$2 ;;
           --version) version=${2#v} ;;
         esac
@@ -178,6 +181,10 @@ parse_flags() {
       *) die "unknown option: $1 (see --help)" ;;
     esac
   done
+  if [ -n "$server" ]; then
+    server=${server%/}
+    [ -n "$server" ] || die "--server needs a URL"
+  fi
   printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-+.][0-9A-Za-z.-]+)?$' || die "bad --version: $version"
   case $token in
     *[!A-Za-z0-9_-]*) die "--token has characters an enrollment token never has; copy it again from the dashboard" ;;
@@ -210,11 +217,21 @@ resolve_settings() {
     if [ -e "$CREDENTIALS" ] || [ -L "$CREDENTIALS" ]; then
       die "--install-only requires a host without saved credentials"
     fi
-  elif [ -z "$server" ] && [ -f "$ENV_FILE" ]; then
-    server=$(sed -n 's/^LIMPET_SERVER_URL=//p' "$ENV_FILE" | tail -n 1)
   fi
-  [ -n "$server" ] || die "--server or LIMPET_SERVER is required (the public URL of your limpet.sh API)"
-  check_server "$server" || die "--server must look like https://host[:port], got: $server"
+  _saved_server=
+  if [ -f "$ENV_FILE" ]; then
+    _saved_server=$(sed -n 's/^LIMPET_SERVER_URL=//p' "$ENV_FILE" | tail -n 1)
+  fi
+  if [ -z "$server" ]; then
+    server=$_saved_server
+  elif [ -s "$CREDENTIALS" ] && [ -n "$_saved_server" ] && [ "$server" != "$_saved_server" ]; then
+    die "run sudo limpet logout before changing --server"
+  fi
+  if [ -n "$server" ]; then
+    check_server "$server" || die "--server must look like https://host[:port]"
+  elif [ -n "$token" ] || [ -s "$CREDENTIALS" ]; then
+    die "--server or LIMPET_SERVER is required with an enrollment token or saved credentials"
+  fi
   if paused && [ ! -s "$CREDENTIALS" ]; then
     die "the paused agent has no saved credentials; run sudo limpet up before enrolling again"
   fi
@@ -225,8 +242,8 @@ resolve_settings() {
       echo "      To enroll it again, e.g. after you revoked the agent or moved to a new platform:" >&2
       echo "      rm $CREDENTIALS, then run this command again." >&2
     fi
-  elif [ -z "$token" ] && [ -z "$install_only" ]; then
-    die "--token or LIMPET_TOKEN is required to enroll this host. Create one in the dashboard under Limpets > Install a limpet."
+  elif [ -z "$token" ]; then
+    install_only=1
   fi
   ! opted_out || no_docker=1
 }
@@ -284,7 +301,7 @@ write_env() {
   [ -z "$no_docker" ] || _ours="$_ours|LIMPET_DOCKER_SOCKET"
   {
     echo "LIMPET_HOST_ROOT=/"
-    echo "LIMPET_SERVER_URL=$server"
+    [ -z "$server" ] || echo "LIMPET_SERVER_URL=$server"
     [ -z "$token" ] || echo "LIMPET_ENROLLMENT_TOKEN=$token"
     # Also the saved opt-out: see opted_out.
     [ -z "$no_docker" ] || echo "LIMPET_DOCKER_SOCKET=/nonexistent"
@@ -375,8 +392,8 @@ supports_status() {
   runuser -u limpet-agent -- env -i "$1" --help 2>/dev/null | grep -qw status
 }
 
-unenrolled() {
-  timeout 5 env -i "$BIN" status --json 2>/dev/null | grep -Eq '"state"[[:space:]]*:[[:space:]]*"unenrolled"'
+waiting_for_setup() {
+  timeout 5 env -i "$BIN" status --json 2>/dev/null | grep -Eq '"state"[[:space:]]*:[[:space:]]*"(unenrolled|unconfigured)"'
 }
 
 # Require five consecutive seconds of service activity. Check the current
@@ -401,7 +418,7 @@ healthy() {
     if systemctl is-active --quiet limpet-agent &&
       case $_mode in
         paused) [ -s "$CREDENTIALS" ] && paused && service_log | grep -q 'agent is paused' ;;
-        unenrolled) unenrolled ;;
+        unenrolled) waiting_for_setup ;;
         reporting) [ -s "$CREDENTIALS" ] && service_log | grep -q '\[local\] pushed snapshot' ;;
         *) [ -s "$CREDENTIALS" ] ;;
       esac; then
@@ -442,6 +459,10 @@ install_agent() {
   fi
   if [ -n "$install_only" ] && ! supports_status "$new_bin"; then
     die "limpet.sh $version does not support --install-only; choose a version with the limpet CLI"
+  fi
+
+  if [ -z "$server" ] && ! runuser -u limpet-agent -- env -i "$new_bin" up --help 2>/dev/null | grep -q -- '--server'; then
+    die "limpet.sh $version requires --server. Choose a release with interactive API setup"
   fi
 
   changing=1
@@ -539,9 +560,11 @@ main() {
     useradd --system --no-create-home --home-dir "$STATE" --shell /usr/sbin/nologin limpet-agent
   install_agent
   echo
-  success "The limpet.sh agent $version is running. Server: $server"
+  success "The limpet.sh agent $version is running.${server:+ Server: $server}"
   if paused; then
     echo "Reporting is paused. Resume with sudo limpet up."
+  elif [ -z "$server" ]; then
+    printf '\n  Run %ssudo limpet up%s to enter your API URL and enrollment token.\n\n' "$cyan" "$reset"
   elif [ -n "$install_only" ]; then
     echo "The agent is unenrolled. Create an enrollment token in the dashboard."
     echo "Run sudo limpet up (or limpet up as root) and paste the token when prompted."

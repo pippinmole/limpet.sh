@@ -35,13 +35,13 @@ func TestWithInterval(t *testing.T) {
 
 		want := "# LIMPET_INTERVAL=1s\r\nOTHER='start\r\nLIMPET_INTERVAL=2s\r\nend'\r\n" +
 			"MORE=start\\\nLIMPET_INTERVAL=3s\nLIMPET_INTERVAL=30m\r\nLIMPET_INTERVAL=30m"
-		if got := withInterval(before, "30m"); got != want {
+		if got := withSetting(before, intervalKey, "30m"); got != want {
 			t.Errorf("updated environment = %q, want %q", got, want)
 		}
 	})
 
 	t.Run("append after unterminated line", func(t *testing.T) {
-		if got := withInterval("OTHER=value", "30m"); got != "OTHER=value\nLIMPET_INTERVAL=30m\n" {
+		if got := withSetting("OTHER=value", intervalKey, "30m"); got != "OTHER=value\nLIMPET_INTERVAL=30m\n" {
 			t.Errorf("updated environment = %q", got)
 		}
 	})
@@ -79,7 +79,7 @@ func TestUpdateInterval(t *testing.T) {
 			}
 
 			restarts := 0
-			service := installedIntervalService{
+			service := installedService{
 				systemctl: func(args ...string) (string, error) {
 					if slices.Equal(args, []string{"show", "--property=ActiveState", "--value", "limpet-agent"}) {
 						return test.state, nil
@@ -96,14 +96,14 @@ func TestUpdateInterval(t *testing.T) {
 
 					return "", nil
 				},
-				waitReady: func(seconds int) error {
-					wantContent, wantSeconds := after, 1800
+				waitReady: func(rollback bool) error {
+					wantContent := after
 					if restarts == 2 {
-						wantContent, wantSeconds = before, 0
+						wantContent = before
 					}
 
-					if seconds != wantSeconds {
-						t.Errorf("readiness interval = %d, want %d", seconds, wantSeconds)
+					if rollback != (restarts == 2) {
+						t.Errorf("unexpected rollback flag %v", rollback)
 					}
 
 					checkIntervalEnv(t, envPath, wantContent)
@@ -120,7 +120,7 @@ func TestUpdateInterval(t *testing.T) {
 				},
 			}
 
-			err := updateInterval(envPath, "30m", 1800, service)
+			err := updateSetting(envPath, intervalKey, "30m", service)
 			if test.startupFail || test.restartFail {
 				if err == nil || !strings.Contains(err.Error(), "previous configuration restored") {
 					t.Errorf("updateInterval error = %v, want rollback confirmation", err)

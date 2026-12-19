@@ -364,9 +364,11 @@ while the limpet runs under a rootful engine), add its group id
 ## Manage the host agent
 
 On a CLI-capable release, the systemd installer adds `limpet` alongside `limpet-agent`. If another program
-already uses that name, use `limpet-agent` directly. The existing unattended install still works. To enroll
-separately, pass `--install-only --server https://api.example.com` to the installer. Create a one-time token
-in the dashboard and paste it at the hidden prompt from `sudo limpet up` (`limpet up` as root).
+already uses that name, use `limpet-agent` directly. On releases with interactive API setup, you can install
+without a server or token. Run `sudo limpet up` to enter the API URL and a one-time enrollment token
+from the dashboard. If the installer already supplied the URL, only the hidden token prompt appears.
+Use `limpet config show` to check the active API URL. Logout keeps it. To change servers, log out
+first, then run `sudo limpet config set server https://api.example.com` or pass `--server` to `up`.
 
 ```sh
 limpet --version
@@ -378,7 +380,7 @@ sudo limpet down
 sudo limpet up
 ```
 
-Run `limpet` to list commands. For automated enrollment, pass `--token-file /run/secrets/limpet-token`
+Run `limpet` to list commands. For automated enrollment, pass `--server URL --token-file /run/secrets/limpet-token`
 to `up` or use `--token-file -` to read the token from stdin. JSON mode requires an explicit token source
 for first enrollment. If the first upload fails after enrollment, the
 credentials are already saved. Inspect `limpet status` and retry with `sudo limpet sync`. Sync collects this host
