@@ -118,11 +118,12 @@ You should get a 200 with an empty body. If not, fix DNS, the certificate or the
 
 An admin revoked the limpet, or you moved it to a new platform.
 
-On a host install, delete the credentials, then run a newly generated install command:
+On a CLI host, run `sudo limpet logout --local-only`. Revoke the old registration in the original
+dashboard if still active. Before switching servers, clear the old credentials and check the server URL.
+Generate a new enrollment token in the destination dashboard and run `sudo limpet up`.
 
-```sh
-sudo rm /var/lib/limpet/credentials.json
-```
+If the service cannot start due to corrupt credentials, stop it with `sudo systemctl stop limpet-agent`,
+remove only `/var/lib/limpet/credentials.json`, then run `sudo systemctl start limpet-agent` before enrolling.
 
 For a container, stop it, delete `credentials.json` from its `limpet-agent-data` volume, and start it with a new token.
 

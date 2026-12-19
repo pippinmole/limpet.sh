@@ -284,6 +284,44 @@ type agentAuth struct {
 // during its post-rotation grace window. Revoked agents are refused. On
 // failure it has already written the 401.
 func (h *Handler) authenticate(w http.ResponseWriter, r *http.Request) (agentID string, a agentAuth, ok bool) {
+	agentID, a, ok = h.verifyCredential(w, r)
+	if !ok {
+		return "", a, false
+	}
+
+	cred := a.cred
+	if cred.Revoked {
+		http.Error(w, "agent revoked", http.StatusUnauthorized)
+		return "", a, false
+	}
+
+	if cred.Suspended {
+		http.Error(w, store.ErrSuspended.Error(), http.StatusForbidden)
+		return "", a, false
+	}
+
+	return agentID, a, true
+}
+
+// Logout only revokes the authenticated agent. A retry after a lost response
+// may still verify the revoked secret, but grants no access to other endpoints.
+func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
+	id, a, ok := h.verifyCredential(w, r)
+	if !ok {
+		return
+	}
+
+	if !a.cred.Revoked {
+		if err := h.Store.LogoutAgent(r.Context(), a.cred.WorkspaceID, id); err != nil {
+			http.Error(w, "logout failed", http.StatusInternalServerError)
+			return
+		}
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) verifyCredential(w http.ResponseWriter, r *http.Request) (agentID string, a agentAuth, ok bool) {
 	agentID = r.Header.Get("X-Agent-ID")
 
 	secret := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -311,16 +349,6 @@ func (h *Handler) authenticate(w http.ResponseWriter, r *http.Request) (agentID 
 		a.matchedHash, a.usedPrevious = cred.PreviousSecretHash, true
 	default:
 		http.Error(w, "invalid credentials", http.StatusUnauthorized)
-		return "", a, false
-	}
-
-	if cred.Revoked {
-		http.Error(w, "agent revoked", http.StatusUnauthorized)
-		return "", a, false
-	}
-
-	if cred.Suspended {
-		http.Error(w, store.ErrSuspended.Error(), http.StatusForbidden)
 		return "", a, false
 	}
 

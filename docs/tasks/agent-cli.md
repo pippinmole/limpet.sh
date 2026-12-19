@@ -2,7 +2,7 @@
 
 [Issue #135](https://github.com/pippinmole/limpet.sh/issues/135) covers local management on Linux systemd hosts.
 [Issue #66](https://github.com/pippinmole/limpet.sh/issues/66) adds browser approval later. The first release uses
-the existing [enrollment and rotation API](../PROTOCOL.md). No server migration or dashboard change is needed.
+the [enrollment, rotation and logout API](../PROTOCOL.md).
 
 ## What an operator should be able to do
 
@@ -16,7 +16,6 @@ limpet status --json
 limpet config show
 sudo limpet config set interval 30m
 sudo limpet sync
-sudo limpet rotate
 sudo limpet down
 sudo limpet up
 ```
@@ -93,8 +92,8 @@ throughout and close it only after the final acceptance run. Keep this plan as a
 
 ### Stack C — daemon operations
 
-- [ ] **07 Rotate.** Queue `rotate` on the daemon loop and wake it from sleep. Reuse
-  [rotateCredentials](../../agent/cmd/agent/credentials.go) for manual and dashboard rotations.
+- [ ] **07 Background rotation.** Keep rotation internal to the daemon. Reuse
+  [rotateCredentials](../../agent/cmd/agent/credentials.go) for periodic and dashboard rotations.
   Serialize with pushes and coalesce simultaneous requests. Test rejected credentials, persistence failure,
   grace-period retry and restart with the new secret.
 - [ ] **08 Pause and resume.** Persist a paused flag atomically in the state directory. Default existing
@@ -130,8 +129,8 @@ throughout and close it only after the final acceptance run. Keep this plan as a
 - The privileged CLI edits root-owned settings and manages service restarts. The daemon owns credentials
   and pause state. Serialize changes with enrollment. Reject tokens on enrolled machines. Distinguish corrupt
   or unreadable credentials from missing ones. Never log token contents or pass them in CLI arguments.
-  Keep server changes out of `config set`. Defer identity replacement and logout to
-  [#136](https://github.com/pippinmole/limpet.sh/issues/136), blocked by #135.
+  Keep server changes out of `config set`. Support confirmed logout and `up --force-reauth` on the configured server.
+  Track cross-server migration in [#136](https://github.com/pippinmole/limpet.sh/issues/136).
 - [Installer health checks](../../install/agent.sh) currently depend on journal messages and a first upload.
   Preserve those messages and rollback behavior. Skip the upload check only for an verified paused or unenrolled daemon.
   Never use the new CLI to probe an unknown old binary with arbitrary flags. Older releases can start collecting

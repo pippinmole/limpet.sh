@@ -288,3 +288,18 @@ func (c *Client) ReportStatus(agentID, agentSecret string, rep StatusReport) err
 
 	return fmt.Errorf("report status failed: %s: %s", resp.Status, b)
 }
+
+// Logout requires explicit confirmation before the daemon discards its secret.
+func (c *Client) Logout(agentID, agentSecret string) error {
+	resp, err := c.post("/v1/agent/logout", agentID, agentSecret, nil, "")
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusNoContent {
+		return fmt.Errorf("logout failed: HTTP %d", resp.StatusCode)
+	}
+
+	return nil
+}

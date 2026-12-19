@@ -26,6 +26,7 @@ const (
 
 // Response is the intentionally small, redacted status/config projection.
 type Response struct {
+	Hint            string `json:"hint,omitempty"`
 	State           string `json:"state,omitempty"`
 	Version         string `json:"version,omitempty"`
 	LastAttempt     string `json:"last_attempt,omitempty"`
@@ -113,7 +114,11 @@ func Call(path, op string) (Response, error) {
 	return send(path, op, "")
 }
 
-func Enroll(path, token string) (Response, error) {
+func Enroll(path, token string, force bool) (Response, error) {
+	if force {
+		return send(path, "reauth", token)
+	}
+
 	return send(path, "enroll", token)
 }
 
@@ -233,7 +238,7 @@ func (s *server) Close() error {
 
 func validOperation(op string) bool {
 	switch op {
-	case "enroll", "status", "config", "rotate", "down", "up", "sync":
+	case "enroll", "status", "config", "logout", "logout-local", "reauth", "down", "up", "sync":
 		return true
 	}
 
@@ -300,4 +305,12 @@ func failureCategory(err error) string {
 	default:
 		return "upload failed"
 	}
+}
+
+// Reset clears report history when the daemon changes identity.
+func (t *Tracker) Reset() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	t.state, t.lastAttempt, t.lastSuccess, t.lastError = "", "", "", ""
 }

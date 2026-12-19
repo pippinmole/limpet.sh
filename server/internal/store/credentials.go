@@ -174,3 +174,17 @@ func (s *Store) CleanupCredentials(ctx context.Context) (r CleanupResult, err er
 
 	return r, nil
 }
+
+// LogoutAgent uses the same revocation and grace-period cleanup as the dashboard.
+func (s *Store) LogoutAgent(ctx context.Context, workspaceID, agentID string) error {
+	var result string
+	if err := s.Pool.QueryRow(ctx, "SELECT mgmt_revoke_agent($1, $2)", workspaceID, agentID).Scan(&result); err != nil {
+		return err
+	}
+
+	if result != "ok" {
+		return ErrInvalidCredential
+	}
+
+	return nil
+}

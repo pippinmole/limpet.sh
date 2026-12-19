@@ -232,3 +232,39 @@ func TestPeriodicRotationSignalHTTP(t *testing.T) {
 		t.Error("just-rotated secret told to rotate")
 	}
 }
+
+func TestLogoutRevokesOnlyAuthenticatedAgent(t *testing.T) {
+	e, secret := newRotateEnv(t)
+
+	other, otherSecret := newRotateEnv(t)
+	if got := e.do(e.h.Logout, otherSecret, nil).Code; got != http.StatusUnauthorized {
+		t.Fatalf("wrong secret: %d", got)
+	}
+
+	rec := e.do(e.h.Rotate, secret, nil)
+
+	var next enrollResponse
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &next) != nil {
+		t.Fatal("rotation failed")
+	}
+
+	for range 2 {
+		if got := e.do(e.h.Logout, next.AgentSecret, nil).Code; got != http.StatusNoContent {
+			t.Fatalf("logout: %d", got)
+		}
+	}
+
+	for _, key := range []string{secret, next.AgentSecret} {
+		if got := e.push(key).Code; got != http.StatusUnauthorized {
+			t.Fatalf("push: %d", got)
+		}
+
+		if got := e.do(e.h.Rotate, key, nil).Code; got != http.StatusUnauthorized {
+			t.Fatalf("rotate: %d", got)
+		}
+	}
+
+	if got := other.push(otherSecret).Code; got != http.StatusAccepted {
+		t.Fatalf("other agent: %d", got)
+	}
+}

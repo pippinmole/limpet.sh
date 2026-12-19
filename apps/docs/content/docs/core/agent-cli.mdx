@@ -1,6 +1,6 @@
 ---
 title: Limpet CLI
-description: Check the last successful report, collect a fresh snapshot, change the interval, pause reporting and rotate credentials on a systemd host.
+description: Check the last successful report, collect a fresh snapshot, change the interval, pause reporting and log out on a systemd host.
 icon: Terminal
 ---
 
@@ -86,15 +86,27 @@ To resume with the same identity, run the following command without a token.
 sudo limpet up
 ```
 
-## Rotate credentials
+## Log out or reauthenticate
 
-```sh
-sudo limpet rotate
-```
+Run `sudo limpet logout` and confirm to revoke this agent and clear its credentials. Reporting stops,
+including SSH collection. The service stays installed and shows **Unenrolled**. Host history, configuration
+and the SSH key are preserved. Only enroll again in a workspace you trust with that SSH access.
 
-The one-time token is spent at enrollment. This command replaces the agent's saved secret and keeps its
-identity. A successful rotation means the new secret was saved. To check that it works, run `sudo limpet sync`.
-If the agent was revoked, follow the [recovery steps](/docs/core/troubleshooting#agent-revoked-or-invalid-credentials).
+To log back in, choose **Limpets → Install a limpet → Generate enrollment token** in the dashboard.
+Run `sudo limpet up` and paste the new token at the hidden prompt.
+
+Use `sudo limpet up --force-reauth` to combine logout and enrollment on the configured server.
+The CLI reads the fresh token before logout. The server checks it after revocation. If rejected,
+the old registration stays revoked and you can retry with `sudo limpet up`.
+
+For automation, pass `--yes` to confirm logout or forced reauthentication without a prompt.
+For example, run `sudo limpet up --force-reauth --yes --token-file /run/secrets/limpet-token`.
+JSON mode also requires `--yes` for these operations.
+
+If the server is offline or lacks logout support, normal logout keeps the credentials for retry.
+Use `sudo limpet logout --local-only` to clear them locally. **Revoke the agent in the dashboard**
+because copies may still work. The agent rotates its secret automatically. If you suspect a credential
+leak, revoke the agent immediately and enroll again.
 
 ## Enroll after installation
 
@@ -118,7 +130,7 @@ limpet status
 ```
 
 If enrollment succeeded but the first upload failed, the agent already has credentials. Fix the upload
-problem and run `sudo limpet sync`. An enrolled agent refuses a replacement token.
+problem and run `sudo limpet sync`. Ordinary `up` refuses a replacement token while enrolled.
 
 ## Use the CLI in scripts
 
@@ -127,7 +139,7 @@ file readable only by root, or pipe the token from a secret manager into `sudo l
 Pass an explicit token source when enrolling in JSON mode.
 
 Use `limpet --plain status` for plain text or `--json` for structured output. Status, `config show`, `up`,
-`down`, `rotate` and `sync` support JSON. A successful status query can still report a paused agent or a
+`down`, `logout` and `sync` support JSON. A successful status query can still report a paused agent or a
 failed upload. With `jq` installed, test the state directly.
 
 ```sh

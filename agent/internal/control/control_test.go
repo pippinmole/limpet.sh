@@ -17,7 +17,7 @@ func TestAuthorization(t *testing.T) {
 		}
 	}
 
-	for _, op := range []string{"enroll", "rotate", "down", "up", "sync", "unknown", ""} {
+	for _, op := range []string{"enroll", "logout", "logout-local", "reauth", "down", "up", "sync", "unknown", ""} {
 		if authorized(1000, op) {
 			t.Errorf("uid 1000 allowed %s", op)
 		}

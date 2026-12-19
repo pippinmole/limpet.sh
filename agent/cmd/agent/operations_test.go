@@ -7,19 +7,19 @@ import (
 	"github.com/pippinmole/limpet.sh/agent/internal/control"
 )
 
-func TestOperationsCoalesceRotation(t *testing.T) {
+func TestOperationsCoalesceSync(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ops := newOperations()
 		results := make(chan control.Response, 3)
-		request := func() { results <- ops.request("rotate") }
+		request := func() { results <- ops.request("sync") }
 
 		go request()
 		go request()
 
-		if op := <-ops.wake; op != "rotate" {
+		if op := <-ops.wake; op != "sync" {
 			t.Fatalf("unexpected wake %q", op)
 		}
-		// A request arriving after the daemon picked up rotation shares it too.
+		// A request arriving after the daemon picked up sync shares it too.
 		go request()
 
 		synctest.Wait()
@@ -32,12 +32,12 @@ func TestOperationsCoalesceRotation(t *testing.T) {
 
 		select {
 		case result := <-results:
-			t.Errorf("request completed before rotation: %+v", result)
+			t.Errorf("request completed before sync: %+v", result)
 		default:
 		}
 
-		failure := control.Response{Error: "rotation failed"}
-		ops.complete("rotate", failure)
+		failure := control.Response{Error: "sync failed"}
+		ops.complete("sync", failure)
 
 		for range 3 {
 			if result := <-results; result != failure {
@@ -47,12 +47,12 @@ func TestOperationsCoalesceRotation(t *testing.T) {
 
 		go request()
 
-		if op := <-ops.wake; op != "rotate" {
+		if op := <-ops.wake; op != "sync" {
 			t.Fatalf("unexpected retry wake %q", op)
 		}
 
-		success := control.Response{State: "credentials rotated"}
-		ops.complete("rotate", success)
+		success := control.Response{State: "synced"}
+		ops.complete("sync", success)
 
 		if result := <-results; result != success {
 			t.Errorf("retry got %+v, want %+v", result, success)

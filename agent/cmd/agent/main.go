@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -133,34 +134,50 @@ func runDaemon() {
 	var enrolled atomic.Bool
 	enrolled.Store(creds.AgentID != "")
 
-	first := make(chan storedCredentials, 1)
+	enrollments := make(chan storedCredentials, 1)
 
-	var enrolling atomic.Bool
+	// Identity changes exclude queued control work, so a request can never
+	// carry across from one enrollment to another.
+	var identity sync.RWMutex
 
 	if managed {
 		listener, err := control.Listen(control.SocketPath, func(op, token string) control.Response {
-			if op == "enroll" {
-				if !enrolling.CompareAndSwap(false, true) {
-					return control.Response{Error: "enrollment in progress"}
+			if op == "logout" || op == "logout-local" || op == "enroll" || op == "reauth" {
+				if !identity.TryLock() {
+					return control.Response{Error: "another operation is in progress"}
 				}
-				defer enrolling.Store(false)
+				defer identity.Unlock()
 
-				if enrolled.Load() {
-					return control.Response{Error: "already enrolled"}
+				if op == "logout" || op == "logout-local" {
+					if !enrolled.Load() {
+						return control.Response{State: "Already logged out"}
+					}
+
+					return ops.request(op)
 				}
 
 				if validateToken(token) != nil {
 					return control.Response{Error: "invalid enrollment token"}
 				}
 
-				saved, saveErr := enrollWithToken(client, credPath, token)
-				if saveErr != nil {
-					return control.Response{Error: "enrollment failed. Check token, server and local storage"}
+				if enrolled.Load() {
+					if op != "reauth" {
+						return control.Response{Error: "already enrolled"}
+					}
+
+					if result := ops.request("logout"); result.Error != "" {
+						return result
+					}
 				}
 
-				enrolled.Store(true)
+				saved, saveErr := enrollWithToken(client, credPath, token)
+				if saveErr != nil {
+					return control.Response{State: "unenrolled", Error: "enrollment failed. Check token, server and local storage", Hint: loginHint}
+				}
 
-				first <- saved
+				enrollments <- saved
+
+				enrolled.Store(true)
 
 				return control.Response{State: "Enrolled"}
 			}
@@ -170,7 +187,12 @@ func runDaemon() {
 				return control.Response{IntervalSeconds: int(interval.Seconds()), Docker: err == nil && info.Mode()&os.ModeSocket != 0}
 			}
 
-			if op == "sync" || op == "rotate" || op == "down" || op == "up" {
+			if op == "sync" || op == "down" || op == "up" {
+				if !identity.TryRLock() {
+					return control.Response{Error: "identity change in progress"}
+				}
+				defer identity.RUnlock()
+
 				if !enrolled.Load() {
 					if op == "up" {
 						return control.Response{State: "unenrolled", Error: "Run limpet up in a terminal or use --token-file PATH or --token-file -"}
@@ -191,7 +213,7 @@ func runDaemon() {
 				response.State = "unenrolled"
 			}
 
-			if paused.Load() {
+			if paused.Load() && enrolled.Load() {
 				response.State = "paused"
 				response.Error = ""
 			}
@@ -207,10 +229,6 @@ func runDaemon() {
 		defer listener.Close()
 	}
 
-	if creds.AgentID == "" {
-		creds = <-first
-	}
-
 	ctx := context.Background()
 
 	var (
@@ -222,9 +240,37 @@ func runDaemon() {
 		retryUntil time.Time
 		command    string
 	)
+
 	for {
+		if creds.AgentID == "" {
+			creds = <-enrollments
+		}
+
 		op := command
 		command = ""
+
+		if op == "logout" || op == "logout-local" {
+			result := logout(client, credPath, creds, op == "logout-local")
+			if result.Error == "" {
+				creds = storedCredentials{}
+
+				tracker.Reset()
+
+				nextLocal, retryUntil, retry = time.Time{}, time.Time{}, retryState{}
+
+				paused.Store(false)
+
+				if remote != nil {
+					remote = newRemoteRunner(client, remote.signer, &remoteCollect, interval)
+				}
+
+				enrolled.Store(false)
+			}
+
+			ops.complete(op, result)
+
+			continue
+		}
 
 		if op == "down" || op == "up" {
 			want := op == "down"
@@ -303,19 +349,11 @@ func runDaemon() {
 		}
 		// Credential rotation is agent-initiated: the server only asks (a
 		// push response header); nothing it sends is ever executed.
-		if rotate || op == "rotate" {
+		if rotate {
 			if next, err := rotateCredentials(client, credPath, creds); err != nil {
 				log.Printf("credential rotation failed: %v", err)
-
-				if op == "rotate" {
-					ops.complete(op, control.Response{Error: "rotation failed"})
-				}
 			} else {
 				creds = next
-
-				if op == "rotate" {
-					ops.complete(op, control.Response{State: "credentials rotated"})
-				}
 
 				log.Printf("credentials rotated and saved to %s", credPath)
 			}
