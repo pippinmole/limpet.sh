@@ -3,7 +3,15 @@
 import { useId } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-import { formatDay, type WeekFlow } from "@/lib/overview-trends";
+import {
+  DAY_MS,
+  formatDay,
+  formatPoint,
+  formatTime,
+  flowInterval,
+  type TrendRange,
+  type TrendFlow,
+} from "@/lib/overview-trends";
 
 import { AXIS_TICK, ChartTable, ChartTooltip, GRID_STROKE, Legend } from "./parts";
 
@@ -12,9 +20,14 @@ const SERIES = [
   { key: "fixed", label: "Fixed", color: "var(--chart-fixed)" },
 ] as const;
 
-// Vulnerabilities found and fixed in each week.
-export function WeeklyFlowChart({ weeks }: { weeks: WeekFlow[] }) {
+export function FlowChart({ flows, range }: { flows: TrendFlow[]; range: TrendRange }) {
   const id = useId();
+  const { label, step } = flowInterval(range);
+  const weekly = label === "week";
+  const title = (at: number) =>
+    weekly
+      ? `Week of ${formatDay(at)}`
+      : `${formatPoint(at, step)} – ${formatPoint(at + step, step)}`;
 
   return (
     <>
@@ -22,7 +35,7 @@ export function WeeklyFlowChart({ weeks }: { weeks: WeekFlow[] }) {
       <div className="h-52 min-w-0" aria-hidden>
         <ResponsiveContainer>
           <BarChart
-            data={weeks}
+            data={flows}
             margin={{ top: 8, right: 0, bottom: 0, left: 0 }}
             barGap={2}
             barCategoryGap="22%"
@@ -38,8 +51,8 @@ export function WeeklyFlowChart({ weeks }: { weeks: WeekFlow[] }) {
             </defs>
             <CartesianGrid vertical={false} stroke={GRID_STROKE} />
             <XAxis
-              dataKey="week"
-              tickFormatter={formatDay}
+              dataKey="at"
+              tickFormatter={step >= DAY_MS ? formatDay : formatTime}
               minTickGap={36}
               tick={AXIS_TICK}
               tickLine={false}
@@ -59,11 +72,11 @@ export function WeeklyFlowChart({ weeks }: { weeks: WeekFlow[] }) {
               cursor={{ fill: "var(--chatcn-fill)" }}
               isAnimationActive={false}
               content={({ active, payload }) => {
-                const w = payload?.[0]?.payload as WeekFlow | undefined;
+                const w = payload?.[0]?.payload as TrendFlow | undefined;
 
                 return active && w ? (
                   <ChartTooltip
-                    title={`Week of ${formatDay(w.week)}`}
+                    title={title(w.at)}
                     series={SERIES.map((s) => ({ ...s, value: w[s.key] }))}
                   />
                 ) : null;
@@ -83,9 +96,9 @@ export function WeeklyFlowChart({ weeks }: { weeks: WeekFlow[] }) {
         </ResponsiveContainer>
       </div>
       <ChartTable
-        caption="New and fixed vulnerabilities per week"
-        head={["Week of", "New", "Fixed"]}
-        rows={weeks.map((w) => ({ key: w.week, cells: [formatDay(w.week), w.opened, w.fixed] }))}
+        caption={`New and fixed vulnerabilities per ${label}`}
+        head={[weekly ? "Week of" : "Time interval", "New", "Fixed"]}
+        rows={flows.map((w) => ({ key: w.at, cells: [title(w.at), w.opened, w.fixed] }))}
       />
     </>
   );

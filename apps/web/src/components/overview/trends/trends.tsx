@@ -1,5 +1,8 @@
 import {
+  flowInterval,
   formatPoint,
+  type TrendRange,
+  trendRangeLabel,
   pointTotal,
   type TrendFilters,
   type TrendSource,
@@ -10,7 +13,7 @@ import { OpenVulnsChart } from "./open-vulns-chart";
 import { NothingToShow, TrendCard } from "./parts";
 import { ServersToFix } from "./servers-to-fix";
 import { TrendsView } from "./trends-view";
-import { WeeklyFlowChart } from "./weekly-flow-chart";
+import { FlowChart } from "./flow-chart";
 
 const NOTHING_YET: Record<TrendSource, string> = {
   packages: "No vulnerabilities found in your servers' packages so far.",
@@ -32,7 +35,16 @@ function openSummary({ points }: VulnTrends): string {
     : `${n(now)} open now, ${change < 0 ? "down" : "up"} ${n(Math.abs(change))} ${since}.`;
 }
 
-function flowSummary({ weeks }: VulnTrends): string {
+function flowSummary({ flows }: VulnTrends, range: TrendRange): string {
+  if (flowInterval(range).label !== "week") {
+    const opened = flows.reduce((sum, row) => sum + row.opened, 0);
+    const fixed = flows.reduce((sum, row) => sum + row.fixed, 0);
+
+    return `${n(opened)} new and ${n(fixed)} fixed in the ${trendRangeLabel(range).toLowerCase()}.`;
+  }
+
+  const weeks = flows;
+
   if (weeks.length < 2)
     return `${n(weeks[0].opened)} new and ${n(weeks[0].fixed)} fixed this week.`;
 
@@ -59,8 +71,11 @@ export function Trends({
         {trends ? <OpenVulnsChart points={trends.points} /> : nothing}
       </TrendCard>
       <div className="grid gap-4 lg:grid-cols-2">
-        <TrendCard title="New vs fixed per week" description={trends && flowSummary(trends)}>
-          {trends ? <WeeklyFlowChart weeks={trends.weeks} /> : nothing}
+        <TrendCard
+          title={`New vs fixed per ${flowInterval(filters.range).label}`}
+          description={trends && flowSummary(trends, filters.range)}
+        >
+          {trends ? <FlowChart flows={trends.flows} range={filters.range} /> : nothing}
         </TrendCard>
         <TrendCard
           title="Servers to fix first"

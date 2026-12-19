@@ -6,9 +6,8 @@ import {
   type TrendPoint,
   trendPoints,
   type TrendSource,
-  weekFlows,
-  type WeekFlow,
-  weekStart,
+  flowStarts,
+  type TrendFlow,
 } from "./overview-trends";
 
 // The Overview's graphs (DOMAIN_MODEL.md §3.6 "Overview"), from the history
@@ -20,7 +19,7 @@ const FINDING_KIND: Record<TrendSource, string> = {
   images: "vulnerable_image",
 };
 
-export type VulnTrends = { points: TrendPoint[]; weeks: WeekFlow[] };
+export type VulnTrends = { points: TrendPoint[]; flows: TrendFlow[] };
 
 // Null when the workspace has never had a vulnerability of this kind.
 export async function getVulnTrends(
@@ -46,6 +45,7 @@ export async function getVulnTrends(
   const start = rangeStart(range, now);
   const points = trendPoints(start, now);
 
+  const starts = flowStarts(range, now);
   const [deltas, flows] = await Promise.all([
     pool.query<{ severity: string; bucket: number; delta: string }>(
       `SELECT p.severity, width_bucket(e.at, $3::timestamptz[]) AS bucket, sum(e.delta) AS delta
@@ -58,8 +58,8 @@ export async function getVulnTrends(
        GROUP BY 1, 2`,
       [workspaceId, kind, points.map((p) => new Date(p).toISOString())],
     ),
-    pool.query<{ week: string; opened: string; fixed: string }>(
-      `SELECT extract(epoch FROM date_trunc('week', e.at, 'UTC')) * 1000 AS week,
+    pool.query<{ bucket: number; opened: string; fixed: string }>(
+      `SELECT width_bucket(e.at, $3::timestamptz[]) AS bucket,
               count(*) FILTER (WHERE e.opened) AS opened,
               count(*) FILTER (WHERE NOT e.opened) AS fixed
        FROM hosts h
@@ -69,11 +69,18 @@ export async function getVulnTrends(
          (p.closed_at, false, p.resolved)
        ) AS e(at, opened, counts)
        WHERE h.workspace_id = $1 AND h.archived_at IS NULL AND p.kind = $2
-         AND e.counts AND e.at >= $3::timestamptz
+         AND e.counts AND e.at >= ($3::timestamptz[])[1] AND e.at < $4::timestamptz
        GROUP BY 1`,
-      [workspaceId, kind, new Date(weekStart(start)).toISOString()],
+      [
+        workspaceId,
+        kind,
+        starts.map((at) => new Date(at).toISOString()),
+        new Date(now).toISOString(),
+      ],
     ),
   ]);
+
+  const byBucket = new Map(flows.rows.map((row) => [row.bucket, row]));
 
   return {
     points: accumulate(
@@ -84,15 +91,12 @@ export async function getVulnTrends(
         delta: Number(r.delta),
       })),
     ),
-    weeks: weekFlows(
-      start,
-      now,
-      flows.rows.map((r) => ({
-        week: Number(r.week),
-        opened: Number(r.opened),
-        fixed: Number(r.fixed),
-      })),
-    ),
+    flows: starts.map((at, i) => {
+      // width_bucket numbers intervals from 1.
+      const row = byBucket.get(i + 1);
+
+      return { at, opened: Number(row?.opened ?? 0), fixed: Number(row?.fixed ?? 0) };
+    }),
   };
 }
 
