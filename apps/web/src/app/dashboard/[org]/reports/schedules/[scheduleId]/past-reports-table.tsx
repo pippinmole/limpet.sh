@@ -13,7 +13,6 @@ import { OrgLink } from "@/components/org-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { DeliveryCounts, PastReportRow } from "@/lib/queries-reports";
-import { formatRunAt } from "@/lib/report-schedules";
 import { REPORT_SCHEMA_VERSION } from "@/lib/report-snapshot";
 import { reportSummary } from "@/lib/report-summary";
 
@@ -38,9 +37,11 @@ export function DeliveryCountsCell({ counts }: { counts: DeliveryCounts }) {
   );
 }
 
-const col = dataTableColumnHelper<PastReportRow>();
+type PastReportTableRow = PastReportRow & { generatedLabel: string };
 
-function makeColumns(timeZone: string) {
+const col = dataTableColumnHelper<PastReportTableRow>();
+
+function makeColumns() {
   return col.columns([
     col.accessor((r) => Date.parse(r.generatedAt), {
       id: "generatedAt",
@@ -51,7 +52,7 @@ function makeColumns(timeZone: string) {
           href={reportHref(row.original.id)}
           className="font-medium whitespace-nowrap underline-offset-4 hover:underline"
         >
-          {formatRunAt(row.original.generatedAt, timeZone)}
+          {row.original.generatedLabel}
         </OrgLink>
       ),
     }),
@@ -94,16 +95,10 @@ export function RefreshButton() {
   );
 }
 
-export function PastReportsTable({
-  reports,
-  timeZone,
-}: {
-  reports: PastReportRow[];
-  timeZone: string;
-}) {
+export function PastReportsTable({ reports }: { reports: PastReportTableRow[] }) {
   return (
     <DataTable
-      columns={makeColumns(timeZone)}
+      columns={makeColumns()}
       data={reports}
       getRowId={(r) => r.id}
       searchPlaceholder="Search reports"

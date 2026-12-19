@@ -24,6 +24,7 @@ func TestPeriodFor(t *testing.T) {
 		now, want         string
 	}{
 		{"previous report", CadenceWeekly, "Europe/London", &prev, "2026-09-28T07:00:04Z", "2026-09-21T07:00:03Z"},
+		{"daily across DST", CadenceDaily, "Europe/London", nil, "2026-03-29T06:00:00Z", "2026-03-28T07:00:00Z"},
 		{"weekly", CadenceWeekly, "UTC", nil, "2026-09-28T07:00:00Z", "2026-09-21T07:00:00Z"},
 		// London leaves BST on 25 Oct 2026: 08:00 local both weeks, so
 		// 7 days + 1 hour of UTC.
@@ -47,7 +48,7 @@ func TestPeriodFor(t *testing.T) {
 		t.Error("bad timezone accepted")
 	}
 
-	if _, err := PeriodFor("daily", "UTC", nil, time.Now()); err == nil {
+	if _, err := PeriodFor("hourly", "UTC", nil, time.Now()); err == nil {
 		t.Error("bad cadence accepted")
 	}
 }

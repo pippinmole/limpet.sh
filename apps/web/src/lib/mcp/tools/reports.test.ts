@@ -42,6 +42,7 @@ const schedule = (over: Partial<ScheduleRow> = {}): ScheduleRow => ({
   weekday: 1,
   dayOfMonth: null,
   hour: 9,
+  minute: 0,
   timezone: "Europe/London",
   nextRunAt: "2026-10-05T08:00:00.000Z",
   lastRunAt: "2026-09-28T07:00:04.000Z",

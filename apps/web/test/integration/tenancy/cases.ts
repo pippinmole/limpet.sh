@@ -68,6 +68,7 @@ const schedule = (ids: Ids) => ({
   weekday: 1,
   dayOfMonth: 1,
   hour: 9,
+  minute: 0,
   timezone: "UTC",
   channelIds: [ids.channel],
 });

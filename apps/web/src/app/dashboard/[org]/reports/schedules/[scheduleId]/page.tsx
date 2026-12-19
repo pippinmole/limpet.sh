@@ -8,7 +8,7 @@ import { REPORTS_URL } from "@/components/notifications/links";
 import { EnabledBadge } from "@/components/notifications/shared";
 import { requireViewer } from "@/lib/viewer";
 import { getReportSchedule, getScheduleReports } from "@/lib/queries-reports";
-import { cadenceSummary } from "@/lib/report-schedules";
+import { cadenceSummary, formatRunAt } from "@/lib/report-schedules";
 
 import { SendNowButton } from "../../reports-table";
 import { PastReportsTable, RefreshButton } from "./past-reports-table";
@@ -61,7 +61,12 @@ export default async function PastReportsPage({
           action={<SendNowButton schedule={schedule} />}
         />
       ) : (
-        <PastReportsTable reports={reports} timeZone={schedule.timezone} />
+        <PastReportsTable
+          reports={reports.map((r) => ({
+            ...r,
+            generatedLabel: formatRunAt(r.generatedAt, schedule.timezone),
+          }))}
+        />
       )}
     </main>
   );

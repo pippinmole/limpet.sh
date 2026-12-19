@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { requireViewer } from "@/lib/viewer";
 import { getChannels } from "@/lib/queries-notifications";
 import { getRecentReports, getReportSchedules } from "@/lib/queries-reports";
+import { formatRunAt, NEXT_RUN_PENDING } from "@/lib/report-schedules";
+import { formatDateTime, relativeTime } from "@/lib/time";
 
 import { RecentReports } from "./recent-reports";
 import { AddScheduleButton, ReportsTable } from "./reports-table";
@@ -28,6 +30,17 @@ export default async function ReportsPage({ params }: { params: Promise<{ org: s
     getReportSchedules(workspaceId),
     getRecentReports(workspaceId, RECENT),
   ]);
+  // Format once for both SSR and hydration. Intl short zone names can
+  // differ across runtimes, and relative times can cross a minute boundary.
+  const rows = schedules.map((s) => ({
+    ...s,
+    nextLabel: formatRunAt(s.nextRunAt, s.timezone, NEXT_RUN_PENDING),
+    nextTitle: s.nextRunAt
+      ? formatDateTime(s.nextRunAt)
+      : "The worker works it out within a minute",
+    lastLabel: relativeTime(s.lastRunAt),
+    lastTitle: formatRunAt(s.lastRunAt, s.timezone),
+  }));
   const noChannels = channels.length === 0;
 
   return (
@@ -81,7 +94,7 @@ export default async function ReportsPage({ params }: { params: Promise<{ org: s
             >
               <span id="schedules-heading">Schedules</span>
             </SectionHeading>
-            <ReportsTable schedules={schedules} channels={channels} />
+            <ReportsTable schedules={rows} channels={channels} />
           </section>
 
           <section aria-labelledby="recent-heading" className="flex flex-col gap-3">

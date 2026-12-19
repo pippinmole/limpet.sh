@@ -19,7 +19,7 @@ export const REPORT_SCHEMA_VERSION = 1;
 
 export type ReportTier = "patch_now" | "patch_this_week" | "when_convenient";
 export type ReportTrigger = "scheduled" | "manual";
-export type ReportCadence = "weekly" | "monthly";
+export type ReportCadence = "daily" | "weekly" | "monthly";
 
 /** RFC 3339 timestamp in UTC. */
 type Timestamp = string;

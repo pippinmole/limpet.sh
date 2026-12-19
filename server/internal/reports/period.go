@@ -10,7 +10,7 @@ import (
 // / period_end): from the previous report's generated_at (prevGeneratedAt,
 // nil when the schedule has none) to now. For a schedule's first report it
 // is one nominal period back, in the schedule's timezone so DST doesn't
-// shift it: 7 calendar days for weekly, one calendar month for monthly
+// shift it: one day for daily, seven for weekly, one calendar month for monthly
 // (clamped to the end of a shorter month: 31 March -> 28/29 February).
 func PeriodFor(cadence, timezone string, prevGeneratedAt *time.Time, now time.Time) (Period, error) {
 	end := now.UTC()
@@ -33,6 +33,8 @@ func PeriodFor(cadence, timezone string, prevGeneratedAt *time.Time, now time.Ti
 	var start time.Time
 
 	switch cadence {
+	case CadenceDaily:
+		start = local.AddDate(0, 0, -1)
 	case CadenceWeekly:
 		start = local.AddDate(0, 0, -7)
 	case CadenceMonthly:

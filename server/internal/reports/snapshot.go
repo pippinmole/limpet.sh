@@ -56,6 +56,7 @@ const (
 
 // Schedule cadences (report_schedules.cadence).
 const (
+	CadenceDaily   = "daily"
 	CadenceWeekly  = "weekly"
 	CadenceMonthly = "monthly"
 )
@@ -99,7 +100,7 @@ type Period struct {
 type ScheduleRef struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
-	Cadence  string `json:"cadence"`  // CadenceWeekly | CadenceMonthly
+	Cadence  string `json:"cadence"`  // CadenceDaily | CadenceWeekly | CadenceMonthly
 	Timezone string `json:"timezone"` // IANA name
 }
 

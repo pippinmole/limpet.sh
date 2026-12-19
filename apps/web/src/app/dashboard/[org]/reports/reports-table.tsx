@@ -29,8 +29,7 @@ import {
 } from "@limpet/ui/components/chatcn/menu";
 import type { ChannelRow } from "@/lib/queries-notifications";
 import type { ScheduleRow } from "@/lib/queries-reports";
-import { cadenceSummary, formatRunAt, NEXT_RUN_PENDING } from "@/lib/report-schedules";
-import { formatDateTime, relativeTime } from "@/lib/time";
+import { cadenceSummary } from "@/lib/report-schedules";
 import { adminOnly, useViewer } from "@/components/viewer-context";
 
 import {
@@ -207,7 +206,14 @@ function ScheduleActionsControl({ schedule, ctx }: { schedule: ScheduleRow; ctx:
   );
 }
 
-const col = dataTableColumnHelper<ScheduleRow>();
+type ScheduleTableRow = ScheduleRow & {
+  nextLabel: string;
+  nextTitle: string;
+  lastLabel: string;
+  lastTitle: string;
+};
+
+const col = dataTableColumnHelper<ScheduleTableRow>();
 
 function makeColumns(ctx: Ctx) {
   return col.columns([
@@ -242,11 +248,9 @@ function makeColumns(ctx: Ctx) {
         return (
           <span
             className={s.nextRunAt ? "whitespace-nowrap" : "text-chatcn-fg-muted"}
-            title={
-              s.nextRunAt ? formatDateTime(s.nextRunAt) : "The worker works it out within a minute"
-            }
+            title={s.nextTitle}
           >
-            {formatRunAt(s.nextRunAt, s.timezone, NEXT_RUN_PENDING)}
+            {s.nextLabel}
           </span>
         );
       },
@@ -259,18 +263,16 @@ function makeColumns(ctx: Ctx) {
 
         if (!s.lastRunAt) return <span className="text-chatcn-fg-muted">Never</span>;
 
-        const when = relativeTime(s.lastRunAt);
-
         return s.latestReportId ? (
           <OrgLink
             href={reportHref(s.latestReportId)}
             className="whitespace-nowrap underline-offset-4 hover:underline"
-            title={formatRunAt(s.lastRunAt, s.timezone)}
+            title={s.lastTitle}
           >
-            {when}
+            {s.lastLabel}
           </OrgLink>
         ) : (
-          <span className="whitespace-nowrap">{when}</span>
+          <span className="whitespace-nowrap">{s.lastLabel}</span>
         );
       },
     }),
@@ -301,7 +303,7 @@ function AddScheduleButtonControl(ctx: Ctx) {
   );
 }
 
-export function ReportsTable({ schedules, ...ctx }: { schedules: ScheduleRow[] } & Ctx) {
+export function ReportsTable({ schedules, ...ctx }: { schedules: ScheduleTableRow[] } & Ctx) {
   return (
     <DataTable
       columns={makeColumns(ctx)}

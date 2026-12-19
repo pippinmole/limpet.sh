@@ -26,10 +26,10 @@ const reportsLock = alertingLock + 2
 type ReportSchedule struct {
 	ID, WorkspaceID, Name string
 	Enabled               bool
-	Cadence               string // reports.CadenceWeekly | CadenceMonthly
+	Cadence               string // reports.CadenceDaily | CadenceWeekly | CadenceMonthly
 	Weekday               *int   // weekly: 0 = Sunday
 	DayOfMonth            *int   // monthly: 1-28
-	Hour                  int
+	Hour, Minute          int
 	Timezone              string // IANA name
 	NextRunAt             *time.Time
 	LastRunAt             *time.Time
@@ -43,17 +43,17 @@ func (r ReportSchedule) Ref() reports.ScheduleRef {
 // NextRun is the schedule's first run strictly after `after`
 // (reports.NextRun); an error for an invalid timezone or timing.
 func (r ReportSchedule) NextRun(after time.Time) (time.Time, error) {
-	return reports.NextRun(r.Cadence, r.Weekday, r.DayOfMonth, r.Hour, r.Timezone, after)
+	return reports.NextRun(r.Cadence, r.Weekday, r.DayOfMonth, r.Hour, r.Minute, r.Timezone, after)
 }
 
 const reportScheduleCols = `s.id::text, s.workspace_id::text, s.name, s.enabled, s.cadence, s.weekday, s.day_of_month,
-	s.hour, s.timezone, s.next_run_at, s.last_run_at`
+	s.hour, s.minute, s.timezone, s.next_run_at, s.last_run_at`
 
 func scanReportSchedule(row pgx.CollectableRow) (ReportSchedule, error) {
 	var r ReportSchedule
 
 	err := row.Scan(&r.ID, &r.WorkspaceID, &r.Name, &r.Enabled, &r.Cadence, &r.Weekday, &r.DayOfMonth,
-		&r.Hour, &r.Timezone, &r.NextRunAt, &r.LastRunAt)
+		&r.Hour, &r.Minute, &r.Timezone, &r.NextRunAt, &r.LastRunAt)
 
 	return r, err
 }

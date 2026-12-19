@@ -5,6 +5,29 @@ import (
 	"time"
 )
 
+func TestMinuteSchedule(t *testing.T) {
+	after := time.Date(2026, time.March, 28, 9, 12, 0, 0, time.UTC)
+	for _, minute := range []int{-1, 60} {
+		if _, err := NextRun(CadenceDaily, nil, nil, 9, minute, "UTC", after); err == nil {
+			t.Errorf("accepted minute %d", minute)
+		}
+	}
+
+	for _, tc := range []struct {
+		hour, minute int
+		want         string
+	}{
+		{9, 13, "2026-03-28T09:13:00Z"},
+		{9, 12, "2026-03-29T08:12:00Z"},
+		{1, 45, "2026-03-29T01:00:00Z"},
+	} {
+		got, err := NextRun(CadenceDaily, nil, nil, tc.hour, tc.minute, "Europe/London", after)
+		if err != nil || got.UTC().Format(time.RFC3339) != tc.want {
+			t.Errorf("got %v, %v; want %s", got, err, tc.want)
+		}
+	}
+}
+
 func TestNextRun(t *testing.T) {
 	utc := func(s string) time.Time {
 		t.Helper()
@@ -26,6 +49,8 @@ func TestNextRun(t *testing.T) {
 		after, want   string
 	}{
 		// Monday 07:00 in London (BST until 25 Oct 2026).
+		{"daily later today", CadenceDaily, nil, nil, 7, "UTC", "2026-09-28T06:00:00Z", "2026-09-28T07:00:00Z"},
+		{"daily across DST", CadenceDaily, nil, nil, 7, "Europe/London", "2026-03-28T07:00:00Z", "2026-03-29T06:00:00Z"},
 		{"weekly later today", CadenceWeekly, day(1), nil, 7, "Europe/London", "2026-09-28T05:00:00Z", "2026-09-28T06:00:00Z"},
 		{"weekly exactly on the run", CadenceWeekly, day(1), nil, 7, "Europe/London", "2026-09-28T06:00:00Z", "2026-10-05T06:00:00Z"},
 		{"weekly just after", CadenceWeekly, day(1), nil, 7, "Europe/London", "2026-09-28T06:00:01Z", "2026-10-05T06:00:00Z"},
@@ -58,7 +83,7 @@ func TestNextRun(t *testing.T) {
 		{"monthly exactly on the run", CadenceMonthly, nil, day(1), 7, "Europe/London", "2026-11-01T07:00:00Z", "2026-12-01T07:00:00Z"},
 		{"monthly in a gap", CadenceMonthly, nil, day(8), 2, "America/New_York", "2026-03-01T00:00:00Z", "2026-03-08T07:00:00Z"},
 	} {
-		got, err := NextRun(c.cadence, c.weekday, c.dom, c.hour, c.tz, utc(c.after))
+		got, err := NextRun(c.cadence, c.weekday, c.dom, c.hour, 0, c.tz, utc(c.after))
 		if err != nil {
 			t.Errorf("%s: %v", c.name, err)
 			continue
@@ -81,13 +106,13 @@ func TestNextRun(t *testing.T) {
 		tz            string
 	}{
 		{"bad timezone", CadenceWeekly, day(1), nil, 7, "Not/AZone"},
-		{"bad cadence", "daily", nil, nil, 7, "UTC"},
+		{"bad cadence", "hourly", nil, nil, 7, "UTC"},
 		{"weekly without weekday", CadenceWeekly, nil, day(1), 7, "UTC"},
 		{"weekday out of range", CadenceWeekly, day(7), nil, 7, "UTC"},
 		{"monthly day 29", CadenceMonthly, nil, day(29), 7, "UTC"},
 		{"hour out of range", CadenceMonthly, nil, day(1), 24, "UTC"},
 	} {
-		if _, err := NextRun(c.cadence, c.weekday, c.dom, c.hour, c.tz, now); err == nil {
+		if _, err := NextRun(c.cadence, c.weekday, c.dom, c.hour, 0, c.tz, now); err == nil {
 			t.Errorf("%s: accepted", c.name)
 		}
 	}
@@ -104,7 +129,7 @@ func TestNextRunChain(t *testing.T) {
 		for _, hour := range []int{0, 1, 2, 3, 12, 23} {
 			prev := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 			for range 60 {
-				next, err := NextRun(CadenceWeekly, &weekday, nil, hour, tz, prev)
+				next, err := NextRun(CadenceWeekly, &weekday, nil, hour, 0, tz, prev)
 				if err != nil {
 					t.Fatal(err)
 				}
