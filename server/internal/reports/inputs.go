@@ -16,6 +16,7 @@ type Inputs struct {
 	Hosts []InputHost
 	// Open vulnerable_package and vulnerable_image findings.
 	Findings []InputFinding
+	Firing   []FiringRule
 	// Current containers (any state).
 	Containers []InputContainer
 	// Image keys the containers use, with their refs and scoring state.

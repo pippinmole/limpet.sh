@@ -30,6 +30,12 @@
     "resolved_since_last": 3,
     "stale_agents": 1
   },
+  "fleet": {
+    "severity": { "critical": 3, "high": 6, "medium": 21, "unknown": 1, "low": 9, "negligible": 2 },
+    "firing": [{ "name": "Critical vulnerabilities", "instances": 3, "hosts": 2 }],
+    "critical_cves": ["CVE-2026-1001"],
+    "high_cves": ["CVE-2026-2210"]
+  },
   "host_actions": [
     {
       "tier": "patch_now",
@@ -193,6 +199,7 @@
   "changes": {
     "previous_report_id": "d4e5f6a7-b8c9-4d0e-8f1a-2b3c4d5e6f7a",
     "previous_generated_at": "2026-09-21T07:00:03Z",
+    "previous_severity": { "critical": 2, "high": 4, "medium": 14, "unknown": 1, "low": 7, "negligible": 2 },
     "comparable": true,
     "metrics": {
       "patch_now": { "previous": 0, "current": 1, "delta": 1, "percent": null },

@@ -74,6 +74,7 @@ func Build(in Inputs, sched ScheduleRef, trigger string, period Period, now time
 	}
 
 	s := Snapshot{
+		Fleet:          buildFleet(in),
 		SchemaVersion:  SchemaVersion,
 		RankingVersion: RankingVersion,
 		GeneratedAt:    now.UTC(),

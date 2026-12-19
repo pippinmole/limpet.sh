@@ -110,6 +110,39 @@ func TestDiscordDigest(t *testing.T) {
 	}
 }
 
+func TestDiscordFleet(t *testing.T) {
+	f := &reports.FleetSummary{Severity: map[string]int{"critical": 3, "high": 0}}
+	s := &reports.Snapshot{Fleet: f, Estate: reports.Estate{Hosts: 50}}
+	s.Schedule.Name = "Daily security"
+	n := notify.Notification{Kind: notify.KindReport, Report: &notify.Report{Snapshot: s}}
+
+	got := discordMessage(n)
+	if len(got.Embeds) != 1 || strings.Contains(got.Embeds[0].Description, "Changes since") ||
+		got.Embeds[0].Fields[6].Value != "No alerts firing." {
+		t.Fatalf("unexpected first report: %+v", got)
+	}
+
+	s.Changes = &reports.Changes{PreviousSeverity: map[string]int{"critical": 1, "high": 4}}
+
+	for range 50 {
+		f.Firing = append(f.Firing, reports.FiringRule{Name: strings.Repeat("🐚", 80), Instances: 2, Hosts: 1})
+		f.HighCVEs = append(f.HighCVEs, "CVE-2024-1234")
+	}
+
+	card := discordMessage(n).Embeds[0]
+	if !strings.Contains(card.Description, "50 hosts") || !strings.Contains(card.Fields[0].Value, "+2") ||
+		!strings.Contains(card.Fields[1].Value, "-4") || !strings.Contains(card.Fields[6].Value, "44 more rules") ||
+		!strings.Contains(card.Fields[7].Value, "[CVE-2024-1234](https://www.cve.org/") || !strings.HasSuffix(card.Fields[7].Value, "more") {
+		t.Errorf("unexpected fleet: %+v", card)
+	}
+
+	for _, field := range card.Fields {
+		if len(field.Value) > 1024 || !utf8.ValidString(field.Value) {
+			t.Errorf("invalid field %q", field.Name)
+		}
+	}
+}
+
 func TestDiscordDestination(t *testing.T) {
 	w := NewDiscord(&netguard.Guard{})
 	for _, raw := range []string{"https://discord.com", discordURL + "/slack", strings.Replace(discordURL, "discord.com", "discord.com.example.org", 1), "http://discord.com/api/webhooks/1/token"} {

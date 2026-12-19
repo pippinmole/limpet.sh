@@ -99,7 +99,7 @@ func discordMessage(n notify.Notification) discordPayload {
 		card.Title = "Discord connected"
 		card.Description = "Alerts and scheduled reports will arrive in this channel."
 	case n.Kind == notify.KindReport:
-		label = "Scheduled report"
+		label = "Security report"
 
 		card.Description = "The report is no longer available."
 		if n.Report != nil && n.Report.Snapshot != nil {
@@ -156,7 +156,7 @@ func discordMessage(n notify.Notification) discordPayload {
 	}
 
 	// Byte bounds also keep the combined text under 6,000 characters.
-	// Only reports have fields, with fixed labels and numeric values.
+	// Fleet reports use a short description and three bounded list fields.
 	card.Title = render.Truncate(card.Title, 256)
 
 	card.Description = render.Truncate(card.Description, 4096)
@@ -171,6 +171,11 @@ func discordMessage(n notify.Notification) discordPayload {
 }
 
 func discordReport(s reports.Snapshot) discordEmbed {
+	if s.Fleet != nil {
+		return discordFleet(s)
+	}
+
+	// Older snapshots have action counts but no severity breakdown.
 	card := discordEmbed{Title: s.Schedule.Name, Color: discordBlue}
 	switch {
 	case s.Headline.PatchNow > 0:

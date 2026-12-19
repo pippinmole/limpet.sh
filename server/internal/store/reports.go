@@ -90,6 +90,10 @@ func (s *Store) LoadReportInputs(ctx context.Context, tx pgx.Tx, workspaceID str
 		return in, fmt.Errorf("report findings: %w", err)
 	}
 
+	if in.Firing, err = loadFiringRules(ctx, tx, workspaceID); err != nil {
+		return in, fmt.Errorf("report firing alerts: %w", err)
+	}
+
 	if in.Containers, err = loadReportContainers(ctx, tx, workspaceID); err != nil {
 		return in, fmt.Errorf("report containers: %w", err)
 	}
@@ -122,6 +126,21 @@ func (s *Store) LoadReportInputs(ctx context.Context, tx pgx.Tx, workspaceID str
 	}
 
 	return in, nil
+}
+
+func loadFiringRules(ctx context.Context, tx pgx.Tx, workspaceID string) ([]reports.FiringRule, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT i.rule_name, count(*), count(DISTINCT i.host_id)
+		FROM alert_instances i JOIN hosts h ON h.id = i.host_id
+		WHERE `+workspaceHostsSQL+` AND i.workspace_id = $1 AND i.state = 'firing'
+		GROUP BY i.rule_id, i.rule_name
+		ORDER BY count(DISTINCT i.host_id) DESC, count(*) DESC, i.rule_name, i.rule_id
+	`, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[reports.FiringRule])
 }
 
 func loadReportHosts(ctx context.Context, tx pgx.Tx, workspaceID string) ([]reports.InputHost, error) {
