@@ -105,7 +105,7 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 		return runDown(socketPath, renderer, asJSON)
 	}
 
-	if !wizard && op == "up" {
+	if op == "up" && options.tokenFile != "" && os.Geteuid() == 0 {
 		defer renderer.Frame("limpet " + op)()
 	}
 
@@ -129,7 +129,7 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 		guidance = "Run sudo limpet " + op
 	case op == "up":
 		result = runUp(socketPath, options, renderer, asJSON, &progress)
-		if wizard {
+		if wizard && (result.State == "First report sent" || result.State == "enrolled") {
 			defer renderer.Frame("limpet up")()
 		}
 	default:
@@ -177,6 +177,12 @@ func finishOperation(renderer *terminal.Renderer, op string, options operationOp
 		if err := json.NewEncoder(stdout).Encode(result); err != nil {
 			return 1
 		}
+	case op == "up" && result.Error == "daemon unavailable":
+		renderUpUnavailable(renderer, localServiceState())
+		return 1
+	case op == "up" && result.State == "Reporting resumed" && result.Error == "":
+		renderer.Success(result.State)
+		renderer.Line(stdout, "  Check    "+renderer.Command("limpet status"))
 	case op == "logout":
 		return renderLogout(renderer, options, result, progress)
 	case op == "up" && result.State == "First report sent" && result.Error == "" && progress == nil:

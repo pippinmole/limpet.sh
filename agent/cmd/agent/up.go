@@ -144,3 +144,19 @@ func (b upBackend) submit(path, token, server string, force bool) control.Respon
 
 	return result
 }
+
+func renderUpUnavailable(ui *terminal.Renderer, state string) {
+	ui.Error("Daemon unavailable", "")
+
+	if renderStoppedService(ui, ui.Err, state, asRoot("limpet up")) {
+		return
+	}
+
+	if state != "" {
+		renderServiceChecks(ui, ui.Err)
+		return
+	}
+
+	ui.Line(ui.Err, "  Run "+ui.Command(asRoot("limpet up"))+" on the host running the Limpet service.")
+	ui.Line(ui.Err, "  For Docker, configure enrollment when creating the agent container.")
+}
