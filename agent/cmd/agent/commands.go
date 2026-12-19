@@ -93,6 +93,7 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 		"rotate": "Rotate credentials now (sudo)",
 		"down":   "Pause reporting across restarts (sudo)",
 		"up":     "Resume reporting (sudo)",
+		"sync":   "Collect and upload now (sudo)",
 	} {
 		operation := &cobra.Command{
 			Use:   name,

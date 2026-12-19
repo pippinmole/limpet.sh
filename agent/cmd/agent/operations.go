@@ -74,7 +74,7 @@ func runOperation(op string, plain, asJSON bool, stdout, stderr io.Writer) int {
 		guidance = "Run sudo limpet " + op
 	} else {
 		if !asJSON {
-			progress = renderer.Step(map[string]string{"rotate": "Rotating credentials", "down": "Pausing reporting", "up": "Resuming reporting"}[op])
+			progress = renderer.Step(map[string]string{"sync": "Collecting and sending a fresh report", "rotate": "Rotating credentials", "down": "Pausing reporting", "up": "Resuming reporting"}[op])
 		}
 
 		result, err = control.Call(control.SocketPath, op)
