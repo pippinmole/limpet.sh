@@ -175,6 +175,19 @@ type Progress struct {
 }
 
 func (p *Progress) Finish(ok bool, result string) {
+	p.finish(func() {
+		if ok {
+			p.r.Success(result)
+		} else {
+			p.r.Error(result, "")
+		}
+	})
+}
+
+// Cancel removes transient progress when a command renders its own result.
+func (p *Progress) Cancel() { p.finish(nil) }
+
+func (p *Progress) finish(render func()) {
 	if p == nil || p.r == nil {
 		return
 	}
@@ -186,10 +199,8 @@ func (p *Progress) Finish(ok bool, result string) {
 			fmt.Fprint(p.r.Err, "\r\x1b[2K")
 		}
 
-		if ok {
-			p.r.Success(result)
-		} else {
-			p.r.Error(result, "")
+		if render != nil {
+			render()
 		}
 	})
 }

@@ -101,6 +101,10 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 	renderer := terminal.New(stdout, stderr, plain || asJSON)
 
 	wizard := op == "up" && os.Geteuid() == 0 && useWizard(renderer, options)
+	if op == "down" {
+		return runDown(socketPath, renderer, asJSON)
+	}
+
 	if !wizard && op != "sync" {
 		defer renderer.Frame("limpet " + op)()
 	}
@@ -130,7 +134,7 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 		}
 	default:
 		if !asJSON && (op != "sync" || !renderer.Plain) {
-			progress = renderer.Step(map[string]string{"sync": "Collecting and sending a fresh report", "logout": "Logging out", "down": "Pausing reporting"}[op])
+			progress = renderer.Step(map[string]string{"sync": "Collecting and sending a fresh report", "logout": "Logging out"}[op])
 		}
 
 		operation := op

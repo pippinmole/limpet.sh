@@ -135,6 +135,16 @@ func runDaemon() {
 
 	var paused atomic.Bool
 
+	// Exclude offline pause writes from the first marker read until exit.
+	var pauseGuard *os.File
+
+	if managed {
+		pauseGuard, err = pauseLock(dataDir, false)
+		if err != nil {
+			log.Fatalf("lock pause state: %v", err)
+		}
+	}
+
 	initial, err := loadPaused(dataDir)
 	if err != nil {
 		log.Fatalf("read pause state: %v", err)
@@ -259,6 +269,7 @@ func runDaemon() {
 		if err != nil {
 			log.Fatalf("control socket: %v", err)
 		}
+		defer pauseGuard.Close()
 		defer listener.Close()
 	}
 
@@ -311,6 +322,9 @@ func runDaemon() {
 			result := control.Response{State: "Reporting resumed"}
 			if want {
 				result.State = "Reporting paused"
+				if paused.Load() {
+					result.State = alreadyPaused
+				}
 			} else if !paused.Load() {
 				switch tracker.Snapshot().State {
 				case "reporting":
