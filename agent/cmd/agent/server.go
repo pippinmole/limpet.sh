@@ -59,32 +59,37 @@ func lockEnrollment(dir string) (*os.File, error) {
 
 func setServer(socketPath, raw string, plain bool, stdout, stderr io.Writer) int {
 	ui := terminal.New(stdout, stderr, plain)
-	defer ui.Frame("limpet config set server")()
 
 	server, err := parseServer(raw)
 	if err != nil {
-		ui.Error(err.Error(), "")
+		ui.Error("Invalid API URL", "Use an HTTP or HTTPS origin without credentials, paths or queries.")
+		ui.Line(stderr, "  Example  "+ui.Command(asRoot("limpet config set server https://api.example.com")))
+
 		return 2
 	}
 
 	if os.Geteuid() != 0 {
-		ui.Error("Changing the server requires root", "Run sudo limpet config set server URL")
+		ui.Error("Administrator privileges required", "")
+		ui.Line(stderr, "  Run      "+ui.Command(asRoot("limpet config set server "+"'"+server+"'")))
+
 		return 1
 	}
 
 	if err := saveServer(socketPath, server); err != nil {
-		ui.Error(err.Error(), "")
+		renderSettingError(ui, serverKey, err)
+
 		return 1
 	}
 
 	ui.Success("API URL set to " + server)
+	ui.Line(stdout, "  Enroll   "+ui.Command(asRoot("limpet up")))
 
 	return 0
 }
 
 func saveServer(socketPath, server string) error {
 	if _, err := os.Stat(environmentPath); errors.Is(err, os.ErrNotExist) {
-		return errors.New("server changes require the systemd installation. For containers set LIMPET_SERVER_URL")
+		return errConfigInstallation
 	}
 
 	lock, err := lockEnrollment(defaultDataDir)
@@ -95,11 +100,11 @@ func saveServer(socketPath, server string) error {
 
 	status, err := control.Call(socketPath, "status")
 	if err != nil {
-		return errors.New("daemon unavailable")
+		return errConfigDaemon
 	}
 
 	if status.State != "unconfigured" && status.State != "unenrolled" {
-		return errors.New("log out with sudo limpet logout before changing the API URL")
+		return errConfigEnrolled
 	}
 
 	if _, err := os.Lstat(filepath.Join(defaultDataDir, "credentials.json")); !errors.Is(err, os.ErrNotExist) {
@@ -110,12 +115,14 @@ func saveServer(socketPath, server string) error {
 		return nil
 	}
 
-	return updateSetting(environmentPath, serverKey, server, installedService{
+	_, err = updateSetting(environmentPath, serverKey, server, installedService{
 		systemctl: agentSystemctl,
 		waitReady: func(rollback bool) error {
 			return waitForConfig(func(r control.Response) bool { return rollback || r.ServerURL == server })
 		},
 	})
+
+	return err
 }
 
 func checkServer(server string) error {

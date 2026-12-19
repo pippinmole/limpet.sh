@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pippinmole/limpet.sh/agent/internal/terminal"
 )
 
 func TestParseInterval(t *testing.T) {
@@ -120,7 +122,11 @@ func TestUpdateInterval(t *testing.T) {
 				},
 			}
 
-			err := updateSetting(envPath, intervalKey, "30m", service)
+			active, err := updateSetting(envPath, intervalKey, "30m", service)
+			if active != (test.state == "active" && !test.restartFail && !test.startupFail) {
+				t.Errorf("unexpected active result %v", active)
+			}
+
 			if test.startupFail || test.restartFail {
 				if err == nil || !strings.Contains(err.Error(), "previous configuration restored") {
 					t.Errorf("updateInterval error = %v, want rollback confirmation", err)
@@ -168,6 +174,51 @@ func TestSetConfigRejectsInvalidArguments(t *testing.T) {
 	for _, args := range [][]string{{"server", "30m"}, {"interval", "1ms"}, {"interval", "1m", "extra"}} {
 		if got := dispatch(append([]string{"config", "set"}, args...), io.Discard, io.Discard); got != 2 {
 			t.Errorf("config set %q = %d, want 2", args, got)
+		}
+	}
+}
+
+func TestSettingGuidance(t *testing.T) {
+	for _, tc := range []struct{ key, value, want string }{
+		{"interval", "1ms", "limpet config set interval 30m"},
+		{"server", "https://user:secret@example.com", "limpet config set server https://api.example.com"},
+	} {
+		var stderr strings.Builder
+
+		code := dispatch([]string{"--plain", "config", "set", tc.key, tc.value}, io.Discard, &stderr)
+		if code != 2 || !strings.Contains(stderr.String(), tc.want) || strings.Contains(stderr.String(), "secret") {
+			t.Errorf("%s rejected with %d, %q", tc.key, code, stderr.String())
+		}
+	}
+
+	for _, tc := range []struct {
+		key  string
+		err  error
+		want string
+	}{
+		{intervalKey, errConfigInstallation, intervalKey},
+		{serverKey, errConfigInstallation, serverKey},
+		{serverKey, errConfigEnrolled, "limpet logout"},
+		{intervalKey, errors.New("restart failed"), "journalctl -u limpet-agent"},
+	} {
+		var stderr strings.Builder
+
+		renderSettingError(terminal.New(io.Discard, &stderr, true), tc.key, tc.err)
+
+		if !strings.Contains(stderr.String(), tc.want) {
+			t.Errorf("expected %q in %q", tc.want, stderr.String())
+		}
+	}
+}
+
+func TestIntervalConfirmation(t *testing.T) {
+	for active, want := range map[bool]string{true: "limpet config show", false: "systemctl start limpet-agent"} {
+		var out strings.Builder
+
+		renderIntervalSaved(terminal.New(&out, io.Discard, true), "30m", active)
+
+		if !strings.Contains(out.String(), "30m") || !strings.Contains(out.String(), want) {
+			t.Errorf("active=%v: unexpected confirmation %q", active, out.String())
 		}
 	}
 }

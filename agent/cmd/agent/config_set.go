@@ -22,6 +22,12 @@ const (
 	environmentPath = "/etc/limpet-agent/agent.env"
 )
 
+var (
+	errConfigDaemon       = errors.New("daemon unavailable")
+	errConfigEnrolled     = errors.New("log out with " + asRoot("limpet logout") + " before changing the API URL")
+	errConfigInstallation = errors.New("server changes require the systemd installation. For containers set LIMPET_SERVER_URL")
+)
+
 func parseInterval(value string) (time.Duration, error) {
 	interval, err := time.ParseDuration(value)
 	if err != nil || interval < time.Second || interval > 7*24*time.Hour || interval%time.Second != 0 {
@@ -33,35 +39,76 @@ func parseInterval(value string) (time.Duration, error) {
 
 func setInterval(value string, plain bool, stdout, stderr io.Writer) int {
 	renderer := terminal.New(stdout, stderr, plain)
-	defer renderer.Frame("limpet config set interval")()
-
-	const usage = "Run sudo limpet config set interval DURATION"
 
 	interval, err := parseInterval(value)
 	if err != nil {
 		renderer.Error("Invalid interval", err.Error())
+		renderer.Line(stderr, "  Example  "+renderer.Command(asRoot("limpet config set interval 30m")))
+
 		return 2
 	}
 
 	if os.Geteuid() != 0 {
-		renderer.Error("Changing the interval requires root", usage)
+		renderer.Error("Administrator privileges required", "")
+		renderer.Line(stderr, "  Run      "+renderer.Command(asRoot("limpet config set interval "+value)))
+
 		return 1
 	}
 
-	err = updateSetting(environmentPath, intervalKey, value, installedService{
+	active, err := updateSetting(environmentPath, intervalKey, value, installedService{
 		systemctl: agentSystemctl,
 		waitReady: func(rollback bool) error {
 			return waitForConfig(func(r control.Response) bool { return rollback || r.IntervalSeconds == int(interval/time.Second) })
 		},
 	})
 	if err != nil {
-		renderer.Error(err.Error(), daemonGuidance())
+		renderSettingError(renderer, intervalKey, err)
+
 		return 1
 	}
 
-	renderer.Success("Interval set to " + value)
+	renderIntervalSaved(renderer, value, active)
 
 	return 0
+}
+
+func renderIntervalSaved(ui *terminal.Renderer, value string, active bool) {
+	if active {
+		ui.Success("Reporting interval set to " + value)
+		ui.Line(ui.Out, "  Verify   "+ui.Command("limpet config show"))
+
+		return
+	}
+
+	ui.Success("Reporting interval saved as " + value)
+	ui.Line(ui.Out, "  The new interval takes effect when the service starts.")
+	ui.Line(ui.Out, "  Start    "+ui.Command(asRoot("systemctl start limpet-agent")))
+}
+
+func renderSettingError(ui *terminal.Renderer, key string, err error) {
+	switch {
+	case errors.Is(err, errConfigDaemon):
+		ui.Error("Daemon unavailable", "")
+
+		state := localServiceState()
+		if renderStoppedService(ui, ui.Err, state, "limpet status") {
+			return
+		}
+
+		ui.Line(ui.Err, "  Check    "+ui.Command("limpet status"))
+	case errors.Is(err, errConfigEnrolled):
+		ui.Error("This host is enrolled", "")
+		ui.Line(ui.Err, "  Changing servers requires a new enrollment token.")
+		ui.Line(ui.Err, "  To revoke the current enrollment, run "+ui.Command(asRoot("limpet logout"))+".")
+	case errors.Is(err, errConfigInstallation):
+		ui.Error("Configuration changes require the systemd installation", "")
+		ui.Line(ui.Err, "  On the host, check "+ui.Command("ls -l "+environmentPath)+".")
+		ui.Line(ui.Err, "  For Docker, set "+ui.Command(key)+" and recreate the container.")
+	default:
+		ui.Error("Could not apply configuration", "")
+		ui.Line(ui.Err, "  "+terminal.Clean(err.Error()))
+		renderServiceChecks(ui, ui.Err)
+	}
 }
 
 type installedService struct {
@@ -69,64 +116,73 @@ type installedService struct {
 	waitReady func(rollback bool) error
 }
 
-func updateSetting(path, key, value string, service installedService) error {
+func updateSetting(path, key, value string, service installedService) (bool, error) {
 	dir, err := os.Open(filepath.Dir(path))
-	if err != nil {
-		return err
+	if errors.Is(err, os.ErrNotExist) {
+		return false, errConfigInstallation
 	}
+
+	if err != nil {
+		return false, err
+	}
+
 	defer dir.Close()
 
 	// Lock the directory inode, which remains stable across file replacements.
 	if err := syscall.Flock(int(dir.Fd()), syscall.LOCK_EX); err != nil {
-		return fmt.Errorf("lock agent configuration: %w", err)
+		return false, fmt.Errorf("lock agent configuration: %w", err)
 	}
 
 	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, errConfigInstallation
+	}
+
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	if !info.Mode().IsRegular() {
-		return errors.New("agent environment file must be a regular file")
+		return false, errors.New("agent environment file must be a regular file")
 	}
 
 	before, err := os.ReadFile(path)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	state, err := service.systemctl("show", "--property=ActiveState", "--value", "limpet-agent")
 	if err != nil {
-		return fmt.Errorf("read limpet-agent service state: %w", err)
+		return false, fmt.Errorf("read limpet-agent service state: %w", err)
 	}
 
 	switch state {
 	case "active", "inactive", "failed":
 	default:
-		return errors.New("limpet-agent service is changing state")
+		return false, errors.New("limpet-agent service is changing state")
 	}
 
 	if err := replaceAgentEnvironment(path, withSetting(string(before), key, value), info); err != nil {
-		return fmt.Errorf("save agent environment: %w", err)
+		return false, fmt.Errorf("save agent environment: %w", err)
 	}
 
 	if state != "active" {
-		return nil
+		return false, nil
 	}
 
 	if err := service.restart(false); err != nil {
 		if restoreErr := replaceAgentEnvironment(path, string(before), info); restoreErr != nil {
-			return errors.Join(err, fmt.Errorf("restore agent environment: %w", restoreErr))
+			return false, errors.Join(err, fmt.Errorf("restore agent environment: %w", restoreErr))
 		}
 
 		if restartErr := service.restart(true); restartErr != nil {
-			return errors.Join(err, fmt.Errorf("previous configuration restored but recovery failed: %w", restartErr))
+			return false, errors.Join(err, fmt.Errorf("previous configuration restored but recovery failed: %w", restartErr))
 		}
 
-		return fmt.Errorf("previous configuration restored: %w", err)
+		return false, fmt.Errorf("previous configuration restored: %w", err)
 	}
 
-	return nil
+	return true, nil
 }
 
 func (s installedService) restart(rollback bool) error {
