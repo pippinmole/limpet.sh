@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -57,12 +56,7 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 		Args:  cobra.NoArgs,
 		Run: func(_ *cobra.Command, _ []string) {
 			ui := terminal.New(stdout, stderr, plain)
-			defer ui.Frame("limpet check-mounts")()
-
-			var report strings.Builder
-
-			exitCode = checkMounts(&report)
-			ui.Line(stdout, strings.TrimSuffix(report.String(), "\n"))
+			exitCode = checkMounts(ui)
 		},
 	})
 

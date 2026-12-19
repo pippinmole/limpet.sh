@@ -2,11 +2,12 @@ package main
 
 import (
 	"fmt"
-	"io"
 	"io/fs"
+	"os"
 	"path"
 
 	"github.com/pippinmole/limpet.sh/agent/internal/target"
+	"github.com/pippinmole/limpet.sh/agent/internal/terminal"
 )
 
 // checkMounts is `agent check-mounts`: a one-shot report of what the agent
@@ -19,30 +20,58 @@ import (
 // same check as the startup WARN and the host_mount collector), 0
 // otherwise. Missing expected paths are reported but don't fail it: which
 // ones apply depends on the host (dpkg only on Debian/Ubuntu).
-func checkMounts(w io.Writer) int {
-	l := localTarget()
-	fmt.Fprintf(w, "host root: %s (run visible: %v)\n", l.HostRoot(), l.RunVisible())
+func checkMounts(ui *terminal.Renderer) int {
+	local := localTarget()
+	root := terminal.Clean(local.HostRoot())
+	sockets := local.ReachableSockets(dockerSocket())
+	info, err := os.Stat(local.HostRoot())
+
+	switch {
+	case len(sockets) > 0:
+		statusHeadline(ui, "203", "Host sockets exposed", root)
+	case err != nil || !info.IsDir():
+		statusHeadline(ui, "209", "Host root unavailable", root)
+		ui.Line(ui.Out, "  Check the host bind mount and LIMPET_HOST_ROOT.")
+	case local.BareMetal():
+		statusHeadline(ui, "6", "Local filesystem", root)
+		ui.Line(ui.Out, "  Socket isolation only applies to container mounts.")
+	default:
+		statusHeadline(ui, "42", "No host sockets detected", root)
+	}
+
+	run := "hidden"
+	if local.RunVisible() {
+		run = "visible"
+	}
+
+	ui.Line(ui.Out, fmt.Sprintf("  %-22s %s", "/run", run))
+
+	missing := false
 
 	for _, p := range append([]string{"etc/os-release"}, target.ExtraPaths...) {
 		state := "visible"
-		if _, err := fs.Stat(l.FS(), p); err != nil {
-			state = "NOT visible"
+		if _, err := fs.Stat(local.FS(), p); err != nil {
+			state = "unavailable"
+			missing = true
 		}
 
-		fmt.Fprintf(w, "  %-22s %s\n", p, state)
+		ui.Line(ui.Out, fmt.Sprintf("  %-22s %s", "/"+p, state))
 	}
 
-	socks := l.ReachableSockets(dockerSocket())
-	if len(socks) == 0 {
-		fmt.Fprintln(w, "host sockets reachable under the host root: none")
+	if missing {
+		ui.Line(ui.Out, "  Some paths depend on the host OS and installed packages.")
+	}
+
+	if len(sockets) == 0 {
 		return 0
 	}
 
-	fmt.Fprintf(w, "FAIL: %s\n", l.SocketWarning(socks))
-
-	for _, s := range socks {
-		fmt.Fprintf(w, "  reachable: %s\n", path.Join(l.HostRoot(), s))
+	for _, s := range sockets {
+		ui.Line(ui.Out, "  Reachable    "+terminal.Clean(path.Join(local.HostRoot(), s)))
 	}
+
+	ui.Warn(terminal.Clean(local.SocketWarning(sockets)))
+	ui.Line(ui.Out, "  After updating the mounts, recreate the container and rerun "+ui.Command("limpet check-mounts")+".")
 
 	return 1
 }
