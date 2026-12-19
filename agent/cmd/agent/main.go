@@ -1,5 +1,5 @@
 // Command agent is the limpet host agent: a small, read-only,
-// outbound-only fact collector. It never accepts inbound connections and
+// outbound-only fact collector. It never accepts inbound network connections and
 // never executes commands on behalf of the server.
 package main
 
@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/pippinmole/limpet.sh/agent/internal/collector"
+	"github.com/pippinmole/limpet.sh/agent/internal/control"
 	"github.com/pippinmole/limpet.sh/agent/internal/dockerapi"
 	"github.com/pippinmole/limpet.sh/agent/internal/snapshot"
 	"github.com/pippinmole/limpet.sh/agent/internal/target"
@@ -100,6 +101,26 @@ func runDaemon() {
 		log.Printf("ssh public key for remote targets: %s", remote.pubLine)
 	}
 
+	var tracker control.Tracker
+
+	if os.Getenv("RUNTIME_DIRECTORY") == "/run/limpet" {
+		listener, err := control.Listen(control.SocketPath, func(op string) control.Response {
+			if op != "status" {
+				return control.Response{Error: "unsupported operation"}
+			}
+
+			response := tracker.Snapshot()
+			response.Version = version
+			response.IntervalSeconds = int(interval.Seconds())
+
+			return response
+		})
+		if err != nil {
+			log.Fatalf("control socket: %v", err)
+		}
+		defer listener.Close()
+	}
+
 	ctx := context.Background()
 
 	var (
@@ -114,7 +135,10 @@ func runDaemon() {
 		if !now.Before(nextLocal) {
 			var pushErr error
 
+			tracker.Attempt()
+
 			rotate, pushErr = pushLocal(ctx, client, collect, local, creds)
+			tracker.Result(pushErr)
 			nextLocal = time.Now().Add(retry.next(pushErr, interval))
 		}
 
