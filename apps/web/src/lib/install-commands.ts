@@ -6,7 +6,7 @@ export const INSTALL_BASE_URL =
   "https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install";
 
 // What the agent can reach on a host, with and without Docker.
-export const AGENT_ACCESS_URL = "https://github.com/pippinmole/limpet.sh#on-the-host";
+export const AGENT_ACCESS_URL = "https://docs.limpet.sh/docs/core/agent-security#what-it-can-reach";
 
 const PIPE_AGENT = `curl -fsSL ${INSTALL_BASE_URL}/agent.sh | sudo`;
 

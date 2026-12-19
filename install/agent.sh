@@ -325,7 +325,7 @@ SupplementaryGroups=docker"
     echo "Docker collection: on. The agent gets the docker group, which is root-equivalent access to this host."
     echo "  It only makes read calls. To turn this off, run this again with --no-docker."
   fi
-  echo "Even without Docker, the agent can read any file and other processes' memory: https://github.com/pippinmole/limpet.sh#on-the-host"
+  echo "Even without Docker, the agent can read any file and other processes' memory: https://docs.limpet.sh/docs/core/agent-security#what-it-can-reach"
   tmp_unit=$(mktemp "$UNIT.XXXXXX")
   cat >"$tmp_unit" <<UNIT
 [Unit]
