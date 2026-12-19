@@ -195,6 +195,7 @@ check_host() {
   [ "$(id -u)" = 0 ] || die "this must run as root: use '| sudo sh -s -- …'"
   [ "$(uname -s)" = Linux ] || die "the agent supports Linux only"
   [ -d /run/systemd/system ] || die "this host doesn't run systemd, which this script needs. Use the agent container instead."
+  command -v systemctl >/dev/null 2>&1 || die "systemctl is required to manage the Limpet service. Install the systemd tools or use the agent container instead."
 }
 
 check_support() {
