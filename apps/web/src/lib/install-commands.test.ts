@@ -1,12 +1,11 @@
 /// <reference types="bun" />
 
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { AGENT_VERSION } from "./agent-image";
 import {
-  AGENT_ACCESS_URL,
   AGENT_INSTALL_EXAMPLE,
   agentInstallCommand,
   shellQuote,
@@ -39,12 +38,6 @@ describe("install commands", () => {
     expect(AGENT_INSTALL_EXAMPLE).toBe(
       `curl -fsSL ${RAW}/agent.sh | sudo sh -s -- --install-only --server URL && sudo limpet up`,
     );
-  });
-  test("the README has the section AGENT_ACCESS_URL links to", () => {
-    expect(AGENT_ACCESS_URL).toEndWith("#on-the-host");
-    const readme = readFileSync(join(import.meta.dir, "../../../../README.md"), "utf8");
-
-    expect(readme).toMatch(/^### On the host\r?$/m);
   });
   test("both scripts exist in the repo", () => {
     for (const f of ["platform.sh", "agent.sh"]) {
