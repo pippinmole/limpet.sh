@@ -65,7 +65,7 @@ once, and a **limpet** (a small agent) on every host you want to monitor. The li
 runs as a systemd service on the host, or as a container if you prefer.
 The images are published to GitHub Container Registry, signed, and ship
 with an SBOM and build provenance, and the limpet binaries on each GitHub
-release are signed too ([docs/RELEASING.md](docs/RELEASING.md)).
+release are signed too ([verification instructions](docs/RELEASE-REFERENCE.md#verifying-an-agent-binary)).
 
 | Image | What it is |
 |---|---|
@@ -451,8 +451,8 @@ docs/      Architecture, protocol, decision log, task tracker
   findings.
 - [Decisions](docs/decisions/README.md): why things are built the way they
   are.
-- [Releasing](docs/RELEASING.md): how images and limpet binaries are built,
-  signed and pinned.
+- [Releasing](docs/RELEASING.md) covers Claude Code, Bash and manual releases.
+- [Release reference](docs/RELEASE-REFERENCE.md) covers signing, verification, version pins and rollback.
 
 ## Roadmap
 

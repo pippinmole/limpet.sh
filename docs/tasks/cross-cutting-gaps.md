@@ -41,7 +41,7 @@
       environment; exact versions (not `:latest`) in the compose example
       and dashboard snippet. [RELEASING.md](../RELEASING.md).
 - [ ] Release supply chain, **waiting on owner**
-      ([RELEASING.md owner checklist](../RELEASING.md#owner-checklist-account-settings-by-hand)):
+      ([owner checklist](../RELEASE-REFERENCE.md#owner-checklist-account-settings-by-hand)):
       fix Actions billing / spending limit; 2FA on the publishing
       account; ruleset on `main` (PR + required checks, no force-push or
       deletion) and on `v*` tags; read-only default workflow permissions;
