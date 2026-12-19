@@ -101,7 +101,7 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 	renderer := terminal.New(stdout, stderr, plain || asJSON)
 
 	wizard := op == "up" && os.Geteuid() == 0 && useWizard(renderer, options)
-	if !wizard {
+	if !wizard && op != "sync" {
 		defer renderer.Frame("limpet " + op)()
 	}
 
@@ -129,7 +129,7 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 			defer renderer.Frame("limpet up")()
 		}
 	default:
-		if !asJSON {
+		if !asJSON && (op != "sync" || !renderer.Plain) {
 			progress = renderer.Step(map[string]string{"sync": "Collecting and sending a fresh report", "logout": "Logging out", "down": "Pausing reporting"}[op])
 		}
 
@@ -140,6 +140,10 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 
 		result, err = control.Call(socketPath, operation)
 		switch {
+		case err != nil && op == "sync" && !asJSON:
+			renderSyncUnavailable(renderer, progress, err, localServiceState())
+
+			return 1
 		case err != nil:
 			result = control.Response{Error: "daemon unavailable"}
 			guidance = daemonGuidance()

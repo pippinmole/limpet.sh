@@ -1,12 +1,16 @@
 package main
 
 import (
+	"bytes"
 	"errors"
+	"os"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/pippinmole/limpet.sh/agent/internal/collector"
+	"github.com/pippinmole/limpet.sh/agent/internal/terminal"
 )
 
 func TestSyncAllowed(t *testing.T) {
@@ -63,5 +67,55 @@ func TestSyncSummary(t *testing.T) {
 	want := "Collected 1 package, 1 listening socket, 0 services, 0 users, 3 containers, 2 images. Reboot required. 2 collectors failed"
 	if got := syncSummary(snap); got != want {
 		t.Fatalf("syncSummary() = %q, want %q", got, want)
+	}
+}
+
+func TestSyncUnavailable(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		want string
+	}{
+		{os.ErrNotExist, "socket is missing"},
+		{os.ErrPermission, "was denied"},
+		{syscall.ECONNREFUSED, "refused the connection"},
+		{os.ErrDeadlineExceeded, "limpet status"},
+		{errors.New("private detail"), "Could not confirm"},
+	} {
+		var stdout, stderr bytes.Buffer
+		renderSyncUnavailable(terminal.New(&stdout, &stderr, true), nil, tc.err, "")
+
+		got := stderr.String()
+		for _, want := range []string{"Daemon unavailable", tc.want, "sudo limpet sync", "on a schedule", "systemd install command", "Install a limpet"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("missing %q in %q", want, got)
+			}
+		}
+
+		if strings.Contains(got, "docker ") || strings.Contains(got, "ls -l") || strings.Contains(got, "systemctl") {
+			t.Errorf("unexpected diagnostics: %q", got)
+		}
+
+		if stdout.Len() != 0 || strings.Contains(got, "private detail") || strings.Contains(got, "\x1b") {
+			t.Errorf("unexpected sync output: stdout=%q stderr=%q", stdout.String(), got)
+		}
+	}
+}
+
+func TestSyncSystemdRecovery(t *testing.T) {
+	for _, canStart := range []bool{true, false} {
+		var stderr bytes.Buffer
+		renderSyncRecovery(terminal.New(nil, &stderr, true), true, canStart)
+
+		got := stderr.String()
+		for _, command := range []string{"systemctl status limpet-agent", "journalctl -u limpet-agent"} {
+			if !strings.Contains(got, command) {
+				t.Errorf("missing %q in %q", command, got)
+			}
+		}
+
+		if strings.Contains(got, "docker") || strings.Contains(got, "systemctl start limpet-agent") != canStart ||
+			strings.Contains(got, "limpet sync") != canStart {
+			t.Errorf("incorrect systemd recovery (canStart=%t): %q", canStart, got)
+		}
 	}
 }

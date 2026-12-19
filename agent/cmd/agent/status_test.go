@@ -220,18 +220,18 @@ func TestStatusCompactTerminalOutput(t *testing.T) {
 
 func TestStatusDaemonDiagnostics(t *testing.T) {
 	for _, tc := range []struct {
-		name    string
-		systemd bool
-		want    []string
-		omit    string
+		name  string
+		state string
+		want  []string
+		omit  string
 	}{
-		{"systemd", true, []string{"systemctl status limpet-agent --no-pager", "journalctl -u limpet-agent -n 50 --no-pager"}, "docker"},
-		{"no systemctl", false, []string{"ls -l /run/limpet/agent.sock", "docker ps -a", "docker logs --tail 50"}, "systemctl"},
+		{"systemd", "active", []string{"systemctl status limpet-agent --no-pager", "journalctl -u limpet-agent -n 50 --no-pager"}, "docker"},
+		{"no systemctl", "", []string{"ls -l /run/limpet/agent.sock", "docker ps -a", "docker logs --tail 50"}, "systemctl"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var out bytes.Buffer
 
-			renderDaemonUnavailable(terminal.New(&out, nil, true), tc.systemd)
+			renderUnavailableStatus(terminal.New(&out, nil, true), tc.state)
 
 			got := out.String()
 			for _, command := range tc.want {
@@ -242,6 +242,53 @@ func TestStatusDaemonDiagnostics(t *testing.T) {
 
 			if strings.Contains(got, tc.omit) || strings.Contains(got, "\x1b") {
 				t.Errorf("unexpected guidance in %q", got)
+			}
+		})
+	}
+}
+
+func TestServiceRecovery(t *testing.T) {
+	for _, tc := range []struct {
+		properties, state, reason string
+	}{
+		{"ActiveState=inactive\nLoadState=loaded\n", "inactive", "service is stopped"},
+		{"LoadState=loaded\nActiveState=failed\n", "failed", "service failed"},
+		{"LoadState=loaded\nActiveState=active", "active", ""},
+		{"LoadState=loaded\nActiveState=activating", "activating", ""},
+		{"LoadState=not-found\nActiveState=inactive", "", ""},
+		{"LoadState=masked\nActiveState=inactive", "masked", ""},
+	} {
+		t.Run(tc.properties, func(t *testing.T) {
+			state := serviceState(tc.properties)
+			if state != tc.state {
+				t.Fatalf("got state %q, want %q", state, tc.state)
+			}
+
+			for _, command := range []string{"limpet status", asRoot("limpet sync")} {
+				var out bytes.Buffer
+				if command == "limpet status" {
+					renderUnavailableStatus(terminal.New(&out, nil, true), state)
+				} else {
+					renderSyncUnavailable(terminal.New(nil, &out, true), nil, os.ErrNotExist, state)
+				}
+
+				got := out.String()
+
+				start := strings.Index(got, asRoot("systemctl start limpet-agent"))
+				if tc.reason == "" {
+					if start >= 0 {
+						t.Errorf("unexpected start advice: %s", got)
+					}
+
+					continue
+				}
+
+				retry := strings.Index(got, command)
+
+				logs := strings.Index(got, "journalctl -u limpet-agent")
+				if !strings.Contains(got, tc.reason) || start < 0 || retry <= start || logs <= retry {
+					t.Errorf("incorrect recovery steps: %s", got)
+				}
 			}
 		})
 	}
