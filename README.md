@@ -45,7 +45,7 @@ You'll get notified straight away.
    curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/platform.sh | sudo sh
    ```
 
-2. **[Add your first server](https://docs.limpet.sh/docs/core/install-agent).** On Debian or Ubuntu, install the agent
+2. **[Add your first server](https://docs.limpet.sh/docs/core/install-agent).** Install the agent
    with the [host script](https://docs.limpet.sh/docs/core/install-agent#install-with-systemd) **(recommended)** or run it with
    [Docker Compose](https://docs.limpet.sh/docs/core/install-agent#use-docker-compose "ghcr.io/pippinmole/limpet-agent:0.3.1").
 
