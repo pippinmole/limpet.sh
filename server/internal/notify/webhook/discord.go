@@ -16,6 +16,7 @@ import (
 func NewDiscord(g *netguard.Guard) *Notifier {
 	w := New(g)
 	w.discord = true
+
 	return w
 }
 
@@ -31,17 +32,19 @@ func discordSpec() notify.Spec {
 	}
 }
 
-var discordPath = regexp.MustCompile("^/api/(v[0-9]+/)?webhooks/[0-9]+/[A-Za-z0-9_-]+/?$")
+var discordPath = regexp.MustCompile(`^/api/(v\d+/)?webhooks/\d+/[A-Za-z0-9_-]+/?$`)
 
 func isDiscordURL(raw string) bool {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.User != nil || u.Fragment != "" || !discordPath.MatchString(u.EscapedPath()) {
 		return false
 	}
+
 	switch strings.ToLower(u.Host) {
 	case "discord.com", "discordapp.com", "canary.discord.com", "ptb.discord.com":
 		return true
 	}
+
 	return false
 }
 
@@ -53,13 +56,17 @@ type discordPayload struct {
 }
 
 func discordMessage(n notify.Notification) discordPayload {
-	title, body, link := n.Summary, "", ""
+	var body, link string
+
+	title := n.Summary
+
 	switch {
 	case n.Kind == notify.KindTest:
 		title = "Test notification from limpet.sh"
 		body = "Your Discord channel works. Alerts and scheduled reports will arrive here."
 	case n.Kind == notify.KindReport:
 		body = "The report is no longer available."
+
 		if n.Report != nil && n.Report.Snapshot != nil {
 			s := *n.Report.Snapshot
 			title, body, link = reports.Title(s), render.ReportHeadline(s), n.Report.URL
@@ -71,12 +78,15 @@ func discordMessage(n notify.Notification) discordPayload {
 		body = render.List(n.Events, 10)
 		link = render.CommonURL(n.Events, n.OrgURL)
 	}
+
 	if title == "" {
 		title = "limpet.sh notification"
 	}
+
 	if n.Kind == notify.KindDigest && !strings.HasPrefix(title, "Digest: ") {
 		title = "Digest: " + title
 	}
+
 	if n.Rule != nil && n.Rule.Name != "" {
 		body += "\nRule: " + n.Rule.Name
 	}
@@ -87,8 +97,10 @@ func discordMessage(n notify.Notification) discordPayload {
 	if link != "" && len(link) <= 1500 {
 		suffix = "\n<" + link + ">"
 	}
+
 	content := "**" + render.Truncate(title, 300) + "**\n" + body
 	msg := discordPayload{Content: render.Truncate(content, 2000-len(suffix)) + suffix}
 	msg.AllowedMentions.Parse = []string{}
+
 	return msg
 }

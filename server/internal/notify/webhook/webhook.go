@@ -136,6 +136,7 @@ func (w *Notifier) Send(ctx context.Context, cfg notify.Config, n notify.Notific
 
 	// Also support Discord URLs saved before the dedicated channel existed.
 	discord := w.discord || isDiscordURL(cfg["url"])
+
 	var payload any = n
 	if discord {
 		payload = discordMessage(n)
@@ -160,6 +161,7 @@ func (w *Notifier) Send(ctx context.Context, cfg notify.Config, n notify.Notific
 
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", UserAgent)
+
 	if !discord {
 		req.Header.Set(HeaderTimestamp, strconv.FormatInt(ts, 10))
 		req.Header.Set(HeaderSignature, Sign(cfg["secret"], ts, body))
@@ -177,10 +179,12 @@ func (w *Notifier) Send(ctx context.Context, cfg notify.Config, n notify.Notific
 		// net/http wraps transport errors with the URL, including the token.
 		if discord {
 			if errors.Is(err, netguard.ErrBlocked) {
-				return res, notify.Permanent(errors.New("Discord webhook destination blocked"))
+				return res, notify.Permanent(errors.New("blocked Discord webhook destination"))
 			}
+
 			return res, errors.New("could not reach Discord webhook")
 		}
+
 		if errors.Is(err, netguard.ErrBlocked) {
 			return res, notify.Permanent(err)
 		}
