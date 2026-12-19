@@ -118,8 +118,8 @@ dev_server_running() {
   [ -n "$started" ] && [ "$(started_at "$DEV_PID")" = "$started" ]
 }
 
-# start_dev_server APP PORT BUN_ARGS...: starts Next.js in its own process
-# group, so it outlives this script and can be stopped with its children.
+# start_dev_server APP PORT BUN_ARGS...: starts Next.js in the background so
+# it outlives this script and can be stopped with its children.
 start_dev_server() {
   local app="$1" port="$2" pid
   shift 2
@@ -132,7 +132,8 @@ start_dev_server() {
   pid="$(cd "apps/$app" && PORT="$port" node -e '
     const log = require("fs").openSync(process.argv[1], "w");
     const child = require("child_process").spawn("bun", process.argv.slice(2), {
-      detached: true, windowsHide: true, stdio: ["ignore", log, log],
+      // On Windows, detached creates a new console even for a hidden process.
+      detached: process.platform !== "win32", windowsHide: true, stdio: ["ignore", log, log],
     });
     child.on("error", (err) => { console.error(err.message); process.exit(1); });
     child.on("spawn", () => { console.log(child.pid); child.unref(); });
