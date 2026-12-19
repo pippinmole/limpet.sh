@@ -17,7 +17,7 @@ trap 'rm -rf "$top"' EXIT
 # The tools the script needs, linked into one directory so a case can drop
 # docker (or put a stub in front of it) by controlling PATH completely.
 mkdir "$top/tools"
-for t in sh cat grep sed tail wc find mkdir mktemp mv cp rm chmod sha256sum openssl curl cut; do
+for t in sh cat grep sed tail wc find mkdir mktemp mv cp rm chmod sha256sum openssl curl cut tee touch ln; do
   p=$(command -v "$t") && ln -s "$p" "$top/tools/$t"
 done
 
@@ -48,7 +48,18 @@ case "\$*" in
   "volume inspect "*) [ "$1" = 1 ] ;;
   "compose version") [ "${2:-1}" = 1 ] ;;
   "compose up "*) export -p >"$work/compose-env" ;;
-  "compose "*" pull "*) [ ! -e "$work/pull-fails" ] ;;
+  "context show") echo test-context ;;
+  "--config "*)
+    [ -f "\$2/config.json" ] && [ -L "\$2/contexts" ] &&
+      [ "\$DOCKER_CONTEXT" = test-context ] && [ ! -e "$work/anonymous-fails" ] ;;
+  "compose "*" pull "*"--policy missing")
+    [ "\$DOCKER_CONFIG" = "$work/docker" ] && [ ! -e "$work/remaining-fails" ] ;;
+  "compose "*" pull "*)
+    if [ -f "$work/denied" ]; then
+      cat "$work/denied" >&2
+      exit 1
+    fi
+    [ ! -e "$work/pull-fails" ] ;;
   *) exit 0 ;;
 esac
 STUB
@@ -69,7 +80,7 @@ run() {
 # Greps that must NOT match.
 lacks() { ! grep -q "$@"; }
 # True if every line of $1 is in $2 or matches $3.
-only_diff() { ! grep -vxFf "$2" "$1" | grep -qv "$3"; }
+only_diff() { ! grep -vxFf "$2" "$1" | grep -v "$3" >/dev/null; }
 env_val() { sed -n "s/^$1=//p" "$work/up/.env"; }
 mode() { stat -c %a "$1"; }
 
@@ -196,7 +207,7 @@ case_no_compose() {
 case_unpublished_version() {
   setup 0
   run --url https://up.example.com
-  cp -r "$work/up" "$work/before"
+  cp -R "$work/up" "$work/before"
   run --version 8.8.8
   check "exit 1" [ "$rc" = 1 ]
   check "stderr names the version" grep -q 8.8.8 "$work/err"
@@ -214,7 +225,7 @@ case_unpublished_images() {
   rm "$work/pull-fails"
   run --url https://up.example.com
   echo '# local edit' >>"$work/up/docker-compose.yml"
-  cp -r "$work/up" "$work/before"
+  cp -R "$work/up" "$work/before"
   : >"$work/pull-fails"
   : >"$work/log"
   run --version 9.9.9
@@ -222,6 +233,48 @@ case_unpublished_images() {
   check "upgrade: stderr names the version" grep -q 'error: .*9\.9\.9' "$work/err"
   check "upgrade: files unchanged" diff -r "$work/before" "$work/up"
   check "upgrade: no compose up" lacks "^compose up" "$work/log"
+}
+
+case_ghcr_retry() {
+  for image in server web; do
+    setup 0
+    mkdir -p "$work/docker/contexts" "$work/up"
+    echo 'services: {}' >"$work/up/docker-compose.override.yml"
+    echo 'saved credentials' >"$work/docker/config.json"
+    echo "Head https://ghcr.io/v2/pippinmole/limpet-$image/manifests/$default_version: denied: denied" >"$work/denied"
+    DOCKER_CONFIG="$work/docker" run --url https://up.example.com
+    check "exit 0 (rc=$rc: $err)" [ "$rc" = 0 ]
+    for name in server web; do
+      check "anonymous $name pull" grep -q "^--config .* pull ghcr.io/pippinmole/limpet-$name:$default_version$" "$work/log"
+    done
+    check "finish interrupted pulls" grep -q 'override.yml pull --ignore-buildable --policy missing' "$work/log"
+    check "credentials unchanged" grep -qx 'saved credentials' "$work/docker/config.json"
+    check "compose up ran" grep -q '^compose up' "$work/log"
+    check "temporary config removed" [ -z "$(find "$work/up" -name '.pull.*')" ]
+  done
+}
+
+case_ghcr_retry_failure() {
+  setup 0
+  mkdir -p "$work/docker/contexts"
+  run --url https://up.example.com
+  cp -R "$work/up" "$work/before"
+  for failure in anonymous remaining; do
+    : >"$work/log"
+    : >"$work/$failure-fails"
+    echo 'ghcr.io/pippinmole/limpet-web:9.9.9: unauthorized' >"$work/denied"
+    DOCKER_CONFIG="$work/docker" run --version 9.9.9
+    check "$failure pull failed" [ "$rc" = 1 ]
+    check "attempted retry" grep -q '^--config ' "$work/log"
+    check "upgrade untouched" diff -r "$work/before" "$work/up"
+    check "no compose up" lacks '^compose up' "$work/log"
+    rm "$work/$failure-fails"
+  done
+  : >"$work/log"
+  echo 'ghcr.io/other/private: denied' >"$work/denied"
+  run
+  check "unrelated denial fails" [ "$rc" = 1 ]
+  check "no anonymous retry" lacks '^--config ' "$work/log"
 }
 
 case_pull_uses_override() {

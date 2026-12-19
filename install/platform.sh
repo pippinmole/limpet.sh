@@ -19,6 +19,7 @@ web_url=
 api_url=
 tmp_env=
 tmp_compose=
+tmp_pull=
 
 die() {
   echo "error: $*" >&2
@@ -28,6 +29,7 @@ die() {
 cleanup() {
   [ -z "$tmp_env" ] || rm -f "$tmp_env"
   [ -z "$tmp_compose" ] || rm -f "$tmp_compose"
+  [ -z "$tmp_pull" ] || rm -rf "$tmp_pull"
 }
 
 usage() {
@@ -174,14 +176,42 @@ write_env() {
   set_default PUBLIC_API_URL "$api_url"
 }
 
+# Retry only the two public images without saved credentials. Keep the same daemon even
+# when the user's active context is selected in config.json.
+pull_public_images() {
+  _context=$(docker context show)
+  if [ "$_context" != default ]; then
+    _config=$(cd "${DOCKER_CONFIG:-$HOME/.docker}" && pwd)
+    ln -s "$_config/contexts" "$tmp_pull/contexts"
+    export DOCKER_CONTEXT="$_context"
+  fi
+  # An explicit auths entry prevents Docker from auto-detecting a credential store.
+  echo '{"auths":{"ghcr.io":{}}}' >"$tmp_pull/config.json"
+  for _image in server web; do
+    docker --config "$tmp_pull" pull "ghcr.io/pippinmole/limpet-$_image:$version" ||
+      die "anonymous pull of limpet-$_image:$version failed. Check access to ghcr.io. Nothing was changed."
+  done
+}
+
 # pull_images: with the new files, before they replace the old ones, so that a release whose images can't be
 # downloaded changes nothing. -f turns off Compose's own lookup of the override file, and the services added there may
 # have images that only exist once built.
 pull_images() {
   set -- --env-file "$tmp_env" -f "$tmp_compose"
   [ ! -f "$dir/docker-compose.override.yml" ] || set -- "$@" -f "$dir/docker-compose.override.yml"
-  docker compose "$@" pull --ignore-buildable ||
-    die "could not download the images of limpet.sh $version (see above); nothing was changed. If it was just released, try again in a few minutes, or pass --version."
+  tmp_pull=$(mktemp -d "$dir/.pull.XXXXXX")
+  # Stream progress and retain the exit status across the POSIX shell pipeline.
+  (docker compose "$@" pull --ignore-buildable && touch "$tmp_pull/ok") 2>&1 | tee "$tmp_pull/log" >&2
+  [ ! -f "$tmp_pull/ok" ] || return 0
+  if grep -Eiq 'ghcr\.io/(v2/)?pippinmole/limpet-(server|web)[:/ ].*(denied|unauthorized|forbidden|HTTP 401|HTTP 403)' "$tmp_pull/log"; then
+    echo "GHCR rejected the pull. Retrying the public limpet.sh images anonymously." >&2
+    (pull_public_images)
+    # Finish interrupted downloads with the original credentials, including overrides.
+    docker compose "$@" pull --ignore-buildable --policy missing ||
+      die "could not download the remaining images for limpet.sh $version (see above); nothing was changed."
+    return 0
+  fi
+  die "could not download the images of limpet.sh $version (see above); nothing was changed. If it was just released, try again in a few minutes, or pass --version."
 }
 
 install_files() {
