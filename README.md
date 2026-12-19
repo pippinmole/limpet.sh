@@ -47,17 +47,8 @@ curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/p
 
 Next, [add your first Debian or Ubuntu server](https://docs.limpet.sh/docs/core/install-agent).
 Use the [host install script](https://docs.limpet.sh/docs/core/install-agent#install-with-systemd) **(recommended)** or run it with
-[Docker](https://docs.limpet.sh/docs/core/install-agent#run-in-docker) or [Docker Compose](agent/docker-compose.example.yml).
-
-<details>
-<summary>Agent permissions and Docker image</summary>
-
-The host installer grants [root-equivalent Docker access](https://docs.limpet.sh/docs/core/agent-security)
-if the `docker` group exists. Add `--no-docker` to opt out.
-
-The container image is `ghcr.io/pippinmole/limpet-agent:0.3.1`.
-
-</details>
+[Docker](https://docs.limpet.sh/docs/core/install-agent#run-in-docker "ghcr.io/pippinmole/limpet-agent:0.3.1")
+or [Docker Compose](agent/docker-compose.example.yml).
 
 ## 🛠️ Development
 
