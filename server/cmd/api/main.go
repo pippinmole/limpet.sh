@@ -93,6 +93,7 @@ func main() {
 		CredentialMaxAge: envDuration("LIMPET_CREDENTIAL_MAX_AGE", ingest.DefaultCredentialMaxAge),
 	}
 	mux := http.NewServeMux()
+	registerMetrics(mux, os.Getenv("LIMPET_METRICS_WORKSPACE_ID"), os.Getenv("LIMPET_METRICS_TOKEN"), db.HostPackageCounts)
 	mux.HandleFunc("POST /v1/enroll", h.Enroll)
 	mux.HandleFunc("POST /v1/snapshots", h.Snapshot)
 	mux.HandleFunc("POST /v1/agent/rotate", h.Rotate)
