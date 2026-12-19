@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-// NextRun is a schedule's first run strictly after `after`: the hour
-// (0-23, local wall clock in the IANA timezone tz) on the weekday
+// NextRun is a schedule's first run strictly after `after`: the time
+// (local wall clock in the IANA timezone tz) daily, on the weekday
 // (weekly; 0 = Sunday, like time.Weekday) or day of the month (monthly;
 // 1-28) given by cadence. report_due stores it in
 // report_schedules.next_run_at: computed from now when it is NULL (the
@@ -24,9 +24,13 @@ import (
 //   - A local time that happens twice (fall back, e.g. 01:00 in
 //     America/New_York on the first Sunday of November) runs at the first
 //     occurrence (01:00 EDT), once.
-func NextRun(cadence string, weekday, dayOfMonth *int, hour int, tz string, after time.Time) (time.Time, error) {
+func NextRun(cadence string, weekday, dayOfMonth *int, hour, minute int, tz string, after time.Time) (time.Time, error) {
 	if hour < 0 || hour > 23 {
 		return time.Time{}, fmt.Errorf("hour %d out of range", hour)
+	}
+
+	if minute < 0 || minute > 59 {
+		return time.Time{}, fmt.Errorf("minute %d out of range", minute)
 	}
 
 	loc, err := time.LoadLocation(tz)
@@ -37,18 +41,18 @@ func NextRun(cadence string, weekday, dayOfMonth *int, hour int, tz string, afte
 	y, m, d := after.In(loc).Date()
 
 	switch cadence {
-	case CadenceWeekly:
-		if weekday == nil || *weekday < 0 || *weekday > 6 {
+	case CadenceDaily, CadenceWeekly:
+		if cadence == CadenceWeekly && (weekday == nil || *weekday < 0 || *weekday > 6) {
 			return time.Time{}, errors.New("weekly schedule needs a weekday 0-6")
 		}
 		// Today's slot may have passed; a week and a day covers every case.
 		for i := range 9 {
 			day := time.Date(y, m, d+i, 0, 0, 0, 0, time.UTC) // calendar arithmetic only
-			if int(day.Weekday()) != *weekday {
+			if cadence == CadenceWeekly && int(day.Weekday()) != *weekday {
 				continue
 			}
 
-			if t := wallClock(day.Year(), day.Month(), day.Day(), hour, loc); t.After(after) {
+			if t := wallClock(day.Year(), day.Month(), day.Day(), hour, minute, loc); t.After(after) {
 				return t, nil
 			}
 		}
@@ -60,7 +64,7 @@ func NextRun(cadence string, weekday, dayOfMonth *int, hour int, tz string, afte
 		for i := range 3 {
 			// Day 28 at most, so the date never spills into the next month.
 			day := time.Date(y, m+time.Month(i), *dayOfMonth, 0, 0, 0, 0, time.UTC)
-			if t := wallClock(day.Year(), day.Month(), day.Day(), hour, loc); t.After(after) {
+			if t := wallClock(day.Year(), day.Month(), day.Day(), hour, minute, loc); t.After(after) {
 				return t, nil
 			}
 		}
@@ -71,14 +75,14 @@ func NextRun(cadence string, weekday, dayOfMonth *int, hour int, tz string, afte
 	return time.Time{}, errors.New("no next run found") // unreachable for valid input
 }
 
-// wallClock is the instant local time y-m-d h:00 in loc happens: the
+// wallClock is the instant local time y-m-d h:mm in loc happens: the
 // first occurrence when it happens twice (fall back), and the end of the
 // gap when it doesn't happen at all (spring forward). time.Date leaves
 // both cases unspecified ("the choice of time zone, and therefore the
 // time, is not guaranteed"), so the candidates are worked out from the
 // zone offsets in effect around that date.
-func wallClock(y int, m time.Month, d, h int, loc *time.Location) time.Time {
-	naive := time.Date(y, m, d, h, 0, 0, 0, time.UTC)
+func wallClock(y int, m time.Month, d, h, minute int, loc *time.Location) time.Time {
+	naive := time.Date(y, m, d, h, minute, 0, 0, time.UTC)
 
 	var (
 		best  time.Time
@@ -90,7 +94,7 @@ func wallClock(y int, m time.Month, d, h int, loc *time.Location) time.Time {
 		t := naive.Add(-time.Duration(off) * time.Second)
 
 		lt := t.In(loc)
-		if lt.Year() == y && lt.Month() == m && lt.Day() == d && lt.Hour() == h && lt.Minute() == 0 {
+		if lt.Year() == y && lt.Month() == m && lt.Day() == d && lt.Hour() == h && lt.Minute() == minute {
 			if !found || t.Before(best) {
 				best, found = t, true
 			}

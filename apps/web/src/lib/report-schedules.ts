@@ -23,11 +23,12 @@ export const MAX_DAY_OF_MONTH = 28;
 
 export type ScheduleTiming = {
   cadence: ReportCadence;
-  /** Weekly only; null for monthly. */
+  /** Weekly only; null otherwise. */
   weekday: number | null;
-  /** Monthly only; null for weekly. */
+  /** Monthly only; null otherwise. */
   dayOfMonth: number | null;
   hour: number;
+  minute: number;
   timezone: string;
 };
 
@@ -38,6 +39,7 @@ export type ScheduleInput = {
   weekday: number;
   dayOfMonth: number;
   hour: number;
+  minute: number;
   timezone: string;
   channelIds: string[];
 };
@@ -51,13 +53,15 @@ export type CleanSchedule = ScheduleTiming & {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // "09:00"
-export function hourLabel(hour: number): string {
-  return `${String(hour).padStart(2, "0")}:00`;
+function timeLabel(hour: number, minute: number): string {
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }
 
 // "Weekly, Monday 09:00 Europe/London", "Monthly, day 1 09:00 Europe/London".
 export function cadenceSummary(t: ScheduleTiming): string {
-  const at = `${hourLabel(t.hour)} ${t.timezone}`;
+  const at = `${timeLabel(t.hour, t.minute)} ${t.timezone}`;
+
+  if (t.cadence === "daily") return `Daily, ${at}`;
 
   if (t.cadence === "weekly") {
     return `Weekly, ${WEEKDAYS[t.weekday ?? -1] ?? "unknown day"} ${at}`;
@@ -160,6 +164,7 @@ export function resetsNextRun(
     prev.weekday !== next.weekday ||
     prev.dayOfMonth !== next.dayOfMonth ||
     prev.hour !== next.hour ||
+    prev.minute !== next.minute ||
     prev.timezone !== next.timezone
   );
 }
@@ -200,9 +205,10 @@ export function validateSchedule(input: Partial<ScheduleInput> | null | undefine
 
   if (name.length < 1 || name.length > 100) errors.name = "Name is required (up to 100 characters)";
 
-  const cadence = v.cadence === "weekly" || v.cadence === "monthly" ? v.cadence : null;
+  const cadence =
+    v.cadence === "daily" || v.cadence === "weekly" || v.cadence === "monthly" ? v.cadence : null;
 
-  if (!cadence) errors.cadence = "Pick weekly or monthly";
+  if (!cadence) errors.cadence = "Pick daily, weekly or monthly";
 
   const weekday = cadence === "weekly" ? intIn(v.weekday, 0, 6) : null;
 
@@ -217,6 +223,10 @@ export function validateSchedule(input: Partial<ScheduleInput> | null | undefine
   const hour = intIn(v.hour, 0, 23);
 
   if (hour === null) errors.hour = "Pick an hour from 0 to 23";
+
+  const minute = intIn(v.minute, 0, 59);
+
+  if (minute === null) errors.minute = "Pick a minute from 0 to 59";
 
   const timezone = canonicalTimeZone(v.timezone);
 
@@ -240,6 +250,7 @@ export function validateSchedule(input: Partial<ScheduleInput> | null | undefine
       weekday,
       dayOfMonth,
       hour: hour!,
+      minute: minute!,
       timezone: timezone!,
       channelIds,
     },

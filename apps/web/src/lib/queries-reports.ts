@@ -39,6 +39,7 @@ export async function getReportSchedules(workspaceId: string): Promise<ScheduleR
     weekday: number | null;
     day_of_month: number | null;
     hour: number;
+    minute: number;
     timezone: string;
     next_run_at: Date | null;
     last_run_at: Date | null;
@@ -47,7 +48,7 @@ export async function getReportSchedules(workspaceId: string): Promise<ScheduleR
     latest_report_id: string | null;
     report_count: string;
   }>(
-    `SELECT s.id, s.name, s.enabled, s.cadence, s.weekday, s.day_of_month, s.hour, s.timezone,
+    `SELECT s.id, s.name, s.enabled, s.cadence, s.weekday, s.day_of_month, s.hour, s.minute, s.timezone,
             s.next_run_at, s.last_run_at, s.created_at,
             COALESCE((SELECT json_agg(json_build_object('id', c.id, 'name', c.name, 'type', c.type,
                                                         'enabled', c.enabled) ORDER BY c.name)
@@ -70,6 +71,7 @@ export async function getReportSchedules(workspaceId: string): Promise<ScheduleR
     weekday: r.weekday,
     dayOfMonth: r.day_of_month,
     hour: r.hour,
+    minute: r.minute,
     timezone: r.timezone,
     nextRunAt: r.next_run_at?.toISOString() ?? null,
     lastRunAt: r.last_run_at?.toISOString() ?? null,

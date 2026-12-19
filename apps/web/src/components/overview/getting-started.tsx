@@ -69,7 +69,7 @@ const STEPS: Step[] = [
   {
     key: "report",
     title: "Schedule a report",
-    description: "A weekly or monthly summary of what to patch first.",
+    description: "A daily, weekly or monthly summary of what to patch first.",
     action: { label: "Schedule report", href: "/reports" },
   },
 ];

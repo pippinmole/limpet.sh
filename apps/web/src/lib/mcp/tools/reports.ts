@@ -439,7 +439,7 @@ const output = z.object({
     .object({
       id: z.string(),
       name: untrustedText.nullable(),
-      cadence: z.enum(["weekly", "monthly"]),
+      cadence: z.enum(["daily", "weekly", "monthly"]),
       timezone: z.string(),
     })
     .describe("The schedule as it was then"),

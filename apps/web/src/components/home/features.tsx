@@ -45,7 +45,7 @@ const features = [
     icon: BellRingIcon,
     preview: TrendPreview,
     title: "Alerts and estate reports",
-    body: "Hear when something changes, and get a weekly or monthly patch list by email, webhook or ntfy.",
+    body: "Hear when something changes, and get a daily, weekly or monthly patch list via Discord, email, webhook or ntfy.",
   },
   {
     icon: BotIcon,

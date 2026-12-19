@@ -366,6 +366,7 @@ async function writeSchedule(
       s.weekday,
       s.dayOfMonth,
       s.hour,
+      s.minute,
       s.timezone,
     ];
     let reset = false;
@@ -378,9 +379,10 @@ async function writeSchedule(
         weekday: number | null;
         day_of_month: number | null;
         hour: number;
+        minute: number;
         timezone: string;
       }>(
-        `SELECT enabled, cadence, weekday, day_of_month, hour, timezone
+        `SELECT enabled, cadence, weekday, day_of_month, hour, minute, timezone
          FROM report_schedules WHERE id = $1 AND workspace_id = $2 FOR UPDATE`,
         [id, workspaceId],
       );
@@ -399,14 +401,14 @@ async function writeSchedule(
       ? await client.query<{ id: string }>(
           `UPDATE report_schedules
            SET name = $2, enabled = $3, cadence = $4, weekday = $5, day_of_month = $6, hour = $7,
-               timezone = $8, next_run_at = CASE WHEN $10 THEN NULL ELSE next_run_at END,
+               minute = $8, timezone = $9, next_run_at = CASE WHEN $11 THEN NULL ELSE next_run_at END,
                updated_at = now()
-           WHERE id = $9 AND workspace_id = $1 RETURNING id`,
+           WHERE id = $10 AND workspace_id = $1 RETURNING id`,
           [...params, id, reset],
         )
       : await client.query<{ id: string }>(
-          `INSERT INTO report_schedules (workspace_id, name, enabled, cadence, weekday, day_of_month, hour, timezone)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+          `INSERT INTO report_schedules (workspace_id, name, enabled, cadence, weekday, day_of_month, hour, minute, timezone)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
           params,
         );
     const scheduleId = res.rows[0]?.id;

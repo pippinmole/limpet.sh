@@ -21,11 +21,20 @@ const weekly: ScheduleInput = {
   weekday: 1,
   dayOfMonth: 1,
   hour: 9,
+  minute: 0,
   timezone: "Europe/London",
   channelIds: [CHANNEL],
 };
 
 describe("cadenceSummary", () => {
+  test("daily", () => {
+    const { schedule } = validateSchedule({ ...weekly, cadence: "daily", minute: 37 });
+
+    expect(schedule?.weekday).toBeNull();
+    expect(schedule?.dayOfMonth).toBeNull();
+    expect(cadenceSummary(schedule!)).toBe("Daily, 09:37 Europe/London");
+  });
+
   test("weekly", () => {
     expect(
       cadenceSummary({
@@ -33,6 +42,7 @@ describe("cadenceSummary", () => {
         weekday: 1,
         dayOfMonth: null,
         hour: 9,
+        minute: 0,
         timezone: "Europe/London",
       }),
     ).toBe("Weekly, Monday 09:00 Europe/London");
@@ -42,6 +52,7 @@ describe("cadenceSummary", () => {
         weekday: 0,
         dayOfMonth: null,
         hour: 23,
+        minute: 0,
         timezone: "UTC",
       }),
     ).toBe("Weekly, Sunday 23:00 UTC");
@@ -54,6 +65,7 @@ describe("cadenceSummary", () => {
         weekday: null,
         dayOfMonth: 1,
         hour: 0,
+        minute: 0,
         timezone: "America/New_York",
       }),
     ).toBe("Monthly, day 1 00:00 America/New_York");
@@ -115,6 +127,7 @@ describe("resetsNextRun", () => {
     weekday: 1,
     dayOfMonth: null,
     hour: 9,
+    minute: 0,
     timezone: "Europe/London",
   };
 
@@ -133,6 +146,7 @@ describe("resetsNextRun", () => {
 
   test("any timing change resets", () => {
     expect(resetsNextRun(base, { ...base, weekday: 2 })).toBe(true);
+    expect(resetsNextRun(base, { ...base, minute: 1 })).toBe(true);
     expect(resetsNextRun(base, { ...base, hour: 10 })).toBe(true);
     expect(resetsNextRun(base, { ...base, timezone: "UTC" })).toBe(true);
     expect(resetsNextRun(base, { ...base, cadence: "monthly", weekday: null, dayOfMonth: 1 })).toBe(
@@ -154,6 +168,7 @@ describe("validateSchedule", () => {
       weekday: 1,
       dayOfMonth: null,
       hour: 9,
+      minute: 0,
       timezone: "Europe/London",
       channelIds: [CHANNEL],
     });
@@ -177,6 +192,9 @@ describe("validateSchedule", () => {
       ).toBeDefined();
     }
 
+    for (const minute of [-1, 60, 1.5]) {
+      expect(validateSchedule({ ...weekly, minute }).fieldErrors.minute).toBeDefined();
+    }
     for (const hour of [-1, 24, 9.5]) {
       expect(validateSchedule({ ...weekly, hour }).fieldErrors.hour).toBeDefined();
     }
@@ -200,7 +218,7 @@ describe("validateSchedule", () => {
     expect(validateSchedule({ ...weekly, name: " " }).fieldErrors.name).toBeDefined();
     expect(validateSchedule({ ...weekly, name: "x".repeat(101) }).fieldErrors.name).toBeDefined();
     expect(
-      validateSchedule({ ...weekly, cadence: "daily" as ScheduleInput["cadence"] }).fieldErrors
+      validateSchedule({ ...weekly, cadence: "hourly" as ScheduleInput["cadence"] }).fieldErrors
         .cadence,
     ).toBeDefined();
     expect(validateSchedule({ ...weekly, channelIds: [] }).fieldErrors.channelIds).toBe(

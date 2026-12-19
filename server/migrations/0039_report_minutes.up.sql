@@ -1,0 +1,1 @@
+ALTER TABLE report_schedules ADD COLUMN minute int NOT NULL DEFAULT 0 CHECK (minute BETWEEN 0 AND 59);

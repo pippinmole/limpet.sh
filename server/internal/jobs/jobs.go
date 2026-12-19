@@ -281,8 +281,7 @@ func NewClient(pool *pgxpool.Pool, st *store.Store, syncer *feeds.Syncer, cfg Co
 			river.NewPeriodicJob(river.PeriodicInterval(time.Hour),
 				func() (river.JobArgs, *river.InsertOpts) { return AlertPruneArgs{}, nil },
 				&river.PeriodicJobOpts{ID: "alert_prune", RunOnStart: true}),
-			// Every minute regardless of AlertInterval: schedules run on
-			// the hour, and a pass with nothing due is one indexed query.
+			// Every minute regardless of AlertInterval: a pass with nothing due is one indexed query.
 			river.NewPeriodicJob(river.PeriodicInterval(time.Minute),
 				func() (river.JobArgs, *river.InsertOpts) { return ReportDueArgs{}, nil },
 				&river.PeriodicJobOpts{ID: "report_due", RunOnStart: true}),

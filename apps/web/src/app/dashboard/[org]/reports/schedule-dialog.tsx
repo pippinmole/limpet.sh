@@ -1,12 +1,20 @@
 "use client";
 
-import { TriangleAlertIcon } from "@limpet/ui/lib/chatcn-icons";
+import { CheckIcon, ChevronDownIcon, TriangleAlertIcon } from "@limpet/ui/lib/chatcn-icons";
 import { Spinner } from "@limpet/ui/components/chatcn/spinner";
+import { Popover } from "radix-ui";
 import { useState, useTransition } from "react";
 
 import { NotificationSettingsLink } from "@/components/notifications/links";
 import { ChannelCheckList, FieldError, toggle } from "@/components/notifications/shared";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  Command,
+  CommandEmpty,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -30,7 +38,6 @@ import type { ChannelRow } from "@/lib/queries-notifications";
 import type { ScheduleRow } from "@/lib/queries-reports";
 import {
   browserTimeZone,
-  hourLabel,
   MAX_DAY_OF_MONTH,
   type ScheduleInput,
   timeZoneOptions,
@@ -43,6 +50,7 @@ import {
 } from "@/app/dashboard/[org]/notification-actions";
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
+const MINUTES = Array.from({ length: 60 }, (_, m) => m);
 const DAYS = Array.from({ length: MAX_DAY_OF_MONTH }, (_, i) => i + 1);
 
 // Create (schedule = undefined) or edit a report schedule. Rendered only
@@ -66,10 +74,12 @@ export function ScheduleDialog({
     weekday: schedule?.weekday ?? 1,
     dayOfMonth: schedule?.dayOfMonth ?? 1,
     hour: schedule?.hour ?? 9,
+    minute: schedule?.minute ?? 0,
     timezone: schedule?.timezone ?? browserTimeZone(),
     channelIds:
       schedule?.channels.map((c) => c.id) ?? (channels.length === 1 ? [channels[0].id] : []),
   }));
+  const [zoneOpen, setZoneOpen] = useState(false);
   const [zones] = useState(() => timeZoneOptions(v.timezone));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -126,7 +136,11 @@ export function ScheduleDialog({
             <FieldError msg={errors.name} />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div
+            className={
+              v.cadence === "daily" ? "grid gap-3 sm:grid-cols-2" : "grid gap-3 sm:grid-cols-3"
+            }
+          >
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="schedule-cadence">Every</Label>
               <Select
@@ -137,13 +151,14 @@ export function ScheduleDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="daily">Day</SelectItem>
                   <SelectItem value="weekly">Week</SelectItem>
                   <SelectItem value="monthly">Month</SelectItem>
                 </SelectContent>
               </Select>
               <FieldError msg={errors.cadence} />
             </div>
-            {v.cadence === "weekly" ? (
+            {v.cadence === "weekly" && (
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="schedule-weekday">On</Label>
                 <Select value={String(v.weekday)} onValueChange={(s) => set("weekday", Number(s))}>
@@ -160,7 +175,8 @@ export function ScheduleDialog({
                 </Select>
                 <FieldError msg={errors.weekday} />
               </div>
-            ) : (
+            )}
+            {v.cadence === "monthly" && (
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="schedule-day">On day</Label>
                 <Select
@@ -183,19 +199,32 @@ export function ScheduleDialog({
             )}
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="schedule-hour">At</Label>
-              <Select value={String(v.hour)} onValueChange={(s) => set("hour", Number(s))}>
-                <SelectTrigger id="schedule-hour" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {HOURS.map((h) => (
-                    <SelectItem key={h} value={String(h)}>
-                      {hourLabel(h)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FieldError msg={errors.hour} />
+              <div className="flex items-center gap-1">
+                {(["hour", "minute"] as const).map((unit) => (
+                  <Select
+                    key={unit}
+                    value={String(v[unit])}
+                    onValueChange={(s) => set(unit, Number(s))}
+                  >
+                    {unit === "minute" && <span aria-hidden="true">:</span>}
+                    <SelectTrigger
+                      id={`schedule-${unit}`}
+                      aria-label={unit === "hour" ? "Hour" : "Minute"}
+                      className="flex-1 gap-1 px-2 tabular-nums"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(unit === "hour" ? HOURS : MINUTES).map((value) => (
+                        <SelectItem key={value} value={String(value)}>
+                          {String(value).padStart(2, "0")}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ))}
+              </div>
+              <FieldError msg={errors.hour ?? errors.minute} />
             </div>
             {v.cadence === "monthly" && (
               <p className="text-chatcn-fg-muted text-xs sm:col-span-3">
@@ -206,23 +235,51 @@ export function ScheduleDialog({
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="schedule-timezone">Timezone</Label>
-            <Input
-              id="schedule-timezone"
-              list="schedule-timezones"
-              value={v.timezone}
-              autoComplete="off"
-              spellCheck={false}
-              aria-invalid={!!errors.timezone}
-              onChange={(e) => set("timezone", e.target.value)}
-            />
-            <datalist id="schedule-timezones">
-              {zones.map((z) => (
-                <option key={z} value={z} />
-              ))}
-            </datalist>
+            <Popover.Root modal open={zoneOpen} onOpenChange={setZoneOpen}>
+              <Popover.Trigger asChild>
+                <button
+                  type="button"
+                  id="schedule-timezone"
+                  aria-invalid={!!errors.timezone}
+                  className="border-chatcn-border bg-chatcn-card rounded-chatcn-md chatcn-text-14 focus-visible:shadow-chatcn-input-focus flex h-8 items-center justify-between border px-2.5 outline-none"
+                >
+                  {v.timezone}
+                  <ChevronDownIcon className="text-chatcn-fg-muted size-4" />
+                </button>
+              </Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Content
+                  aria-label="Choose timezone"
+                  sideOffset={4}
+                  collisionPadding={12}
+                  className="border-chatcn-border rounded-chatcn-xl z-[100] w-[var(--radix-popover-trigger-width)] overflow-hidden border shadow-lg"
+                >
+                  <Command label="Timezone">
+                    <CommandInput placeholder="Search timezones…" />
+                    <CommandList className="max-h-[min(16rem,calc(var(--radix-popover-content-available-height)-3rem))] p-1">
+                      <CommandEmpty>No matching timezone</CommandEmpty>
+                      {zones.map((zone) => (
+                        <CommandItem
+                          key={zone}
+                          value={zone}
+                          keywords={[zone.replaceAll("_", " ")]}
+                          onSelect={() => {
+                            set("timezone", zone);
+                            setZoneOpen(false);
+                          }}
+                        >
+                          {zone}
+                          {zone === v.timezone && <CheckIcon className="ml-auto size-4" />}
+                        </CommandItem>
+                      ))}
+                    </CommandList>
+                  </Command>
+                </Popover.Content>
+              </Popover.Portal>
+            </Popover.Root>
             <FieldError msg={errors.timezone} />
             <p className="text-chatcn-fg-muted text-xs">
-              The hour is local time there, so the report follows daylight saving time.
+              Reports follow local time in this timezone, including daylight saving changes.
             </p>
           </div>
 
