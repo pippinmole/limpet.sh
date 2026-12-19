@@ -13,7 +13,7 @@ are exploiting, not by raw CVSS.
 [![Release](https://img.shields.io/github/v/release/pippinmole/limpet.sh?sort=semver)](https://github.com/pippinmole/limpet.sh/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[Sign up](https://limpet.sh/) · [Self-host](#getting-started) · [Documentation](https://docs.limpet.sh/docs/core)
+[Sign up](https://limpet.sh/) · [Self-host](#-getting-started) · [Documentation](https://docs.limpet.sh/docs/core)
 
 </div>
 
@@ -21,7 +21,7 @@ are exploiting, not by raw CVSS.
   <img alt="Host and container vulnerabilities ranked by CISA KEV and EPSS" src="docs/assets/screenshot.png" width="100%">
 </p>
 
-## Why limpet.sh
+## 💡 Why limpet.sh
 
 Monthly CVE publications nearly quadrupled
 from 4,274 in October 2025 to **17,050 in October 2026**.
@@ -36,7 +36,7 @@ limpet.sh checks the software you run against published advisories and puts
 vulnerabilities attackers are already exploiting at the top of your patch list.
 You'll get notified straight away.
 
-## Getting started
+## 🚀 Getting started
 
 [Start free on limpet.sh](https://limpet.sh/) or [self-host the platform](https://docs.limpet.sh/docs/core/install-platform)
 with one command on a server running Docker Compose.
@@ -59,24 +59,24 @@ The container image is `ghcr.io/pippinmole/limpet-agent:0.3.1`.
 
 </details>
 
-## Development
+## 🛠️ Development
 
 [Run limpet.sh locally and explore the codebase](docs/DEVELOPMENT.md).
 
-## Roadmap
+## 🗺️ Roadmap
 
 [See what's shipped, in progress and planned](docs/ROADMAP.md).
 
-## Contributing
+## 🤝 Contributing
 
 Issues and pull requests are welcome. Check the [task tracker](docs/tasks/README.md)
 and [design decisions](docs/decisions/README.md) before starting a large change.
 
-## Security
+## 🔒 Security
 
 [Report vulnerabilities privately through GitHub](https://github.com/pippinmole/limpet.sh/security/advisories/new).
 
-## License
+## 📄 License
 
 [MIT](LICENSE) © Jonathan Ruffles
 
