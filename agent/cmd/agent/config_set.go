@@ -33,6 +33,7 @@ func parseInterval(value string) (time.Duration, error) {
 
 func setInterval(value string, plain bool, stdout, stderr io.Writer) int {
 	renderer := terminal.New(stdout, stderr, plain)
+	defer renderer.Frame("limpet config set interval")()
 
 	const usage = "Run sudo limpet config set interval DURATION"
 

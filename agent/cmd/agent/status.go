@@ -47,7 +47,10 @@ func showStatus(socketPath string, plain, asJSON bool, stdout, stderr io.Writer)
 			return 1
 		}
 	} else {
-		renderStatus(terminal.New(stdout, stderr, plain), response)
+		ui := terminal.New(stdout, stderr, plain)
+		defer ui.Frame("limpet status")()
+
+		renderStatus(ui, response)
 	}
 
 	if response.State == "daemon unavailable" {
@@ -63,13 +66,13 @@ func renderStatus(renderer *terminal.Renderer, response control.Response) {
 			command = "sudo " + command
 		}
 
-		fmt.Fprintf(renderer.Out, "  Run %s to %s.\n", renderer.Command(command), purpose)
+		renderer.Line(renderer.Out, fmt.Sprintf("  Run %s to %s.", renderer.Command(command), purpose))
 	}
 
 	switch response.State {
 	case "daemon unavailable":
 		renderer.Warn("Daemon unavailable")
-		fmt.Fprintln(renderer.Out, "  "+daemonGuidance())
+		renderer.Line(renderer.Out, "  "+daemonGuidance())
 
 		return
 	case "reporting":
@@ -88,7 +91,7 @@ func renderStatus(renderer *terminal.Renderer, response control.Response) {
 
 	row := func(label, value string) {
 		if value != "" {
-			fmt.Fprintf(renderer.Out, "  %-14s %s\n", label, terminal.Clean(value))
+			renderer.Line(renderer.Out, fmt.Sprintf("  %-14s %s", label, terminal.Clean(value)))
 		}
 	}
 	row("API URL", response.ServerURL)

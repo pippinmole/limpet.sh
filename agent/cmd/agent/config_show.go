@@ -12,6 +12,7 @@ import (
 
 func showConfig(socketPath string, plain, asJSON bool, stdout, stderr io.Writer) int {
 	renderer := terminal.New(stdout, stderr, plain || asJSON)
+	defer renderer.Frame("limpet config show")()
 
 	response, err := control.Call(socketPath, "config")
 	if err != nil {
@@ -57,10 +58,13 @@ func showConfig(socketPath string, plain, asJSON bool, stdout, stderr io.Writer)
 		docker = "enabled"
 	}
 
-	if _, err := fmt.Fprintf(stdout, "  %-17s %s\n  %-17s %s\n  %-17s %s\n",
+	rows := fmt.Sprintf("  %-17s %s\n  %-17s %s\n  %-17s %s",
 		"API URL", renderer.Command(server),
 		"Interval", (time.Duration(response.IntervalSeconds) * time.Second).String(),
-		"Docker collection", docker); err != nil {
+		"Docker collection", docker)
+	if !renderer.Plain {
+		renderer.Line(stdout, rows)
+	} else if _, err := fmt.Fprintln(stdout, rows); err != nil {
 		return 1
 	}
 

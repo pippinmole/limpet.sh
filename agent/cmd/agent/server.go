@@ -59,6 +59,7 @@ func lockEnrollment(dir string) (*os.File, error) {
 
 func setServer(socketPath, raw string, plain bool, stdout, stderr io.Writer) int {
 	ui := terminal.New(stdout, stderr, plain)
+	defer ui.Frame("limpet config set server")()
 
 	server, err := parseServer(raw)
 	if err != nil {

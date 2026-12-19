@@ -100,6 +100,11 @@ func confirmLogout(options operationOptions, jsonMode bool, renderer *terminal.R
 func runOperation(socketPath, op string, options operationOptions, plain, asJSON bool, stdout, stderr io.Writer) int {
 	renderer := terminal.New(stdout, stderr, plain || asJSON)
 
+	wizard := op == "up" && os.Geteuid() == 0 && useWizard(renderer, options)
+	if !wizard {
+		defer renderer.Frame("limpet " + op)()
+	}
+
 	var (
 		err      error
 		progress *terminal.Progress
@@ -120,6 +125,9 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 		guidance = "Run sudo limpet " + op
 	case op == "up":
 		result = runUp(socketPath, options, renderer, asJSON, &progress)
+		if wizard {
+			defer renderer.Frame("limpet up")()
+		}
 	default:
 		if !asJSON {
 			progress = renderer.Step(map[string]string{"sync": "Collecting and sending a fresh report", "logout": "Logging out", "down": "Pausing reporting"}[op])
@@ -150,6 +158,12 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 		result.Hint = loginHint
 	}
 
+	return finishOperation(renderer, op, options, asJSON, result, progress, guidance)
+}
+
+func finishOperation(renderer *terminal.Renderer, op string, options operationOptions, asJSON bool, result control.Response, progress *terminal.Progress, guidance string) int {
+	stdout, stderr := renderer.Out, renderer.Err
+
 	switch {
 	case asJSON:
 		if err := json.NewEncoder(stdout).Encode(result); err != nil {
@@ -158,14 +172,21 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 	case op == "logout" && !options.localOnly && result.State == logoutComplete && result.Error == "":
 		progress.Finish(true, "Credentials revoked")
 		renderer.Success("Local credentials cleared")
-		fmt.Fprintln(stdout)
+		renderer.Line(stdout, "")
 		renderer.Success("Successfully logged out")
+	case op == "up" && result.State == "First report sent" && result.Error == "" && progress == nil:
+		renderer.Success("You're up and running!")
+		renderer.Line(stdout, "    First report sent. Check reporting with "+renderer.Command("limpet status"))
 	case result.Error == "" && progress != nil:
 		progress.Finish(true, result.State)
 
 		if op == "up" && result.State == "First report sent" {
-			fmt.Fprintln(stdout)
+			renderer.Line(stdout, "")
 			renderer.Success("You're up and running!")
+
+			if !renderer.Plain {
+				renderer.Line(stdout, "    Check reporting with "+renderer.Command("limpet status"))
+			}
 		}
 	case result.Error == "":
 		renderer.Success(result.State)
@@ -187,7 +208,12 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 			output = stderr
 		}
 
-		fmt.Fprintln(output, terminal.Clean(result.Hint))
+		hint := terminal.Clean(result.Hint)
+		if !renderer.Plain {
+			hint = "  → " + strings.ReplaceAll(hint, "limpet status", renderer.Command("limpet status"))
+		}
+
+		renderer.Line(output, hint)
 	}
 
 	if result.Error != "" {
@@ -197,27 +223,28 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 	return 0
 }
 
-func firstUp(socketPath, token, server string, force bool, ui *terminal.Renderer, jsonMode bool, progress **terminal.Progress) control.Response {
+func (b upBackend) firstUp(socketPath, token, server string, force bool, ui *terminal.Renderer, jsonMode bool, progress **terminal.Progress) control.Response {
 	if !jsonMode {
 		*progress = ui.Step("Enrolling")
 	}
 
-	result, err := control.Enroll(socketPath, token, server, force)
-	if err != nil {
-		return control.Response{Error: "daemon unavailable"}
-	}
-
+	result := b.submit(socketPath, token, server, force)
 	if result.Error != "" {
 		return result
 	}
 
 	if !jsonMode {
 		(*progress).Finish(true, "Enrolled")
+
 		*progress = ui.Step("Collecting and uploading the first report")
 	}
 
+	return b.waitForReport(socketPath)
+}
+
+func (b upBackend) waitForReport(socketPath string) control.Response {
 	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); {
-		status, err := control.Call(socketPath, "status")
+		status, err := b.call(socketPath, "status")
 		if err != nil || status.State == "upload failed" || status.State == "paused" {
 			break
 		}
@@ -240,8 +267,8 @@ func renderLoginSteps(r *terminal.Renderer) {
 		path = "Limpets > Install a limpet"
 	}
 
-	fmt.Fprintf(r.Out, "    %s Open %s in the dashboard.\n", r.Number(1), path)
-	fmt.Fprintf(r.Out, "    %s Generate a new enrollment token.\n", r.Number(2))
-	fmt.Fprintf(r.Out, "    %s Run %s\n", r.Number(3), r.Command("sudo limpet up"))
-	fmt.Fprintf(r.Out, "    %s Paste the token when prompted.\n\n", r.Number(4))
+	r.Line(r.Out, "    "+r.Number(1)+" Open "+path+" in the dashboard.")
+	r.Line(r.Out, "    "+r.Number(2)+" Generate a new enrollment token.")
+	r.Line(r.Out, "    "+r.Number(3)+" Run "+r.Command("sudo limpet up"))
+	r.Line(r.Out, "    "+r.Number(4)+" Paste the token when prompted.\n")
 }

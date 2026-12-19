@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -38,9 +39,7 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 	root.PersistentFlags().BoolVar(&plain, "plain", false, "Disable terminal styling and progress")
 	root.SetHelpFunc(func(cmd *cobra.Command, _ []string) {
 		renderer := terminal.New(stdout, stderr, plain)
-		if cmd == root {
-			renderer.Banner(stdout)
-		}
+		defer renderer.Frame(cmd.CommandPath() + "  ·  Help")()
 
 		renderer.Help(cmd.Short + "\n\n" + cmd.UsageString())
 	})
@@ -56,7 +55,15 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 		Use:   "check-mounts",
 		Short: "Inspect host mounts",
 		Args:  cobra.NoArgs,
-		Run:   func(_ *cobra.Command, _ []string) { exitCode = checkMounts(stdout) },
+		Run: func(_ *cobra.Command, _ []string) {
+			ui := terminal.New(stdout, stderr, plain)
+			defer ui.Frame("limpet check-mounts")()
+
+			var report strings.Builder
+
+			exitCode = checkMounts(&report)
+			ui.Line(stdout, strings.TrimSuffix(report.String(), "\n"))
+		},
 	})
 
 	var asJSON bool
@@ -155,7 +162,11 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 
 	cmd, err := root.ExecuteC()
 	if err != nil {
-		terminal.New(stdout, stderr, plain).Error(err.Error(), "Run "+cmd.CommandPath()+" --help for usage.")
+		ui := terminal.New(stdout, stderr, plain || asJSON)
+		defer ui.Frame(cmd.CommandPath())()
+
+		ui.Error(err.Error(), "Run "+cmd.CommandPath()+" --help for usage.")
+
 		return 2
 	}
 

@@ -10,8 +10,20 @@ import (
 	"github.com/pippinmole/limpet.sh/agent/internal/terminal"
 )
 
+type upBackend struct {
+	call   func(string, string) (control.Response, error)
+	check  func(string) error
+	save   func(string, string) error
+	enroll func(string, string, string, bool) (control.Response, error)
+}
+
 func runUp(socketPath string, options operationOptions, ui *terminal.Renderer, jsonMode bool, progress **terminal.Progress) control.Response {
-	status, err := control.Call(socketPath, "status")
+	backend := upBackend{call: control.Call, check: checkServer, save: saveServer, enroll: control.Enroll}
+	return backend.run(socketPath, options, ui, jsonMode, progress)
+}
+
+func (b upBackend) run(socketPath string, options operationOptions, ui *terminal.Renderer, jsonMode bool, progress **terminal.Progress) control.Response {
+	status, err := b.call(socketPath, "status")
 	if err != nil {
 		return control.Response{Error: "daemon unavailable", Hint: daemonGuidance()}
 	}
@@ -35,7 +47,7 @@ func runUp(socketPath string, options operationOptions, ui *terminal.Renderer, j
 			return control.Response{Error: "already enrolled"}
 		}
 
-		result, err := control.Call(socketPath, "up")
+		result, err := b.call(socketPath, "up")
 		if err != nil {
 			return control.Response{Error: "daemon unavailable", Hint: daemonGuidance()}
 		}
@@ -48,12 +60,12 @@ func runUp(socketPath string, options operationOptions, ui *terminal.Renderer, j
 	}
 
 	interactive := !jsonMode && options.tokenFile == "" && canPromptForToken(os.Stdin, ui.Err)
-	if interactive {
-		ui.Banner(ui.Err)
+	if !jsonMode && useWizard(ui, options) {
+		return b.wizard(socketPath, ui, server, status.ServerURL, options.force && enrolled, options.yes)
+	}
 
-		if status.State == "unconfigured" {
-			fmt.Fprint(ui.Err, "  Let's get you connected.\n\n")
-		}
+	if interactive && status.State == "unconfigured" {
+		fmt.Fprint(ui.Err, "  Let's get you connected.\n\n")
 	}
 
 	if server == "" && status.State == "unconfigured" {
@@ -81,7 +93,7 @@ func runUp(socketPath string, options operationOptions, ui *terminal.Renderer, j
 	if interactive && server != "" {
 		fmt.Fprintln(ui.Err, "  Connecting to", ui.Command(server))
 
-		if err := checkServer(server); err != nil {
+		if err := b.check(server); err != nil {
 			hint := "Retry with sudo limpet up --server URL"
 			if enrolled {
 				hint = "Check limpet status and retry when the API is available."
@@ -94,7 +106,7 @@ func runUp(socketPath string, options operationOptions, ui *terminal.Renderer, j
 	}
 
 	if server != status.ServerURL {
-		if err := saveServer(socketPath, server); err != nil {
+		if err := b.save(socketPath, server); err != nil {
 			return control.Response{Error: err.Error()}
 		}
 	}
@@ -116,9 +128,18 @@ func runUp(socketPath string, options operationOptions, ui *terminal.Renderer, j
 		return control.Response{Error: err.Error()}
 	}
 
-	result := firstUp(socketPath, token, server, options.force && enrolled, ui, jsonMode, progress)
+	result := b.firstUp(socketPath, token, server, options.force && enrolled, ui, jsonMode, progress)
 	if result.Error != "" && result.Hint == "" {
 		result.Hint = "Run limpet status to check the agent."
+	}
+
+	return result
+}
+
+func (b upBackend) submit(path, token, server string, force bool) control.Response {
+	result, err := b.enroll(path, token, server, force)
+	if err != nil {
+		return control.Response{Error: "daemon unavailable", Hint: daemonGuidance()}
 	}
 
 	return result

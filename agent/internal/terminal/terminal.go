@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/charmbracelet/x/ansi"
 	"golang.org/x/term"
 )
 
@@ -18,6 +19,7 @@ import (
 type Renderer struct {
 	Out, Err io.Writer
 	Plain    bool
+	width    int
 	mu       sync.Mutex
 }
 
@@ -64,7 +66,7 @@ func (r *Renderer) Help(s string) {
 		}
 	}
 
-	fmt.Fprint(r.Out, s)
+	r.Line(r.Out, strings.TrimSuffix(s, "\n"))
 }
 
 // Error prints an actionable error on stderr.
@@ -74,10 +76,10 @@ func (r *Renderer) Error(message, next string) {
 		mark = "x"
 	}
 
-	fmt.Fprintf(r.Err, "%s %s\n", mark, Clean(message))
+	r.Line(r.Err, mark+" "+Clean(message))
 
 	if next != "" {
-		fmt.Fprintf(r.Err, "  %s %s\n", r.arrow(), Clean(next))
+		r.Line(r.Err, "  "+r.arrow()+" "+Clean(next))
 	}
 }
 
@@ -88,7 +90,7 @@ func (r *Renderer) Success(message string) {
 		mark = "[ok]"
 	}
 
-	fmt.Fprintf(r.Out, "%s %s\n", mark, Clean(message))
+	r.Line(r.Out, mark+" "+Clean(message))
 }
 
 // Warn prints a warning on stdout.
@@ -98,7 +100,7 @@ func (r *Renderer) Warn(message string) {
 		mark = "[!]"
 	}
 
-	fmt.Fprintf(r.Out, "%s %s\n", mark, Clean(message))
+	r.Line(r.Out, mark+" "+Clean(message))
 }
 
 // Command formats a command for inclusion in terminal guidance.
@@ -136,7 +138,13 @@ func (r *Renderer) Step(message string) *Progress {
 				return
 			case <-t.C:
 				r.mu.Lock()
-				fmt.Fprintf(r.Err, "\r%s %s...", r.color("35", frames[i%len(frames)]), p.message)
+
+				line := r.color("35", frames[i%len(frames)]) + " " + p.message + "..."
+				if r.width > 0 {
+					line = r.row("  " + ansi.Truncate(line, r.width-5, "…"))
+				}
+
+				fmt.Fprint(r.Err, "\r"+line)
 				r.mu.Unlock()
 
 				i++
@@ -204,11 +212,12 @@ func (r *Renderer) Confirm(title, action, consequence string) {
 		prompt = "?"
 	}
 
-	fmt.Fprintf(r.Err, "\n  %s\n\n  %s\n  %s\n\n  %s Continue? [y/N] ", mark, action, consequence, prompt)
+	r.Line(r.Err, "\n  "+mark+"\n\n  "+action+"\n  "+consequence+"\n")
+	fmt.Fprint(r.Err, r.input("  "+prompt+" Continue? [y/N] "))
 }
 
 func (r *Renderer) Heading(title string) {
-	fmt.Fprintf(r.Out, "\n  %s\n\n", r.color("1", title))
+	r.Line(r.Out, "\n  "+r.color("1", title)+"\n")
 }
 
 func (r *Renderer) Number(n int) string {
