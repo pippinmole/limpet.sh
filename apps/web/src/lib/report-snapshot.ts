@@ -10,7 +10,7 @@
 // severities are Severity names; no URLs (build links at render time).
 // Hosts are named as the dashboard names them (label, else hostname).
 
-import type { Severity } from "@/lib/severity";
+import type { Severity, SeverityCounts } from "@/lib/severity";
 
 /** reports.RankingVersion when this file was written. */
 export const REPORT_RANKING_VERSION = 1;
@@ -37,6 +37,13 @@ export type ReportSnapshot = {
   /** Non-archived hosts, their current containers, the distinct images those use. */
   estate: { hosts: number; containers: number; images: number };
   headline: ReportHeadline;
+  /** Older stored reports predate fleet summaries. */
+  fleet?: {
+    severity: SeverityCounts;
+    firing: { name: string; instances: number; hosts: number }[];
+    critical_cves: string[];
+    high_cves: string[];
+  };
   /** Most urgent first. */
   host_actions: ReportHostAction[];
   /** Most urgent first. */
@@ -170,6 +177,7 @@ export type ReportHostSummary = {
 };
 
 export type ReportChanges = {
+  previous_severity?: SeverityCounts;
   previous_report_id: string;
   previous_generated_at: Timestamp;
   /** False when the previous report used another ranking version; `metrics`

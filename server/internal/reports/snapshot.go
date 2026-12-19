@@ -64,14 +64,16 @@ const (
 // Snapshot is one report: the estate (every non-archived host of the user
 // and the images its containers use) as of GeneratedAt.
 type Snapshot struct {
-	SchemaVersion  int         `json:"schema_version"`
-	RankingVersion int         `json:"ranking_version"`
-	GeneratedAt    time.Time   `json:"generated_at"`
-	Period         Period      `json:"period"`
-	Trigger        string      `json:"trigger"` // TriggerScheduled | TriggerManual
-	Schedule       ScheduleRef `json:"schedule"`
-	Estate         Estate      `json:"estate"`
-	Headline       Headline    `json:"headline"`
+	// Absent on reports stored before fleet summaries were collected.
+	Fleet          *FleetSummary `json:"fleet,omitempty"`
+	SchemaVersion  int           `json:"schema_version"`
+	RankingVersion int           `json:"ranking_version"`
+	GeneratedAt    time.Time     `json:"generated_at"`
+	Period         Period        `json:"period"`
+	Trigger        string        `json:"trigger"` // TriggerScheduled | TriggerManual
+	Schedule       ScheduleRef   `json:"schedule"`
+	Estate         Estate        `json:"estate"`
+	Headline       Headline      `json:"headline"`
 	// Actions, sorted most urgent first (tier, then KEV, then severity).
 	HostActions  []HostAction  `json:"host_actions"`
 	ImageActions []ImageAction `json:"image_actions"`
@@ -248,8 +250,9 @@ type HostSummary struct {
 
 // Changes compares this report with the schedule's previous one.
 type Changes struct {
-	PreviousReportID    string    `json:"previous_report_id"`
-	PreviousGeneratedAt time.Time `json:"previous_generated_at"`
+	PreviousSeverity    map[string]int `json:"previous_severity,omitempty"`
+	PreviousReportID    string         `json:"previous_report_id"`
+	PreviousGeneratedAt time.Time      `json:"previous_generated_at"`
 	// False when the previous report used another RankingVersion; Metrics
 	// then omits every key whose definition depends on the ranking.
 	Comparable bool `json:"comparable"`

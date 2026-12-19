@@ -55,32 +55,47 @@ func headlineValue(h reports.Headline, key string) int {
 // one, see reports.MetricChange), for ntfy bodies and plain-text email.
 func ReportHeadline(s reports.Snapshot) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Estate: %s, %s, %s\n",
-		plural(s.Estate.Hosts, "host", "hosts"), plural(s.Estate.Containers, "container", "containers"),
-		plural(s.Estate.Images, "image", "images"))
+	fmt.Fprintf(&b, "Estate: %s\n", EstateSummary(s.Estate))
 
 	for _, l := range reportLines {
-		fmt.Fprintf(&b, "%s: %d", l.label, headlineValue(s.Headline, l.key))
-
-		if s.Changes != nil {
-			if m, ok := s.Changes.Metrics[l.key]; ok {
-				b.WriteString(" (" + delta(m) + ")")
-			}
-		}
-
-		b.WriteByte('\n')
+		fmt.Fprintf(&b, "%s: %s\n", l.label, ReportMetric(s, l.key))
 	}
 
-	switch {
-	case s.Changes == nil:
-		b.WriteString("\nFirst report of this schedule: no comparison yet.")
-	case !s.Changes.Comparable:
-		b.WriteString("\nThe report's ranking rules changed since the previous report; only numbers that don't depend on them are compared.")
-	default:
-		b.WriteString("\nChanges since the previous report of " + s.Changes.PreviousGeneratedAt.UTC().Format("2006-01-02") + ".")
-	}
+	b.WriteString("\n" + ReportComparison(s))
 
 	return b.String()
+}
+
+// EstateSummary lists the hosts, containers and images covered by a report.
+func EstateSummary(e reports.Estate) string {
+	return strings.Join([]string{
+		plural(e.Hosts, "host", "hosts"), plural(e.Containers, "container", "containers"),
+		plural(e.Images, "image", "images"),
+	}, ", ")
+}
+
+// ReportMetric formats a headline count and its change, when available.
+func ReportMetric(s reports.Snapshot, key string) string {
+	value := fmt.Sprint(headlineValue(s.Headline, key))
+	if s.Changes != nil {
+		if m, ok := s.Changes.Metrics[key]; ok {
+			value += " (" + delta(m) + ")"
+		}
+	}
+
+	return value
+}
+
+// ReportComparison describes the baseline for the metric changes.
+func ReportComparison(s reports.Snapshot) string {
+	switch {
+	case s.Changes == nil:
+		return "First report of this schedule: no comparison yet."
+	case !s.Changes.Comparable:
+		return "The report's ranking rules changed since the previous report; only numbers that don't depend on them are compared."
+	default:
+		return "Changes since the previous report of " + s.Changes.PreviousGeneratedAt.UTC().Format("2006-01-02") + "."
+	}
 }
 
 // delta is "+3", "-2", "+12, +40%" or "no change".

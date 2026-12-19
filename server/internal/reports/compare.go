@@ -75,6 +75,7 @@ func Compare(prev *Snapshot, prevReportID string, cur Snapshot) *Changes {
 	}
 
 	c := &Changes{
+		PreviousSeverity:    map[string]int{},
 		PreviousReportID:    prevReportID,
 		PreviousGeneratedAt: prev.GeneratedAt.UTC(),
 		Comparable:          prev.RankingVersion == cur.RankingVersion,
@@ -82,6 +83,10 @@ func Compare(prev *Snapshot, prevReportID string, cur Snapshot) *Changes {
 		HostsAdded:          []HostChange{},
 		HostsArchived:       []HostChange{},
 	}
+	if prev.Fleet != nil {
+		c.PreviousSeverity = prev.Fleet.Severity
+	}
+
 	keep := func(k string) bool { return c.Comparable || rankingIndependent[k] }
 
 	pm, cm := prev.Headline.metrics(), cur.Headline.metrics()
