@@ -196,7 +196,7 @@ limpet reports every 15 minutes (`LIMPET_INTERVAL`).
 Use this on hosts you deploy through Dokploy or Coolify, or where there's
 no systemd. Follow the [Docker instructions](https://docs.limpet.sh/docs/core/install-agent#run-in-docker)
 with the API URL and image shown in the dashboard. This release uses
-`ghcr.io/pippinmole/limpet-agent:0.3.0`.
+`ghcr.io/pippinmole/limpet-agent:0.3.1`.
 
 To also inventory the host's Docker containers and images, add
 `-v /var/run/docker.sock:/var/run/docker.sock` (read

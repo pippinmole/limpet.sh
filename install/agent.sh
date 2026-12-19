@@ -9,7 +9,7 @@
 # README's "Agent security model".
 set -eu
 
-DEFAULT_VERSION="0.3.0"
+DEFAULT_VERSION="0.3.1"
 RELEASE_URL=${LIMPET_RELEASE_URL:-https://github.com/pippinmole/limpet.sh/releases/download}
 BIN=/usr/local/bin/limpet-agent
 CLI=/usr/local/bin/limpet
