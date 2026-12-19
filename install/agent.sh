@@ -359,7 +359,7 @@ service_log() {
 paused() { [ -e "$PAUSED" ] || [ -L "$PAUSED" ]; }
 
 supports_pause() {
-  runuser -u limpet-agent -- env -i "$1" --help 2>/dev/null | grep -qw pause
+  runuser -u limpet-agent -- env -i "$1" --help 2>/dev/null | grep -Eqw 'down|pause'
 }
 
 # Require five consecutive seconds of service activity. A paused agent must
