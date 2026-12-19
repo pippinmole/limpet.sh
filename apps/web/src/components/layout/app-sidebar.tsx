@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useSelectedLayoutSegment } from "next/navigation";
-import { ServerIcon } from "@limpet/ui/lib/chatcn-icons";
+import { ExternalLinkIcon, ServerIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import type { Organization } from "@/lib/queries-organizations";
 import { NavGroup } from "@/components/layout/nav-group";
@@ -48,6 +48,17 @@ function FirstLimpetCard() {
         <OrgLink href="?addHost=1" onClick={() => setOpenMobile(false)}>
           Add host
         </OrgLink>
+      </Button>
+      <Button asChild variant="ghost" size="sm" className="mt-1 w-full">
+        <a
+          href="https://docs.limpet.sh/docs/core/install-agent"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Learn more
+          <ExternalLinkIcon className="size-3" aria-hidden />
+          <span className="sr-only"> about installing a limpet (opens in a new tab)</span>
+        </a>
       </Button>
     </div>
   );
