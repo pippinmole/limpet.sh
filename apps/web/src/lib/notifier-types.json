@@ -6,6 +6,23 @@
   ],
   "types": [
     {
+      "type": "discord",
+      "label": "Discord",
+      "description": "Post alerts and scheduled reports to a Discord text channel.",
+      "fields": [
+        {
+          "key": "url",
+          "label": "Webhook URL",
+          "type": "secret",
+          "help": "In Discord, open Edit Channel → Integrations → Webhooks. Create a webhook and copy its URL here.",
+          "placeholder": "https://discord.com/api/webhooks/…",
+          "required": true,
+          "secret": true,
+          "maxLength": 2048
+        }
+      ]
+    },
+    {
       "type": "email",
       "label": "Email",
       "description": "Plain-text email sent through your own SMTP server (your mail provider, a transactional mail service, or your own relay).",
@@ -160,7 +177,7 @@
     {
       "type": "webhook",
       "label": "Webhook",
-      "description": "HTTPS POST of a JSON payload, signed with HMAC-SHA256.",
+      "description": "Signed JSON over HTTPS. Discord webhook URLs receive formatted messages.",
       "fields": [
         {
           "key": "url",

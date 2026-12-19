@@ -20,10 +20,8 @@ func Registry(g *netguard.Guard, reports *email.ReportRenderer) *notify.Registry
 
 	return notify.NewRegistry(
 		webhook.New(g),
+		webhook.NewDiscord(g),
 		ntfy.New(g),
 		mail,
-		// Slack and Discord are deferred past MVP
-		// (docs/tasks/phase-2-plus-deferred.md); webhook covers chat tools via
-		// their inbound hooks.
 	)
 }

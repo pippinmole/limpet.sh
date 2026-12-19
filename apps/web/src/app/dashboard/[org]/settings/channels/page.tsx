@@ -43,7 +43,7 @@ export default async function ChannelsPage({ params }: { params: Promise<{ org: 
         <EmptyState
           icon={SendIcon}
           title="No channels yet"
-          description="A channel is somewhere to send notifications: an email address, an ntfy topic or a webhook. Alert rules and scheduled reports both deliver to channels, so add one first."
+          description="Send alerts and scheduled reports to Discord, an email address, an ntfy topic or a webhook."
           action={<AddChannelButton />}
         />
       ) : (
