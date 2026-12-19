@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/select";
 import {
   DEFAULT_TREND_FILTERS,
-  TREND_RANGE_LABEL,
+  trendRangeLabel,
   TREND_RANGES,
   TREND_SOURCE_LABEL,
   TREND_SOURCES,
@@ -58,7 +58,7 @@ export function TrendsView({ filters, children }: { filters: TrendFilters; child
           <SelectContent position="popper" align="start">
             {TREND_RANGES.map((r) => (
               <SelectItem key={r} value={r}>
-                {TREND_RANGE_LABEL[r]}
+                {trendRangeLabel(r)}
               </SelectItem>
             ))}
           </SelectContent>

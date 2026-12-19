@@ -5,14 +5,31 @@ import type { Severity } from "./severity";
 // database (queries-overview-trends.ts reads it). Safe for client components.
 // All dates are UTC, like the rest of the dashboard.
 
-export const TREND_RANGES = ["30d", "90d", "1y"] as const;
+export const MCP_TREND_RANGES = ["30d", "90d", "1y"] as const;
+export const TREND_RANGES = [
+  "1h",
+  "3h",
+  "6h",
+  "12h",
+  "24h",
+  "3d",
+  "7d",
+  "14d",
+  "30d",
+  "60d",
+  "90d",
+  "180d",
+  "1y",
+] as const;
 export type TrendRange = (typeof TREND_RANGES)[number];
-export const TREND_RANGE_LABEL: Record<TrendRange, string> = {
-  "30d": "Last 30 days",
-  "90d": "Last 90 days",
-  "1y": "Last year",
-};
-const RANGE_DAYS: Record<TrendRange, number> = { "30d": 30, "90d": 90, "1y": 365 };
+
+export function trendRangeLabel(range: TrendRange): string {
+  if (range === "1y") return "Last year";
+
+  if (range === "1h") return "Last hour";
+
+  return `Last ${parseInt(range, 10)} ${range.endsWith("h") ? "hours" : "days"}`;
+}
 
 // Host packages and container images are never summed: they are fixed
 // differently (DOMAIN_MODEL.md §3.6).
@@ -24,7 +41,7 @@ export const TREND_SOURCE_LABEL: Record<TrendSource, string> = {
 };
 
 export type TrendFilters = { range: TrendRange; source: TrendSource };
-export const DEFAULT_TREND_FILTERS: TrendFilters = { range: "90d", source: "packages" };
+export const DEFAULT_TREND_FILTERS: TrendFilters = { range: "24h", source: "packages" };
 
 export function parseTrendFilters(sp: SearchParams): TrendFilters {
   return {
@@ -52,29 +69,45 @@ export function trendSeries(severity: Severity | string): TrendSeries {
 }
 
 export type TrendPoint = { at: number } & Record<TrendSeries, number>;
-export type WeekFlow = { week: number; opened: number; fixed: number };
+export type TrendFlow = { at: number; opened: number; fixed: number };
 
-export const HOUR_MS = 3_600_000;
+const MINUTE_MS = 60_000;
+
+export const HOUR_MS = 60 * MINUTE_MS;
 export const DAY_MS = 24 * HOUR_MS;
 const WEEK_MS = 7 * DAY_MS;
 
+function rangeDuration(range: TrendRange): number {
+  if (range === "1y") return 365 * DAY_MS;
+
+  return parseInt(range, 10) * (range.endsWith("h") ? HOUR_MS : DAY_MS);
+}
+
 export function rangeStart(range: TrendRange, now: number): number {
-  return now - RANGE_DAYS[range] * DAY_MS;
+  return now - rangeDuration(range);
+}
+
+function pointStep(span: number) {
+  if (span <= HOUR_MS) return MINUTE_MS;
+
+  if (span <= 3 * HOUR_MS) return 5 * MINUTE_MS;
+
+  if (span <= 12 * HOUR_MS) return 15 * MINUTE_MS;
+
+  if (span <= 3 * DAY_MS) return HOUR_MS;
+
+  if (span <= 14 * DAY_MS) return 6 * HOUR_MS;
+
+  if (span <= 100 * DAY_MS) return DAY_MS;
+
+  return WEEK_MS;
 }
 
 // When to count, oldest first: evenly spaced back from now, plus the start
 // itself. Always two points at least.
 export function trendPoints(start: number, now: number): number[] {
   const from = Math.min(start, now - 1);
-  const span = now - from;
-  const step =
-    span <= 2 * DAY_MS
-      ? HOUR_MS
-      : span <= 14 * DAY_MS
-        ? 6 * HOUR_MS
-        : span <= 100 * DAY_MS
-          ? DAY_MS
-          : WEEK_MS;
+  const step = pointStep(now - from);
   const points: number[] = [];
 
   for (let at = now; at > from; at -= step) points.push(at);
@@ -122,30 +155,38 @@ export function weekStart(at: number): number {
   return Math.floor((at - monday) / WEEK_MS) * WEEK_MS + monday;
 }
 
-// Every week from `start` to now, with zeros where nothing happened. The
-// first is whole even when the range starts inside it; the last is this week.
-export function weekFlows(
-  start: number,
-  now: number,
-  rows: { week: number; opened: number; fixed: number }[],
-): WeekFlow[] {
-  const byWeek = new Map(rows.map((r) => [r.week, r]));
-  const out: WeekFlow[] = [];
+// Short ranges use rolling intervals so the first bar starts exactly at
+// the selected time. Longer ranges keep the full first calendar week.
+export function flowInterval(range: TrendRange) {
+  if (range === "1h") return { step: 5 * MINUTE_MS, label: "5 minutes" };
 
-  for (let week = weekStart(start); week <= now; week += WEEK_MS) {
-    const r = byWeek.get(week);
+  const span = rangeDuration(range);
 
-    out.push({ week, opened: r?.opened ?? 0, fixed: r?.fixed ?? 0 });
-  }
+  if (span <= 6 * HOUR_MS) return { step: 15 * MINUTE_MS, label: "15 minutes" };
 
-  return out;
+  if (span <= DAY_MS) return { step: HOUR_MS, label: "hour" };
+
+  if (span <= 14 * DAY_MS) return { step: DAY_MS, label: "day" };
+
+  return { step: WEEK_MS, label: "week" };
+}
+
+export function flowStarts(range: TrendRange, now: number): number[] {
+  const start = rangeStart(range, now);
+  const { step } = flowInterval(range);
+  const first = step === WEEK_MS ? weekStart(start) : start;
+  const starts: number[] = [];
+
+  for (let at = first; at < now; at += step) starts.push(at);
+
+  return starts;
 }
 
 // Up to `max` evenly spaced axis labels, kept off the very edges so they
 // never get cut.
 export function axisTicks(from: number, to: number, max = 5): number[] {
   const span = to - from;
-  const unit = span <= 2 * DAY_MS ? HOUR_MS : DAY_MS;
+  const unit = span <= 3 * HOUR_MS ? MINUTE_MS : span <= 2 * DAY_MS ? HOUR_MS : DAY_MS;
 
   if (span < 2 * unit) return [];
 
@@ -177,7 +218,7 @@ const timeFmt = new Intl.DateTimeFormat("en-GB", {
 export const formatDay = (at: number) => dayFmt.format(at);
 export const formatTime = (at: number) => timeFmt.format(at);
 
-// A point's full label: the time only matters while points are hours apart.
+// A point's full label: the time only matters for short ranges.
 export function formatPoint(at: number, span: number): string {
   return span <= 14 * DAY_MS
     ? `${dayFmt.format(at)}, ${timeFmt.format(at)} UTC`

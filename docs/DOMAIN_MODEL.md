@@ -1235,9 +1235,10 @@ is doing over time. See "Overview" under "As implemented" below.
   attention" (`docs/NEEDS_ATTENTION.md`), then graphs
   (`apps/web/src/components/overview/trends/`,
   `apps/web/src/lib/queries-overview-trends.ts`): open
-  vulnerabilities over time by severity, new vs fixed per week, and the 5
+  vulnerabilities over time by severity, new vs fixed in intervals from
+  5 minutes to a week, and the 5
   servers with the most open critical and high ones. Two dropdowns, kept
-  in the URL: `range` (30d / 90d / 1y) and `show` (host packages or
+  in the URL: `range` (1h to 1y, default 24h) and `show` (host packages or
   container images, never summed: an image is fixed by rebuilding or
   re-pulling it, a host package by upgrading the host). The history is
   `finding_periods` (§2.6); archived hosts are left out of past dates too.

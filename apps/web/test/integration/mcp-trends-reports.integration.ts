@@ -16,7 +16,7 @@ const { MCP_TOOLS } = await import("@/lib/mcp/registry");
 const { resultText, testDeps, testViewer } = await import("@/lib/mcp/test-utils");
 const { getVulnTrends } = await import("@/lib/queries-overview-trends");
 const { getTrendCoverage } = await import("@/lib/queries-trend-coverage");
-const { TREND_RANGES, weekStart } = await import("@/lib/overview-trends");
+const { MCP_TREND_RANGES, weekStart } = await import("@/lib/overview-trends");
 
 const DAY = 24 * 3_600_000;
 const SECRET = `secret-${randomUUID()}`;
@@ -277,11 +277,27 @@ beforeAll(async () => {
 
 afterAll(cleanup);
 
+test("rolling Overview ranges count only changes inside the window", async () => {
+  const ws = (await context()).viewer.workspaceId;
+  const server = await host(ws, "recent");
+
+  await vulnerability(server, "vulnerable_package", "high", 2, 0);
+  await vulnerability(server, "vulnerable_package", "low", 0);
+
+  for (const range of ["1h", "24h", "3d"] as const) {
+    const graph = await getVulnTrends(ws, { range, source: "packages" });
+
+    expect(graph!.flows.reduce((sum, f) => sum + f.opened, 0)).toBe(range === "3d" ? 2 : 1);
+    expect(graph!.flows.reduce((sum, f) => sum + f.fixed, 0)).toBe(1);
+    expect(graph!.points.at(-1)).toMatchObject({ high: 0, low: 1 });
+  }
+});
+
 describe("get_vulnerability_trends", () => {
   const SEVERITIES = ["critical", "high", "medium", "low", "other"] as const;
 
   test.each(
-    TREND_RANGES.flatMap((range) => [
+    MCP_TREND_RANGES.flatMap((range) => [
       { range, kind: "host" },
       { range, kind: "image" },
     ]),
@@ -299,7 +315,7 @@ describe("get_vulnerability_trends", () => {
       graph!.points.map((p) => SEVERITIES.map((s) => p[s])),
     );
     expect(out.weeks.map((w: any) => [Date.parse(w.week), w.opened ?? 0, w.fixed ?? 0])).toEqual(
-      graph!.weeks.map((w) => [w.week, w.opened, w.fixed]),
+      graph!.flows.map((w) => [w.at, w.opened, w.fixed]),
     );
   });
 
