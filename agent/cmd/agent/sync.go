@@ -14,7 +14,7 @@ func syncAllowed(paused, enrolled bool, retryUntil, now time.Time) error {
 	case paused:
 		return errors.New("agent is paused. Resume with sudo limpet up")
 	case !enrolled:
-		return errors.New("agent is unenrolled. Enroll with sudo limpet up --token-file PATH")
+		return errors.New("agent is unenrolled. Enroll with limpet up")
 	case now.Before(retryUntil):
 		return fmt.Errorf("server requested a retry delay. Run sudo limpet sync after %s", retryUntil.UTC().Format(time.RFC3339Nano))
 	default:

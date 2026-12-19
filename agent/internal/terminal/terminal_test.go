@@ -34,6 +34,20 @@ func TestErrorSanitizesControlsAndGuides(t *testing.T) {
 	}
 }
 
+func TestCommandUsesBoldCyanAndSanitizesControls(t *testing.T) {
+	var out, errOut bytes.Buffer
+
+	r := New(&out, &errOut, false)
+	if got := r.Command("limpet\tup"); got != "limpet up" {
+		t.Errorf("redirected command = %q, want plain text", got)
+	}
+
+	r.Plain = false
+	if got := r.Command("limpet\tup"); got != "\x1b[1;36mlimpet up\x1b[0m" {
+		t.Errorf("styled command = %q, want bold cyan", got)
+	}
+}
+
 func TestNarrowWrappingIsSafe(t *testing.T) {
 	var out, errOut bytes.Buffer
 

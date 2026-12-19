@@ -129,6 +129,12 @@ case_needs_server_and_token() {
   run --server "$api"
   exits 1
   check "names --token" said 'error: .*--token'
+  run --install-only
+  exits 1
+  check "install-only needs a server" said 'error: .*--server'
+  run --install-only --server "$api" --token tok
+  exits 1
+  check "install-only rejects a token" said 'error: .*--install-only cannot be used with --token'
   check "nothing installed" untouched
 }
 
@@ -172,10 +178,6 @@ case_bad_signature() {
 case_warns_about_container() {
   stub=$top/docker
   mkdir "$stub"
-  if [ -e "$cli" ] || [ -L "$cli" ]; then
-    fail "CLI path still in use"
-    return
-  fi
   printf '#!/bin/sh\necho "web nginx:1"\necho "old-agent ghcr.io/pippinmole/limpet-agent:0.1.2"\n' >"$stub/docker"
   chmod +x "$stub/docker"
   run --server "$api" --token tok --version 8.8.8
@@ -266,7 +268,7 @@ case_upgrade_keeps_credentials() {
 case_upgrade_keeps_paused() {
   local before marker pid
   before=$(sha "$state/credentials.json")
-  check "pause succeeds" "$cli" down
+  check "down succeeds" "$cli" down
   check "pause marker exists" [ -f "$state/paused" ]
   marker=$(stat -c '%i' "$state/paused")
   rm -f "$api_out/snapshot.json"
@@ -285,7 +287,7 @@ case_upgrade_keeps_paused() {
   check "unsupported version rejected" said 'does not support pause'
   check "paused service not restarted" [ "$(systemctl show -P MainPID limpet-agent)" = "$pid" ]
 
-  check "resume succeeds" "$cli" up
+  check "up succeeds" "$cli" up
   wait_for 60 snapshot_from 1.0.0 || fail "no snapshot after resume"
 }
 
@@ -449,6 +451,63 @@ case_docker_back_on() {
   check "docker_engine ok" jq -e '.collectors.docker_engine.status == "ok"' "$api_out/snapshot.json" >/dev/null
 }
 
+status_is() {
+  "$cli" status --json | jq -e --arg state "$1" '.state == $state' >/dev/null
+}
+
+case_install_only() {
+  local before
+  remove_agent
+  rm -f "$api_out/enroll.jsonl" "$api_out/snapshot.json"
+
+  run --install-only --server "$api" --version 7.7.7
+  exits 1
+  check "unsupported release rejected before starting" said 'does not support --install-only'
+  check "unsupported release did not install a unit" [ ! -e "$unit" ]
+
+  run --install-only --server "$api" --version 1.0.1
+  exits 0
+  check "service active before enrollment" active
+  check "service enabled before enrollment" systemctl is-enabled --quiet limpet-agent
+  check "installer shows interactive enrollment command" said 'Run sudo limpet up (or limpet up as root) and paste the token when prompted.'
+  check "unenrolled through socket" status_is unenrolled
+  check "no saved credentials" [ ! -e "$state/credentials.json" ]
+  check "no token in agent.env" lacks LIMPET_ENROLLMENT_TOKEN "$etc/agent.env"
+  check "no enrollment attempts" [ ! -e "$api_out/enroll.jsonl" ]
+  check "no reports before enrollment" [ ! -e "$api_out/snapshot.json" ]
+
+  (umask 077; printf '%s\n' cli_tok >"$top/token")
+  check "up enrolls with token file" "$cli" up --token-file "$top/token"
+  rm -f "$top/token"
+  check "enrollment sent token to API" [ "$(jq -r .enrollment_token "$api_out/enroll.jsonl")" = cli_tok ]
+  check "status reporting" status_is reporting
+  check "first snapshot received" snapshot_from 1.0.1
+  check "public status" runuser -u nobody -- "$cli" status --json
+  check "public settings" runuser -u nobody -- "$cli" config show --json
+  if runuser -u nobody -- "$cli" down; then
+    fail "unprivileged down succeeded"
+  fi
+  check "rotate succeeds" "$cli" rotate
+
+  rm -f "$api_out/snapshot.json"
+  check "sync succeeds" "$cli" sync
+  check "sync sent another snapshot" snapshot_from 1.0.1
+  before=$(sha "$state/credentials.json")
+  check "down succeeds" "$cli" down
+  check "status paused" status_is paused
+  check "change interval while paused" "$cli" config set interval 30m
+  check "still paused after restart" status_is paused
+  if "$cli" sync; then
+    fail "sync while paused succeeded"
+  fi
+  rm -f "$api_out/snapshot.json"
+  check "up resumes without a token" "$cli" up
+  wait_for 60 status_is reporting || fail "no successful upload after resume"
+  check "new credential survives restart" snapshot_from 1.0.1
+  check "credentials preserved" [ "$(sha "$state/credentials.json")" = "$before" ]
+  check "enrolled once" [ "$(enrollments)" = 1 ]
+}
+
 echo "== setup"
 remove_agent # left by an aborted run
 for v in 1.0.0 1.0.1; do
@@ -458,10 +517,6 @@ cp -r "$rel/v1.0.0" "$rel/v6.6.6"
 mkdir "$rel/v7.7.7"
 for a in amd64 arm64; do
   echo corrupted >>"$rel/v6.6.6/limpet-agent_linux_$a"
-  if [ -e "$cli" ] || [ -L "$cli" ]; then
-    fail "CLI path still in use"
-    return
-  fi
   printf '#!/bin/sh\necho crashing\nexit 1\n' >"$rel/v7.7.7/limpet-agent_linux_$a"
 done
 (cd "$rel/v7.7.7" && sha256sum limpet-agent_linux_* >SHA256SUMS)
@@ -480,7 +535,7 @@ for c in needs_server_and_token rejects_bad_values bad_checksum bad_signature wa
   failed_first_install interrupted_first_install fresh_install syscall_filter snapshot_contents \
   upgrade_keeps_credentials upgrade_keeps_paused good_signature old_cosign_only_warns token_on_enrolled_host \
   failed_upgrade_keeps_running crashing_upgrade_rolls_back interrupted_upgrade_rolls_back \
-  unreachable_server_rolls_back failed_upgrade_of_stopped_agent no_docker_persists uninstall reinstall_after_uninstall docker_back_on; do
+  unreachable_server_rolls_back failed_upgrade_of_stopped_agent no_docker_persists uninstall reinstall_after_uninstall docker_back_on install_only; do
   echo "== $c"
   before_fails=$fails
   "case_$c"

@@ -19,7 +19,7 @@ func TestSyncAllowed(t *testing.T) {
 		want       string
 	}{
 		{name: "paused", paused: true, enrolled: true, want: "sudo limpet up"},
-		{name: "unenrolled", want: "sudo limpet up --token-file PATH"},
+		{name: "unenrolled", want: "limpet up"},
 		{name: "retry delay active", enrolled: true, retryUntil: now.Add(time.Second), want: "2026-12-18T12:00:01Z"},
 		{name: "retry deadline reached", enrolled: true, retryUntil: now},
 		{name: "retry deadline passed", enrolled: true, retryUntil: now.Add(-time.Second)},

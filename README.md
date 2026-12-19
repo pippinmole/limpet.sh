@@ -143,14 +143,18 @@ can invite teammates later from **Members**.
 
 ### 3. Add a host
 
-In the dashboard, go to **Limpets → Install a limpet**. It issues a one-time
-enrollment token (valid for 1 hour) and gives you a ready-to-paste
-command. It looks like this:
+In **Limpets → Install a limpet**, click **Generate enrollment token**.
+On a CLI-capable release, copy the dashboard command. It includes your API URL
+and release in place of the examples below.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/agent.sh \
-  | sudo LIMPET_SERVER=https://api.limpet.example.com LIMPET_TOKEN=<one-time-token-from-the-dashboard> sh
+  | sudo sh -s -- --install-only --server https://api.limpet.example.com --version X.Y.Z \
+  && sudo limpet up
 ```
+
+Wait for the hidden enrollment prompt, then paste the one-time token and press Enter.
+The token expires after one hour. To retry enrollment, run `sudo limpet up`.
 
 This needs Linux with systemd on amd64 or arm64. Debian and Ubuntu are what
 the collectors understand; the script warns on anything else. It downloads
@@ -162,14 +166,17 @@ spelled out below: read it before you run the command.
 
 If the `docker` group exists, the limpet joins it to inventory containers
 and images. That is root-equivalent access to the host
-([details](#docker-collection)). Add `LIMPET_NO_DOCKER=1` to the command to skip
-it; the choice is kept on upgrades. If you install Docker later, run the
-command again.
+([details](#docker-collection)). Add `--no-docker` after `--install-only` to skip it.
+Upgrades keep that choice.
 
-Upgrade by running the same command again: it keeps the host's enrollment
-and moves to the release the script was written for (`LIMPET_VERSION=X.Y.Z`
-picks another). Each setting is also a flag: `--server`, `--token`,
-`--no-docker`, `--version`. To remove the limpet:
+To upgrade an enrolled host, run the installer without `--install-only`.
+It keeps the host's credentials and uses the script's pinned release by default.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/agent.sh | sudo sh
+```
+
+To remove the limpet:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/agent.sh | sudo sh -s -- --uninstall
@@ -187,22 +194,9 @@ limpet reports every 15 minutes (`LIMPET_INTERVAL`).
 <br>
 
 Use this on hosts you deploy through Dokploy or Coolify, or where there's
-no systemd. In the dashboard dialog, choose **Run it as a container
-instead**. The command looks like this:
-
-```sh
-docker run -d --restart unless-stopped \
-  --pid host --network host --read-only \
-  --cap-drop ALL --security-opt no-new-privileges:true \
-  --mount type=bind,src=/,dst=/host,readonly,bind-recursive=disabled \
-  --mount type=bind,src=/var/lib/dpkg,dst=/host-extra/var/lib/dpkg,readonly \
-  --mount type=bind,src=/var/lib/apt,dst=/host-extra/var/lib/apt,readonly \
-  --mount type=bind,src=/run/systemd/system,dst=/host-extra/run/systemd/system,readonly \
-  -v limpet-agent-data:/var/lib/limpet \
-  -e LIMPET_SERVER_URL=https://api.limpet.example.com \
-  -e LIMPET_ENROLLMENT_TOKEN=<one-time-token-from-the-dashboard> \
-  ghcr.io/pippinmole/limpet-agent:0.3.0
-```
+no systemd. Follow the [Docker instructions](https://docs.limpet.sh/docs/core/install-agent#run-in-docker)
+with the API URL and image shown in the dashboard. This release uses
+`ghcr.io/pippinmole/limpet-agent:0.3.0`.
 
 To also inventory the host's Docker containers and images, add
 `-v /var/run/docker.sock:/var/run/docker.sock` (read
@@ -305,12 +299,10 @@ The other protections are the same as for the container:
   release; only the signature does. Neither covers the install script
   itself: download and read it first if you want to be sure what runs as
   root. Nothing updates by itself. The dashboard's command pins the
-  dashboard's release; the one above names no version, so it installs the
-  one pinned on `main` unless you set `LIMPET_VERSION=X.Y.Z`.
-- **A short-lived token.** While the install runs, the token is visible to
-  other users in the process list, and sudo may log it. It works once and
-  expires after an hour, and the script removes it from the limpet's config
-  and never prints it.
+  dashboard's release.
+- **A short-lived token.** Paste it at the hidden prompt. The token works
+  once and expires after an hour. Passing a token directly on a command
+  line can expose it in shell history, process listings and sudo logs.
 
 ### In a container
 
@@ -369,6 +361,35 @@ If the socket belongs to another user (for example, a rootless socket
 while the limpet runs under a rootful engine), add its group id
 (`stat -c %g <socket>`) with `--group-add` or Compose's `group_add`.
 
+## Manage the host agent
+
+On a CLI-capable release, the systemd installer adds `limpet` alongside `limpet-agent`. If another program
+already uses that name, use `limpet-agent` directly. The existing unattended install still works. To enroll
+separately, pass `--install-only --server https://api.example.com` to the installer. Create a one-time token
+in the dashboard and paste it at the hidden prompt from `sudo limpet up` (`limpet up` as root).
+
+```sh
+limpet --version
+limpet status --json
+limpet config show
+sudo limpet sync
+sudo limpet config set interval 30m
+sudo limpet rotate
+sudo limpet down
+sudo limpet up
+```
+
+Run `limpet` to list commands. For automated enrollment, pass `--token-file /run/secrets/limpet-token`
+to `up` or use `--token-file -` to read the token from stdin. JSON mode requires an explicit token source
+for first enrollment. If the first upload fails after enrollment, the
+credentials are already saved. Inspect `limpet status` and retry with `sudo limpet sync`. Sync collects this host
+immediately and respects API backoff. Rotation saves a new secret for the same identity.
+
+`down` pauses local and remote reporting across reboots and upgrades. The daemon remains available for
+inspection. Run `up` without a token to resume. Read-only status and active configuration are available to
+all local users. Run `limpet --plain status` for plain text. The container keeps its existing entrypoint and
+environment-based configuration.
+
 ## Configuration
 
 - **Platform:** every setting is documented inline in
@@ -383,7 +404,7 @@ while the limpet runs under a rootful engine), add its group id
   `limpet-agent-data` volume holds them. Keep them across upgrades, or the
   limpet will need to enroll again.
 - **Mirroring images:** set `LIMPET_AGENT_IMAGE` on the `web` container, and
-  the dashboard's install command uses your registry.
+  the dashboard shows your registry image under **Host permissions and options**.
 - **Alerts and reports:** channels (email over SMTP, webhooks, ntfy) are set
   up in the dashboard. See [docs/ALERTING.md](docs/ALERTING.md) and
   [docs/WEBHOOKS.md](docs/WEBHOOKS.md).

@@ -23,6 +23,7 @@ PAUSED=$STATE/paused
 version=$DEFAULT_VERSION
 server=
 token=
+install_only=
 no_docker=
 uninstall=
 tmp_dir=
@@ -106,8 +107,8 @@ undo() {
       return
     fi
     if paused && ! supports_pause "$BIN"; then
-      systemctl stop limpet-agent 2>/dev/null
-      echo "The previous version is back. It cannot stay paused, so the service is stopped." >&2
+      systemctl disable --now --quiet limpet-agent 2>/dev/null
+      echo "The previous version is back. It cannot stay paused, so the service is stopped and disabled." >&2
       return
     fi
     systemctl restart limpet-agent
@@ -119,16 +120,18 @@ undo() {
   systemctl disable --now --quiet limpet-agent 2>/dev/null
   drop_token
   echo "The agent's service is stopped. Fix the cause, then run this command again." >&2
-  [ -s "$CREDENTIALS" ] || echo "You may need a new --token from the dashboard: each works once, and this one may be spent." >&2
+  [ -z "$token" ] || [ -s "$CREDENTIALS" ] || echo "You may need a new --token from the dashboard: each works once, and this one may be spent." >&2
 }
 
 usage() {
   cat <<USAGE
 Usage: install/agent.sh --server URL --token TOKEN [--no-docker] [--version X.Y.Z]
+       install/agent.sh --install-only --server URL [--no-docker] [--version X.Y.Z]
        install/agent.sh --uninstall
 
   --server URL     LIMPET_SERVER       public URL of the limpet.sh API (kept on later runs)
   --token TOKEN    LIMPET_TOKEN        one-time enrollment token from the dashboard (first install only)
+  --install-only                       start the service and enroll later with limpet up
   --no-docker      LIMPET_NO_DOCKER=1  don't collect Docker data, and don't join the docker group (kept on later runs)
   --version X.Y.Z  LIMPET_VERSION      release to install (default: $DEFAULT_VERSION)
   --uninstall                          remove the agent; keeps its credentials in $STATE
@@ -160,6 +163,7 @@ parse_flags() {
   while [ $# -gt 0 ]; do
     case $1 in
       --help | -h) usage; exit 0 ;;
+      --install-only) install_only=1; shift ;;
       --no-docker) no_docker=1; shift ;;
       --uninstall) uninstall=1; shift ;;
       --server | --token | --version)
@@ -201,13 +205,18 @@ check_support() {
 
 # resolve_settings: what the flags leave open comes from the existing install.
 resolve_settings() {
-  if [ -z "$server" ] && [ -f "$ENV_FILE" ]; then
+  if [ -n "$install_only" ]; then
+    [ -z "$token" ] || die "--install-only cannot be used with --token or LIMPET_TOKEN"
+    if [ -e "$CREDENTIALS" ] || [ -L "$CREDENTIALS" ]; then
+      die "--install-only requires a host without saved credentials"
+    fi
+  elif [ -z "$server" ] && [ -f "$ENV_FILE" ]; then
     server=$(sed -n 's/^LIMPET_SERVER_URL=//p' "$ENV_FILE" | tail -n 1)
   fi
   [ -n "$server" ] || die "--server or LIMPET_SERVER is required (the public URL of your limpet.sh API)"
   check_server "$server" || die "--server must look like https://host[:port], got: $server"
   if paused && [ ! -s "$CREDENTIALS" ]; then
-    die "the paused agent has no saved credentials; resume it before enrolling again"
+    die "the paused agent has no saved credentials; run sudo limpet up before enrolling again"
   fi
   if [ -s "$CREDENTIALS" ]; then
     if [ -n "$token" ]; then
@@ -216,7 +225,7 @@ resolve_settings() {
       echo "      To enroll it again, e.g. after you revoked the agent or moved to a new platform:" >&2
       echo "      rm $CREDENTIALS, then run this command again." >&2
     fi
-  elif [ -z "$token" ]; then
+  elif [ -z "$token" ] && [ -z "$install_only" ]; then
     die "--token or LIMPET_TOKEN is required to enroll this host. Create one in the dashboard under Limpets > Install a limpet."
   fi
   ! opted_out || no_docker=1
@@ -362,9 +371,16 @@ supports_pause() {
   runuser -u limpet-agent -- env -i "$1" --help 2>/dev/null | grep -Eqw 'down|pause'
 }
 
-# Require five consecutive seconds of service activity. A paused agent must
-# confirm its state in the current invocation, and a reporting agent must push
-# a snapshot. Rollback uses the same pause check and otherwise checks liveness.
+supports_status() {
+  runuser -u limpet-agent -- env -i "$1" --help 2>/dev/null | grep -qw status
+}
+
+unenrolled() {
+  timeout 5 env -i "$BIN" status --json 2>/dev/null | grep -Eq '"state"[[:space:]]*:[[:space:]]*"unenrolled"'
+}
+
+# Require five consecutive seconds of service activity. Check the current
+# pause state, socket readiness or first snapshot as appropriate.
 healthy() {
   _waited=0
   _up=0
@@ -374,17 +390,20 @@ healthy() {
     _mode=paused
   elif [ "$_mode" = reporting ]; then
     _limit=60
+  elif [ -z "$_mode" ] && [ ! -s "$CREDENTIALS" ] && supports_status "$BIN"; then
+    _mode=unenrolled
   fi
   while [ "$_waited" -lt "$_limit" ] || [ "$_up" -gt 0 ]; do
     if [ "$_mode" = reporting ]; then
-      report_error=$(service_log | grep -m 1 -e '\[local\] push failed' -e 'enrollment failed')
+      report_error=$(service_log | grep -m 1 -e '\[local\] push failed' -e 'enrollment failed' || true)
       [ -z "$report_error" ] || return 1
     fi
-    if [ -s "$CREDENTIALS" ] && systemctl is-active --quiet limpet-agent &&
+    if systemctl is-active --quiet limpet-agent &&
       case $_mode in
-        paused) paused && service_log | grep -q 'agent is paused' ;;
-        reporting) service_log | grep -q '\[local\] pushed snapshot' ;;
-        *) true ;;
+        paused) [ -s "$CREDENTIALS" ] && paused && service_log | grep -q 'agent is paused' ;;
+        unenrolled) unenrolled ;;
+        reporting) [ -s "$CREDENTIALS" ] && service_log | grep -q '\[local\] pushed snapshot' ;;
+        *) [ -s "$CREDENTIALS" ] ;;
       esac; then
       [ "$_up" -lt 5 ] || return 0
       _up=$((_up + 1))
@@ -421,6 +440,9 @@ install_agent() {
   if paused && ! supports_pause "$new_bin"; then
     die "limpet.sh $version does not support pause; choose a version that can keep the agent paused"
   fi
+  if [ -n "$install_only" ] && ! supports_status "$new_bin"; then
+    die "limpet.sh $version does not support --install-only; choose a version with the limpet CLI"
+  fi
 
   changing=1
   write_env
@@ -429,17 +451,24 @@ install_agent() {
   systemctl enable --quiet limpet-agent
   mv "$new_bin" "$BIN"
   systemctl restart limpet-agent || true # healthy decides
+  _health_mode=reporting
   if paused; then
     echo "Waiting for the agent to start paused..."
+  elif [ -n "$install_only" ]; then
+    _health_mode=unenrolled
+    echo "Waiting for the unenrolled agent to open its control socket..."
   else
     echo "Waiting for the agent's first report..."
   fi
-  if ! healthy reporting; then
+  if ! healthy "$_health_mode"; then
     [ -z "$report_error" ] || die "the agent $version can't reach $server:
   $report_error"
     journalctl -u limpet-agent -n 20 --no-pager >&2 || true
     if paused; then
       die "the agent $version did not start and confirm it was paused (log above)"
+    fi
+    if [ -n "$install_only" ]; then
+      die "the agent $version did not become ready in the unenrolled state (log above)"
     fi
     die "the agent $version did not start, or did not report to $server within a minute (log above)"
   fi
@@ -510,11 +539,17 @@ main() {
     useradd --system --no-create-home --home-dir "$STATE" --shell /usr/sbin/nologin limpet-agent
   install_agent
   echo
-  echo "The limpet.sh agent $version is running. Server: $server"
+  success "The limpet.sh agent $version is running. Server: $server"
   if paused; then
-    echo "Reporting is paused. To resume: sudo limpet up."
+    echo "Reporting is paused. Resume with sudo limpet up."
+  elif [ -n "$install_only" ]; then
+    echo "The agent is unenrolled. Create an enrollment token in the dashboard."
+    echo "Run sudo limpet up (or limpet up as root) and paste the token when prompted."
   else
-    echo "To see whether its reports arrive: journalctl -u limpet-agent."
+    printf '\n  %sNext steps%s\n\n' "$bold" "$reset"
+    printf '    View status   %slimpet status%s\n' "$cyan" "$reset"
+    printf '    View logs     %sjournalctl -u limpet-agent%s\n' "$cyan" "$reset"
+    printf '    Get help      %slimpet --help%s\n\n' "$cyan" "$reset"
   fi
   echo "Upgrade: run this script again. Remove: run it with --uninstall."
 }

@@ -83,6 +83,9 @@ curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/a
 ```
 
 You don't need a token. If the new version can't report to your platform, the script puts the previous one back.
+If you paused reporting with `sudo limpet down`, the installer checks that the service stays paused instead.
+
+On releases with the [Limpet CLI](/docs/core/agent-cli), run `limpet --version` and `limpet status` after the upgrade.
 
 If you installed Docker on this host after the limpet, upgrading turns on Docker collection, which is root-equivalent
 access. To prevent that, use `sudo LIMPET_NO_DOCKER=1 sh`.
@@ -90,16 +93,16 @@ access. To prevent that, use `sudo LIMPET_NO_DOCKER=1 sh`.
 </Tab>
 <Tab value="Docker">
 
-1. In the dashboard, open **Limpets**, click **Install a limpet**, then **Generate install command**.
-2. Open **Run it as a container instead**. If you collect Docker data, tick **Collect Docker containers and images**.
-   Copy the command.
-3. Remove the old container. Its credentials stay in the `limpet-agent-data` volume:
+Use the [Docker command](/docs/core/install-agent#run-in-docker) with the new image and your original API URL,
+mounts and Docker socket choice. Keep the `limpet-agent-data` volume. It holds your credentials, so use only
+the `docker run` command and omit the `-e LIMPET_ENROLLMENT_TOKEN` line.
 
-   ```sh
-   docker rm -f $(docker ps -aq --filter volume=limpet-agent-data)
-   ```
+Identify the old container, remove it by name, then run the updated command.
 
-4. Run the command you copied. The limpet uses its saved credentials and ignores the new token.
+```sh
+docker ps -a --filter volume=limpet-agent-data
+docker rm -f OLD_CONTAINER_NAME
+```
 
 </Tab>
 <Tab value="Docker Compose">

@@ -67,7 +67,7 @@ docker rm -f $(docker ps -aq --filter volume=limpet-agent-data)
 ```
 
 Then run your original `docker run` command with that line added or removed. Keep the `limpet-agent-data` volume, which
-holds the limpet's credentials. The old token in the command no longer matters.
+holds the limpet's credentials. Omit the enrollment token when reusing saved credentials.
 
 </Tab>
 <Tab value="Docker Compose">

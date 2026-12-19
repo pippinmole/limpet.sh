@@ -1,13 +1,8 @@
 // What mounting the Docker socket into the agent grants, and where the
 // socket lives on rootless Docker / Podman
-// (docs/decisions/docker-collection.md). Shared by the Register agent
-// dialog's opt-in checkbox and
-// the host Containers / Images tabs' "not enabled" state, so both say the
-// same thing.
+// (docs/decisions/docker-collection.md).
 
 export const DOCKER_SOCKET_MOUNT = "-v /var/run/docker.sock:/var/run/docker.sock";
-
-export { HOST_MOUNTS, HOST_EXTRA_PATHS } from "@/lib/host-mounts";
 
 export function DockerSocketGrant() {
   return (

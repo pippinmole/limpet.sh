@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 	"unicode"
+
+	"golang.org/x/term"
 )
 
 // Renderer writes styled summaries and progress to the requested streams.
@@ -34,13 +36,7 @@ func New(out, errOut io.Writer, plain bool) *Renderer {
 
 	for _, stream := range []io.Writer{out, errOut} {
 		f, ok := stream.(*os.File)
-		if !ok {
-			plain = true
-			break
-		}
-
-		st, e := f.Stat()
-		if e != nil || (st.Mode()&os.ModeCharDevice == 0) {
+		if !ok || !term.IsTerminal(int(f.Fd())) {
 			plain = true
 		}
 	}
@@ -103,6 +99,11 @@ func (r *Renderer) Warn(message string) {
 	}
 
 	fmt.Fprintf(r.Out, "%s %s\n", mark, Clean(message))
+}
+
+// Command formats a command for inclusion in terminal guidance.
+func (r *Renderer) Command(command string) string {
+	return r.color("1;36", Clean(command))
 }
 
 // Step begins a live progress step. Call Finish to replace it with a stable result.

@@ -120,7 +120,7 @@ Put the token itself in `.env` as `LIMPET_DOCKERHUB_TOKEN=<token>`, then run `su
 | `worker` | `LIMPET_ALERT_INTERVAL`                    | `1m`                                      | How often alert rules are checked across all hosts    |
 | `api`    | `LIMPET_CREDENTIAL_MAX_AGE`                | `2160h` (90 days)                         | Age at which a limpet is asked to replace its secret  |
 | `api`    | `LIMPET_CREDENTIAL_ROTATION_GRACE`         | `1h`                                      | How long the old secret can still work after that     |
-| `web`    | `LIMPET_AGENT_IMAGE`                       | The limpet image for the platform version | Image in the dashboard's `docker run` command         |
+| `web`    | `LIMPET_AGENT_IMAGE`                       | The limpet image for the platform version | Image shown under Host permissions and options        |
 
 ## Limpet settings
 
@@ -128,14 +128,18 @@ Put the token itself in `.env` as `LIMPET_DOCKERHUB_TOKEN=<token>`, then run `su
 | ------------------------- | -------------------------------- | --------------------------------------------------------------------- |
 | `LIMPET_SERVER_URL`       | Required                         | Address of your limpet.sh API                                         |
 | `LIMPET_ENROLLMENT_TOKEN` | None                             | One-time token, needed only for the first start                       |
-| `LIMPET_INTERVAL`         | `15m`                            | Time between reports. An invalid value is ignored                     |
+| `LIMPET_INTERVAL`         | `15m`                            | Time between reports. Use whole seconds from `1s` to `168h`           |
 | `LIMPET_DOCKER_SOCKET`    | `/var/run/docker.sock`           | Socket to read. See [Docker and Podman](/docs/core/docker-collection) |
 | `LIMPET_SSH_KEY_FILE`     | `/var/lib/limpet/ssh/id_ed25519` | Your own key for [hosts over SSH](/docs/core/remote-hosts)            |
 
 <Tabs items={["Host", "Docker", "Docker Compose"]}>
 <Tab value="Host">
 
-Edit `/etc/limpet-agent/agent.env` on the host, then restart the limpet:
+With the [Limpet CLI](/docs/core/agent-cli#change-the-reporting-interval), run `limpet config show` to inspect
+the active interval and Docker collection state. Set the interval with `sudo limpet config set interval 30m`.
+Versions with the CLI reject invalid intervals at startup.
+
+For other settings, edit `/etc/limpet-agent/agent.env` on the host, then restart the limpet:
 
 ```sh
 sudo systemctl restart limpet-agent
@@ -178,13 +182,14 @@ On later runs, the script keeps the URLs already in `.env`. Change them there.
 
 ### Limpet script
 
-| Variable             | Flag          | Default                  | What it sets                                          |
-| -------------------- | ------------- | ------------------------ | ----------------------------------------------------- |
-| `LIMPET_SERVER`      | `--server`    | Required at first        | API address. Later runs remember it                   |
-| `LIMPET_TOKEN`       | `--token`     | Required at first        | One-time token from the dashboard                     |
-| `LIMPET_NO_DOCKER=1` | `--no-docker` | Off                      | Leaves out Docker collection. Later runs remember it  |
-| `LIMPET_VERSION`     | `--version`   | The script's own version | Version to install                                    |
-| None                 | `--uninstall` | Off                      | Removes the limpet. See [Upgrade](/docs/core/upgrade) |
+| Variable             | Flag             | Default                                        | What it sets                                             |
+| -------------------- | ---------------- | ---------------------------------------------- | -------------------------------------------------------- |
+| `LIMPET_SERVER`      | `--server`       | Required at first                              | API address. Later runs remember it                      |
+| `LIMPET_TOKEN`       | `--token`        | Unless using `--install-only` on first install | One-time token from the dashboard                        |
+| None                 | `--install-only` | Off                                            | Install an unenrolled service, then run `sudo limpet up` |
+| `LIMPET_NO_DOCKER=1` | `--no-docker`    | Off                                            | Leaves out Docker collection. Later runs remember it     |
+| `LIMPET_VERSION`     | `--version`      | The script's own version                       | Version to install                                       |
+| None                 | `--uninstall`    | Off                                            | Removes the limpet. See [Upgrade](/docs/core/upgrade)    |
 
 ## Outbound connections
 

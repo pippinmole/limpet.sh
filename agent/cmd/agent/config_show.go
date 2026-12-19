@@ -20,7 +20,7 @@ func showConfig(socketPath string, plain, asJSON bool, stdout, stderr io.Writer)
 				Error string `json:"error"`
 			}{"daemon unavailable"})
 		} else {
-			renderer.Error("Daemon unavailable", "Check the service with systemctl status limpet-agent")
+			renderer.Error("Daemon unavailable", daemonGuidance())
 		}
 
 		return 1

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -48,7 +49,13 @@ func Listen(path string, handle func(string, string) Response) (io.Closer, error
 
 	parent := filepath.Dir(path)
 
-	info, err := os.Stat(parent)
+	dir, err := os.Open(parent)
+	if err != nil {
+		return nil, fmt.Errorf("control: open socket directory: %w", err)
+	}
+	defer dir.Close()
+
+	info, err := dir.Stat()
 	if err != nil {
 		return nil, fmt.Errorf("control: inspect socket directory: %w", err)
 	}
@@ -57,9 +64,24 @@ func Listen(path string, handle func(string, string) Response) (io.Closer, error
 		return nil, errors.New("control: socket directory must be a directory not writable by others")
 	}
 
+	// Serialize stale-socket cleanup and bind across simultaneous starts.
+	if err := syscall.Flock(int(dir.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return nil, fmt.Errorf("control: lock socket directory: %w", err)
+	}
+
 	if st, err := os.Lstat(path); err == nil {
 		if st.Mode()&os.ModeSocket == 0 {
 			return nil, errors.New("control: refusing to replace non-socket path")
+		}
+
+		conn, probeErr := net.DialTimeout("unix", path, requestTimeout)
+		if probeErr == nil {
+			_ = conn.Close()
+			return nil, errors.New("control: agent already running")
+		}
+
+		if !errors.Is(probeErr, syscall.ECONNREFUSED) {
+			return nil, fmt.Errorf("control: probe existing socket: %w", probeErr)
 		}
 
 		if err := os.Remove(path); err != nil {
@@ -76,12 +98,11 @@ func Listen(path string, handle func(string, string) Response) (io.Closer, error
 	// All local users may inspect status. SO_PEERCRED gates mutations.
 	if err := os.Chmod(path, 0o666); err != nil {
 		ln.Close()
-		os.Remove(path)
 
 		return nil, fmt.Errorf("control: set socket permissions: %w", err)
 	}
 
-	s := &server{listener: ln, path: path, handle: handle, slots: make(chan struct{}, maxConcurrent), done: make(chan struct{})}
+	s := &server{listener: ln, handle: handle, slots: make(chan struct{}, maxConcurrent), done: make(chan struct{})}
 	go s.serve()
 
 	return s, nil
@@ -132,7 +153,6 @@ func send(path, op, token string) (Response, error) {
 
 type server struct {
 	listener  net.Listener
-	path      string
 	handle    func(string, string) Response
 	slots     chan struct{}
 	done      chan struct{}
@@ -206,7 +226,7 @@ func (s *server) serveConn(c net.Conn) {
 func (s *server) Close() error {
 	var err error
 
-	s.closeOnce.Do(func() { close(s.done); err = s.listener.Close(); _ = os.Remove(s.path) })
+	s.closeOnce.Do(func() { close(s.done); err = s.listener.Close() })
 
 	return err
 }

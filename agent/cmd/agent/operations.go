@@ -75,10 +75,17 @@ func runOperation(op, tokenFile string, plain, asJSON bool, stdout, stderr io.Wr
 		result.Error = "root required"
 		guidance = "Run sudo limpet " + op
 	case tokenFile != "":
-		result = firstUp(tokenFile, renderer, asJSON, &progress)
+		token, readErr := readToken(tokenFile, os.Stdin)
+		if readErr != nil {
+			result.Error = readErr.Error()
+			break
+		}
+
+		result = firstUp(token, renderer, asJSON, &progress)
 		guidance = "Run limpet status to check the agent."
 	default:
-		if !asJSON {
+		prompt := op == "up" && !asJSON && canPromptForToken(os.Stdin, renderer.Err)
+		if !asJSON && !prompt {
 			progress = renderer.Step(map[string]string{"sync": "Collecting and sending a fresh report", "rotate": "Rotating credentials", "down": "Pausing reporting", "up": "Resuming reporting"}[op])
 		}
 
@@ -86,13 +93,22 @@ func runOperation(op, tokenFile string, plain, asJSON bool, stdout, stderr io.Wr
 		switch {
 		case err != nil:
 			result = control.Response{Error: "daemon unavailable"}
-			guidance = "Check the service with systemctl status limpet-agent"
+			guidance = daemonGuidance()
+		case prompt && result.State == "unenrolled":
+			renderer.Banner(renderer.Err)
+
+			token, promptErr := promptForToken(os.Stdin, renderer.Err)
+			if promptErr != nil {
+				result.Error = promptErr.Error()
+				break
+			}
+
+			result = firstUp(token, renderer, false, &progress)
+			guidance = "Run limpet status to check the agent."
 		case result.Error != "" || result.State == "":
 			if result.Error == "" {
 				result.Error = "operation failed"
 			}
-
-			guidance = "Check the logs with journalctl -u limpet-agent"
 		}
 	}
 
@@ -101,12 +117,18 @@ func runOperation(op, tokenFile string, plain, asJSON bool, stdout, stderr io.Wr
 		if err := json.NewEncoder(stdout).Encode(result); err != nil {
 			return 1
 		}
-	case result.Error == "":
+	case result.Error == "" && progress != nil:
 		progress.Finish(true, result.State)
+	case result.Error == "":
+		renderer.Success(result.State)
 	case progress == nil:
 		renderer.Error(result.Error, guidance)
 	default:
-		progress.Finish(false, result.Error+". "+guidance)
+		if guidance != "" {
+			guidance = ". " + guidance
+		}
+
+		progress.Finish(false, result.Error+guidance)
 	}
 
 	if result.Error != "" {
@@ -116,12 +138,7 @@ func runOperation(op, tokenFile string, plain, asJSON bool, stdout, stderr io.Wr
 	return 0
 }
 
-func firstUp(path string, ui *terminal.Renderer, jsonMode bool, progress **terminal.Progress) control.Response {
-	token, err := readToken(path, os.Stdin)
-	if err != nil {
-		return control.Response{Error: err.Error()}
-	}
-
+func firstUp(token string, ui *terminal.Renderer, jsonMode bool, progress **terminal.Progress) control.Response {
 	if !jsonMode {
 		*progress = ui.Step("Enrolling")
 	}
