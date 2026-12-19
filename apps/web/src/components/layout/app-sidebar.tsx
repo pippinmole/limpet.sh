@@ -2,17 +2,22 @@
 
 import * as React from "react";
 import { useSelectedLayoutSegment } from "next/navigation";
+import { ExternalLinkIcon, ServerIcon } from "@limpet/ui/lib/chatcn-icons";
 
 import type { Organization } from "@/lib/queries-organizations";
 import { NavGroup } from "@/components/layout/nav-group";
 import { NavSettings, SettingsLink } from "@/components/layout/nav-settings";
 import { NavUser } from "@/components/layout/nav-user";
+import { OrgLink } from "@/components/org-link";
+import { Button } from "@/components/ui/button";
+import { AdminOnly } from "@/components/viewer-context";
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
   SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +30,37 @@ interface Props extends React.ComponentProps<typeof Sidebar> {
   counts: NavCounts;
   organizations: Organization[];
   canCreate: boolean;
+}
+
+function FirstLimpetCard() {
+  const { setOpenMobile } = useSidebar();
+
+  return (
+    <div className="bg-chatcn-surface rounded-chatcn-xl mx-3 mt-auto mb-1 border p-3 shadow-sm group-data-[collapsible=icon]:hidden">
+      <p className="flex items-center gap-2 text-sm font-medium">
+        <ServerIcon className="size-4" aria-hidden />
+        Connect your first server
+      </p>
+      <p className="text-chatcn-fg-muted mt-1.5 text-xs leading-5">
+        Install a limpet to see vulnerabilities and open ports.{" "}
+        <a
+          href="https://docs.limpet.sh/docs/core/install-agent"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-chatcn-fg inline-flex items-center gap-1 font-medium underline-offset-2 hover:underline"
+        >
+          Learn more
+          <ExternalLinkIcon className="size-3" aria-hidden />
+          <span className="sr-only"> about installing a limpet (opens in a new tab)</span>
+        </a>
+      </p>
+      <Button asChild size="sm" className="mt-3 w-full">
+        <OrgLink href="?addHost=1" onClick={() => setOpenMobile(false)}>
+          Add host
+        </OrgLink>
+      </Button>
+    </div>
+  );
 }
 
 export function AppSidebar({ user, counts, organizations, canCreate, ...props }: Props) {
@@ -49,6 +85,11 @@ export function AppSidebar({ user, counts, organizations, canCreate, ...props }:
               {groups.map((group, i) => (
                 <NavGroup key={group.title ?? i} {...group} navUrls={navUrls} />
               ))}
+              {!counts.hasAgents && (
+                <AdminOnly>
+                  <FirstLimpetCard />
+                </AdminOnly>
+              )}
             </SidebarContent>
             <div className="px-2 pt-2">
               <SettingsLink />

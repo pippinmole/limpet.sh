@@ -5,7 +5,7 @@ import type { NavCounts } from "@/components/layout/types";
 import { pool } from "./db";
 import { AGENT_STATUS_SQL } from "./queries";
 
-// The sidebar's "needs action" badges and the Swarm switch, in one round
+// The sidebar's badges and visibility flags, in one round
 // trip (the dashboard layout reads it on each server render).
 // - vulnsUrgent: distinct vulnerabilities with an open finding that is in
 //   KEV or critical (findings.severity, as Go assessed it) on an active host,
@@ -17,6 +17,7 @@ import { AGENT_STATUS_SQL } from "./queries";
 // - staleAgents: agents that went quiet or never reported, not revoked.
 // - firingAlerts: alert instances firing now on active hosts.
 // - hasSwarm: as queries-docker-fleet.ts hasSwarm.
+// - hasAgents: any non-revoked limpet, even before its first report.
 export const getNavCounts = cache(async function getNavCounts(
   workspaceId: string,
 ): Promise<NavCounts> {
@@ -26,6 +27,7 @@ export const getNavCounts = cache(async function getNavCounts(
     stale_agents: string;
     firing_alerts: string;
     has_swarm: boolean;
+    has_agents: boolean;
   }>(
     `WITH agent_status AS (
        SELECT a.id, ${AGENT_STATUS_SQL} AS status FROM agents a WHERE a.workspace_id = $1
@@ -47,6 +49,7 @@ export const getNavCounts = cache(async function getNavCounts(
         WHERE h.workspace_id = $1 AND h.archived_at IS NULL
           AND ha.any_active AND NOT ha.any_online) AS stale_hosts,
        (SELECT count(*) FROM agent_status WHERE status IN ('stale', 'never')) AS stale_agents,
+       EXISTS (SELECT 1 FROM agent_status WHERE status <> 'revoked') AS has_agents,
        (SELECT count(*) FROM alert_instances ai JOIN hosts h ON h.id = ai.host_id
         WHERE ai.workspace_id = $1 AND ai.state = 'firing' AND h.archived_at IS NULL) AS firing_alerts,
        EXISTS (SELECT 1 FROM swarm_clusters sc WHERE sc.workspace_id = $1)
@@ -63,5 +66,6 @@ export const getNavCounts = cache(async function getNavCounts(
     staleAgents: Number(r?.stale_agents ?? 0),
     firingAlerts: Number(r?.firing_alerts ?? 0),
     hasSwarm: r?.has_swarm ?? false,
+    hasAgents: r?.has_agents ?? false,
   };
 });
