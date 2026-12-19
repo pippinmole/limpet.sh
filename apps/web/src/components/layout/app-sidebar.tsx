@@ -42,23 +42,22 @@ function FirstLimpetCard() {
         Connect your first server
       </p>
       <p className="text-chatcn-fg-muted mt-1.5 text-xs leading-5">
-        Install a limpet to see vulnerabilities and open ports.
-      </p>
-      <Button asChild size="sm" className="mt-3 w-full">
-        <OrgLink href="?addHost=1" onClick={() => setOpenMobile(false)}>
-          Add host
-        </OrgLink>
-      </Button>
-      <Button asChild variant="ghost" size="sm" className="mt-1 w-full">
+        Install a limpet to see vulnerabilities and open ports.{" "}
         <a
           href="https://docs.limpet.sh/docs/core/install-agent"
           target="_blank"
           rel="noopener noreferrer"
+          className="text-chatcn-fg inline-flex items-center gap-1 font-medium underline-offset-2 hover:underline"
         >
           Learn more
           <ExternalLinkIcon className="size-3" aria-hidden />
           <span className="sr-only"> about installing a limpet (opens in a new tab)</span>
         </a>
+      </p>
+      <Button asChild size="sm" className="mt-3 w-full">
+        <OrgLink href="?addHost=1" onClick={() => setOpenMobile(false)}>
+          Add host
+        </OrgLink>
       </Button>
     </div>
   );
