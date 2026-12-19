@@ -18,6 +18,7 @@ ENV_FILE=$ETC/agent.env
 UNIT=/etc/systemd/system/limpet-agent.service
 STATE=/var/lib/limpet
 CREDENTIALS=$STATE/credentials.json
+PAUSED=$STATE/paused
 
 version=$DEFAULT_VERSION
 server=
@@ -102,6 +103,11 @@ undo() {
       systemctl stop limpet-agent 2>/dev/null
       [ -n "$was_enabled" ] || systemctl disable --quiet limpet-agent 2>/dev/null
       echo "The previous version is back. It wasn't running before this, so it stays stopped." >&2
+      return
+    fi
+    if paused && ! supports_pause "$BIN"; then
+      systemctl stop limpet-agent 2>/dev/null
+      echo "The previous version is back. It cannot stay paused, so the service is stopped." >&2
       return
     fi
     systemctl restart limpet-agent
@@ -200,6 +206,9 @@ resolve_settings() {
   fi
   [ -n "$server" ] || die "--server or LIMPET_SERVER is required (the public URL of your limpet.sh API)"
   check_server "$server" || die "--server must look like https://host[:port], got: $server"
+  if paused && [ ! -s "$CREDENTIALS" ]; then
+    die "the paused agent has no saved credentials; resume it before enrolling again"
+  fi
   if [ -s "$CREDENTIALS" ]; then
     if [ -n "$token" ]; then
       token=
@@ -347,21 +356,36 @@ service_log() {
   [ -z "$_inv" ] || journalctl -q -o cat --no-pager _SYSTEMD_INVOCATION_ID="$_inv" 2>/dev/null
 }
 
-# healthy [reporting]: enrolled within 30 s, and up for 5 s in a row (a crash waits RestartSec=15, so it shows).
-# With reporting, it must also have pushed a snapshot, within 60 s; a failed push or enrollment fails at once, with
-# the agent's error in report_error. An upgraded agent that is up but can't report is not healthy.
+paused() { [ -e "$PAUSED" ] || [ -L "$PAUSED" ]; }
+
+supports_pause() {
+  runuser -u limpet-agent -- env -i "$1" --help 2>/dev/null | grep -Eqw 'down|pause'
+}
+
+# Require five consecutive seconds of service activity. A paused agent must
+# confirm its state in the current invocation, and a reporting agent must push
+# a snapshot. Rollback uses the same pause check and otherwise checks liveness.
 healthy() {
   _waited=0
   _up=0
   _limit=30
-  [ -z "${1:-}" ] || _limit=60
+  _mode=${1:-}
+  if paused; then
+    _mode=paused
+  elif [ "$_mode" = reporting ]; then
+    _limit=60
+  fi
   while [ "$_waited" -lt "$_limit" ] || [ "$_up" -gt 0 ]; do
-    if [ -n "${1:-}" ]; then
+    if [ "$_mode" = reporting ]; then
       report_error=$(service_log | grep -m 1 -e '\[local\] push failed' -e 'enrollment failed')
       [ -z "$report_error" ] || return 1
     fi
     if [ -s "$CREDENTIALS" ] && systemctl is-active --quiet limpet-agent &&
-      { [ -z "${1:-}" ] || service_log | grep -q '\[local\] pushed snapshot'; }; then
+      case $_mode in
+        paused) paused && service_log | grep -q 'agent is paused' ;;
+        reporting) service_log | grep -q '\[local\] pushed snapshot' ;;
+        *) true ;;
+      esac; then
       [ "$_up" -lt 5 ] || return 0
       _up=$((_up + 1))
     else
@@ -394,6 +418,10 @@ install_agent() {
   cp "$tmp_dir/$asset" "$new_bin"
   chmod 755 "$new_bin"
 
+  if paused && ! supports_pause "$new_bin"; then
+    die "limpet.sh $version does not support pause; choose a version that can keep the agent paused"
+  fi
+
   changing=1
   write_env
   write_unit
@@ -401,11 +429,18 @@ install_agent() {
   systemctl enable --quiet limpet-agent
   mv "$new_bin" "$BIN"
   systemctl restart limpet-agent || true # healthy decides
-  echo "Waiting for the agent's first report..."
+  if paused; then
+    echo "Waiting for the agent to start paused..."
+  else
+    echo "Waiting for the agent's first report..."
+  fi
   if ! healthy reporting; then
     [ -z "$report_error" ] || die "the agent $version can't reach $server:
   $report_error"
     journalctl -u limpet-agent -n 20 --no-pager >&2 || true
+    if paused; then
+      die "the agent $version did not start and confirm it was paused (log above)"
+    fi
     die "the agent $version did not start, or did not report to $server within a minute (log above)"
   fi
   drop_token
@@ -476,7 +511,12 @@ main() {
   install_agent
   echo
   echo "The limpet.sh agent $version is running. Server: $server"
-  echo "To see whether its reports arrive: journalctl -u limpet-agent. Upgrade: run this script again. Remove: run it with --uninstall."
+  if paused; then
+    echo "Reporting is paused. To resume: sudo limpet up."
+  else
+    echo "To see whether its reports arrive: journalctl -u limpet-agent."
+  fi
+  echo "Upgrade: run this script again. Remove: run it with --uninstall."
 }
 
 main "$@"

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"sync/atomic"
 	"time"
 
 	"github.com/pippinmole/limpet.sh/agent/internal/collector"
@@ -105,6 +106,19 @@ func runDaemon() {
 
 	ops := newOperations()
 
+	var paused atomic.Bool
+
+	initial, err := loadPaused(dataDir)
+	if err != nil {
+		log.Fatalf("read pause state: %v", err)
+	}
+
+	paused.Store(initial)
+
+	if initial {
+		log.Print("agent is paused")
+	}
+
 	if os.Getenv("RUNTIME_DIRECTORY") == "/run/limpet" {
 		listener, err := control.Listen(control.SocketPath, func(op string) control.Response {
 			if op == "config" {
@@ -112,7 +126,7 @@ func runDaemon() {
 				return control.Response{IntervalSeconds: int(interval.Seconds()), Docker: err == nil && info.Mode()&os.ModeSocket != 0}
 			}
 
-			if op == "rotate" {
+			if op == "rotate" || op == "down" || op == "up" {
 				return ops.request(op)
 			}
 
@@ -121,6 +135,11 @@ func runDaemon() {
 			}
 
 			response := tracker.Snapshot()
+			if paused.Load() {
+				response.State = "paused"
+				response.Error = ""
+			}
+
 			response.Version = version
 			response.IntervalSeconds = int(interval.Seconds())
 
@@ -143,6 +162,37 @@ func runDaemon() {
 	for {
 		op := command
 		command = ""
+
+		if op == "down" || op == "up" {
+			want := op == "down"
+
+			result := control.Response{State: "Reporting enabled"}
+			if want {
+				result.State = "Reporting paused"
+			}
+
+			if paused.Load() != want {
+				if err := savePaused(dataDir, want); err != nil {
+					result = control.Response{Error: "cannot persist pause state"}
+				} else {
+					paused.Store(want)
+
+					if !want {
+						nextLocal = time.Time{}
+					}
+				}
+			}
+
+			ops.complete(op, result)
+		} else if paused.Load() && op != "" {
+			ops.complete(op, control.Response{Error: "agent is paused. Run sudo limpet up"})
+		}
+
+		if paused.Load() {
+			command = <-ops.wake
+			continue
+		}
+
 		now := time.Now()
 		rotate := false
 

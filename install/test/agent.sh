@@ -263,6 +263,32 @@ case_upgrade_keeps_credentials() {
   check "the user's line is kept" grep -qx LIMPET_INTERVAL=10m "$etc/agent.env"
 }
 
+case_upgrade_keeps_paused() {
+  local before marker pid
+  before=$(sha "$state/credentials.json")
+  check "pause succeeds" "$cli" down
+  check "pause marker exists" [ -f "$state/paused" ]
+  marker=$(stat -c '%i' "$state/paused")
+  rm -f "$api_out/snapshot.json"
+  run --version 1.0.0
+  exits 0
+  check "installer reports paused state" said 'Reporting is paused'
+  check "service active while paused" active
+  check "pause marker kept" [ "$(stat -c '%i' "$state/paused")" = "$marker" ]
+  check "credentials unchanged" [ "$(sha "$state/credentials.json")" = "$before" ]
+  check "no new enrollment" [ "$(enrollments)" = 1 ]
+  check "no snapshot while paused" [ ! -e "$api_out/snapshot.json" ]
+
+  pid=$(systemctl show -P MainPID limpet-agent)
+  run --version 7.7.7 # its CLI does not advertise pause support
+  exits 1
+  check "unsupported version rejected" said 'does not support pause'
+  check "paused service not restarted" [ "$(systemctl show -P MainPID limpet-agent)" = "$pid" ]
+
+  check "resume succeeds" "$cli" up
+  wait_for 60 snapshot_from 1.0.0 || fail "no snapshot after resume"
+}
+
 case_good_signature() {
   cp "$rel/v1.0.0/SHA256SUMS" "$rel/v1.0.1/SHA256SUMS.sigstore.json" # the stub doesn't read it
   stub_cosign v3.1.3 0
@@ -452,7 +478,7 @@ wait_for 10 curl -s -o /dev/null http://127.0.0.1:22000 || { echo "port 22000 di
 # In order: later cases use the install made by earlier ones.
 for c in needs_server_and_token rejects_bad_values bad_checksum bad_signature warns_about_container \
   failed_first_install interrupted_first_install fresh_install syscall_filter snapshot_contents \
-  upgrade_keeps_credentials good_signature old_cosign_only_warns token_on_enrolled_host \
+  upgrade_keeps_credentials upgrade_keeps_paused good_signature old_cosign_only_warns token_on_enrolled_host \
   failed_upgrade_keeps_running crashing_upgrade_rolls_back interrupted_upgrade_rolls_back \
   unreachable_server_rolls_back failed_upgrade_of_stopped_agent no_docker_persists uninstall reinstall_after_uninstall docker_back_on; do
   echo "== $c"
