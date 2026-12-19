@@ -2,6 +2,7 @@
 
 import { ArrowLeftIcon, MinusIcon, NetworkIcon, ServerIcon } from "@limpet/ui/lib/chatcn-icons";
 import { Spinner } from "@limpet/ui/components/chatcn/spinner";
+import { useSearchParams } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,20 @@ function AddHostDialogControl({
   limitMessage?: string | null;
   agents: CollectorAgent[];
 }) {
+  const fromSidebar = useSearchParams().get("addHost") === "1";
+  const [open, setOpen] = useState(false);
+
+  function handleOpenChange(next: boolean) {
+    setOpen(next);
+
+    if (!next && fromSidebar) {
+      const url = new URL(window.location.href);
+
+      url.searchParams.delete("addHost");
+      window.history.replaceState(null, "", url);
+    }
+  }
+
   if (limitMessage)
     return (
       <p role="status" className="text-chatcn-fg-muted max-w-sm text-sm">
@@ -66,7 +81,7 @@ function AddHostDialogControl({
     );
 
   return (
-    <Dialog>
+    <Dialog open={open || fromSidebar} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button>Add host</Button>
       </DialogTrigger>

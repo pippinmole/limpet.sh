@@ -9,16 +9,17 @@ interface User {
 }
 
 // "Needs action" counts behind the nav badges (lib/queries-nav.ts), and
-// whether the Swarm item shows at all.
+// visibility of the Swarm item and first-limpet prompt.
 interface NavCounts {
   vulnsUrgent: number;
   staleHosts: number;
   staleAgents: number;
   firingAlerts: number;
   hasSwarm: boolean;
+  hasAgents: boolean;
 }
 
-type NavBadgeKey = Exclude<keyof NavCounts, "hasSwarm">;
+type NavBadgeKey = Exclude<keyof NavCounts, "hasSwarm" | "hasAgents">;
 type NavBadgeTone = "critical" | "warning";
 
 interface NavItem {
