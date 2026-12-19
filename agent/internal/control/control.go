@@ -17,7 +17,7 @@ import (
 
 const (
 	SocketPath       = "/run/limpet/agent.sock"
-	maxRequestBytes  = 4096
+	maxRequestBytes  = 8192
 	maxConcurrent    = 32
 	operationTimeout = 3 * time.Minute
 	requestTimeout   = 3 * time.Second
@@ -35,12 +35,13 @@ type Response struct {
 }
 
 type request struct {
+	Token     string `json:"token,omitempty"`
 	Operation string `json:"operation"`
 }
 
 // Listen starts a local Unix socket server. Only status and config are available
 // to non-root peers; all other operations require uid 0.
-func Listen(path string, handle func(string) Response) (io.Closer, error) {
+func Listen(path string, handle func(string, string) Response) (io.Closer, error) {
 	if handle == nil {
 		return nil, errors.New("control: nil handler")
 	}
@@ -88,6 +89,14 @@ func Listen(path string, handle func(string) Response) (io.Closer, error) {
 
 // Call sends one operation to the local daemon and decodes its response.
 func Call(path, op string) (Response, error) {
+	return send(path, op, "")
+}
+
+func Enroll(path, token string) (Response, error) {
+	return send(path, "enroll", token)
+}
+
+func send(path, op, token string) (Response, error) {
 	var zero Response
 	if !validOperation(op) {
 		return zero, errors.New("control: unknown operation")
@@ -105,7 +114,7 @@ func Call(path, op string) (Response, error) {
 	}
 
 	_ = c.SetDeadline(time.Now().Add(timeout))
-	if err := json.NewEncoder(c).Encode(request{Operation: op}); err != nil {
+	if err := json.NewEncoder(c).Encode(request{Operation: op, Token: token}); err != nil {
 		return zero, err
 	}
 
@@ -124,7 +133,7 @@ func Call(path, op string) (Response, error) {
 type server struct {
 	listener  net.Listener
 	path      string
-	handle    func(string) Response
+	handle    func(string, string) Response
 	slots     chan struct{}
 	done      chan struct{}
 	closeOnce sync.Once
@@ -191,7 +200,7 @@ func (s *server) serveConn(c net.Conn) {
 	}
 
 	enc := json.NewEncoder(c)
-	_ = enc.Encode(s.handle(req.Operation))
+	_ = enc.Encode(s.handle(req.Operation, req.Token))
 }
 
 func (s *server) Close() error {
@@ -204,7 +213,7 @@ func (s *server) Close() error {
 
 func validOperation(op string) bool {
 	switch op {
-	case "status", "config", "rotate", "down", "up", "sync":
+	case "enroll", "status", "config", "rotate", "down", "up", "sync":
 		return true
 	}
 

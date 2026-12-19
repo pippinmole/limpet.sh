@@ -71,7 +71,15 @@ func runDaemon() {
 	client := transport.New(serverURL)
 	credPath := filepath.Join(dataDir, "credentials.json")
 
-	creds, err := loadOrEnroll(client, credPath)
+	managed := os.Getenv("RUNTIME_DIRECTORY") == "/run/limpet"
+
+	creds, err := readEnrollmentCredentials(credPath)
+	if !managed || os.Getenv("LIMPET_ENROLLMENT_TOKEN") != "" {
+		creds, err = loadOrEnroll(client, credPath)
+	} else if errors.Is(err, os.ErrNotExist) {
+		err = nil
+	}
+
 	if err != nil {
 		log.Fatalf("enrollment failed: %v", err)
 	}
@@ -122,14 +130,51 @@ func runDaemon() {
 		log.Print("agent is paused")
 	}
 
-	if os.Getenv("RUNTIME_DIRECTORY") == "/run/limpet" {
-		listener, err := control.Listen(control.SocketPath, func(op string) control.Response {
+	var enrolled atomic.Bool
+	enrolled.Store(creds.AgentID != "")
+
+	first := make(chan storedCredentials, 1)
+
+	var enrolling atomic.Bool
+
+	if managed {
+		listener, err := control.Listen(control.SocketPath, func(op, token string) control.Response {
+			if op == "enroll" {
+				if !enrolling.CompareAndSwap(false, true) {
+					return control.Response{Error: "enrollment in progress"}
+				}
+				defer enrolling.Store(false)
+
+				if enrolled.Load() {
+					return control.Response{Error: "already enrolled"}
+				}
+
+				if validateToken(token) != nil {
+					return control.Response{Error: "invalid enrollment token"}
+				}
+
+				saved, saveErr := enrollWithToken(client, credPath, token)
+				if saveErr != nil {
+					return control.Response{Error: "enrollment failed. Check token, server and local storage"}
+				}
+
+				enrolled.Store(true)
+
+				first <- saved
+
+				return control.Response{State: "Enrolled"}
+			}
+
 			if op == "config" {
 				info, err := os.Stat(collect.DockerSocket)
 				return control.Response{IntervalSeconds: int(interval.Seconds()), Docker: err == nil && info.Mode()&os.ModeSocket != 0}
 			}
 
 			if op == "sync" || op == "rotate" || op == "down" || op == "up" {
+				if !enrolled.Load() {
+					return control.Response{Error: "not enrolled. Run sudo limpet up --token-file PATH"}
+				}
+
 				return ops.request(op)
 			}
 
@@ -138,6 +183,10 @@ func runDaemon() {
 			}
 
 			response := tracker.Snapshot()
+			if !enrolled.Load() {
+				response.State = "unenrolled"
+			}
+
 			if paused.Load() {
 				response.State = "paused"
 				response.Error = ""
@@ -152,6 +201,10 @@ func runDaemon() {
 			log.Fatalf("control socket: %v", err)
 		}
 		defer listener.Close()
+	}
+
+	if creds.AgentID == "" {
+		creds = <-first
 	}
 
 	ctx := context.Background()

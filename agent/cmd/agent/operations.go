@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"sync"
+	"time"
 
 	"github.com/pippinmole/limpet.sh/agent/internal/control"
 	"github.com/pippinmole/limpet.sh/agent/internal/terminal"
@@ -59,7 +60,7 @@ func (o *operations) complete(op string, response control.Response) {
 	close(pending.done)
 }
 
-func runOperation(op string, plain, asJSON bool, stdout, stderr io.Writer) int {
+func runOperation(op, tokenFile string, plain, asJSON bool, stdout, stderr io.Writer) int {
 	renderer := terminal.New(stdout, stderr, plain || asJSON)
 
 	var (
@@ -69,10 +70,14 @@ func runOperation(op string, plain, asJSON bool, stdout, stderr io.Writer) int {
 		guidance string
 	)
 
-	if os.Geteuid() != 0 {
+	switch {
+	case os.Geteuid() != 0:
 		result.Error = "root required"
 		guidance = "Run sudo limpet " + op
-	} else {
+	case tokenFile != "":
+		result = firstUp(tokenFile, renderer, asJSON, &progress)
+		guidance = "Run limpet status to check the agent."
+	default:
 		if !asJSON {
 			progress = renderer.Step(map[string]string{"sync": "Collecting and sending a fresh report", "rotate": "Rotating credentials", "down": "Pausing reporting", "up": "Resuming reporting"}[op])
 		}
@@ -99,7 +104,7 @@ func runOperation(op string, plain, asJSON bool, stdout, stderr io.Writer) int {
 	case result.Error == "":
 		progress.Finish(true, result.State)
 	case progress == nil:
-		renderer.Error(op+" requires root", guidance)
+		renderer.Error(result.Error, guidance)
 	default:
 		progress.Finish(false, result.Error+". "+guidance)
 	}
@@ -109,4 +114,44 @@ func runOperation(op string, plain, asJSON bool, stdout, stderr io.Writer) int {
 	}
 
 	return 0
+}
+
+func firstUp(path string, ui *terminal.Renderer, jsonMode bool, progress **terminal.Progress) control.Response {
+	token, err := readToken(path, os.Stdin)
+	if err != nil {
+		return control.Response{Error: err.Error()}
+	}
+
+	if !jsonMode {
+		*progress = ui.Step("Enrolling")
+	}
+
+	result, err := control.Enroll(control.SocketPath, token)
+	if err != nil {
+		return control.Response{Error: "daemon unavailable"}
+	}
+
+	if result.Error != "" {
+		return result
+	}
+
+	if !jsonMode {
+		(*progress).Finish(true, "Enrolled")
+		*progress = ui.Step("Collecting and uploading the first report")
+	}
+
+	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); {
+		status, err := control.Call(control.SocketPath, "status")
+		if err != nil || status.State == "upload failed" || status.State == "paused" {
+			break
+		}
+
+		if status.LastSuccess != "" {
+			return control.Response{State: "First report sent"}
+		}
+
+		time.Sleep(250 * time.Millisecond)
+	}
+
+	return control.Response{State: "enrolled", Error: "credentials saved, first upload unconfirmed"}
 }
