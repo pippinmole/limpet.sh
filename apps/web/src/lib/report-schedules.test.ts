@@ -195,6 +195,7 @@ describe("validateSchedule", () => {
     for (const minute of [-1, 60, 1.5]) {
       expect(validateSchedule({ ...weekly, minute }).fieldErrors.minute).toBeDefined();
     }
+
     for (const hour of [-1, 24, 9.5]) {
       expect(validateSchedule({ ...weekly, hour }).fieldErrors.hour).toBeDefined();
     }
