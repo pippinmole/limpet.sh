@@ -35,15 +35,13 @@ func TestDiscordSend(t *testing.T) {
 				t.Fatal("unexpected Discord request")
 			}
 
-			var got struct {
-				Content  string
-				Mentions struct{ Parse []string } `json:"allowed_mentions"`
-			}
+			var got discordPayload
 			if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
 				t.Fatal(err)
 			}
 
-			if !strings.Contains(got.Content, "Test notification") || got.Mentions.Parse == nil || len(got.Mentions.Parse) != 0 {
+			if len(got.Embeds) != 1 || got.Embeds[0].Title != "Discord connected" ||
+				got.AllowedMentions.Parse == nil || len(got.AllowedMentions.Parse) != 0 {
 				t.Fatalf("unexpected payload: %+v", got)
 			}
 
@@ -61,14 +59,54 @@ func TestDiscordReport(t *testing.T) {
 	const link = "https://example.org/reports/1"
 
 	n := notify.Notification{
-		Kind:   notify.KindReport,
-		Report: &notify.Report{URL: link, Snapshot: &reports.Snapshot{Headline: reports.Headline{PatchNow: 3}}},
-		Rule:   &notify.RuleRef{Name: "@everyone" + strings.Repeat("🐚", 1000)},
+		Kind: notify.KindReport,
+		Report: &notify.Report{URL: link, Snapshot: &reports.Snapshot{
+			Headline: reports.Headline{PatchNow: 3},
+			Changes:  &reports.Changes{Metrics: map[string]reports.MetricChange{"patch_now": {Delta: 2}}},
+		}},
 	}
 
-	got := discordMessage(n).Content
-	if !strings.Contains(got, "Patch now (KEV): 3") || !strings.HasSuffix(got, "<"+link+">") || len(got) > 2000 || !utf8.ValidString(got) {
-		t.Errorf("invalid report: %s", got)
+	got := discordMessage(n).Embeds[0]
+	if got.URL != link || got.Color != discordRed || len(got.Fields) != 9 ||
+		got.Fields[0] != (discordField{Name: "Patch now (KEV)", Value: "3 (+2)", Inline: true}) {
+		t.Errorf("invalid report: %+v", got)
+	}
+}
+
+func TestDiscordAlert(t *testing.T) {
+	long := strings.Repeat("🐚", 2000)
+	e := notify.Event{
+		Type: notify.EventAlertFiring, URL: "https://example.org/alerts",
+		Alert: &notify.Alert{Title: long}, Finding: &notify.Finding{KEV: true, SourcePackage: long},
+	}
+	n := notify.Notification{Kind: notify.KindAlert, Events: []notify.Event{e}, Rule: &notify.RuleRef{Name: "@everyone" + long}}
+
+	got := discordMessage(n).Embeds[0]
+	if got.Color != discordRed || got.URL != e.URL || len(got.Title) > 256 || len(got.Description) > 4096 ||
+		len(got.Footer.Text) > 530 || !utf8.ValidString(got.Title+got.Description+got.Footer.Text) {
+		t.Error("invalid critical alert or truncation")
+	}
+
+	n.Events[0].Type = notify.EventAlertResolved
+	n.Events[0].Alert.Title = "Outdated package"
+
+	got = discordMessage(n).Embeds[0]
+	if got.Color != discordGreen || !strings.Contains(got.Author.Name, "Resolved") {
+		t.Error("resolution should take precedence over KEV")
+	}
+}
+
+func TestDiscordDigest(t *testing.T) {
+	n := notify.Notification{
+		Kind: notify.KindDigest, Summary: "Digest: Fleet", OrgURL: "https://example.org",
+		Events: make([]notify.Event, 12),
+	}
+	n.Events[0].URL = n.OrgURL + "/a"
+	n.Events[1].URL = n.OrgURL + "/b"
+
+	got := discordMessage(n).Embeds[0]
+	if got.Title != "Fleet" || got.URL != n.OrgURL || !strings.Contains(got.Description, "…and 2 more") {
+		t.Errorf("unexpected digest: %+v", got)
 	}
 }
 
