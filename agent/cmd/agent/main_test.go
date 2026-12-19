@@ -41,6 +41,8 @@ func TestConfigHelpHierarchy(t *testing.T) {
 		{[]string{"config", "--help"}, "show ", "daemon"},
 		{[]string{"config"}, "show ", "daemon"},
 		{[]string{"help", "config", "show"}, "--json", "daemon"},
+		{[]string{"--plain", "config", "-h"}, "set ", "daemon"},
+		{[]string{"config", "set", "--help"}, "interval DURATION", "--json"},
 	} {
 		var out, errOut bytes.Buffer
 		if code := dispatch(tc.args, &out, &errOut); code != 0 || errOut.Len() != 0 || !strings.Contains(out.String(), tc.want) || strings.Contains(out.String(), tc.absent) {

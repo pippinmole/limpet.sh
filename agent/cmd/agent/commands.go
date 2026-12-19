@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 
@@ -87,6 +88,25 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 	}
 	show.Flags().BoolVar(&asJSON, "json", false, "Output JSON")
 	config.AddCommand(show)
+	config.AddCommand(&cobra.Command{
+		Use:     "set interval DURATION",
+		Short:   "Change the reporting interval (sudo)",
+		Example: "  sudo limpet config set interval 30m",
+		Args: func(cmd *cobra.Command, args []string) error {
+			if err := cobra.ExactArgs(2)(cmd, args); err != nil {
+				return err
+			}
+
+			if args[0] != "interval" {
+				return errors.New("expected interval DURATION")
+			}
+
+			return nil
+		},
+		Run: func(_ *cobra.Command, args []string) {
+			exitCode = setInterval(args[1], plain, stdout, stderr)
+		},
+	})
 	root.AddCommand(config)
 
 	for name, short := range map[string]string{
