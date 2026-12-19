@@ -84,9 +84,9 @@ func confirmLogout(options operationOptions, jsonMode bool, renderer *terminal.R
 	case options.force:
 		renderer.Confirm("Replace this enrollment?", "This will revoke this agent before enrolling again.", "If enrollment fails, this machine will stay logged out.")
 	case options.localOnly:
-		renderer.Confirm("Log out locally?", "This will clear local credentials only.", "Revoke this agent in the dashboard to prevent further use.")
+		renderer.Confirm("Log out locally?", "Reporting will stop. The server credential may still work.", "Revoke this agent in the dashboard to prevent further use.")
 	default:
-		renderer.Confirm("Log out of Limpet?", "This will stop reporting and revoke this agent.", "Your hosts and history will be preserved.")
+		renderer.Confirm("Log out of Limpet?", "Reporting will stop and Limpet will revoke this agent.", "Your hosts and history will be preserved.")
 	}
 
 	var answer string
@@ -105,7 +105,7 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 		return runDown(socketPath, renderer, asJSON)
 	}
 
-	if !wizard && op != "sync" {
+	if !wizard && op == "up" {
 		defer renderer.Frame("limpet " + op)()
 	}
 
@@ -133,7 +133,7 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 			defer renderer.Frame("limpet up")()
 		}
 	default:
-		if !asJSON && (op != "sync" || !renderer.Plain) {
+		if !renderer.Plain {
 			progress = renderer.Step(map[string]string{"sync": "Collecting and sending a fresh report", "logout": "Logging out"}[op])
 		}
 
@@ -177,11 +177,8 @@ func finishOperation(renderer *terminal.Renderer, op string, options operationOp
 		if err := json.NewEncoder(stdout).Encode(result); err != nil {
 			return 1
 		}
-	case op == "logout" && !options.localOnly && result.State == logoutComplete && result.Error == "":
-		progress.Finish(true, "Credentials revoked")
-		renderer.Success("Local credentials cleared")
-		renderer.Line(stdout, "")
-		renderer.Success("Successfully logged out")
+	case op == "logout":
+		return renderLogout(renderer, options, result, progress)
 	case op == "up" && result.State == "First report sent" && result.Error == "" && progress == nil:
 		renderer.Success("You're up and running!")
 		renderer.Line(stdout, "    First report sent. Check reporting with "+renderer.Command("limpet status"))
@@ -208,9 +205,7 @@ func finishOperation(renderer *terminal.Renderer, op string, options operationOp
 		progress.Finish(false, result.Error+guidance)
 	}
 
-	if op == "logout" && result.Error == "" && !asJSON {
-		renderLoginSteps(renderer)
-	} else if result.Hint != "" && !asJSON {
+	if result.Hint != "" && !asJSON {
 		output := stdout
 		if result.Error != "" {
 			output = stderr
@@ -265,18 +260,4 @@ func (b upBackend) waitForReport(socketPath string) control.Response {
 	}
 
 	return control.Response{State: "enrolled", Error: "credentials saved, first upload unconfirmed"}
-}
-
-func renderLoginSteps(r *terminal.Renderer) {
-	r.Heading("To log back in")
-
-	path := "Limpets → Install a limpet"
-	if r.Plain {
-		path = "Limpets > Install a limpet"
-	}
-
-	r.Line(r.Out, "    "+r.Number(1)+" Open "+path+" in the dashboard.")
-	r.Line(r.Out, "    "+r.Number(2)+" Generate a new enrollment token.")
-	r.Line(r.Out, "    "+r.Number(3)+" Run "+r.Command("sudo limpet up"))
-	r.Line(r.Out, "    "+r.Number(4)+" Paste the token when prompted.\n")
 }

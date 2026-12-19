@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pippinmole/limpet.sh/agent/internal/control"
 	"github.com/pippinmole/limpet.sh/agent/internal/terminal"
 	"github.com/pippinmole/limpet.sh/agent/internal/transport"
 )
@@ -90,19 +91,43 @@ func TestLogoutCommands(t *testing.T) {
 	}
 }
 
-func TestLoginSteps(t *testing.T) {
-	for _, plain := range []bool{true, false} {
-		var out bytes.Buffer
-		renderLoginSteps(&terminal.Renderer{Out: &out, Plain: plain})
+func TestLogoutOutput(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		local  bool
+		result control.Response
+		want   []string
+	}{
+		{"already", false, control.Response{State: "Already logged out"}, []string{"Already logged out", "no local credentials"}},
+		{"full", false, control.Response{State: logoutComplete}, []string{"Logged out", "Credentials revoked and cleared", "Install a limpet", asRoot("limpet up")}},
+		{"local", true, control.Response{State: "Logged out locally"}, []string{"Logged out locally", "may still work", "dashboard", asRoot("limpet up")}},
+		{"revocation", false, control.Response{Error: logoutUnconfirmed}, []string{"credentials retained", "limpet logout --local-only"}},
+		{"cleanup", false, control.Response{Error: logoutCleanupError}, []string{"storage", "limpet logout --local-only"}},
+		{"permissions", true, control.Response{Error: "root required"}, []string{"limpet logout --local-only"}},
+		{"unenrolled", false, control.Response{State: "unenrolled", Error: "Run limpet up"}, []string{"Host not enrolled"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, plain := range []bool{true, false} {
+				var out, errs bytes.Buffer
 
-		got := out.String()
-		if strings.Contains(got, "\x1b") == plain || strings.Count(got, "sudo limpet up") != 1 {
-			t.Fatalf("unexpected login instructions: %q", got)
-		}
+				ui := &terminal.Renderer{Out: &out, Err: &errs, Plain: plain}
+				code := finishOperation(ui, "logout", operationOptions{localOnly: tc.local}, false, tc.result, nil, "")
 
-		lines := strings.Split(strings.TrimSpace(got), "\n")
-		if len(lines) != 6 || !strings.Contains(lines[2], "Install a limpet") || !strings.Contains(lines[3], "Generate") || !strings.Contains(lines[4], "sudo limpet up") || !strings.Contains(lines[5], "Paste") {
-			t.Fatalf("expected four separate steps: %q", got)
-		}
+				got, other := out.String(), errs.String()
+				if tc.result.Error != "" {
+					got, other = other, got
+				}
+
+				if (code == 0) != (tc.result.Error == "") || other != "" || strings.Contains(got, "\x1b") == plain || (tc.local && strings.Contains(got, "Credentials revoked")) {
+					t.Fatalf("code %d, stdout %q, stderr %q", code, out.String(), errs.String())
+				}
+
+				for _, part := range tc.want {
+					if !strings.Contains(got, part) {
+						t.Fatalf("missing %q in %q", part, got)
+					}
+				}
+			}
+		})
 	}
 }
