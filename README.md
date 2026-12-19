@@ -13,7 +13,7 @@ are exploiting, not by raw CVSS.
 [![Release](https://img.shields.io/github/v/release/pippinmole/limpet.sh?sort=semver)](https://github.com/pippinmole/limpet.sh/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[Sign up](https://limpet.sh/) · [Self-host](#self-host) · [Documentation](https://docs.limpet.sh/docs/core)
+[Sign up](https://limpet.sh/) · [Self-host](#getting-started) · [Documentation](https://docs.limpet.sh/docs/core)
 
 </div>
 
@@ -38,40 +38,26 @@ You'll get notified straight away.
 
 ## Getting started
 
-[Sign up at limpet.sh](https://limpet.sh/) to monitor up to five servers per
-organization for free, or self-host the platform.
-
-### Self-host
-
-[Requirements](https://docs.limpet.sh/docs/core/install-platform#before-you-start) ·
-[Reverse proxy](https://docs.limpet.sh/docs/core/reverse-proxy) ·
-[Configuration](https://docs.limpet.sh/docs/core/configuration)
+[Start free on limpet.sh](https://limpet.sh/) or [self-host the platform](https://docs.limpet.sh/docs/core/install-platform)
+with one command on a server running Docker Compose.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/platform.sh | sudo sh
 ```
 
-For unattended installs, set both public URLs.
+Next, [add your first Debian or Ubuntu server](https://docs.limpet.sh/docs/core/install-agent).
+Use the [host install script](https://docs.limpet.sh/docs/core/install-agent#install-with-systemd) **(recommended)** or run it with
+[Docker](https://docs.limpet.sh/docs/core/install-agent#run-in-docker) or [Docker Compose](agent/docker-compose.example.yml).
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/platform.sh \
-  | sudo LIMPET_URL=https://limpet.example.com LIMPET_API_URL=https://api.limpet.example.com sh
-```
+<details>
+<summary>Agent permissions and Docker image</summary>
 
-### Add a host
+The host installer grants [root-equivalent Docker access](https://docs.limpet.sh/docs/core/agent-security)
+if the `docker` group exists. Add `--no-docker` to opt out.
 
-The agent currently supports Debian and Ubuntu.
+The container image is `ghcr.io/pippinmole/limpet-agent:0.3.1`.
 
-[Generate an enrollment token](https://docs.limpet.sh/docs/core/install-agent#get-an-enrollment-token)
-in your dashboard, then choose how to install the agent.
-
-- **[Install on the host](https://docs.limpet.sh/docs/core/install-agent#install-with-systemd) (recommended)** using the systemd script from your dashboard.
-- **Run in [Docker](https://docs.limpet.sh/docs/core/install-agent#run-in-docker) or [Docker Compose](agent/docker-compose.example.yml)** with `ghcr.io/pippinmole/limpet-agent:0.3.1`.
-
-The agent connects outbound and never runs commands from the server.
-[Docker access](https://docs.limpet.sh/docs/core/agent-security) grants root-equivalent
-privileges. The host script enables it when the `docker` group exists.
-Add `--no-docker` to opt out.
+</details>
 
 ## Development
 
