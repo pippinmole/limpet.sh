@@ -71,6 +71,24 @@ func dispatchAt(socketPath string, args []string, stdout, stderr io.Writer) int 
 	status.Flags().BoolVar(&asJSON, "json", false, "Output JSON")
 	root.AddCommand(status)
 
+	config := &cobra.Command{
+		Use:   "config",
+		Short: "Manage agent settings",
+		Args:  cobra.NoArgs,
+		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+	}
+	show := &cobra.Command{
+		Use:   "show",
+		Short: "Inspect active settings",
+		Args:  cobra.NoArgs,
+		Run: func(_ *cobra.Command, _ []string) {
+			exitCode = showConfig(socketPath, plain, asJSON, stdout, stderr)
+		},
+	}
+	show.Flags().BoolVar(&asJSON, "json", false, "Output JSON")
+	config.AddCommand(show)
+	root.AddCommand(config)
+
 	cmd, err := root.ExecuteC()
 	if err != nil {
 		terminal.New(stdout, stderr, plain).Error(err.Error(), "Run "+cmd.CommandPath()+" --help for usage.")
