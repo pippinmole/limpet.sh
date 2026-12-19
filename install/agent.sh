@@ -12,6 +12,7 @@ set -eu
 DEFAULT_VERSION="0.3.0"
 RELEASE_URL=${LIMPET_RELEASE_URL:-https://github.com/pippinmole/limpet.sh/releases/download}
 BIN=/usr/local/bin/limpet-agent
+CLI=/usr/local/bin/limpet
 ETC=/etc/limpet-agent
 ENV_FILE=$ETC/agent.env
 UNIT=/etc/systemd/system/limpet-agent.service
@@ -34,6 +35,37 @@ was_active=
 was_enabled=
 report_error=
 changing=
+
+# Standalone copy of the CLI banner (agent/internal/terminal/banner.go).
+green='' cyan='' bold='' reset=''
+show_banner() {
+  [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != dumb ] || return 0
+  green=$(printf '\033[32m')
+  # shellcheck disable=SC2034
+  cyan=$(printf '\033[1;36m')
+  bold=$(printf '\033[1m')
+  reset=$(printf '\033[0m')
+  printf '
+           \033[0;38;5;209m▄▄\033[0m
+        \033[0;38;5;209m▄\033[0;38;5;209;48;5;209m▀\033[0;38;5;209;48;5;223m▀\033[0;38;5;223;48;5;209m▀\033[0;38;5;209;48;5;223m▀\033[0;38;5;209;48;5;209m▀\033[0;38;5;130m▄\033[0m
+     \033[0;38;5;209m▄\033[0;38;5;209;48;5;209m▀\033[0;38;5;209;48;5;223m▀▀\033[0;38;5;223;48;5;209m▀\033[0;38;5;209;48;5;209m▀▀▀\033[0;38;5;223;48;5;223m▀\033[0;38;5;209;48;5;209m▀\033[0;38;5;130;48;5;130m▀\033[0m
+   \033[0;38;5;209m▄\033[0;38;5;209;48;5;209m▀\033[0;38;5;209;48;5;223m▀\033[0;38;5;223;48;5;209m▀\033[0;38;5;209;48;5;209m▀\033[0;38;5;232;48;5;232m▀▀\033[0;38;5;209;48;5;209m▀▀\033[0;38;5;232;48;5;232m▀▀\033[0;38;5;223;48;5;223m▀\033[0;38;5;209;48;5;209m▀\033[0;38;5;130;48;5;130m▀\033[0m      \033[1;38;5;209mlimpet\033[0;2m.sh\033[0m
+  \033[0;38;5;209;48;5;209m▀▀\033[0;38;5;223;48;5;217m▀\033[0;38;5;209;48;5;209m▀▀\033[0;38;5;209;48;5;217m▀\033[0;38;5;209;48;5;209m▀▀▀▀\033[0;38;5;209;48;5;217m▀\033[0;38;5;209;48;5;209m▀▀\033[0;38;5;223;48;5;217m▀\033[0;38;5;209;48;5;209m▀\033[0;38;5;130;48;5;130m▀\033[0m     Infrastructure monitoring
+   \033[0;38;5;217;48;5;60m▀▀▀▀▀▀▀▀▀▀▀▀▀▀\033[0m
+  \033[0;38;5;60;48;5;60m▀▀▀\033[0;38;5;239;48;5;60m▀\033[0;38;5;60;48;5;60m▀▀\033[0;38;5;60;48;5;239m▀▀\033[0;38;5;60;48;5;60m▀▀▀\033[0;38;5;239;48;5;60m▀▀\033[0;38;5;60;48;5;60m▀▀\033[0;38;5;60;48;5;239m▀\033[0m
+   \033[0;38;5;239m▀\033[0;38;5;60m▀▀▀▀▀▀▀▀▀\033[0;38;5;239m▀▀▀▀\033[0m
+
+'
+  printf '  %sInstalling Limpet%s\n\n' "$bold" "$reset"
+}
+
+success() {
+  if [ -n "$green" ]; then
+    printf '  %s✔%s %s\n' "$green" "$reset" "$1"
+  else
+    printf '%s\n' "$1"
+  fi
+}
 
 die() {
   echo "error: $*" >&2
@@ -154,7 +186,7 @@ check_support() {
     aarch64 | arm64) asset=limpet-agent_linux_arm64 ;;
     *) die "unsupported CPU architecture: $(uname -m) (amd64 and arm64 only)" ;;
   esac
-  for _c in curl sha256sum useradd; do
+  for _c in curl sha256sum useradd runuser; do
     command -v "$_c" >/dev/null 2>&1 || die "$_c is required"
   done
   grep -Eq '^ID(_LIKE)?=.*(debian|ubuntu)' /etc/os-release 2>/dev/null ||
@@ -208,7 +240,7 @@ download() {
   _want=$(awk -v f="$asset" '$2 == f { print $1 }' "$tmp_dir/SHA256SUMS")
   _got=$(sha256sum "$tmp_dir/$asset" | cut -d' ' -f1)
   [ "$_want" = "$_got" ] || die "checksum mismatch for $asset $version; nothing was installed"
-  echo "Checksum: ok."
+  success "Checksum: ok."
 
   if ! command -v cosign >/dev/null 2>&1; then
     echo "Signature: not checked (cosign is not installed)."
@@ -224,7 +256,7 @@ download() {
     --certificate-identity "https://github.com/pippinmole/limpet.sh/.github/workflows/release.yml@refs/tags/v$version" \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS) ||
     die "the signature of limpet.sh $version could not be verified (see above); nothing was installed"
-  echo "Signature: ok."
+  success "Signature: ok."
 }
 
 write_env() {
@@ -376,6 +408,29 @@ install_agent() {
   fi
   drop_token
   changing=
+  install_cli
+}
+
+remove_cli() {
+  if [ -L "$CLI" ] && [ "$(readlink "$CLI")" = "$BIN" ]; then
+    rm -f "$CLI"
+  fi
+}
+
+# Only change the link after a successful install, so rollback leaves it alone.
+# Older binaries fall through to daemon mode on unknown flags. With an empty
+# environment they exit at the missing server check, before collecting anything.
+install_cli() {
+  if ! runuser -u limpet-agent -- env -i "$BIN" --version 2>/dev/null | grep -q '^limpet-agent '; then
+    remove_cli
+    return 0
+  fi
+  if [ -L "$CLI" ] && [ "$(readlink "$CLI")" = "$BIN" ]; then
+    return 0
+  fi
+  if ! ln -sT "$BIN" "$CLI" 2>/dev/null; then
+    echo "warning: could not create $CLI, leaving existing paths unchanged. Use $BIN directly." >&2
+  fi
 }
 
 uninstall_agent() {
@@ -387,6 +442,7 @@ uninstall_agent() {
   _opted_out=
   ! opted_out || _opted_out=1
   rm -rf "$BIN" "$BIN.old" "$BIN.new" "$UNIT.old" "$ETC"
+  remove_cli
   echo "The limpet.sh agent is removed."
   [ -z "$_opted_out" ] || echo "Its saved --no-docker choice is gone too: pass --no-docker again if you reinstall."
   if [ -d "$STATE" ]; then
@@ -406,6 +462,7 @@ main() {
     uninstall_agent
     exit 0
   fi
+  show_banner
   check_support
   resolve_settings
   warn_container_agent
