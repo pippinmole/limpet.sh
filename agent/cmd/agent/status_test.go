@@ -8,8 +8,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/pippinmole/limpet.sh/agent/internal/control"
+	"github.com/pippinmole/limpet.sh/agent/internal/terminal"
 )
 
 func TestStatusDisplaysDaemonState(t *testing.T) {
@@ -21,10 +25,10 @@ func TestStatusDisplaysDaemonState(t *testing.T) {
 	for _, tc := range []struct {
 		state, summary, guidance string
 	}{
-		{"unconfigured", "Unconfigured", "Run " + sudo + "limpet up to configure and enroll this host."},
-		{"paused", "Paused", "Run " + sudo + "limpet up to resume reporting."},
-		{"unenrolled", "Unenrolled", "Run " + sudo + "limpet up to enroll this host."},
-		{"awaiting first push", "Awaiting first push", ""},
+		{"unconfigured", "Setup required", "Run " + sudo + "limpet up to configure and enroll this host."},
+		{"paused", "Reporting paused", "Run " + sudo + "limpet up to resume reporting."},
+		{"unenrolled", "Host not enrolled", "Run " + sudo + "limpet up to enroll this host."},
+		{"awaiting first push", "Waiting for first report", ""},
 		{"reporting", "Reporting", ""},
 		{"upload failed", "Upload failed", "Run " + sudo + "limpet sync to retry the upload."},
 	} {
@@ -42,7 +46,7 @@ func TestStatusDisplaysDaemonState(t *testing.T) {
 				}
 			}
 
-			if gotInterval := strings.Contains(stdout.String(), "30m0s"); gotInterval != (tc.state != "unenrolled" && tc.state != "unconfigured") {
+			if gotInterval := strings.Contains(stdout.String(), "every 30m"); gotInterval != (tc.state != "unenrolled" && tc.state != "unconfigured") {
 				t.Errorf("unexpected interval visibility in %q", stdout.String())
 			}
 
@@ -74,9 +78,9 @@ func TestStatusDisplaysKnownUploadDetails(t *testing.T) {
 	code := dispatchAt(path, []string{"status"}, &stdout, &stderr)
 	for _, expected := range []string{
 		"API URL        https://api.example.org",
-		"Last attempt   2026-12-18T12:30:00Z",
-		"Last accepted  2026-12-18T12:00:00Z",
-		"Upload error   timeout",
+		"2026-12-18T12:30:00Z",
+		"2026-12-18T12:00:00Z",
+		"Upload failed  timeout",
 	} {
 		if !strings.Contains(stdout.String(), expected) {
 			t.Errorf("status missing %q in %q", expected, stdout.String())
@@ -180,4 +184,65 @@ func statusTestSocket(t *testing.T) string {
 	t.Cleanup(func() { os.RemoveAll(dir) })
 
 	return filepath.Join(dir, "control.sock")
+}
+
+func TestStatusCompactTerminalOutput(t *testing.T) {
+	var out bytes.Buffer
+
+	ui := &terminal.Renderer{Out: &out}
+	now := time.Date(2026, 12, 18, 12, 32, 25, 0, time.UTC)
+	response := control.Response{
+		State: "reporting", IntervalSeconds: 3600,
+		LastAttempt: "2026-12-18T12:30:00Z", LastSuccess: "2026-12-18T12:30:01Z",
+		ServerURL: "https://api.example.org", Version: "v1.2.3",
+	}
+	renderStatus(ui, response, now)
+
+	want := `● Reporting  every 1h
+  Last accepted  2m ago  (2026-12-18T12:30:01Z)
+  API URL        https://api.example.org
+  Daemon version v1.2.3
+`
+	if got := ansi.Strip(out.String()); got != want {
+		t.Fatalf("unexpected status output:\n%s", got)
+	}
+
+	out.Reset()
+
+	response.State = "upload failed"
+	response.Error = "timeout\n\x1b[2J"
+	renderStatus(ui, response, now)
+
+	if got := ansi.Strip(out.String()); !strings.HasPrefix(got, "● Upload failed  timeout  [2J\n") || !strings.Contains(got, "Last attempt   2m ago") {
+		t.Fatalf("unexpected failure output: %q", got)
+	}
+}
+
+func TestStatusDaemonDiagnostics(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		systemd bool
+		want    []string
+		omit    string
+	}{
+		{"systemd", true, []string{"systemctl status limpet-agent --no-pager", "journalctl -u limpet-agent -n 50 --no-pager"}, "docker"},
+		{"no systemctl", false, []string{"ls -l /run/limpet/agent.sock", "docker ps -a", "docker logs --tail 50"}, "systemctl"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out bytes.Buffer
+
+			renderDaemonUnavailable(terminal.New(&out, nil, true), tc.systemd)
+
+			got := out.String()
+			for _, command := range tc.want {
+				if !strings.Contains(got, command) {
+					t.Errorf("missing %q in %q", command, got)
+				}
+			}
+
+			if strings.Contains(got, tc.omit) || strings.Contains(got, "\x1b") {
+				t.Errorf("unexpected guidance in %q", got)
+			}
+		})
+	}
 }

@@ -6,7 +6,10 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
+
+	"charm.land/lipgloss/v2"
 
 	"github.com/pippinmole/limpet.sh/agent/internal/control"
 	"github.com/pippinmole/limpet.sh/agent/internal/terminal"
@@ -48,9 +51,7 @@ func showStatus(socketPath string, plain, asJSON bool, stdout, stderr io.Writer)
 		}
 	} else {
 		ui := terminal.New(stdout, stderr, plain)
-		defer ui.Frame("limpet status")()
-
-		renderStatus(ui, response)
+		renderStatus(ui, response, time.Now())
 	}
 
 	if response.State == "daemon unavailable" {
@@ -60,67 +61,144 @@ func showStatus(socketPath string, plain, asJSON bool, stdout, stderr io.Writer)
 	return 0
 }
 
-func renderStatus(renderer *terminal.Renderer, response control.Response) {
-	run := func(command, purpose string) {
-		if os.Geteuid() != 0 {
-			command = "sudo " + command
-		}
-
-		renderer.Line(renderer.Out, fmt.Sprintf("  Run %s to %s.", renderer.Command(command), purpose))
-	}
-
-	switch response.State {
-	case "daemon unavailable":
-		renderer.Warn("Daemon unavailable")
-		renderer.Line(renderer.Out, "  "+daemonGuidance())
-
-		return
-	case "reporting":
-		renderer.Success("Reporting")
-	case "paused":
-		renderer.Warn("Paused")
-	case "unconfigured":
-		renderer.Warn("Unconfigured")
-	case "unenrolled":
-		renderer.Warn("Unenrolled")
-	case "awaiting first push":
-		renderer.Warn("Awaiting first push")
-	case "upload failed":
-		renderer.Warn("Upload failed")
+func renderStatus(ui *terminal.Renderer, response control.Response, now time.Time) {
+	muted := lipgloss.NewStyle()
+	if !ui.Plain {
+		muted = muted.Foreground(lipgloss.Color("245"))
 	}
 
 	row := func(label, value string) {
 		if value != "" {
-			renderer.Line(renderer.Out, fmt.Sprintf("  %-14s %s", label, terminal.Clean(value)))
+			ui.Line(ui.Out, "  "+muted.Render(fmt.Sprintf("%-14s", label))+" "+terminal.Clean(value))
 		}
 	}
+
+	run := func(command, purpose string) {
+		ui.Line(ui.Out, fmt.Sprintf("  Run %s to %s.", ui.Command(asRoot(command)), purpose))
+	}
+
+	var cadence string
+	if response.IntervalSeconds > 0 {
+		cadence = "every " + compactDuration(time.Duration(response.IntervalSeconds)*time.Second)
+	}
+
+	switch response.State {
+	case "daemon unavailable":
+		_, err := exec.LookPath("systemctl")
+		renderDaemonUnavailable(ui, err == nil)
+
+		return
+	case "unconfigured":
+		statusHeadline(ui, "209", "Setup required", "")
+	case "unenrolled":
+		statusHeadline(ui, "209", "Host not enrolled", "")
+	case "reporting":
+		statusHeadline(ui, "42", "Reporting", cadence)
+		row("Last accepted", reportTime(response.LastSuccess, now))
+	case "paused":
+		statusHeadline(ui, "209", "Reporting paused", "")
+		row("Last accepted", reportTime(response.LastSuccess, now))
+		row("Schedule", cadence)
+	case "awaiting first push":
+		statusHeadline(ui, "6", "Waiting for first report", cadence)
+		row("Last attempt", reportTime(response.LastAttempt, now))
+	case "upload failed":
+		reason := response.Error
+		if reason == "upload failed" {
+			reason = ""
+		}
+
+		statusHeadline(ui, "203", "Upload failed", reason)
+		row("Last attempt", reportTime(response.LastAttempt, now))
+		row("Last accepted", reportTime(response.LastSuccess, now))
+		row("Schedule", cadence)
+	}
+
 	row("API URL", response.ServerURL)
 	row("Daemon version", response.Version)
 
-	if response.State == "unconfigured" {
-		run("limpet up", "configure and enroll this host")
-		return
-	}
-
-	if response.State == "unenrolled" {
-		run("limpet up", "enroll this host")
-		return
-	}
-
-	if response.IntervalSeconds > 0 {
-		row("Interval", (time.Duration(response.IntervalSeconds) * time.Second).String())
-	}
-
-	row("Last attempt", response.LastAttempt)
-	row("Last accepted", response.LastSuccess)
-	row("Upload error", response.Error)
-
 	switch response.State {
+	case "unconfigured":
+		run("limpet up", "configure and enroll this host")
+	case "unenrolled":
+		run("limpet up", "enroll this host")
 	case "paused":
 		run("limpet up", "resume reporting")
 	case "upload failed":
 		run("limpet sync", "retry the upload")
 	}
+}
+
+func asRoot(command string) string {
+	if os.Geteuid() != 0 {
+		return "sudo " + command
+	}
+
+	return command
+}
+
+func statusHeadline(ui *terminal.Renderer, color, title, detail string) {
+	detail = terminal.Clean(detail)
+
+	if !ui.Plain {
+		title = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(color)).Render("● " + title)
+		if detail != "" {
+			detail = lipgloss.NewStyle().Foreground(lipgloss.Color("245")).Render(detail)
+		}
+	}
+
+	if detail != "" {
+		title += "  " + detail
+	}
+
+	ui.Line(ui.Out, title)
+}
+
+func renderDaemonUnavailable(ui *terminal.Renderer, systemd bool) {
+	statusHeadline(ui, "203", "Daemon unavailable", "")
+	ui.Line(ui.Out, "  Could not get status from the local agent.")
+
+	if systemd {
+		ui.Line(ui.Out, "  Service  "+ui.Command(asRoot("systemctl status limpet-agent --no-pager")))
+		ui.Line(ui.Out, "  Logs     "+ui.Command(asRoot("journalctl -u limpet-agent -n 50 --no-pager")))
+
+		return
+	}
+
+	ui.Line(ui.Out, "  Socket   "+ui.Command("ls -l "+control.SocketPath))
+	ui.Line(ui.Out, "  For Docker, run these on the host")
+	ui.Line(ui.Out, "    "+ui.Command("docker ps -a --filter volume=limpet-agent-data"))
+	ui.Line(ui.Out, "    "+ui.Command("docker logs --tail 50 CONTAINER_ID"))
+}
+
+func compactDuration(d time.Duration) string {
+	s := d.String()
+	if d > 0 && d%time.Minute == 0 {
+		s = strings.TrimSuffix(s, "0s")
+		if d%time.Hour == 0 {
+			s = strings.TrimSuffix(s, "0m")
+		}
+	}
+
+	return s
+}
+
+func reportTime(raw string, now time.Time) string {
+	t, err := time.Parse(time.RFC3339, raw)
+	if err != nil || t.After(now) {
+		return raw
+	}
+
+	age := now.Sub(t).Truncate(time.Second)
+	if age >= 24*time.Hour {
+		return fmt.Sprintf("%dd ago  (%s)", age/(24*time.Hour), raw)
+	}
+
+	if age >= time.Minute {
+		age = age.Truncate(time.Minute)
+	}
+
+	return compactDuration(age) + " ago  (" + raw + ")"
 }
 
 func daemonGuidance() string {
