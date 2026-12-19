@@ -12,6 +12,7 @@ func TestMinuteSchedule(t *testing.T) {
 			t.Errorf("accepted minute %d", minute)
 		}
 	}
+
 	for _, tc := range []struct {
 		hour, minute int
 		want         string
