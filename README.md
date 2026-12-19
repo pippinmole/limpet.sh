@@ -47,8 +47,7 @@ You'll get notified straight away.
 
 2. **[Add your first server](https://docs.limpet.sh/docs/core/install-agent).** On Debian or Ubuntu, install the agent
    with the [host script](https://docs.limpet.sh/docs/core/install-agent#install-with-systemd) **(recommended)** or run it with
-   [Docker](https://docs.limpet.sh/docs/core/install-agent#run-in-docker "ghcr.io/pippinmole/limpet-agent:0.3.1")
-   or [Docker Compose](agent/docker-compose.example.yml).
+   [Docker Compose](https://docs.limpet.sh/docs/core/install-agent#use-docker-compose "ghcr.io/pippinmole/limpet-agent:0.3.1").
 
 ## 🛠️ Development
 
