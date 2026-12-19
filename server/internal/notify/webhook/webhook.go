@@ -45,7 +45,8 @@ type Notifier struct {
 	// Now is the signing clock (tests); nil = time.Now.
 	Now func() time.Time
 
-	client *http.Client
+	client  *http.Client
+	discord bool
 }
 
 func New(g *netguard.Guard) *Notifier {
@@ -53,10 +54,14 @@ func New(g *netguard.Guard) *Notifier {
 }
 
 func (w *Notifier) Spec() notify.Spec {
+	if w.discord {
+		return discordSpec()
+	}
+
 	return notify.Spec{
 		Type:        Type,
 		Label:       "Webhook",
-		Description: "HTTPS POST of a JSON payload, signed with HMAC-SHA256.",
+		Description: "Signed JSON over HTTPS. Discord webhook URLs receive formatted messages.",
 		Fields: []notify.Field{
 			{
 				Key: "url", Sealed: true, Label: "URL", Type: notify.FieldURL, Required: true, MaxLength: 2048,
@@ -76,7 +81,11 @@ func (w *Notifier) Validate(cfg notify.Config) error {
 		return err
 	}
 
-	if cfg["secret"] == "" {
+	if w.discord {
+		if !isDiscordURL(cfg["url"]) {
+			return errors.New("enter a Discord webhook URL copied from the channel's integrations")
+		}
+	} else if cfg["secret"] == "" {
 		return errors.New("signing secret is missing")
 	}
 
@@ -125,7 +134,14 @@ func (w *Notifier) Send(ctx context.Context, cfg notify.Config, n notify.Notific
 		return res, notify.Permanent(err)
 	}
 
-	body, err := json.Marshal(n)
+	// Also support Discord URLs saved before the dedicated channel existed.
+	discord := w.discord || isDiscordURL(cfg["url"])
+	var payload any = n
+	if discord {
+		payload = discordMessage(n)
+	}
+
+	body, err := json.Marshal(payload)
 	if err != nil {
 		return res, notify.Permanent(err)
 	}
@@ -144,10 +160,12 @@ func (w *Notifier) Send(ctx context.Context, cfg notify.Config, n notify.Notific
 
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", UserAgent)
-	req.Header.Set(HeaderTimestamp, strconv.FormatInt(ts, 10))
-	req.Header.Set(HeaderSignature, Sign(cfg["secret"], ts, body))
-	req.Header.Set(HeaderDelivery, n.DeliveryID)
-	req.Header.Set(HeaderKind, n.Kind)
+	if !discord {
+		req.Header.Set(HeaderTimestamp, strconv.FormatInt(ts, 10))
+		req.Header.Set(HeaderSignature, Sign(cfg["secret"], ts, body))
+		req.Header.Set(HeaderDelivery, n.DeliveryID)
+		req.Header.Set(HeaderKind, n.Kind)
+	}
 
 	client := w.client
 	if client == nil {
@@ -156,6 +174,13 @@ func (w *Notifier) Send(ctx context.Context, cfg notify.Config, n notify.Notific
 
 	resp, err := client.Do(req)
 	if err != nil {
+		// net/http wraps transport errors with the URL, including the token.
+		if discord {
+			if errors.Is(err, netguard.ErrBlocked) {
+				return res, notify.Permanent(errors.New("Discord webhook destination blocked"))
+			}
+			return res, errors.New("could not reach Discord webhook")
+		}
 		if errors.Is(err, netguard.ErrBlocked) {
 			return res, notify.Permanent(err)
 		}
