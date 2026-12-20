@@ -715,6 +715,22 @@ func TestPropertyEvaluators(t *testing.T) {
 	if got := subjects(reboot); got != "h:" {
 		t.Fatalf("a failed collector resolved the alert: %q", got)
 	}
+
+	// An agent reporting other collectors but no reboot status is also unknown.
+	f.exec(`UPDATE snapshots SET collector_status = '{"os":{"status":"ok"}}' WHERE host_id = $1`, h)
+	f.evaluate(h)
+
+	if got := subjects(reboot); got != "h:" {
+		t.Fatalf("an absent reboot collector resolved the alert: %q", got)
+	}
+
+	// Legacy snapshots without a collectors map have authoritative fields.
+	f.exec(`UPDATE snapshots SET collector_status = NULL WHERE host_id = $1`, h)
+	f.evaluate(h)
+
+	if got := subjects(reboot); got != "" {
+		t.Fatalf("legacy snapshot did not clear the reboot alert: %q", got)
+	}
 }
 
 // ---- Dispatch: digests, rules that stop sending ----

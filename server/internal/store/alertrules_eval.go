@@ -239,7 +239,7 @@ func evalRebootRequired(ctx context.Context, tx pgx.Tx, _ alerting.Condition, ho
 		FROM unnest($1::uuid[]) AS h(id)
 		JOIN LATERAL (
 		  SELECT reboot_required, reboot_packages,
-		         (collector_status IS NULL OR collector_status -> 'reboot_required' ->> 'status' = 'ok') AS ok
+		         (collector_status IS NULL OR COALESCE(collector_status -> 'reboot_required' ->> 'status' = 'ok', false)) AS ok
 		  FROM snapshots WHERE host_id = h.id ORDER BY received_at DESC LIMIT 1
 		) s ON true
 		ORDER BY 1
