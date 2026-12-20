@@ -57,6 +57,7 @@ ExecStart=/usr/sbin/cupsd -l
 [Install]
 Also=cups.socket
 `),
+		"lib/systemd/system/listener@.socket":  unit("[Socket]\nListenStream=%i\n"),
 		"lib/systemd/system/cups.socket":       unit("[Socket]\nListenStream=/run/cups/cups.sock\n[Install]\nWantedBy=sockets.target\n"),
 		"lib/systemd/system/apt-daily.service": unit("[Unit]\nDescription=Daily apt download activities\n[Service]\nType=oneshot\nExecStart=/usr/lib/apt/apt.systemd.daily update\n"),
 		"lib/systemd/system/apt-daily.timer":   unit("[Timer]\nOnCalendar=*-*-* 6,18:00\n[Install]\nWantedBy=timers.target\n"),
@@ -76,6 +77,7 @@ WantedBy=multi-user.target
 		"etc/systemd/system/multi-user.target.wants/ssh.service":                link("/lib/systemd/system/ssh.service"),
 		"etc/systemd/system/multi-user.target.wants/cron.service":               link("/lib/systemd/system/cron.service"),
 		"etc/systemd/system/multi-user.target.wants/postgresql@15-main.service": link("/lib/systemd/system/postgresql@.service"),
+		"etc/systemd/system/sockets.target.wants/listener@1234.socket":          link("/lib/systemd/system/listener@.socket"),
 		"etc/systemd/system/sockets.target.wants/cups.socket":                   link("/lib/systemd/system/cups.socket"),
 		"etc/systemd/system/timers.target.wants/apt-daily.timer":                link("/lib/systemd/system/apt-daily.timer"),
 		"etc/systemd/system/snapd.service":                                      link("/dev/null"), // masked
