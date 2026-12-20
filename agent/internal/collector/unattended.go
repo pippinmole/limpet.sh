@@ -156,12 +156,15 @@ func readAptPeriodic(fsys fs.FS, name string, u *UnattendedUpgrades) error {
 		}
 
 		for _, stmt := range strings.Split(line, ";") {
-			key, val, ok := strings.Cut(strings.TrimSpace(stmt), " ")
-			if !ok {
+			stmt = strings.TrimSpace(stmt)
+
+			sep := strings.IndexAny(stmt, " \t")
+			if sep < 0 {
 				continue
 			}
 
-			val = strings.Trim(strings.TrimSpace(val), `"`)
+			key := stmt[:sep]
+			val := strings.Trim(strings.TrimSpace(stmt[sep:]), `"`)
 
 			switch strings.ToLower(key) {
 			case "apt::periodic::update-package-lists":

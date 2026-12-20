@@ -267,3 +267,20 @@ func TestCollectArch(t *testing.T) {
 		t.Error("no arch file: want error")
 	}
 }
+
+func TestCollectUnattendedUpgradesTabOverride(t *testing.T) {
+	fsys := fstest.MapFS{
+		"var/lib/apt/lists/lock":             {},
+		"etc/apt/apt.conf.d/20auto-upgrades": unit(`APT::Periodic::Update-Package-Lists "1"; APT::Periodic::Unattended-Upgrade "1";`),
+		"etc/apt/apt.conf.d/99off":           unit("APT::Periodic::Update-Package-Lists\t\"0\"; APT::Periodic::Unattended-Upgrade\t\"0\";"),
+	}
+
+	got, err := CollectUnattendedUpgrades(fsys, []Package{{Name: "unattended-upgrades", Ecosystem: "deb"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.Enabled || got.UpdatePackageLists != "0" || got.UnattendedUpgrade != "0" {
+		t.Errorf("expected both periodic settings disabled, got %+v", got)
+	}
+}
