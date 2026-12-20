@@ -125,8 +125,20 @@ func TestRemoteRunner(t *testing.T) {
 		t.Errorf("reported with nothing due")
 	}
 
-	// Unchanged config (304) keeps the backoff; a changed target is due now.
+	// Early wakeups must neither poll nor postpone the deadline.
 	r.poll(creds, now.Add(30*time.Second))
+
+	if fs.fetches != 1 {
+		t.Errorf("fetches before first deadline = %d, want 1", fs.fetches)
+	}
+
+	// Unchanged config (304) keeps the backoff and starts a new interval.
+	r.poll(creds, now.Add(time.Minute))
+	r.poll(creds, now.Add(90*time.Second))
+
+	if fs.fetches != 2 {
+		t.Errorf("fetches after first deadline = %d, want 2", fs.fetches)
+	}
 
 	if r.targets["h1"].fails != 1 {
 		t.Errorf("304 reset the target")
@@ -137,7 +149,7 @@ func TestRemoteRunner(t *testing.T) {
 	fs.cfg.Targets[0].Username = "monitor"
 	fs.mu.Unlock()
 
-	later := now.Add(40 * time.Second)
+	later := now.Add(2 * time.Minute)
 	r.poll(creds, later)
 
 	if tg := r.targets["h1"]; tg.fails != 0 || !tg.nextAt.Equal(later) || tg.cfg.Username != "monitor" {
@@ -148,7 +160,7 @@ func TestRemoteRunner(t *testing.T) {
 	fs.mu.Lock()
 	fs.cfg = transport.AgentConfig{Version: "v3"}
 	fs.mu.Unlock()
-	r.poll(creds, later)
+	r.poll(creds, later.Add(time.Minute))
 
 	if len(r.targets) != 0 {
 		t.Errorf("removed target kept: %v", r.targets)

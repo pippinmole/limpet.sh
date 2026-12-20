@@ -40,6 +40,7 @@ type remoteRunner struct {
 	collect  *snapshot.Collector
 	interval time.Duration
 
+	nextPoll    time.Time
 	etag        string
 	targets     map[string]*remoteTarget
 	keyReported bool
@@ -57,9 +58,11 @@ func newRemoteRunner(client *transport.Client, signer ssh.Signer, collect *snaps
 // whose settings changed (e.g. the user confirmed a host key) are due
 // immediately.
 func (r *remoteRunner) poll(creds storedCredentials, now time.Time) {
-	if r.unsupported {
+	if r.unsupported || now.Before(r.nextPoll) {
 		return
 	}
+
+	r.nextPoll = now.Add(configPollInterval)
 
 	cfg, etag, err := r.client.FetchConfig(creds.AgentID, creds.AgentSecret, r.etag)
 	if errors.Is(err, transport.ErrRemoteUnsupported) {

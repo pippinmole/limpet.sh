@@ -386,8 +386,8 @@ func runDaemon() {
 		}
 
 		if remote != nil {
-			remote.poll(creds, now)
-			rotate = remote.runDue(ctx, creds, now) || rotate
+			remote.poll(creds, time.Now())
+			rotate = remote.runDue(ctx, creds, time.Now()) || rotate
 		}
 		// Credential rotation is agent-initiated: the server only asks (a
 		// push response header); nothing it sends is ever executed.
@@ -413,8 +413,8 @@ func runDaemon() {
 				}
 			}
 
-			if poll := time.Now().Add(configPollInterval); poll.Before(wake) {
-				wake = poll
+			if remote.nextPoll.Before(wake) {
+				wake = remote.nextPoll
 			}
 		}
 
