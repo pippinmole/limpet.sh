@@ -8,7 +8,7 @@
 # workspace to `web` and its deps, install from the pruned manifests (a
 # cached layer until a package.json or the lockfile changes), then build.
 
-FROM oven/bun:1.4.2-alpine AS base
+FROM oven/bun:1.4.5-alpine AS base
 WORKDIR /app
 
 FROM base AS prune
