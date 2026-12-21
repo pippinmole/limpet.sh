@@ -50,12 +50,12 @@ From a clean checkout, prepare the pin PR.
 
 ```sh
 git fetch origin main
-git switch -c release-0.4.0 origin/main
+git switch -c releases/0.4.0 origin/main
 bash scripts/check-version-pins.sh --set 0.4.0
 bash scripts/check-version-pins.sh 0.4.0
 (cd apps/web && bun test src/lib/agent-image.test.ts)
 git commit -am "chore(release): pin 0.4.0"
-git push -u origin release-0.4.0
+git push -u origin releases/0.4.0
 gh pr create --base main --fill
 ```
 

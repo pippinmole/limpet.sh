@@ -57,7 +57,7 @@ release tag 1.1.0-rc.1 "$base"
 fails tag 1.1.0 "$base"
 release prepare v1.1.0
 git switch main
-git merge --ff-only release-1.1.0
+git merge --ff-only releases/1.1.0
 git push origin main
 fails tag 1.1.0 "$base"
 release tag 1.1.0 "$(git rev-parse HEAD)"

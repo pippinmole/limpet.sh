@@ -22,7 +22,7 @@ number='(0|[1-9][0-9]*)'
 pattern="^$number[.]$number[.]$number(-rc[.]$number)?$"
 [[ $version =~ $pattern && ${#version} -le 128 ]] || usage
 tag=v$version
-branch=release-$version
+branch=releases/$version
 
 verify() {
   local image digest arch
