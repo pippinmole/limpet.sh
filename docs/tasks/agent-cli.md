@@ -149,7 +149,7 @@ throughout and close it only after the final acceptance run. Keep this plan as a
 
 ## Verification and follow-up
 
-Run `hk check --all` before opening each PR and follow [repository checks](../../CLAUDE.md). Run
+Run `hk check --all` before opening each PR and follow [repository checks](../../AGENTS.md). Run
 `go test -race ./...` in `agent/` for concurrency changes. Extend the existing
 [installer suite](../../install/test/agent.sh) on disposable Linux CI only. It deletes real agent state.
 
