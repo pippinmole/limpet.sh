@@ -4,7 +4,6 @@ import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { AGENT_VERSION } from "./agent-image";
 import {
   AGENT_INSTALL_EXAMPLE,
   agentInstallCommand,
@@ -23,9 +22,14 @@ describe("install commands", () => {
       `curl -fsSL ${RAW}/agent.sh | sudo sh -s -- --install-only \\\n  --server https://api.example.com --version 1.2.3 \\\n  && sudo limpet up`,
     );
   });
-  test("agent command pins the dashboard release and quotes the server", () => {
-    expect(agentInstallCommand("https://a.example/?x=$(id)")).toContain(
-      `--server 'https://a.example/?x=$(id)' --version ${AGENT_VERSION}`,
+  test("without a release version, the script picks the latest release", () => {
+    expect(agentInstallCommand("https://api.example.com", null)).toBe(
+      `curl -fsSL ${RAW}/agent.sh | sudo sh -s -- --install-only \\\n  --server https://api.example.com \\\n  && sudo limpet up`,
+    );
+  });
+  test("agent command quotes the server", () => {
+    expect(agentInstallCommand("https://a.example/?x=$(id)", "1.2.3")).toContain(
+      "--server 'https://a.example/?x=$(id)' --version 1.2.3",
     );
   });
   test("shellQuote", () => {

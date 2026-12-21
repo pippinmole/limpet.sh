@@ -38,7 +38,8 @@ If the host is already enrolled, follow the [upgrade instructions](/docs/core/up
 ## Install with systemd
 
 Copy the first command from the dialog and run it on your server. On a release with the CLI, it looks like this
-with your API URL and release in place of the example values.
+with your API URL and release in place of the example values. A dashboard built from source leaves out `--version`, which
+installs the latest release.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/agent.sh | sudo sh -s -- --install-only \

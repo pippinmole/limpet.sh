@@ -1,7 +1,7 @@
 "use server";
 
 import { randomBytes } from "crypto";
-import { resolveAgentImage } from "@/lib/agent-image";
+import { releaseVersion, resolveAgentImage } from "@/lib/agent-image";
 import { getHostUsage, hostLimitMessage } from "@/lib/queries-limits";
 import { ForbiddenError, orRefusal, requireAdmin } from "@/lib/viewer";
 import { pool } from "@/lib/db";
@@ -23,13 +23,20 @@ export async function createEnrollmentToken(
 
 // createEnrollmentToken plus the database's issue time, which
 // getEnrollmentStatus takes (so browser clock skew doesn't matter), and
-// the agent image shown in the install dialog (lib/agent-image.ts, resolved
-// here on the server so LIMPET_AGENT_IMAGE works at runtime).
+// the agent version and image shown in the install dialog (lib/agent-image.ts,
+// resolved here on the server, whose environment has them).
 export async function issueEnrollmentToken(
   org: string,
   agentName?: string | null,
 ): Promise<
-  { ok: true; token: string; issuedAt: string; agentImage: string } | { ok: false; error: string }
+  | {
+      ok: true;
+      token: string;
+      issuedAt: string;
+      agentVersion: string | null;
+      agentImage: string;
+    }
+  | { ok: false; error: string }
 > {
   const viewer = await orRefusal(requireAdmin(org));
 
@@ -57,6 +64,7 @@ export async function issueEnrollmentToken(
     ok: true,
     token,
     issuedAt: rows[0].created_at.toISOString(),
+    agentVersion: releaseVersion(),
     agentImage: resolveAgentImage(),
   };
 }

@@ -1,5 +1,3 @@
-import { AGENT_VERSION } from "./agent-image";
-
 // GitHub raw on main until the domain is registered; install/ in the repo
 // holds the scripts these commands download.
 export const INSTALL_BASE_URL =
@@ -20,12 +18,13 @@ export function shellQuote(value: string): string {
   return /^[\w@%+=:,./-]+$/.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`;
 }
 
-// Pins this dashboard's release, so the host gets the agent version the
-// server runs, not whatever the latest release is by then.
-export function agentInstallCommand(serverUrl: string, version: string = AGENT_VERSION): string {
+// version is this dashboard's release (releaseVersion in agent-image.ts), so
+// the host gets the agent version the server runs, not whatever the latest
+// release is by then. null leaves it out, and the script picks the latest.
+export function agentInstallCommand(serverUrl: string, version: string | null): string {
   return [
     `${PIPE_AGENT} sh -s -- --install-only`,
-    `  --server ${shellQuote(serverUrl)} --version ${shellQuote(version)}`,
+    `  --server ${shellQuote(serverUrl)}${version ? ` --version ${shellQuote(version)}` : ""}`,
     "  && sudo limpet up",
   ].join(" \\\n");
 }

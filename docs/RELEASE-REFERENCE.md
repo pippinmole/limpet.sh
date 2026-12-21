@@ -48,9 +48,14 @@ The pipeline is [`.github/workflows/release.yml`](../.github/workflows/release.y
   images are pushed, and publishes it with the binaries attached, so
   installs only ever get a complete release. A pre-release is never the
   latest.
+- The dashboard pins no version either. The published web image is built
+  with its own (the `VERSION` build arg), and its install dialog shows the
+  agent of that release. A dashboard built from source leaves `--version`
+  out of the command and shows the `latest` image, because `main` can be
+  ahead of what is published.
 - The version is pinned in several other places, which must all agree:
-  the agent image in `apps/web/src/lib/agent-image.ts` (the dashboard's install command), `agent/docker-compose.example.yml`
-  and `README.md`; the server and web tag in `deploy/docker-compose.yml`
+  the agent image in `agent/docker-compose.example.yml` and `README.md`;
+  the server and web tag in `deploy/docker-compose.yml`
   (four `${LIMPET_VERSION:-X.Y.Z}` defaults) and `deploy/.env.example`.
   Between merging the release PR and publishing, the pins on `main` name
   a version that isn't published yet, so take the Compose files from a

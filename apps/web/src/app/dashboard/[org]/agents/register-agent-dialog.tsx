@@ -43,6 +43,7 @@ export function EnrollAgentPanel({ serverUrl }: { serverUrl: string }) {
   const [issued, setIssued] = useState<{
     token: string;
     issuedAt: string;
+    agentVersion: string | null;
     agentImage: string;
   } | null>(null);
   const [showToken, setShowToken] = useState(false);
@@ -97,8 +98,8 @@ export function EnrollAgentPanel({ serverUrl }: { serverUrl: string }) {
     );
   }
 
-  const { token, issuedAt, agentImage } = issued;
-  const hostCommand = agentInstallCommand(serverUrl);
+  const { token, issuedAt, agentVersion, agentImage } = issued;
+  const hostCommand = agentInstallCommand(serverUrl, agentVersion);
 
   const visibilityLabel = showToken ? "Hide token" : "Show token";
 

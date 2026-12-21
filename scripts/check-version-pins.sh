@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Checks (or sets) the release version pinned across the repo: the agent image
-# in the dashboard, README and agent compose example, and the server/web
-# version in deploy/. All must agree. The install/ scripts pin nothing: they
-# look up the latest release. See docs/RELEASING.md.
+# in the README and agent compose example, and the server/web version in
+# deploy/. All must agree. The install/ scripts pin nothing: they look up the
+# latest release. Nor does the dashboard: its image is built with its version.
+# See docs/RELEASING.md.
 #
 #   scripts/check-version-pins.sh              the pins agree, and the
 #                                              installer writes every env
@@ -21,7 +22,6 @@ agent_prefix='ghcr.io/pippinmole/limpet-agent:'
 # shellcheck disable=SC2016 # literal text, not an expansion
 compose_prefix='${LIMPET_VERSION:-'
 pins=(
-  "apps/web/src/lib/agent-image.ts|$agent_prefix"
   "agent/docker-compose.example.yml|$agent_prefix"
   "README.md|$agent_prefix"
   "deploy/docker-compose.yml|$compose_prefix"
