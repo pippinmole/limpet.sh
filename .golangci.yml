@@ -100,7 +100,7 @@ linters:
       # even if all enum members are not listed.
       default-signifies-exhaustive: true
       # Only run exhaustive check on switches with "//exhaustive:enforce" comment.
-      explicit-exhaustive-switch: true
+      explicit-exhaustive: true
     gocritic:
       disabled-checks:
         - badRegexp

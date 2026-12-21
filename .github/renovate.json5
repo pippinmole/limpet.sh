@@ -145,7 +145,7 @@
     },
     {
       description: "The linters and hk in mise.toml, plus hk.pkl",
-      matchDepNames: ["golangci-lint", "hadolint", "hk", "rumdl", "yamlfmt", "zizmor"],
+      matchDepNames: ["hadolint", "hk", "rumdl", "yamlfmt", "zizmor"],
       groupName: "lint tools",
       schedule: ["* * 1-7 * 1"],
     },
@@ -173,7 +173,8 @@
       // No age, for the reason above: go.mod would move ahead of the golang
       // image, and the image refuses to build a go.mod newer than itself.
       minimumReleaseAge: null,
-      matchDepNames: ["go", "golang"],
+      // An older golangci-lint can't always read a newer Go's compiled packages.
+      matchDepNames: ["go", "golang", "golangci-lint"],
       groupName: "Go toolchain",
       rangeStrategy: "bump",
       schedule: ["* * * * 1"],
