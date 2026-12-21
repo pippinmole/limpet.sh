@@ -113,6 +113,22 @@ STUB
   chmod +x "$stub/cosign"
 }
 
+# stub_latest [version]: what GitHub's releases/latest page says. Without a version, it can't be reached.
+stub_latest() {
+  stub=$top/curl
+  mkdir -p "$stub"
+  cat >"$stub/curl" <<STUB
+#!/bin/sh
+case "\$*" in
+  *" https://github.com/pippinmole/limpet.sh/releases/latest") ;;
+  *) PATH=/usr/bin:/bin exec curl "\$@" ;;
+esac
+[ -n "${1:-}" ] || exit 22
+printf %s "https://github.com/pippinmole/limpet.sh/releases/tag/v${1:-}"
+STUB
+  chmod +x "$stub/curl"
+}
+
 active() { systemctl is-active --quiet limpet-agent; }
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 said() { grep -q -e "$1" "$top/out"; }
@@ -143,6 +159,18 @@ case_rejects_bad_values() {
   exits 1
   check "names --token" said 'error: .*--token'
   check "doesn't print the token" lacks 'sec ret' "$top/out"
+  check "nothing installed" untouched
+}
+
+case_latest_version_unknown() {
+  local v
+  for v in '' 2.0.0-rc.1; do
+    stub_latest "$v"
+    run --server "$api" --token tok
+    exits 1
+    check "suggests --version (latest: '$v')" said 'error: Could not find the latest .*--version'
+  done
+  stub=$top/none
   check "nothing installed" untouched
 }
 
@@ -283,6 +311,19 @@ case_upgrade_keeps_credentials() {
   wait_for 60 snapshot_from 1.0.1 || fail "no snapshot from 1.0.1"
   check "one enrollment" [ "$(enrollments)" = 1 ]
   check "the user's line is kept" grep -qx LIMPET_INTERVAL=10m "$etc/agent.env"
+}
+
+# Back to the older release and up again, without --version.
+case_latest_version() {
+  local v
+  for v in 1.0.0 1.0.1; do
+    stub_latest "$v"
+    run
+    stub=$top/none
+    exits 0
+    check "installs $v" said "limpet $v is running"
+    check "$v is running" [ "$("$cli" --version | cut -d' ' -f2)" = "$v" ]
+  done
 }
 
 case_upgrade_keeps_paused() {
@@ -591,9 +632,9 @@ wait_for 10 curl -s -o /dev/null "$api" || { echo "stub API didn't start"; exit 
 wait_for 10 curl -s -o /dev/null http://127.0.0.1:22000 || { echo "port 22000 didn't open"; exit 1; }
 
 # In order: later cases use the install made by earlier ones.
-for c in terminal_output enrollment_arguments rejects_bad_values bad_checksum bad_signature warns_about_container \
+for c in terminal_output enrollment_arguments rejects_bad_values latest_version_unknown bad_checksum bad_signature warns_about_container \
   failed_first_install interrupted_first_install fresh_install syscall_filter snapshot_contents \
-  upgrade_keeps_credentials upgrade_keeps_paused good_signature old_cosign_only_warns token_on_enrolled_host \
+  upgrade_keeps_credentials latest_version upgrade_keeps_paused good_signature old_cosign_only_warns token_on_enrolled_host \
   failed_upgrade_keeps_running crashing_upgrade_rolls_back interrupted_upgrade_rolls_back \
   rejects_server_change failed_upgrade_of_stopped_agent no_docker_persists uninstall reinstall_after_uninstall docker_back_on install_only; do
   echo "== $c"

@@ -9,7 +9,6 @@
 # README's "Agent security model".
 set -eu
 
-DEFAULT_VERSION="0.3.2"
 RELEASE_URL=${LIMPET_RELEASE_URL:-https://github.com/pippinmole/limpet.sh/releases/download}
 BIN=/usr/local/bin/limpet-agent
 CLI=/usr/local/bin/limpet
@@ -20,7 +19,7 @@ STATE=/var/lib/limpet
 CREDENTIALS=$STATE/credentials.json
 PAUSED=$STATE/paused
 
-version=$DEFAULT_VERSION
+version= # empty: the latest release, see resolve_version
 server=
 token=
 install_only=
@@ -195,6 +194,23 @@ show_cursor() {
 }
 # --- End of terminal output.
 
+# --- Latest release: also the same block in agent.sh and platform.sh.
+# resolve_version: without --version, the newest stable release, which GitHub's releases/latest page redirects to.
+# release.yml creates that release last, with its files attached, so its images and binaries are all there.
+# Pre-releases are never "latest".
+resolve_version() {
+  [ -z "$version" ] || return 0
+  step "Finding the latest release"
+  version=$(curl -fsSLI --retry 3 -o /dev/null -w '%{url_effective}' \
+    https://github.com/pippinmole/limpet.sh/releases/latest) || version=
+  version=${version##*/releases/tag/v}
+  printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' ||
+    die "Could not find the latest limpet.sh release on GitHub. Try again in a few minutes, or pass --version X.Y.Z." \
+      "Releases: https://github.com/pippinmole/limpet.sh/releases"
+  clear_step
+}
+# --- End of latest release.
+
 # cleanup: also the one place a half-done install is undone, whether the agent didn't start or the script was
 # interrupted. Nothing may stop it: not another signal, nor a failing echo because the terminal is gone.
 cleanup() {
@@ -258,7 +274,7 @@ Usage: install/agent.sh [--server URL] [--token TOKEN] [--no-docker] [--version 
   --token TOKEN    LIMPET_TOKEN        one-time enrollment token (omit to enroll with sudo limpet up)
   --install-only                       start the service and enroll later with limpet up
   --no-docker      LIMPET_NO_DOCKER=1  don't collect Docker data, and don't join the docker group (kept on later runs)
-  --version X.Y.Z  LIMPET_VERSION      release to install (default: $DEFAULT_VERSION)
+  --version X.Y.Z  LIMPET_VERSION      release to install (default: the latest release)
   --uninstall                          remove the agent; keeps its credentials in $STATE
 
 Each setting can be a variable instead: curl ... | sudo LIMPET_SERVER=https://... LIMPET_TOKEN=... sh.
@@ -299,7 +315,10 @@ parse_flags() {
         case $1 in
           --server) server=$2 ;;
           --token) token=$2 ;;
-          --version) version=${2#v} ;;
+          --version)
+            version=${2#v}
+            [ -n "$version" ] || die "Bad --version: $2"
+            ;;
         esac
         shift 2
         ;;
@@ -310,7 +329,8 @@ parse_flags() {
     server=${server%/}
     [ -n "$server" ] || die "--server needs a URL"
   fi
-  printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-+.][0-9A-Za-z.-]+)?$' || die "Bad --version: $version"
+  [ -z "$version" ] || printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-+.][0-9A-Za-z.-]+)?$' ||
+    die "Bad --version: $version"
   case $token in
     *[!A-Za-z0-9_-]*) die "--token has characters an enrollment token never has; copy it again from the dashboard" ;;
   esac
@@ -702,6 +722,7 @@ main() {
   fi
   check_support
   resolve_settings
+  resolve_version
   [ ! -s "$CREDENTIALS" ] || enrolled=1
   if [ -f "$UNIT" ]; then
     old_docker=off

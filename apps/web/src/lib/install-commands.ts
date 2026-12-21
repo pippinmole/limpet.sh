@@ -21,7 +21,7 @@ export function shellQuote(value: string): string {
 }
 
 // Pins this dashboard's release, so the host gets the agent version the
-// server runs, not whatever main has moved on to.
+// server runs, not whatever the latest release is by then.
 export function agentInstallCommand(serverUrl: string, version: string = AGENT_VERSION): string {
   return [
     `${PIPE_AGENT} sh -s -- --install-only`,

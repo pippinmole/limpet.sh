@@ -20,8 +20,8 @@ only built in CI, only from a `vX.Y.Z` tag on a commit that is on
 build provenance, and the binaries' checksums are signed. Nothing updates
 by itself, so a bad release doesn't reach hosts on its own. But the install
 commands name no version: every run, first install or re-run, takes the
-version pinned on `main` unless it passes `--version`. So a bad release
-reaches everyone who runs a command while `main` pins it
+latest GitHub release unless it passes `--version`. So a bad release
+reaches everyone who runs a command while it is the latest
 ([Rolling back](#rolling-back)).
 
 The pipeline is [`.github/workflows/release.yml`](../.github/workflows/release.yml).
@@ -41,12 +41,20 @@ The pipeline is [`.github/workflows/release.yml`](../.github/workflows/release.y
 - Image tags for a stable release `v0.1.0`: `0.1.0`, `0.1`,
   `sha-<short>` and `latest`. A pre-release `v0.2.0-rc.1` gets only
   `0.2.0-rc.1` and `sha-<short>`; it never moves `0.2` or `latest`.
-- The version users get by default is pinned in several places, which
-  must all agree: the agent image in `apps/web/src/lib/agent-image.ts`
-  (the dashboard's install command), `agent/docker-compose.example.yml`
+- `install/platform.sh` and `install/agent.sh` pin no version. Without
+  `--version` they install the release that GitHub's
+  [`releases/latest`](https://github.com/pippinmole/limpet.sh/releases/latest)
+  redirects to. The workflow creates the GitHub release last, once the
+  images are pushed, and publishes it with the binaries attached, so
+  installs only ever get a complete release. A pre-release is never the
+  latest.
+- The version is pinned in several other places, which must all agree:
+  the agent image in `apps/web/src/lib/agent-image.ts` (the dashboard's install command), `agent/docker-compose.example.yml`
   and `README.md`; the server and web tag in `deploy/docker-compose.yml`
-  (four `${LIMPET_VERSION:-X.Y.Z}` defaults) and `deploy/.env.example`;
-  and `DEFAULT_VERSION` in `install/platform.sh` and `install/agent.sh`.
+  (four `${LIMPET_VERSION:-X.Y.Z}` defaults) and `deploy/.env.example`.
+  Between merging the release PR and publishing, the pins on `main` name
+  a version that isn't published yet, so take the Compose files from a
+  release tag instead.
   `scripts/check-version-pins.sh` checks and bumps all of them, and the
   release refuses a stable tag that doesn't match. It also checks that
   `install/platform.sh` writes every `${NAME:?}` variable that
@@ -196,13 +204,15 @@ signatures, it is recorded in the public Rekor log.
 
 ## Rolling back
 
-Nothing updates by itself, but the install commands take whatever version
-`main` pins, so until you change the pins every new install and every re-run
-gets the bad release.
+Nothing updates by itself, but the install commands take the latest GitHub
+release, so until you change that every new install and every re-run gets
+the bad release.
 
-1. **Set the pins on `main` back to the last good version** and merge:
-   `scripts/check-version-pins.sh --set 0.1.0`. From then on, running the
-   agent command again also puts a host back on that version. Versions
+1. **Make the last good release the latest again**:
+   `gh release edit v0.1.0 --latest`. This takes effect at once, without a
+   merge. From then on, running the agent command again also puts a host
+   back on that version. Then set the pins on `main` back too, with
+   `scripts/check-version-pins.sh --set 0.1.0`, and merge. Versions
    before 0.2.0 have no agent binaries: if 0.2.0 itself is bad, the agent
    command fails until 0.2.1 is out, and agents already installed keep
    running.
@@ -215,10 +225,9 @@ gets the bad release.
    out. Anyone who did can run it once more with `--version` set to the
    newer version.
 
-   `Platform install` in CI installs the newest published tag, so it stays
-   red if that release can't be installed at all. Merge with the admin
-   bypass in that case, and don't delete its images (step 4) before the fix
-   is published.
+   `Platform install` in CI installs the latest release too, so it is red
+   while that release can't be installed at all, and recovers with this
+   step.
 2. **Publish a fixed `X.Y.(Z+1)`** (revert on `main`, bump the pins,
    release as usual). Never re-use or move an `X.Y.Z` tag. Don't revert a
    migration file: keep it, and undo it with a new migration.

@@ -72,7 +72,7 @@ main=$(git rev-parse refs/remotes/origin/main)
 existing=$(git ls-remote origin "refs/tags/$tag")
 [[ -z $existing ]] || die "$tag already exists on origin"
 if [[ $version != *-* ]]; then
-  current=$(git show "${main}:install/agent.sh" | sed -n 's/^DEFAULT_VERSION="\([0-9.]*\)".*/\1/p')
+  current=$(git show "${main}:deploy/.env.example" | sed -n 's/^# LIMPET_VERSION=\([0-9.]*\)$/\1/p')
   [[ $current =~ $pattern ]] || die "cannot determine current stable pin"
   highest=$(printf '%s\n' "$current" "$version" | sort -V | tail -1)
   [[ $highest == "$version" ]] || die "refusing to downgrade $current to $version"
@@ -83,7 +83,7 @@ fi
 
 pin_files=(
   apps/web/src/lib/agent-image.ts agent/docker-compose.example.yml README.md
-  deploy/docker-compose.yml deploy/.env.example install/platform.sh install/agent.sh
+  deploy/docker-compose.yml deploy/.env.example
 )
 
 if [[ $1 == tag ]]; then
@@ -94,8 +94,9 @@ if [[ $1 == tag ]]; then
   # Check the commit being tagged, not main or the caller's checkout.
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
-  # Avoid extracting Linux fixture symlinks on Windows.
-  git archive "$sha" -- scripts/check-version-pins.sh "${pin_files[@]}" | tar -x -C "$tmp"
+  # That commit's own checker reads both install scripts too: up to 0.3.2 they had pins.
+  # Naming the files avoids extracting Linux fixture symlinks on Windows.
+  git archive "$sha" -- scripts/check-version-pins.sh install/{agent,platform}.sh "${pin_files[@]}" | tar -x -C "$tmp"
   if [[ $version == *-* ]]; then
     bash "$tmp/scripts/check-version-pins.sh"
   else
@@ -137,4 +138,4 @@ git add -- "${pin_files[@]}"
 git commit -m "$title"
 git push -u origin "refs/heads/$branch:refs/heads/$branch"
 gh pr create --repo "$repo" --base main --head "$branch" --title "$title" \
-  --body "Update installation defaults to $version. Push $tag promptly after merge to minimize the install outage."
+  --body "Pin $version. After merging, tag the merge commit as $tag to publish it. Until then installs keep using the previous release."

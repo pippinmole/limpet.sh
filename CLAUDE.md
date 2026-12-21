@@ -34,5 +34,5 @@ A Turborepo + Bun workspace: the Next.js dashboard is `apps/web` (package `web`)
 image builds from the repo root: `docker build -f apps/web/Dockerfile .`. `apps/docs` (package `docs`) is the Fumadocs
 documentation site; its pages are MDX files in `apps/docs/content/docs/core/`, and `apps/docs/README.md` says how to
 add one. `install/` holds the POSIX `sh` install
-scripts (`platform.sh`, `agent.sh`) and their tests in `install/test/`; keep their `DEFAULT_VERSION` pins in step with
-`scripts/check-version-pins.sh`.
+scripts (`platform.sh`, `agent.sh`) and their tests in `install/test/`. They pin no version: without `--version` they
+install the latest GitHub release. The pins elsewhere are kept in step by `scripts/check-version-pins.sh`.

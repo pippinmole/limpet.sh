@@ -9,12 +9,11 @@
 # agents report to), LIMPET_DIR / --dir (default /opt/limpet), LIMPET_VERSION / --version X.Y.Z. --help lists them.
 set -eu
 
-DEFAULT_VERSION="0.3.2"
 RAW_URL=${LIMPET_RAW_URL:-https://raw.githubusercontent.com/pippinmole/limpet.sh}
 VOLUME=limpet-sh_pgdata
 
 dir=/opt/limpet
-version=$DEFAULT_VERSION
+version= # empty: the latest release, see resolve_version
 web_url=
 api_url=
 tmp_env=
@@ -174,6 +173,23 @@ show_cursor() {
 }
 # --- End of terminal output.
 
+# --- Latest release: also the same block in agent.sh and platform.sh.
+# resolve_version: without --version, the newest stable release, which GitHub's releases/latest page redirects to.
+# release.yml creates that release last, with its files attached, so its images and binaries are all there.
+# Pre-releases are never "latest".
+resolve_version() {
+  [ -z "$version" ] || return 0
+  step "Finding the latest release"
+  version=$(curl -fsSLI --retry 3 -o /dev/null -w '%{url_effective}' \
+    https://github.com/pippinmole/limpet.sh/releases/latest) || version=
+  version=${version##*/releases/tag/v}
+  printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' ||
+    die "Could not find the latest limpet.sh release on GitHub. Try again in a few minutes, or pass --version X.Y.Z." \
+      "Releases: https://github.com/pippinmole/limpet.sh/releases"
+  clear_step
+}
+# --- End of latest release.
+
 cleanup() {
   clear_step
   show_cursor
@@ -189,7 +205,7 @@ Usage: install/platform.sh [--url URL] [--api-url URL] [--dir DIR] [--version X.
   --url URL        LIMPET_URL      public URL of the dashboard, e.g. https://limpet.example.com
   --api-url URL    LIMPET_API_URL  public URL agents report to (default: derived from --url)
   --dir DIR        LIMPET_DIR      install directory (default: /opt/limpet)
-  --version X.Y.Z  LIMPET_VERSION  release to install (default: $DEFAULT_VERSION)
+  --version X.Y.Z  LIMPET_VERSION  release to install (default: the latest release)
 
 Each setting can be a variable instead: curl ... | sudo LIMPET_URL=https://... sh. A flag wins over its variable.
 USAGE
@@ -265,14 +281,18 @@ parse_flags() {
           --url) web_url=$(normalize_url "$2") || die "--url must look like https://host[:port], got: $2" ;;
           --api-url) api_url=$(normalize_url "$2") || die "--api-url must look like https://host[:port], got: $2" ;;
           --dir) dir=$2 ;;
-          --version) version=${2#v} ;;
+          --version)
+            version=${2#v}
+            [ -n "$version" ] || die "Bad --version: $2"
+            ;;
         esac
         shift 2
         ;;
       *) die "Unknown option: $1 (see --help)" ;;
     esac
   done
-  printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-+.][0-9A-Za-z.-]+)?$' || die "Bad --version: $version"
+  [ -z "$version" ] || printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-+.][0-9A-Za-z.-]+)?$' ||
+    die "Bad --version: $version"
 }
 
 check_tools() {
@@ -393,6 +413,7 @@ main() {
   if [ ! -f "$dir/.env" ] && docker volume inspect "$VOLUME" >/dev/null 2>&1; then
     die "A previous install's database (Docker volume $VOLUME) exists, but $dir/.env does not. A new .env would not match its password. Restore the old .env into $dir, or pass --dir to the directory that holds it."
   fi
+  resolve_version
 
   if [ -f "$dir/.env" ]; then
     _old=$(env_get LIMPET_VERSION)

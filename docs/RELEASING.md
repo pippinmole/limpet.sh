@@ -15,13 +15,13 @@ Approve the image jobs and then the binaries job if prompted. **Run workflow** o
 
 ## Stable release
 
-**Merge only when ready to tag.** New installs can fail between merging the pin PR and publishing the release.
+Installs and upgrades keep using the previous release until this one is published.
 
 ### Claude Code skill
 
 1. Run `/release 0.4.0` to update the pins, run checks and open a PR.
 2. Review and merge the PR once CI passes.
-3. Run `/release tag 0.4.0` immediately. Claude pushes the tag, watches the
+3. Run `/release tag 0.4.0`. Claude pushes the tag, watches the
    workflow, verifies the artifacts and adds image digests to the release notes.
 
 ### Bash script
