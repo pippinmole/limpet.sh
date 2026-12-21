@@ -9,7 +9,7 @@
 # agents report to), LIMPET_DIR / --dir (default /opt/limpet), LIMPET_VERSION / --version X.Y.Z. --help lists them.
 set -eu
 
-DEFAULT_VERSION="0.3.1"
+DEFAULT_VERSION="0.3.2"
 RAW_URL=${LIMPET_RAW_URL:-https://raw.githubusercontent.com/pippinmole/limpet.sh}
 VOLUME=limpet-sh_pgdata
 
