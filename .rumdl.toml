@@ -33,6 +33,8 @@ code-blocks = false  # Exclude code blocks from line length check
 # Written by Next.js (create-next-app, and the agent rules it keeps in sync).
 "apps/*/AGENTS.md" = ["MD013", "MD041"]
 "apps/web/CLAUDE.md" = ["MD041"]
+# Only points to AGENTS.md.
+"CLAUDE.md" = ["MD041"]
 "apps/web/README.md" = ["MD041"]
 # The title heading sits inside a centered <div>.
 "README.md" = ["MD041"]

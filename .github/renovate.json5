@@ -1,0 +1,213 @@
+// Renovate: dependency update PRs. https://docs.renovatebot.com/configuration-options/
+// Validate after editing: npx --yes --package renovate -- renovate-config-validator --strict
+//
+// Later packageRules override earlier ones, so the order below matters.
+// Security fixes (from GitHub's Dependabot alerts) ignore the schedule, groups,
+// release age, dashboard approval and PR limit: each gets its own PR right away.
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: [
+    "config:recommended",
+    // The commit-msg hook wants Conventional Commits: `chore(deps): ...`.
+    ":semanticCommits",
+    ":semanticCommitTypeAll(chore)",
+  ],
+
+  // All of Monday (UTC), not a few hours: Renovate's hosted app may run only
+  // once a day. No hourly limit for the same reason.
+  schedule: ["* * * * 1"],
+  prHourlyLimit: 0,
+  prConcurrentLimit: 10,
+
+  // Skip releases that may still be pulled, hotfixed or found malicious.
+  minimumReleaseAge: "7 days",
+
+  postUpdateOptions: ["gomodTidy"],
+
+  // Transitive packages in bun.lock, once a month (third Monday). Its updates
+  // carry no release date, so a release age would block it forever.
+  lockFileMaintenance: {
+    enabled: true,
+    schedule: ["* * 15-21 * 1"],
+    minimumReleaseAge: null,
+  },
+
+  vulnerabilityAlerts: {
+    // Renovate can't update bun.lock alone, so raise the package.json range too.
+    rangeStrategy: "bump",
+  },
+
+  customManagers: [
+    {
+      customType: "regex",
+      description: "turbo, installed globally in the web and docs images",
+      managerFilePatterns: ["/^apps/[^/]+/Dockerfile$/"],
+      matchStrings: ["bun add --global turbo@(?<currentValue>\\S+)"],
+      depNameTemplate: "turbo",
+      datasourceTemplate: "npm",
+    },
+    {
+      customType: "regex",
+      description: "migrate/migrate, run with `docker run` in CI",
+      managerFilePatterns: ["/^\\.github/workflows/ci\\.yml$/"],
+      matchStrings: ["\\s(?<depName>migrate/migrate):(?<currentValue>v[\\d.]+)"],
+      datasourceTemplate: "docker",
+    },
+    {
+      customType: "regex",
+      description: "hk's own package URLs, which must match its version in mise.toml",
+      managerFilePatterns: ["/^hk\\.pkl$/"],
+      matchStrings: ["package://github\\.com/jdx/hk/releases/download/v(?<currentValue>[\\d.]+)/hk@[\\d.]+"],
+      autoReplaceStringTemplate: "package://github.com/jdx/hk/releases/download/v{{{newValue}}}/hk@{{{newValue}}}",
+      depNameTemplate: "hk",
+      packageNameTemplate: "jdx/hk",
+      datasourceTemplate: "github-releases",
+      extractVersionTemplate: "^v(?<version>.+)$",
+    },
+  ],
+
+  packageRules: [
+    // --- npm ---
+    {
+      description: "Raise `^` ranges too: Renovate can't update bun.lock alone",
+      matchManagers: ["bun"],
+      matchDepTypes: ["dependencies", "devDependencies"],
+      rangeStrategy: "bump",
+    },
+    {
+      matchManagers: ["bun"],
+      matchDepTypes: ["dependencies"],
+      matchUpdateTypes: ["minor", "patch"],
+      groupName: "npm packages",
+    },
+    {
+      matchManagers: ["bun"],
+      matchDepTypes: ["devDependencies"],
+      matchUpdateTypes: ["minor", "patch"],
+      groupName: "dev dependencies",
+    },
+    {
+      description: "By name, to include the copies in the Dockerfiles",
+      matchPackageNames: ["turbo"],
+      matchUpdateTypes: ["minor", "patch"],
+      groupName: "dev dependencies",
+    },
+    {
+      matchPackageNames: ["react", "react-dom", "@types/react", "@types/react-dom"],
+      groupName: "react",
+    },
+    {
+      description: "Same version as react-email",
+      matchPackageNames: ["@react-email/ui"],
+      matchUpdateTypes: ["minor", "patch"],
+      groupName: "npm packages",
+    },
+    {
+      description: "Released together, so one PR per major",
+      matchPackageNames: ["fumadocs-**"],
+      matchUpdateTypes: ["major"],
+      groupName: "fumadocs",
+    },
+    {
+      matchPackageNames: ["better-auth", "@better-auth/**"],
+      matchUpdateTypes: ["major"],
+      groupName: "better-auth",
+    },
+    {
+      matchPackageNames: ["react-email", "@react-email/**"],
+      matchUpdateTypes: ["major"],
+      groupName: "react-email",
+    },
+
+    // --- CI, images and tools: first Monday of the month ---
+    {
+      description: "Also covers the cosign version the release workflow installs",
+      matchManagers: ["github-actions"],
+      groupName: "GitHub Actions",
+      schedule: ["* * 1-7 * 1"],
+    },
+    {
+      description: "The runs-on Ubuntu version has no release date, so an age would block it forever",
+      matchDatasources: ["github-runners"],
+      groupName: "GitHub runners",
+      minimumReleaseAge: null,
+    },
+    {
+      description: "Postgres (compose files and CI), alpine and mailpit",
+      matchDatasources: ["docker"],
+      // These three move with their own groups below.
+      matchPackageNames: ["!golang", "!migrate/migrate", "!oven/bun"],
+      matchUpdateTypes: ["minor", "patch"],
+      groupName: "Docker images",
+      // Docker Hub dates a tag by its last rebuild, so an age holds it at random.
+      minimumReleaseAge: null,
+      schedule: ["* * 1-7 * 1"],
+    },
+    {
+      description: "The linters and hk in mise.toml, plus hk.pkl",
+      matchDepNames: ["golangci-lint", "hadolint", "hk", "rumdl", "yamlfmt", "zizmor"],
+      groupName: "lint tools",
+      schedule: ["* * 1-7 * 1"],
+    },
+    {
+      description: "packageManager, the Dockerfiles and setup-bun in CI",
+      matchPackageNames: ["bun", "oven/bun"],
+      groupName: "Bun",
+      schedule: ["* * 1-7 * 1"],
+    },
+
+    // --- Go ---
+    {
+      matchManagers: ["gomod"],
+      matchUpdateTypes: ["minor", "patch", "digest"],
+      groupName: "Go modules",
+    },
+    {
+      description: "The migrate CLI in CI moves with the golang-migrate module",
+      matchPackageNames: ["migrate/migrate"],
+      groupName: "Go modules",
+      schedule: ["* * * * 1"],
+    },
+    {
+      description: "go.mod, the Dockerfiles and mise.toml. Weekly, as patch releases often fix security bugs",
+      // No age, for the reason above: go.mod would move ahead of the golang
+      // image, and the image refuses to build a go.mod newer than itself.
+      minimumReleaseAge: null,
+      matchDepNames: ["go", "golang"],
+      groupName: "Go toolchain",
+      rangeStrategy: "bump",
+      schedule: ["* * * * 1"],
+    },
+
+    // --- Held back ---
+    {
+      description: "Majors wait on the Dependency Dashboard until you tick them",
+      matchUpdateTypes: ["major"],
+      dependencyDashboardApproval: true,
+    },
+    {
+      matchPackageNames: ["postgres"],
+      matchUpdateTypes: ["major"],
+      groupName: "Postgres", // compose files and CI together
+      minimumReleaseAge: null, // rebuild dates again
+      prBodyNotes: ["**Self-hosters must migrate their data for a new Postgres major.** Don't merge without an upgrade path."],
+    },
+    {
+      description: "Node stays on 24, see docs/decisions/version-policy.md",
+      matchPackageNames: ["node", "@types/node"],
+      matchUpdateTypes: ["major"],
+      enabled: false,
+    },
+    {
+      description: "The test agent runs on Ubuntu 22.04 on purpose",
+      matchPackageNames: ["ubuntu"],
+      matchDatasources: ["docker"],
+      enabled: false,
+    },
+    {
+      description: "Our own images: the release process owns these versions",
+      matchPackageNames: ["ghcr.io/pippinmole/limpet-*"],
+      enabled: false,
+    },
+  ],
+}
