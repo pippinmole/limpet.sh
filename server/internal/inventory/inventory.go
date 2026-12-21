@@ -81,22 +81,20 @@ func compareItems(a, b Item) int {
 		return c
 	}
 
+	// Prefer an explicit source even when the inferred name sorts first.
+	if a.SourceInferred != b.SourceInferred {
+		if a.SourceInferred {
+			return 1
+		}
+
+		return -1
+	}
+
 	if c := cmp.Compare(a.Source, b.Source); c != 0 {
 		return c
 	}
 
-	if c := cmp.Compare(a.SourceVersion, b.SourceVersion); c != 0 {
-		return c
-	}
-	// non-inferred (real) source sorts first, so it wins a duplicate.
-	switch {
-	case a.SourceInferred == b.SourceInferred:
-		return 0
-	case !a.SourceInferred:
-		return -1
-	default:
-		return 1
-	}
+	return cmp.Compare(a.SourceVersion, b.SourceVersion)
 }
 
 // hashSet is SHA-256 over a NUL-separated canonical encoding of the scope

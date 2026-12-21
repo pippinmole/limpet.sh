@@ -136,3 +136,18 @@ func TestDiff(t *testing.T) {
 		})
 	}
 }
+
+func TestNewSetPrefersExplicitSource(t *testing.T) {
+	explicit := items()[0]
+	inferred := explicit
+	inferred.Source = inferred.Name
+	inferred.SourceInferred = true
+
+	want := NewSet("deb", "ubuntu", "jammy", []Item{explicit})
+	for _, input := range [][]Item{{inferred, explicit}, {explicit, inferred}} {
+		got := NewSet("deb", "ubuntu", "jammy", input)
+		if !slices.Equal(got.Items, want.Items) || got.Hash != want.Hash {
+			t.Errorf("NewSet(%+v) = %+v, want %+v", input, got, want)
+		}
+	}
+}
