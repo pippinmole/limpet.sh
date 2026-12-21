@@ -13,7 +13,7 @@ extension. Each PR is based on the one below it, not on `main`, so each diff is 
   `git branch` and on GitHub.
 - **Each PR stands on its own:** it builds, passes `hk check --all`, the web typecheck, lint, tests and build,
   and `go vet` / `go test` where `server/` changes. A reviewer can check out any branch and try it.
-- **Commits:** Conventional Commits with the area as scope (CLAUDE.md). PR titles below are the squash-free
+- **Commits:** Conventional Commits with the area as scope (AGENTS.md). PR titles below are the squash-free
   merge titles; each PR may hold several commits.
 - **Foundation first:** auth and schema go in before any UI, so each UI PR can be tested end to end against a
   real endpoint when it lands.
