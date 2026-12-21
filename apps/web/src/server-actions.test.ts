@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { type Node, type SourceFile, type Statement, SyntaxKind } from "typescript/unstable/ast";
+import { type Node, type SourceFile, type Statement, SyntaxKind } from "typescript/ast";
 import {
   isArrowFunction,
   isBlock,
@@ -18,9 +18,9 @@ import {
   isStringLiteral,
   isTypeAliasDeclaration,
   isVariableStatement,
-} from "typescript/unstable/ast/is";
-import { API } from "typescript/unstable/async";
-import { createVirtualFileSystem } from "typescript/unstable/fs";
+} from "typescript/ast/is";
+import { API } from "typescript/async";
+import { createFileSystem } from "typescript/fs";
 
 // Next turns every export of a "use server" file, and every function with
 // "use server" in it, into something anyone can call over the network. So
@@ -142,20 +142,23 @@ function check(file: SourceFile): Checked {
 
 async function checkAll(files: Record<string, string>): Promise<Map<string, Checked>> {
   const at = (file: string) => `/src/${file}`;
-  const sources = Object.fromEntries(Object.entries(files).map(([f, s]) => [at(f), s]));
-  const api = new API({
-    cwd: "/",
-    fs: createVirtualFileSystem({
-      ...sources,
-      "/tsconfig.json": JSON.stringify({
-        compilerOptions: { noLib: true, noResolve: true, types: [], jsx: "preserve" },
-        files: Object.keys(sources),
-      }),
-    }),
-  });
+  const sources = Object.entries(files).map(([f, s]) => [at(f), s] as const);
+  const api = new API({ cwd: "/" });
 
   try {
-    const snapshot = await api.updateSnapshot({ openProjects: ["/tsconfig.json"] });
+    const snapshot = await api.createSnapshot({
+      openProjects: ["/tsconfig.json"],
+      fileSystem: createFileSystem([
+        ...sources,
+        [
+          "/tsconfig.json",
+          JSON.stringify({
+            compilerOptions: { noLib: true, noResolve: true, types: [], jsx: "preserve" },
+            files: sources.map(([f]) => f),
+          }),
+        ],
+      ]),
+    });
     const program = snapshot.getProjects()[0].program;
     const out = new Map<string, Checked>();
 
