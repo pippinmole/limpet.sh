@@ -48,18 +48,18 @@
   },
   "devDependencies": {
     "@react-email/ui": "6.11.20",
-    "@tailwindcss/postcss": "^4",
-    "@types/bun": "^1.4.2",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/bun": "^1.4.5",
     "@types/js-beautify": "^1.14.3",
-    "@types/node": "^24",
+    "@types/node": "^24.19.5",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "babel-plugin-react-compiler": "1.0.0",
-    "oxfmt": "^0.70.0",
-    "oxlint": "^1.85.0",
-    "tailwindcss": "^4",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "tailwindcss": "^4.3.5",
     "typescript": "^7"
   }
 }
