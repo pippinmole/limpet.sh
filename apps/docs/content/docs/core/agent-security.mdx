@@ -104,11 +104,11 @@ folder:
 docker compose run --rm limpet-agent check-mounts
 ```
 
-It should print:
+It should end with:
 
 ```text
-host sockets reachable under the host root: none
+✔ No host sockets are reachable
 ```
 
-A line that starts with `FAIL:` means the limpet can reach a host socket and may be able to take over the host. Copy the
-volumes again from the example file in [Add a host](/docs/core/install-agent).
+A line that starts with `✖` (or `x` when the output isn't a terminal) means the limpet can reach a host socket and may
+be able to take over the host. Copy the volumes again from the example file in [Add a host](/docs/core/install-agent).

@@ -25,27 +25,31 @@ and [logs](/docs/core/troubleshooting#limpet).
 For example, after an upload failed you might see
 
 ```text
-! Upload failed
-  API URL        https://api.limpet.example.com
-  Daemon version dev
-  Interval       15m0s
-  Last attempt   2026-12-18T10:15:00Z
-  Last accepted  2026-12-18T10:00:00Z
-  Upload error   network unavailable
+● Upload failed
+  network unavailable
+
+Last attempt    1 minute ago    2026-12-18 10:15 UTC
+Last accepted   16 minutes ago  2026-12-18 10:00 UTC
+Interval        15 minutes
+API URL         https://api.limpet.example.com
+Version         0.3.1
+
+Retry now:
+  $ sudo limpet sync
 ```
 
 **Last accepted** tells you when the API last accepted a local snapshot. In this example the 10:15 attempt
 failed, so the dashboard still shows data from 10:00. Both timestamps start over when the service restarts.
 
-| State               | What to do                                                                                                  |
-| ------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Reporting           | Check **Last accepted** to see how recent the data is.                                                      |
-| Awaiting first push | Wait for the first report after startup. If it stalls, [check the logs](/docs/core/troubleshooting#limpet). |
-| Upload failed       | Check the API connection and [logs](/docs/core/troubleshooting#limpet), then retry with `sudo limpet sync`. |
-| Paused              | Run `sudo limpet up` when you're ready to resume.                                                           |
-| Unconfigured        | Run `sudo limpet up` to enter the API URL and enroll.                                                       |
-| Unenrolled          | [Enroll the host](#enroll-after-installation) with a one-time token.                                        |
-| Daemon unavailable  | Run `sudo systemctl status limpet-agent`. The CLI couldn't reach the local service.                         |
+| State                        | What to do                                                                                                  |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Reporting                    | Check **Last accepted** to see how recent the data is.                                                      |
+| Waiting for the first report | Wait for the first report after startup. If it stalls, [check the logs](/docs/core/troubleshooting#limpet). |
+| Upload failed                | Check the API connection and [logs](/docs/core/troubleshooting#limpet), then retry with `sudo limpet sync`. |
+| Paused                       | Run `sudo limpet up` when you're ready to resume.                                                           |
+| Not configured               | Run `sudo limpet up` to enter the API URL and enroll.                                                       |
+| Not enrolled                 | [Enroll the host](#enroll-after-installation) with a one-time token.                                        |
+| Can't reach the agent        | Run `sudo systemctl status limpet-agent`. The CLI couldn't reach the local service.                         |
 
 Use `limpet --version` to check the installed binary and `limpet` to list commands.
 Any local user can read status and the API URL, interval and Docker collection settings. Changes require root.
@@ -92,7 +96,7 @@ sudo limpet up
 ## Log out or reauthenticate
 
 Run `sudo limpet logout` and confirm to revoke this agent and clear its credentials. Reporting stops,
-including SSH collection. The service stays installed and shows **Unenrolled**. Host history, configuration
+including SSH collection. The service stays installed and shows **Not enrolled**. Host history, configuration
 and the SSH key are preserved. Only enroll again in a workspace you trust with that SSH access.
 
 To log back in, choose **Limpets → Install a limpet → Generate enrollment token** in the dashboard.
@@ -123,7 +127,7 @@ curl -fsSL https://raw.githubusercontent.com/pippinmole/limpet.sh/main/install/a
 limpet status
 ```
 
-**Unconfigured** means the agent is waiting for an API URL. **Unenrolled** means it already has
+**Not configured** means the agent is waiting for an API URL. **Not enrolled** means it already has
 one. In either state the agent waits for enrollment before reporting.
 
 Open **Limpets → Install a limpet** in the correct organization.
@@ -159,9 +163,9 @@ For automated enrollment, use `sudo limpet up --token-file /run/secrets/limpet-t
 file readable only by root, or pipe the token from a secret manager into `sudo limpet up --token-file -`.
 Add `--server URL` if the host is unconfigured. JSON mode requires an explicit token source for enrollment.
 
-Use `limpet --plain status` for plain text or `--json` for structured output. Status, `config show`, `up`,
-`down`, `logout` and `sync` support JSON. A successful status query can still report a paused agent or a
-failed upload. With `jq` installed, test the state directly.
+Use `limpet --plain status` for text without colors and with full timestamps, or `--json` for structured
+output. Status, `config show`, `up`, `down`, `logout` and `sync` support JSON. A successful status query can
+still report a paused agent or a failed upload. With `jq` installed, test the state directly.
 
 ```sh
 limpet status --json | jq -e '.state == "reporting"'

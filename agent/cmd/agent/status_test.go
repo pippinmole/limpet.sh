@@ -8,8 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pippinmole/limpet.sh/agent/internal/control"
+	"github.com/pippinmole/limpet.sh/agent/internal/terminal"
 )
 
 func TestStatusDisplaysDaemonState(t *testing.T) {
@@ -21,12 +23,12 @@ func TestStatusDisplaysDaemonState(t *testing.T) {
 	for _, tc := range []struct {
 		state, summary, guidance string
 	}{
-		{"unconfigured", "Unconfigured", "Run " + sudo + "limpet up to configure and enroll this host."},
-		{"paused", "Paused", "Run " + sudo + "limpet up to resume reporting."},
-		{"unenrolled", "Unenrolled", "Run " + sudo + "limpet up to enroll this host."},
-		{"awaiting first push", "Awaiting first push", ""},
+		{"unconfigured", "Not configured", "Configure and enroll this host:\n  $ " + sudo + "limpet up"},
+		{"paused", "Paused", "Resume reporting:\n  $ " + sudo + "limpet up"},
+		{"unenrolled", "Not enrolled", "Enroll this host:\n  $ " + sudo + "limpet up"},
+		{"awaiting first push", "Waiting for the first report", ""},
 		{"reporting", "Reporting", ""},
-		{"upload failed", "Upload failed", "Run " + sudo + "limpet sync to retry the upload."},
+		{"upload failed", "Upload failed", "Retry now:\n  $ " + sudo + "limpet sync"},
 	} {
 		t.Run(tc.state, func(t *testing.T) {
 			path := statusTestSocket(t)
@@ -42,7 +44,7 @@ func TestStatusDisplaysDaemonState(t *testing.T) {
 				}
 			}
 
-			if gotInterval := strings.Contains(stdout.String(), "30m0s"); gotInterval != (tc.state != "unenrolled" && tc.state != "unconfigured") {
+			if gotInterval := strings.Contains(stdout.String(), "30m\n"); gotInterval != (tc.state != "unenrolled" && tc.state != "unconfigured") {
 				t.Errorf("unexpected interval visibility in %q", stdout.String())
 			}
 
@@ -73,10 +75,10 @@ func TestStatusDisplaysKnownUploadDetails(t *testing.T) {
 
 	code := dispatchAt(path, []string{"status"}, &stdout, &stderr)
 	for _, expected := range []string{
-		"API URL        https://api.example.org",
-		"Last attempt   2026-12-18T12:30:00Z",
-		"Last accepted  2026-12-18T12:00:00Z",
-		"Upload error   timeout",
+		"API URL         https://api.example.org\n",
+		"Last attempt    2026-12-18T12:30:00Z\n",
+		"Last accepted   2026-12-18T12:00:00Z\n",
+		"Upload failed\n  timeout\n",
 	} {
 		if !strings.Contains(stdout.String(), expected) {
 			t.Errorf("status missing %q in %q", expected, stdout.String())
@@ -85,6 +87,24 @@ func TestStatusDisplaysKnownUploadDetails(t *testing.T) {
 
 	if code != 0 || stderr.Len() != 0 || strings.Contains(stdout.String(), "\x1b") {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+	}
+}
+
+func TestStatusStyled(t *testing.T) {
+	var out bytes.Buffer
+
+	renderStatus(&terminal.Renderer{Out: &out, Err: &out}, control.Response{
+		ServerURL: "https://api.example.org", State: "reporting", Version: "1.2.3", IntervalSeconds: 5400,
+		LastAttempt: "2026-12-18T12:00:00Z", LastSuccess: "2026-12-18T12:00:01Z",
+	}, time.Date(2026, time.December, 18, 12, 2, 30, 0, time.UTC))
+
+	want := "\n  \x1b[32m●\x1b[0m \x1b[1mReporting\x1b[0m\n\n" +
+		"  Last accepted   2 minutes ago  \x1b[2m2026-12-18 12:00 UTC\x1b[0m\n" +
+		"  Interval        1 hour 30 minutes\n" +
+		"  API URL         https://api.example.org\n" +
+		"  Version         1.2.3\n\n"
+	if out.String() != want {
+		t.Fatalf("got %q, want %q", out.String(), want)
 	}
 }
 

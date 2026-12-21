@@ -22,7 +22,7 @@ func TestShowConfigRedaction(t *testing.T) {
 			name:     "plain",
 			args:     []string{"--plain"},
 			response: `"server_url":"https://api.example.org","docker":true,`,
-			want:     "  API URL           https://api.example.org\n  Interval          15m0s\n  Docker collection enabled\n",
+			want:     "API URL             https://api.example.org\nInterval            15m\nDocker collection   On\n",
 		},
 		{
 			name:     "json",

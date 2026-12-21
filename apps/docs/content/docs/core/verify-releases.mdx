@@ -32,8 +32,8 @@ Don't run that image.
 ## Verify a limpet binary
 
 The host install script always compares the checksum. It checks the signature only if cosign v3 or later is already
-installed on the server, and prints `Signature: ok.` when it passes. Without cosign it prints
-`Signature: not checked (cosign is not installed).` and carries on.
+installed on the server, and prints `Signature verified` when it passes. Without cosign it prints
+`Signature not checked (cosign is not installed)` and carries on.
 
 To check a binary yourself, download it with the signed checksum list. On arm64, use `limpet-agent_linux_arm64`.
 

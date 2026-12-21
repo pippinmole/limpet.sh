@@ -2,7 +2,6 @@ package main
 
 import (
 	"bufio"
-	"fmt"
 	"os"
 	"strings"
 
@@ -49,11 +48,7 @@ func runUp(socketPath string, options operationOptions, ui *terminal.Renderer, j
 
 	interactive := !jsonMode && options.tokenFile == "" && canPromptForToken(os.Stdin, ui.Err)
 	if interactive {
-		ui.Banner(ui.Err)
-
-		if status.State == "unconfigured" {
-			fmt.Fprint(ui.Err, "  Let's get you connected.\n\n")
-		}
+		ui.Heading(ui.Err, "Connect this host")
 	}
 
 	if server == "" && status.State == "unconfigured" {
@@ -61,7 +56,9 @@ func runUp(socketPath string, options operationOptions, ui *terminal.Renderer, j
 			return control.Response{State: "unconfigured", Error: "supply the API URL with --server URL or run sudo limpet up in a terminal"}
 		}
 
-		fmt.Fprint(ui.Err, "  ? Limpet API URL: ")
+		if err := ui.Ask("API URL", ""); err != nil {
+			return control.Response{Error: "cannot display the API URL prompt"}
+		}
 
 		line, err := bufio.NewReader(os.Stdin).ReadSlice('\n')
 		if err != nil {
@@ -79,9 +76,13 @@ func runUp(socketPath string, options operationOptions, ui *terminal.Renderer, j
 	}
 
 	if interactive && server != "" {
-		fmt.Fprintln(ui.Err, "  Connecting to", ui.Command(server))
+		// Pasting a token sends it to this server, so always name it.
+		progress := ui.Step("Connecting to " + server)
+		err := checkServer(server)
 
-		if err := checkServer(server); err != nil {
+		progress.Stop()
+
+		if err != nil {
 			hint := "Retry with sudo limpet up --server URL"
 			if enrolled {
 				hint = "Check limpet status and retry when the API is available."
@@ -90,7 +91,7 @@ func runUp(socketPath string, options operationOptions, ui *terminal.Renderer, j
 			return control.Response{Error: err.Error(), Hint: hint}
 		}
 
-		ui.Success("Connected to Limpet")
+		ui.Success("Connected to " + server)
 	}
 
 	if server != status.ServerURL {
@@ -106,8 +107,12 @@ func runUp(socketPath string, options operationOptions, ui *terminal.Renderer, j
 	}
 
 	var token string
+
 	if interactive {
-		token, err = promptForToken(os.Stdin, ui.Err)
+		ui.Gap(ui.Err)
+		ui.Note("Get a token in the dashboard: " + installPath(ui))
+
+		token, err = promptForToken(os.Stdin, ui)
 	} else {
 		token, err = readToken(options.tokenFile, os.Stdin)
 	}

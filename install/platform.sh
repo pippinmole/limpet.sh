@@ -21,12 +21,162 @@ tmp_env=
 tmp_compose=
 tmp_pull=
 
+# --- Terminal output: the same block in agent.sh and platform.sh, which are each downloaded alone.
+# (install/test/platform.sh compares them.) Without a terminal, or with NO_COLOR, messages are plain.
+styled='' accent='' bold='' dim='' green='' yellow='' red='' reset='' step_shown='' cursor_hidden=''
+init_style() {
+  [ -t 1 ] && [ -t 2 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ] || return 0
+  styled=1
+  accent=$(printf '\033[38;5;209m')
+  bold=$(printf '\033[1m')
+  dim=$(printf '\033[2m')
+  green=$(printf '\033[32m')
+  yellow=$(printf '\033[33m')
+  red=$(printf '\033[31m')
+  reset=$(printf '\033[0m')
+}
+
+# step MESSAGE: what is happening now. The next message replaces it.
+step() {
+  if [ -n "$styled" ]; then
+    clear_step
+    printf '  %s… %s%s' "$dim" "$1" "$reset"
+    step_shown=1
+  else
+    printf '%s...\n' "$1"
+  fi
+}
+clear_step() {
+  [ -z "$step_shown" ] || printf '\r\033[2K'
+  step_shown=
+}
+
+# mark COLOR SYMBOL PLAIN MESSAGE [DETAIL]
+mark() {
+  clear_step
+  if [ -n "$styled" ]; then
+    printf '  %s%s%s %s\n' "$1" "$2" "$reset" "$4"
+    [ -z "${5:-}" ] || printf '    %s%s%s\n' "$dim" "$5" "$reset"
+  else
+    printf '%s%s\n' "$3" "$4"
+    [ -z "${5:-}" ] || printf '  %s\n' "$5"
+  fi
+}
+success() { mark "$green" ✔ '' "$@"; }
+skip() { mark "$dim" - '' "$@"; }
+note() { mark "$dim" - 'note: ' "$@" >&2; }
+warn() { mark "$yellow" ! 'warning: ' "$@" >&2; }
+failure() { mark "$red" ✖ 'error: ' "$@" >&2; }
 die() {
-  echo "error: $*" >&2
+  failure "$@"
   exit 1
 }
 
+heading() { printf '%s%s%s\n' "${styled:+  }$bold" "$1" "$reset"; }
+# text LINE...: body text, indented on a terminal.
+text() { printf "${styled:+  }%s\n" "$@"; }
+# next LEAD COMMAND: what to run now.
+next() {
+  echo
+  text "$1"
+  printf '%s  %s$%s %s%s%s\n' "${styled:+  }" "$dim" "$reset" "$accent" "$2" "$reset"
+}
+
+# splash: a wave washes over the limpet, for about 3 seconds. The pixels are those of
+# apps/web/public/brand/limpet-animated.svg, two to a character cell.
+splash() {
+  [ -n "$styled" ] && command -v awk >/dev/null 2>&1 || return 0
+  # Redrawing needs the picture to fit. An unknown size is 0 0.
+  # shellcheck disable=SC2046 # two words: rows and columns
+  set -- $(stty size 2>/dev/null </dev/tty)
+  [ "${1:-0}" -ge 12 ] && [ "${2:-0}" -ge 60 ] || return 0
+  cursor_hidden=1
+  printf '\033[?25l\n'
+  # A sleep that fails (interrupted, or whole seconds only) skips to the last picture.
+  awk '
+    function wait(ticks) { if (!hurry && system("sleep " ticks * 0.05 " 2>/dev/null")) hurry = 1 }
+    function pixel(x, y,   c) {
+      c = x < wx ? "" : substr(wave[y], x - wx + 1, 1)
+      if (c != "" && c != ".") return c
+      if (shut && y == 8) return substr(lids, x + 1, 1)
+      return substr(limpet[low && y < 12 ? y - 1 : y], x + 1, 1)
+    }
+    function draw(   x, y, top, bottom, style, last, out) {
+      out = drawn++ ? "\033[7A" : ""
+      for (y = 2; y < 16; y += 2) {
+        out = out "\r  "
+        last = ""
+        for (x = 0; x < 24; x++) {
+          top = pixel(x, y)
+          bottom = pixel(x, y + 1)
+          if (top == "." && bottom == ".") style = "0"
+          else if (top == ".") style = "0;38;5;" color[bottom]
+          else if (bottom == ".") style = "0;38;5;" color[top]
+          else style = "0;38;5;" color[top] ";48;5;" color[bottom]
+          if (style != last) out = out "\033[" style "m"
+          last = style
+          out = out (top != "." ? "▀" : bottom != "." ? "▄" : " ")
+        }
+        out = out "\033[0m"
+        if (named && y == 6) out = out "   \033[1;38;5;209mlimpet\033[0;2m.sh\033[0m"
+        if (named && y == 8) out = out "   Infrastructure monitoring"
+        out = out "\n"
+      }
+      printf "%s", out
+      fflush()
+    }
+    BEGIN {
+      color["o"] = 209; color["c"] = 223; color["b"] = 130; color["e"] = 232; color["p"] = 217 # shell, eyes, foot
+      color["r"] = 60; color["d"] = 239                                                         # rock
+      color["f"] = 195; color["w"] = 74; color["l"] = 117                                       # foam, water
+      limpet[1]  = "........................"
+      limpet[2]  = ".............oo........."
+      limpet[3]  = "...........oocoo........"
+      limpet[4]  = "..........oococob......."
+      limpet[5]  = "........ooocooocob......"
+      limpet[6]  = ".......ooccoooocob......"
+      limpet[7]  = "......oocoeeooeecob....."
+      limpet[8]  = ".....oocooeeooeecob....."
+      limpet[9]  = "....oocoooooooooocob...."
+      limpet[10] = "....oopoopoooopoopob...."
+      limpet[11] = ".....pppppppppppppp....."
+      limpet[12] = ".....rrrrrrrrrrrrrr....."
+      limpet[13] = "....rrrdrrrrrrrddrrr...."
+      limpet[14] = "....rrrrrrddrrrrrrrd...."
+      limpet[15] = ".....drrrrrrrrrdddd....."
+      lids       = "......oocooooooocob....."
+      wave[4]    = ".....ffff......................."
+      wave[5]    = "...ffwwwwff....................."
+      wave[6]    = "..fwwwwwwwwff..................."
+      wave[7]    = ".fwffwwwwwwwwff................."
+      wave[8]    = ".f..fwwwwwwwwwwff..............."
+      wave[9]    = "....wwwwwwwwwwwwwff............."
+      wave[10]   = "...fwwwwwwwwwwwwwwwff..........."
+      wave[11]   = "...wwwwwlwwwwwwwwwwwwff........."
+      wave[12]   = "..fwwwwwwwwllwwwwwwwwwwfff......"
+      wave[13]   = "..wwwwllwwwwwwwwllwwwwwwwwfff..."
+      wave[14]   = ".fwwwwwwwwllwwwwwwwwllwwwwwwwff."
+      wave[15]   = ".wwwlwwwwwwwwwllwwwwwwwllwwwwww."
+      wx = 24; draw(); wait(10)
+      # The limpet clamps down as the wave (at column wx) reaches it, then shuts its eyes.
+      for (wx = 22; wx >= -30 && !hurry; wx -= 2) { low = wx <= 14; shut = wx <= 10; draw(); wait(1) }
+      wx = 24
+      if (!hurry) { draw(); wait(6) }
+      shut = 0
+      if (!hurry) { draw(); wait(3) }
+      low = 0; named = 1; draw(); wait(8)
+    }'
+  show_cursor
+}
+show_cursor() {
+  [ -z "$cursor_hidden" ] || printf '\033[?25h'
+  cursor_hidden=
+}
+# --- End of terminal output.
+
 cleanup() {
+  clear_step
+  show_cursor
   [ -z "$tmp_env" ] || rm -f "$tmp_env"
   [ -z "$tmp_compose" ] || rm -f "$tmp_compose"
   [ -z "$tmp_pull" ] || rm -rf "$tmp_pull"
@@ -75,13 +225,13 @@ have_tty() { (: </dev/tty) 2>/dev/null; }
 # stdin is the script itself under `curl | sh`, so this talks to /dev/tty.
 ask() {
   while :; do
-    printf '%s' "$1${2:+ [$2]}: " >/dev/tty
-    read -r reply </dev/tty || die "no answer on the terminal"
+    printf '%s%s?%s %s%s: ' "${styled:+  }" "$accent" "$reset" "$1" "${2:+ ${dim}[$2]$reset}" >/dev/tty
+    read -r reply </dev/tty || die "No answer on the terminal"
     reply=${reply:-$2}
     if reply=$(normalize_url "$reply"); then
       return 0
     fi
-    echo "That is not a URL like https://host[:port]. Try again." >/dev/tty
+    printf '%sThat is not a URL like https://host[:port]. Try again.\n' "${styled:+    }" >/dev/tty
   done
 }
 
@@ -90,7 +240,7 @@ has_key() { [ -f "$dir/.env" ] && grep -q "^$1=" "$dir/.env"; }
 
 # set_default KEY VALUE: appends to the new .env unless the key is already there.
 set_default() {
-  [ -n "$2" ] || die "could not generate a value for $1"
+  [ -n "$2" ] || die "Could not generate a value for $1"
   grep -q "^$1=" "$tmp_env" || printf '%s=%s\n' "$1" "$2" >>"$tmp_env"
 }
 
@@ -119,18 +269,18 @@ parse_flags() {
         esac
         shift 2
         ;;
-      *) die "unknown option: $1 (see --help)" ;;
+      *) die "Unknown option: $1 (see --help)" ;;
     esac
   done
-  printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-+.][0-9A-Za-z.-]+)?$' || die "bad --version: $version"
+  printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-+.][0-9A-Za-z.-]+)?$' || die "Bad --version: $version"
 }
 
 check_tools() {
   command -v docker >/dev/null 2>&1 || die "Docker is not installed. See https://docs.docker.com/engine/install/"
   docker info >/dev/null 2>&1 || die "Docker is installed but not running, or you lack permission to use it. Start it, or run this with sudo."
-  docker compose version >/dev/null 2>&1 || die "the Docker Compose plugin is missing. See https://docs.docker.com/compose/install/linux/"
-  command -v openssl >/dev/null 2>&1 || die "openssl is required to generate secrets"
-  command -v curl >/dev/null 2>&1 || die "curl is required"
+  docker compose version >/dev/null 2>&1 || die "The Docker Compose plugin is missing. See https://docs.docker.com/compose/install/linux/"
+  command -v openssl >/dev/null 2>&1 || die "This script needs openssl to generate secrets"
+  command -v curl >/dev/null 2>&1 || die "This script needs curl"
 }
 
 # resolve_urls: sets web_url and api_url, keeping any value already in .env.
@@ -138,7 +288,7 @@ resolve_urls() {
   for _k in PUBLIC_WEB_URL PUBLIC_API_URL; do
     if has_key "$_k"; then
       case $_k in PUBLIC_WEB_URL) _flag=$web_url ;; *) _flag=$api_url ;; esac
-      [ -z "$_flag" ] || echo "note: $_k is already set in $dir/.env; keeping it. To change it, edit that file and run this script again." >&2
+      [ -z "$_flag" ] || note "$_k is already set in $dir/.env; keeping it. To change it, edit that file and run this script again."
     fi
   done
   if has_key PUBLIC_WEB_URL; then
@@ -189,7 +339,7 @@ pull_public_images() {
   echo '{"auths":{"ghcr.io":{}}}' >"$tmp_pull/config.json"
   for _image in server web; do
     docker --config "$tmp_pull" pull "ghcr.io/pippinmole/limpet-$_image:$version" ||
-      die "anonymous pull of limpet-$_image:$version failed. Check access to ghcr.io. Nothing was changed."
+      die "Anonymous pull of limpet-$_image:$version failed. Check access to ghcr.io. Nothing was changed."
   done
 }
 
@@ -204,14 +354,14 @@ pull_images() {
   (docker compose "$@" pull --ignore-buildable && touch "$tmp_pull/ok") 2>&1 | tee "$tmp_pull/log" >&2
   [ ! -f "$tmp_pull/ok" ] || return 0
   if grep -Eiq 'ghcr\.io/(v2/)?pippinmole/limpet-(server|web)[:/ ].*(denied|unauthorized|forbidden|HTTP 401|HTTP 403)' "$tmp_pull/log"; then
-    echo "GHCR rejected the pull. Retrying the public limpet.sh images anonymously." >&2
+    warn "GHCR rejected the pull. Retrying the public limpet.sh images anonymously."
     (pull_public_images)
     # Finish interrupted downloads with the original credentials, including overrides.
     docker compose "$@" pull --ignore-buildable --policy missing ||
-      die "could not download the remaining images for limpet.sh $version (see above); nothing was changed."
+      die "Could not download the remaining images for limpet.sh $version (see above); nothing was changed."
     return 0
   fi
-  die "could not download the images of limpet.sh $version (see above); nothing was changed. If it was just released, try again in a few minutes, or pass --version."
+  die "Could not download the images of limpet.sh $version (see above); nothing was changed. If it was just released, try again in a few minutes, or pass --version."
 }
 
 install_files() {
@@ -221,8 +371,8 @@ install_files() {
     _prev=$(cat "$dir/.docker-compose.sha256" 2>/dev/null || true)
     if [ "$_cur" != "$_prev" ] && [ "$_cur" != "$_new" ]; then
       cp "$dir/docker-compose.yml" "$dir/docker-compose.yml.bak"
-      echo "note: docker-compose.yml was edited; your copy is saved as $dir/docker-compose.yml.bak." >&2
-      echo "      Put changes in docker-compose.override.yml instead, which upgrades leave alone." >&2
+      note "docker-compose.yml was edited; your copy is saved as $dir/docker-compose.yml.bak." \
+        "Put changes in docker-compose.override.yml instead, which upgrades leave alone."
     fi
   fi
   chmod 644 "$tmp_compose"
@@ -234,29 +384,55 @@ install_files() {
 main() {
   trap cleanup EXIT
   trap 'exit 1' HUP INT TERM
+  init_style
   parse_flags "$@"
-  mkdir -p "$dir" 2>/dev/null || die "cannot create $dir. Run with '| sudo sh', or pass --dir to a directory you own."
-  [ -w "$dir" ] || die "cannot write to $dir. Run with '| sudo sh', or pass --dir to a directory you own."
+  mkdir -p "$dir" 2>/dev/null || die "Cannot create $dir. Run with '| sudo sh', or pass --dir to a directory you own."
+  [ -w "$dir" ] || die "Cannot write to $dir. Run with '| sudo sh', or pass --dir to a directory you own."
   check_tools
 
   if [ ! -f "$dir/.env" ] && docker volume inspect "$VOLUME" >/dev/null 2>&1; then
-    die "a previous install's database (Docker volume $VOLUME) exists, but $dir/.env does not. A new .env would not match its password. Restore the old .env into $dir, or pass --dir to the directory that holds it."
+    die "A previous install's database (Docker volume $VOLUME) exists, but $dir/.env does not. A new .env would not match its password. Restore the old .env into $dir, or pass --dir to the directory that holds it."
   fi
 
+  if [ -f "$dir/.env" ]; then
+    _old=$(env_get LIMPET_VERSION)
+    echo
+    if [ -z "$_old" ] || [ "$_old" = "$version" ]; then
+      heading "Reinstalling the limpet.sh platform $version"
+    else
+      heading "Updating the limpet.sh platform $_old → $version"
+    fi
+  else
+    splash
+    echo
+    heading "Installing the limpet.sh platform $version"
+  fi
+  echo
+
+  step "Downloading the release"
   tmp_compose=$(mktemp "$dir/.docker-compose.XXXXXX")
   curl -fsSL "$RAW_URL/v$version/deploy/docker-compose.yml" -o "$tmp_compose" ||
-    die "could not download limpet.sh $version. If it was just released, try again in a few minutes, or pass --version."
+    die "Could not download limpet.sh $version. If it was just released, try again in a few minutes, or pass --version."
+  success "Release $version found"
 
   resolve_urls
   write_env
   pull_images
+  success "Images downloaded"
   install_files
+  success "Settings saved in $dir/.env"
 
   (cd "$dir" && docker compose up -d)
+  success "Services started"
   echo
-  echo "limpet.sh $version is running. Dashboard: $(env_get PUBLIC_WEB_URL)"
-  echo "Point your reverse proxy at it: $(env_get PUBLIC_WEB_URL) -> port 3000, $(env_get PUBLIC_API_URL) -> port 8080."
-  echo "Next: open the dashboard, sign up, then go to Limpets > Install a limpet."
+  success "${bold}limpet.sh $version is running$reset"
+  echo
+  heading "Point your reverse proxy at it"
+  text "  Dashboard  $(env_get PUBLIC_WEB_URL) → port 3000" \
+    "  API        $(env_get PUBLIC_API_URL) → port 8080"
+  echo
+  text "Next, open the dashboard and sign up, then go to Limpets → Install a limpet."
+  [ -z "$styled" ] || echo
 }
 
 main "$@"

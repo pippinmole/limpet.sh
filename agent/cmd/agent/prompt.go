@@ -8,6 +8,8 @@ import (
 	"os"
 
 	"golang.org/x/term"
+
+	"github.com/pippinmole/limpet.sh/agent/internal/terminal"
 )
 
 func canPromptForToken(stdin *os.File, stderr io.Writer) bool {
@@ -16,7 +18,7 @@ func canPromptForToken(stdin *os.File, stderr io.Writer) bool {
 	return ok && term.IsTerminal(int(stdin.Fd())) && term.IsTerminal(int(output.Fd()))
 }
 
-func promptForToken(stdin *os.File, stderr io.Writer) (token string, err error) {
+func promptForToken(stdin *os.File, ui *terminal.Renderer) (token string, err error) {
 	fd := int(stdin.Fd())
 
 	// In raw mode Ctrl-C arrives as a byte, so we can restore the terminal
@@ -32,10 +34,10 @@ func promptForToken(stdin *os.File, stderr io.Writer) (token string, err error) 
 			err = errors.New("cannot restore the terminal after enrollment prompt")
 		}
 
-		fmt.Fprintln(stderr)
+		fmt.Fprintln(ui.Err)
 	}()
 
-	if _, err := fmt.Fprint(stderr, "  ? Enrollment token: "); err != nil {
+	if err := ui.Ask("Enrollment token", "hidden"); err != nil {
 		return "", errors.New("cannot display enrollment prompt")
 	}
 

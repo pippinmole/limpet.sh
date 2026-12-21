@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -47,7 +46,7 @@ func showStatus(socketPath string, plain, asJSON bool, stdout, stderr io.Writer)
 			return 1
 		}
 	} else {
-		renderStatus(terminal.New(stdout, stderr, plain), response)
+		renderStatus(terminal.New(stdout, stderr, plain), response, time.Now())
 	}
 
 	if response.State == "daemon unavailable" {
@@ -57,69 +56,91 @@ func showStatus(socketPath string, plain, asJSON bool, stdout, stderr io.Writer)
 	return 0
 }
 
-func renderStatus(renderer *terminal.Renderer, response control.Response) {
-	run := func(command, purpose string) {
-		if os.Geteuid() != 0 {
-			command = "sudo " + command
-		}
+func renderStatus(ui *terminal.Renderer, response control.Response, now time.Time) {
+	ui.Gap(ui.Out)
+	defer ui.Gap(ui.Out)
 
-		fmt.Fprintf(renderer.Out, "  Run %s to %s.\n", renderer.Command(command), purpose)
-	}
+	var lead, command string
 
 	switch response.State {
 	case "daemon unavailable":
-		renderer.Warn("Daemon unavailable")
-		fmt.Fprintln(renderer.Out, "  "+daemonGuidance())
+		ui.State(terminal.Bad, "Can't reach the agent", "")
+		ui.Next(daemonCheck())
 
 		return
 	case "reporting":
-		renderer.Success("Reporting")
+		ui.State(terminal.Good, "Reporting", "")
 	case "paused":
-		renderer.Warn("Paused")
+		ui.State(terminal.Waiting, "Paused", "")
+
+		lead, command = "Resume reporting:", asRoot("limpet up")
 	case "unconfigured":
-		renderer.Warn("Unconfigured")
+		ui.State(terminal.Waiting, "Not configured", "")
+
+		lead, command = "Configure and enroll this host:", asRoot("limpet up")
 	case "unenrolled":
-		renderer.Warn("Unenrolled")
+		ui.State(terminal.Waiting, "Not enrolled", "")
+
+		lead, command = "Enroll this host:", asRoot("limpet up")
 	case "awaiting first push":
-		renderer.Warn("Awaiting first push")
+		ui.State(terminal.Waiting, "Waiting for the first report", "")
 	case "upload failed":
-		renderer.Warn("Upload failed")
+		reason := response.Error
+		if reason == response.State {
+			reason = "" // no more is known
+		}
+
+		ui.State(terminal.Bad, "Upload failed", reason)
+
+		lead, command = "Retry now:", asRoot("limpet sync")
 	}
 
-	row := func(label, value string) {
-		if value != "" {
-			fmt.Fprintf(renderer.Out, "  %-14s %s\n", label, terminal.Clean(value))
+	ui.Gap(ui.Out)
+
+	var rows []terminal.Row
+
+	if response.State != "unconfigured" && response.State != "unenrolled" {
+		// After an accepted report both times are the same.
+		if response.State == "upload failed" || response.LastSuccess == "" {
+			rows = append(rows, ui.Time("Last attempt", response.LastAttempt, now))
+		}
+
+		rows = append(rows, ui.Time("Last accepted", response.LastSuccess, now))
+
+		if response.IntervalSeconds > 0 {
+			rows = append(rows, terminal.Row{Label: "Interval", Value: ui.Duration(time.Duration(response.IntervalSeconds) * time.Second)})
 		}
 	}
-	row("API URL", response.ServerURL)
-	row("Daemon version", response.Version)
 
-	if response.State == "unconfigured" {
-		run("limpet up", "configure and enroll this host")
-		return
-	}
+	ui.Rows(append(rows,
+		terminal.Row{Label: "API URL", Value: response.ServerURL},
+		terminal.Row{Label: "Version", Value: response.Version})...)
 
-	if response.State == "unenrolled" {
-		run("limpet up", "enroll this host")
-		return
-	}
-
-	if response.IntervalSeconds > 0 {
-		row("Interval", (time.Duration(response.IntervalSeconds) * time.Second).String())
-	}
-
-	row("Last attempt", response.LastAttempt)
-	row("Last accepted", response.LastSuccess)
-	row("Upload error", response.Error)
-
-	switch response.State {
-	case "paused":
-		run("limpet up", "resume reporting")
-	case "upload failed":
-		run("limpet sync", "retry the upload")
+	if command != "" {
+		ui.Next(lead, command)
 	}
 }
 
+// asRoot is how the current user runs a command that needs root. The agent's
+// container has no sudo, but there the user already is root.
+func asRoot(command string) string {
+	if os.Geteuid() == 0 {
+		return command
+	}
+
+	return "sudo " + command
+}
+
+// daemonCheck is where to look when the agent doesn't answer.
+func daemonCheck() (lead, command string) {
+	if _, err := exec.LookPath("systemctl"); err != nil {
+		return "Check the agent process, or its container's logs from the host:", "docker logs <container>"
+	}
+
+	return "Check the service:", "systemctl status limpet-agent"
+}
+
+// daemonGuidance is daemonCheck as a sentence, for JSON output.
 func daemonGuidance() string {
 	if _, err := exec.LookPath("systemctl"); err != nil {
 		return "Check the agent process and its logs. In Docker, run docker logs <container> on the host."

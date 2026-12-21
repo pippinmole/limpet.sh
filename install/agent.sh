@@ -37,48 +37,171 @@ was_active=
 was_enabled=
 report_error=
 changing=
+old_version=
+enrolled=
+old_docker=
+docker_access=
 
-# Standalone copy of the CLI banner (agent/internal/terminal/banner.go).
-green='' cyan='' bold='' reset=''
-show_banner() {
-  [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != dumb ] || return 0
-  green=$(printf '\033[32m')
-  # shellcheck disable=SC2034
-  cyan=$(printf '\033[1;36m')
+# --- Terminal output: the same block in agent.sh and platform.sh, which are each downloaded alone.
+# (install/test/platform.sh compares them.) Without a terminal, or with NO_COLOR, messages are plain.
+styled='' accent='' bold='' dim='' green='' yellow='' red='' reset='' step_shown='' cursor_hidden=''
+init_style() {
+  [ -t 1 ] && [ -t 2 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ] || return 0
+  styled=1
+  accent=$(printf '\033[38;5;209m')
   bold=$(printf '\033[1m')
+  dim=$(printf '\033[2m')
+  green=$(printf '\033[32m')
+  yellow=$(printf '\033[33m')
+  red=$(printf '\033[31m')
   reset=$(printf '\033[0m')
-  printf '
-           \033[0;38;5;209m▄▄\033[0m
-        \033[0;38;5;209m▄\033[0;38;5;209;48;5;209m▀\033[0;38;5;209;48;5;223m▀\033[0;38;5;223;48;5;209m▀\033[0;38;5;209;48;5;223m▀\033[0;38;5;209;48;5;209m▀\033[0;38;5;130m▄\033[0m
-     \033[0;38;5;209m▄\033[0;38;5;209;48;5;209m▀\033[0;38;5;209;48;5;223m▀▀\033[0;38;5;223;48;5;209m▀\033[0;38;5;209;48;5;209m▀▀▀\033[0;38;5;223;48;5;223m▀\033[0;38;5;209;48;5;209m▀\033[0;38;5;130;48;5;130m▀\033[0m
-   \033[0;38;5;209m▄\033[0;38;5;209;48;5;209m▀\033[0;38;5;209;48;5;223m▀\033[0;38;5;223;48;5;209m▀\033[0;38;5;209;48;5;209m▀\033[0;38;5;232;48;5;232m▀▀\033[0;38;5;209;48;5;209m▀▀\033[0;38;5;232;48;5;232m▀▀\033[0;38;5;223;48;5;223m▀\033[0;38;5;209;48;5;209m▀\033[0;38;5;130;48;5;130m▀\033[0m      \033[1;38;5;209mlimpet\033[0;2m.sh\033[0m
-  \033[0;38;5;209;48;5;209m▀▀\033[0;38;5;223;48;5;217m▀\033[0;38;5;209;48;5;209m▀▀\033[0;38;5;209;48;5;217m▀\033[0;38;5;209;48;5;209m▀▀▀▀\033[0;38;5;209;48;5;217m▀\033[0;38;5;209;48;5;209m▀▀\033[0;38;5;223;48;5;217m▀\033[0;38;5;209;48;5;209m▀\033[0;38;5;130;48;5;130m▀\033[0m     Infrastructure monitoring
-   \033[0;38;5;217;48;5;60m▀▀▀▀▀▀▀▀▀▀▀▀▀▀\033[0m
-  \033[0;38;5;60;48;5;60m▀▀▀\033[0;38;5;239;48;5;60m▀\033[0;38;5;60;48;5;60m▀▀\033[0;38;5;60;48;5;239m▀▀\033[0;38;5;60;48;5;60m▀▀▀\033[0;38;5;239;48;5;60m▀▀\033[0;38;5;60;48;5;60m▀▀\033[0;38;5;60;48;5;239m▀\033[0m
-   \033[0;38;5;239m▀\033[0;38;5;60m▀▀▀▀▀▀▀▀▀\033[0;38;5;239m▀▀▀▀\033[0m
-
-'
-  printf '  %sInstalling Limpet%s\n\n' "$bold" "$reset"
 }
 
-success() {
-  if [ -n "$green" ]; then
-    printf '  %s✔%s %s\n' "$green" "$reset" "$1"
+# step MESSAGE: what is happening now. The next message replaces it.
+step() {
+  if [ -n "$styled" ]; then
+    clear_step
+    printf '  %s… %s%s' "$dim" "$1" "$reset"
+    step_shown=1
   else
-    printf '%s\n' "$1"
+    printf '%s...\n' "$1"
   fi
 }
+clear_step() {
+  [ -z "$step_shown" ] || printf '\r\033[2K'
+  step_shown=
+}
 
+# mark COLOR SYMBOL PLAIN MESSAGE [DETAIL]
+mark() {
+  clear_step
+  if [ -n "$styled" ]; then
+    printf '  %s%s%s %s\n' "$1" "$2" "$reset" "$4"
+    [ -z "${5:-}" ] || printf '    %s%s%s\n' "$dim" "$5" "$reset"
+  else
+    printf '%s%s\n' "$3" "$4"
+    [ -z "${5:-}" ] || printf '  %s\n' "$5"
+  fi
+}
+success() { mark "$green" ✔ '' "$@"; }
+skip() { mark "$dim" - '' "$@"; }
+note() { mark "$dim" - 'note: ' "$@" >&2; }
+warn() { mark "$yellow" ! 'warning: ' "$@" >&2; }
+failure() { mark "$red" ✖ 'error: ' "$@" >&2; }
 die() {
-  echo "error: $*" >&2
+  failure "$@"
   exit 1
 }
+
+heading() { printf '%s%s%s\n' "${styled:+  }$bold" "$1" "$reset"; }
+# text LINE...: body text, indented on a terminal.
+text() { printf "${styled:+  }%s\n" "$@"; }
+# next LEAD COMMAND: what to run now.
+next() {
+  echo
+  text "$1"
+  printf '%s  %s$%s %s%s%s\n' "${styled:+  }" "$dim" "$reset" "$accent" "$2" "$reset"
+}
+
+# splash: a wave washes over the limpet, for about 3 seconds. The pixels are those of
+# apps/web/public/brand/limpet-animated.svg, two to a character cell.
+splash() {
+  [ -n "$styled" ] && command -v awk >/dev/null 2>&1 || return 0
+  # Redrawing needs the picture to fit. An unknown size is 0 0.
+  # shellcheck disable=SC2046 # two words: rows and columns
+  set -- $(stty size 2>/dev/null </dev/tty)
+  [ "${1:-0}" -ge 12 ] && [ "${2:-0}" -ge 60 ] || return 0
+  cursor_hidden=1
+  printf '\033[?25l\n'
+  # A sleep that fails (interrupted, or whole seconds only) skips to the last picture.
+  awk '
+    function wait(ticks) { if (!hurry && system("sleep " ticks * 0.05 " 2>/dev/null")) hurry = 1 }
+    function pixel(x, y,   c) {
+      c = x < wx ? "" : substr(wave[y], x - wx + 1, 1)
+      if (c != "" && c != ".") return c
+      if (shut && y == 8) return substr(lids, x + 1, 1)
+      return substr(limpet[low && y < 12 ? y - 1 : y], x + 1, 1)
+    }
+    function draw(   x, y, top, bottom, style, last, out) {
+      out = drawn++ ? "\033[7A" : ""
+      for (y = 2; y < 16; y += 2) {
+        out = out "\r  "
+        last = ""
+        for (x = 0; x < 24; x++) {
+          top = pixel(x, y)
+          bottom = pixel(x, y + 1)
+          if (top == "." && bottom == ".") style = "0"
+          else if (top == ".") style = "0;38;5;" color[bottom]
+          else if (bottom == ".") style = "0;38;5;" color[top]
+          else style = "0;38;5;" color[top] ";48;5;" color[bottom]
+          if (style != last) out = out "\033[" style "m"
+          last = style
+          out = out (top != "." ? "▀" : bottom != "." ? "▄" : " ")
+        }
+        out = out "\033[0m"
+        if (named && y == 6) out = out "   \033[1;38;5;209mlimpet\033[0;2m.sh\033[0m"
+        if (named && y == 8) out = out "   Infrastructure monitoring"
+        out = out "\n"
+      }
+      printf "%s", out
+      fflush()
+    }
+    BEGIN {
+      color["o"] = 209; color["c"] = 223; color["b"] = 130; color["e"] = 232; color["p"] = 217 # shell, eyes, foot
+      color["r"] = 60; color["d"] = 239                                                         # rock
+      color["f"] = 195; color["w"] = 74; color["l"] = 117                                       # foam, water
+      limpet[1]  = "........................"
+      limpet[2]  = ".............oo........."
+      limpet[3]  = "...........oocoo........"
+      limpet[4]  = "..........oococob......."
+      limpet[5]  = "........ooocooocob......"
+      limpet[6]  = ".......ooccoooocob......"
+      limpet[7]  = "......oocoeeooeecob....."
+      limpet[8]  = ".....oocooeeooeecob....."
+      limpet[9]  = "....oocoooooooooocob...."
+      limpet[10] = "....oopoopoooopoopob...."
+      limpet[11] = ".....pppppppppppppp....."
+      limpet[12] = ".....rrrrrrrrrrrrrr....."
+      limpet[13] = "....rrrdrrrrrrrddrrr...."
+      limpet[14] = "....rrrrrrddrrrrrrrd...."
+      limpet[15] = ".....drrrrrrrrrdddd....."
+      lids       = "......oocooooooocob....."
+      wave[4]    = ".....ffff......................."
+      wave[5]    = "...ffwwwwff....................."
+      wave[6]    = "..fwwwwwwwwff..................."
+      wave[7]    = ".fwffwwwwwwwwff................."
+      wave[8]    = ".f..fwwwwwwwwwwff..............."
+      wave[9]    = "....wwwwwwwwwwwwwff............."
+      wave[10]   = "...fwwwwwwwwwwwwwwwff..........."
+      wave[11]   = "...wwwwwlwwwwwwwwwwwwff........."
+      wave[12]   = "..fwwwwwwwwllwwwwwwwwwwfff......"
+      wave[13]   = "..wwwwllwwwwwwwwllwwwwwwwwfff..."
+      wave[14]   = ".fwwwwwwwwllwwwwwwwwllwwwwwwwff."
+      wave[15]   = ".wwwlwwwwwwwwwllwwwwwwwllwwwwww."
+      wx = 24; draw(); wait(10)
+      # The limpet clamps down as the wave (at column wx) reaches it, then shuts its eyes.
+      for (wx = 22; wx >= -30 && !hurry; wx -= 2) { low = wx <= 14; shut = wx <= 10; draw(); wait(1) }
+      wx = 24
+      if (!hurry) { draw(); wait(6) }
+      shut = 0
+      if (!hurry) { draw(); wait(3) }
+      low = 0; named = 1; draw(); wait(8)
+    }'
+  show_cursor
+}
+show_cursor() {
+  [ -z "$cursor_hidden" ] || printf '\033[?25h'
+  cursor_hidden=
+}
+# --- End of terminal output.
 
 # cleanup: also the one place a half-done install is undone, whether the agent didn't start or the script was
 # interrupted. Nothing may stop it: not another signal, nor a failing echo because the terminal is gone.
 cleanup() {
   trap '' HUP INT TERM PIPE
   set +e
+  clear_step
+  show_cursor
   [ -z "$changing" ] || undo
   [ -z "$tmp_dir" ] || rm -rf "$tmp_dir"
   [ -z "$tmp_env" ] || rm -f "$tmp_env"
@@ -92,7 +215,9 @@ cleanup() {
 # undo: puts back the binary, agent.env and unit that were there before, in the state the service was in. Without a
 # previous install that works, stops the service, so it isn't left restarting unnoticed.
 undo() {
-  echo "Undoing: this takes a few seconds..." >&2
+  [ -z "$styled" ] || echo >&2
+  step "Undoing. This takes a few seconds" >&2
+  _old=${old_version:-the previous version}
   if [ -n "$old_bin" ]; then
     [ -z "$old_env" ] || mv "$old_env" "$ENV_FILE"
     [ -z "$old_unit" ] || mv "$old_unit" "$UNIT"
@@ -103,24 +228,24 @@ undo() {
     if [ -z "$was_active" ]; then
       systemctl stop limpet-agent 2>/dev/null
       [ -n "$was_enabled" ] || systemctl disable --quiet limpet-agent 2>/dev/null
-      echo "The previous version is back. It wasn't running before this, so it stays stopped." >&2
+      success "Rolled back to $_old. It wasn't running before this, so it stays stopped." >&2
       return
     fi
     if paused && ! supports_pause "$BIN"; then
       systemctl disable --now --quiet limpet-agent 2>/dev/null
-      echo "The previous version is back. It cannot stay paused, so the service is stopped and disabled." >&2
+      success "Rolled back to $_old. It cannot stay paused, so the service is stopped and disabled." >&2
       return
     fi
     systemctl restart limpet-agent
     if healthy; then
-      echo "The previous version is back and running." >&2
+      success "Rolled back to $_old. It is running again." >&2
       return
     fi
   fi
   systemctl disable --now --quiet limpet-agent 2>/dev/null
   drop_token
-  echo "The agent's service is stopped. Fix the cause, then run this command again." >&2
-  [ -z "$token" ] || [ -s "$CREDENTIALS" ] || echo "You may need a new --token from the dashboard: each works once, and this one may be spent." >&2
+  warn "The agent's service is stopped. Fix the cause, then run this command again."
+  [ -z "$token" ] || [ -s "$CREDENTIALS" ] || note "You may need a new --token from the dashboard: each works once, and this one may be spent."
 }
 
 usage() {
@@ -178,36 +303,36 @@ parse_flags() {
         esac
         shift 2
         ;;
-      *) die "unknown option: $1 (see --help)" ;;
+      *) die "Unknown option: $1 (see --help)" ;;
     esac
   done
   if [ -n "$server" ]; then
     server=${server%/}
     [ -n "$server" ] || die "--server needs a URL"
   fi
-  printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-+.][0-9A-Za-z.-]+)?$' || die "bad --version: $version"
+  printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-+.][0-9A-Za-z.-]+)?$' || die "Bad --version: $version"
   case $token in
     *[!A-Za-z0-9_-]*) die "--token has characters an enrollment token never has; copy it again from the dashboard" ;;
   esac
 }
 
 check_host() {
-  [ "$(id -u)" = 0 ] || die "this must run as root: use '| sudo sh -s -- …'"
-  [ "$(uname -s)" = Linux ] || die "the agent supports Linux only"
-  [ -d /run/systemd/system ] || die "this host doesn't run systemd, which this script needs. Use the agent container instead."
+  [ "$(id -u)" = 0 ] || die "This must run as root: use '| sudo sh -s -- …'"
+  [ "$(uname -s)" = Linux ] || die "The agent supports Linux only"
+  [ -d /run/systemd/system ] || die "This host doesn't run systemd, which this script needs. Use the agent container instead."
 }
 
 check_support() {
   case $(uname -m) in
     x86_64) asset=limpet-agent_linux_amd64 ;;
     aarch64 | arm64) asset=limpet-agent_linux_arm64 ;;
-    *) die "unsupported CPU architecture: $(uname -m) (amd64 and arm64 only)" ;;
+    *) die "Unsupported CPU architecture: $(uname -m) (amd64 and arm64 only)" ;;
   esac
   for _c in curl sha256sum useradd runuser; do
-    command -v "$_c" >/dev/null 2>&1 || die "$_c is required"
+    command -v "$_c" >/dev/null 2>&1 || die "This script needs $_c"
   done
   grep -Eq '^ID(_LIKE)?=.*(debian|ubuntu)' /etc/os-release 2>/dev/null ||
-    echo "warning: this is not Debian or Ubuntu. The agent will run, but can't read this system's packages." >&2
+    warn "This is not Debian or Ubuntu. The agent will run, but can't read this system's packages."
 }
 
 # resolve_settings: what the flags leave open comes from the existing install.
@@ -225,7 +350,7 @@ resolve_settings() {
   if [ -z "$server" ]; then
     server=$_saved_server
   elif [ -s "$CREDENTIALS" ] && [ -n "$_saved_server" ] && [ "$server" != "$_saved_server" ]; then
-    die "run sudo limpet logout before changing --server"
+    die "Run sudo limpet logout before changing --server"
   fi
   if [ -n "$server" ]; then
     check_server "$server" || die "--server must look like https://host[:port]"
@@ -233,14 +358,13 @@ resolve_settings() {
     die "--server or LIMPET_SERVER is required with an enrollment token or saved credentials"
   fi
   if paused && [ ! -s "$CREDENTIALS" ]; then
-    die "the paused agent has no saved credentials; run sudo limpet up before enrolling again"
+    die "The paused agent has no saved credentials; run sudo limpet up before enrolling again"
   fi
   if [ -s "$CREDENTIALS" ]; then
     if [ -n "$token" ]; then
       token=
-      echo "note: this host is already enrolled, so --token was not used." >&2
-      echo "      To enroll it again, e.g. after you revoked the agent or moved to a new platform:" >&2
-      echo "      rm $CREDENTIALS, then run this command again." >&2
+      note "This host is already enrolled, so --token was not used." \
+        "To enroll it again, e.g. after you revoked the agent or moved to a new platform: rm $CREDENTIALS, then run this command again."
     fi
   elif [ -z "$token" ]; then
     install_only=1
@@ -255,8 +379,7 @@ warn_container_agent() {
   timeout 10 docker ps --format '{{.Names}} {{.Image}}' 2>/dev/null | while read -r _name _image; do
     case $_image in
       *limpet-agent*)
-        echo "warning: the agent also runs here as container $_name. This host reports twice until you remove it:" >&2
-        echo "         docker rm -f $_name" >&2
+        warn "The agent also runs here as container $_name. This host reports twice until you remove it:" "docker rm -f $_name"
         ;;
     esac
   done
@@ -264,34 +387,39 @@ warn_container_agent() {
 
 fetch() { # fetch NAME: a release asset into $tmp_dir
   curl -fsSL "$RELEASE_URL/v$version/$1" -o "$tmp_dir/$1" ||
-    die "could not download $1 of limpet.sh $version. If it was just released, try again in a few minutes, or pass --version."
+    die "Could not download $1 of limpet.sh $version. If it was just released, try again in a few minutes, or pass --version."
 }
 
 download() {
   tmp_dir=$(mktemp -d)
-  echo "Downloading the limpet.sh agent $version..."
+  step "Downloading limpet $version"
   fetch SHA256SUMS
   fetch "$asset"
   _want=$(awk -v f="$asset" '$2 == f { print $1 }' "$tmp_dir/SHA256SUMS")
   _got=$(sha256sum "$tmp_dir/$asset" | cut -d' ' -f1)
-  [ "$_want" = "$_got" ] || die "checksum mismatch for $asset $version; nothing was installed"
-  success "Checksum: ok."
+  [ "$_want" = "$_got" ] || die "Checksum mismatch for $asset $version; nothing was installed"
+  success "Downloaded for linux/${asset##*_}"
+  success "Checksum verified"
 
   if ! command -v cosign >/dev/null 2>&1; then
-    echo "Signature: not checked (cosign is not installed)."
+    skip "Signature not checked (cosign is not installed)"
     return
   fi
   _major=$(cosign version 2>&1 | sed -n 's/^GitVersion:[[:space:]]*v\([0-9][0-9]*\)\..*/\1/p')
   if [ "${_major:-0}" -lt 3 ]; then
-    echo "warning: signature not checked: that needs cosign v3 or later." >&2
+    warn "Signature not checked: that needs cosign v3 or later."
     return
   fi
+  step "Checking the signature"
   fetch SHA256SUMS.sigstore.json
   (cd "$tmp_dir" && cosign verify-blob --bundle SHA256SUMS.sigstore.json \
     --certificate-identity "https://github.com/pippinmole/limpet.sh/.github/workflows/release.yml@refs/tags/v$version" \
-    --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS) ||
-    die "the signature of limpet.sh $version could not be verified (see above); nothing was installed"
-  success "Signature: ok."
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS) >"$tmp_dir/cosign.log" 2>&1 || {
+    clear_step
+    cat "$tmp_dir/cosign.log" >&2
+    die "The signature of limpet.sh $version could not be verified (see above); nothing was installed"
+  }
+  success "Signature verified"
 }
 
 write_env() {
@@ -317,15 +445,12 @@ drop_token() { sed -i '/^LIMPET_ENROLLMENT_TOKEN=/d' "$ENV_FILE"; }
 
 write_unit() {
   _groups=
-  if [ -n "$no_docker" ]; then
-    echo "Docker collection: off. To turn it on, delete the LIMPET_DOCKER_SOCKET line in $ENV_FILE and run this again."
-  elif getent group docker >/dev/null; then
+  docker_access=off
+  if [ -z "$no_docker" ] && getent group docker >/dev/null; then
+    docker_access=on
     _groups="
 SupplementaryGroups=docker"
-    echo "Docker collection: on. The agent gets the docker group, which is root-equivalent access to this host."
-    echo "  It only makes read calls. To turn this off, run this again with --no-docker."
   fi
-  echo "Even without Docker, the agent can read any file and other processes' memory: https://docs.limpet.sh/docs/core/agent-security#what-it-can-reach"
   tmp_unit=$(mktemp "$UNIT.XXXXXX")
   cat >"$tmp_unit" <<UNIT
 [Unit]
@@ -376,6 +501,24 @@ UNIT
   tmp_unit=
 }
 
+# show_access: said on every install, and on an upgrade that changes it.
+show_access() {
+  [ -z "$enrolled" ] || [ "$docker_access" != "$old_docker" ] || return 0
+  echo
+  heading "What the agent can access"
+  if [ "$docker_access" = on ]; then
+    text "  Docker  On, through the docker group: root-equivalent access to this host." \
+      "          It only makes read calls. Turn this off with --no-docker."
+  elif [ -n "$no_docker" ]; then
+    text "  Docker  Off. To turn it on, delete the LIMPET_DOCKER_SOCKET line in" \
+      "          $ENV_FILE and run this again."
+  else
+    text "  Docker  Off: this host has no docker group."
+  fi
+  text "  Host    Even without Docker, it can read any file and other processes' memory." \
+    "          ${dim}https://docs.limpet.sh/docs/core/agent-security#what-it-can-reach$reset"
+}
+
 # service_log: the journal of the service's current run only, so lines from before a restart don't count.
 service_log() {
   _inv=$(systemctl show -P InvocationID limpet-agent)
@@ -390,6 +533,11 @@ supports_pause() {
 
 supports_status() {
   runuser -u limpet-agent -- env -i "$1" --help 2>/dev/null | grep -qw status
+}
+
+# binary_version: of the installed binary, or nothing if it doesn't say. Old ones exit at the missing server check.
+binary_version() {
+  timeout 5 runuser -u limpet-agent -- env -i "$BIN" --version 2>/dev/null | sed -n 's/^limpet-agent \([^ ]*\) .*/\1/p'
 }
 
 waiting_for_setup() {
@@ -455,14 +603,14 @@ install_agent() {
   chmod 755 "$new_bin"
 
   if paused && ! supports_pause "$new_bin"; then
-    die "limpet.sh $version does not support pause; choose a version that can keep the agent paused"
+    die "Release $version does not support pause; choose a version that can keep the agent paused"
   fi
   if [ -n "$install_only" ] && ! supports_status "$new_bin"; then
-    die "limpet.sh $version does not support --install-only; choose a version with the limpet CLI"
+    die "Release $version does not support --install-only; choose a version with the limpet CLI"
   fi
 
   if [ -z "$server" ] && ! runuser -u limpet-agent -- env -i "$new_bin" up --help 2>/dev/null | grep -q -- '--server'; then
-    die "limpet.sh $version requires --server. Choose a release with interactive API setup"
+    die "Release $version requires --server. Choose a release with interactive API setup"
   fi
 
   changing=1
@@ -474,24 +622,24 @@ install_agent() {
   systemctl restart limpet-agent || true # healthy decides
   _health_mode=reporting
   if paused; then
-    echo "Waiting for the agent to start paused..."
+    step "Waiting for the agent to start paused"
   elif [ -n "$install_only" ]; then
     _health_mode=unenrolled
-    echo "Waiting for the unenrolled agent to open its control socket..."
+    step "Starting the service"
   else
-    echo "Waiting for the agent's first report..."
+    step "Waiting for the agent's first report"
   fi
   if ! healthy "$_health_mode"; then
-    [ -z "$report_error" ] || die "the agent $version can't reach $server:
-  $report_error"
+    [ -z "$report_error" ] || die "$version can't reach $server" "$report_error"
+    clear_step
     journalctl -u limpet-agent -n 20 --no-pager >&2 || true
     if paused; then
-      die "the agent $version did not start and confirm it was paused (log above)"
+      die "The agent $version did not start and confirm it was paused (log above)"
     fi
     if [ -n "$install_only" ]; then
-      die "the agent $version did not become ready in the unenrolled state (log above)"
+      die "The agent $version did not become ready in the unenrolled state (log above)"
     fi
-    die "the agent $version did not start, or did not report to $server within a minute (log above)"
+    die "The agent $version did not start, or did not report to $server within a minute (log above)"
   fi
   drop_token
   changing=
@@ -516,7 +664,7 @@ install_cli() {
     return 0
   fi
   if ! ln -sT "$BIN" "$CLI" 2>/dev/null; then
-    echo "warning: could not create $CLI, leaving existing paths unchanged. Use $BIN directly." >&2
+    warn "Could not create $CLI, leaving existing paths unchanged. Use $BIN directly."
   fi
 }
 
@@ -526,16 +674,18 @@ uninstall_agent() {
     rm -f "$UNIT"
     systemctl daemon-reload
   fi
+  [ -z "$styled" ] || echo
   _opted_out=
   ! opted_out || _opted_out=1
   rm -rf "$BIN" "$BIN.old" "$BIN.new" "$UNIT.old" "$ETC"
   remove_cli
-  echo "The limpet.sh agent is removed."
-  [ -z "$_opted_out" ] || echo "Its saved --no-docker choice is gone too: pass --no-docker again if you reinstall."
+  success "The limpet.sh agent is removed"
+  [ -z "$_opted_out" ] || note "Its saved --no-docker choice is gone too: pass --no-docker again if you reinstall."
   if [ -d "$STATE" ]; then
-    echo "Its credentials, and the SSH key your remote hosts trust, are still in $STATE. To delete them too:"
-    echo "  rm -rf $STATE && userdel limpet-agent"
+    next "Its credentials, and the SSH key your remote hosts trust, are still in $STATE. To delete them too:" \
+      "rm -rf $STATE && userdel limpet-agent"
   fi
+  [ -z "$styled" ] || echo
 }
 
 main() {
@@ -543,15 +693,36 @@ main() {
   umask 077
   trap cleanup EXIT
   trap 'trap "" HUP INT TERM PIPE; exit 1' HUP INT TERM PIPE
+  init_style
   parse_flags "$@"
   check_host
   if [ -n "$uninstall" ]; then
     uninstall_agent
     exit 0
   fi
-  show_banner
   check_support
   resolve_settings
+  [ ! -s "$CREDENTIALS" ] || enrolled=1
+  if [ -f "$UNIT" ]; then
+    old_docker=off
+    ! grep -qx SupplementaryGroups=docker "$UNIT" || old_docker=on
+  fi
+  _verb=Installing _change=$version _started=started
+  if [ -e "$BIN" ]; then
+    _started=restarted
+    old_version=$(binary_version || true)
+    if [ "$old_version" = "$version" ]; then
+      _verb=Reinstalling
+    elif [ -n "$old_version" ]; then
+      _verb=Upgrading _change="$old_version → $version"
+      [ "$(printf '%s\n' "$old_version" "$version" | sort -V | head -n 1)" = "$old_version" ] || _verb=Downgrading
+    fi
+  else
+    splash
+  fi
+  echo
+  heading "$_verb limpet $_change"
+  echo
   warn_container_agent
   download
 
@@ -559,22 +730,23 @@ main() {
   id limpet-agent >/dev/null 2>&1 ||
     useradd --system --no-create-home --home-dir "$STATE" --shell /usr/sbin/nologin limpet-agent
   install_agent
+  success "Service $_started"
+  [ "$_health_mode" != reporting ] || paused || success "Report accepted by $server"
+  show_access
   echo
-  success "The limpet.sh agent $version is running.${server:+ Server: $server}"
-  if paused; then
-    echo "Reporting is paused. Resume with sudo limpet up."
-  elif [ -z "$server" ]; then
-    printf '\n  Run %ssudo limpet up%s to enter your API URL and enrollment token.\n\n' "$cyan" "$reset"
-  elif [ -n "$install_only" ]; then
-    echo "The agent is unenrolled. Create an enrollment token in the dashboard."
-    echo "Run sudo limpet up (or limpet up as root) and paste the token when prompted."
+  if [ "$_health_mode" = unenrolled ] || paused; then
+    success "${bold}limpet $version is installed$reset"
   else
-    printf '\n  %sNext steps%s\n\n' "$bold" "$reset"
-    printf '    View status   %slimpet status%s\n' "$cyan" "$reset"
-    printf '    View logs     %sjournalctl -u limpet-agent%s\n' "$cyan" "$reset"
-    printf '    Get help      %slimpet --help%s\n\n' "$cyan" "$reset"
+    success "${bold}limpet $version is running$reset"
   fi
-  echo "Upgrade: run this script again. Remove: run it with --uninstall."
+  if paused; then
+    next "Reporting is paused. Resume it with:" "sudo limpet up"
+  elif [ "$_health_mode" = unenrolled ]; then
+    next "Connect this host:" "sudo limpet up"
+  elif [ -z "$enrolled" ]; then
+    next "Check on it any time:" "limpet status"
+  fi
+  [ -z "$styled" ] || echo
 }
 
 main "$@"

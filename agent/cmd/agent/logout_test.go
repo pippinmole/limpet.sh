@@ -90,19 +90,52 @@ func TestLogoutCommands(t *testing.T) {
 	}
 }
 
-func TestLoginSteps(t *testing.T) {
-	for _, plain := range []bool{true, false} {
+func TestOperationResults(t *testing.T) {
+	for _, tc := range []struct{ op, state, want string }{
+		{
+			"sync", "Collected 1 package, 2 users. Reboot required. 2 collectors failed. Report sent",
+			"[ok] Report sent\n  1 package, 2 users\n[!] This host needs a reboot\n[!] 2 collectors failed\n",
+		},
+		{"down", "Reporting paused", "[ok] Reporting paused. It stays paused across restarts.\nResume reporting:\n  $ sudo limpet up\n"},
+		{"up", "Reporting resumed", "[ok] Reporting resumed\n"},
+		{
+			"logout", logoutComplete,
+			"[ok] Credentials revoked\n[ok] Local credentials cleared\n" +
+				"To reconnect, create a token in the dashboard (Limpets > Install a limpet), then:\n  $ sudo limpet up\n",
+		},
+		{
+			"logout", "Logged out locally. The credential may still work. Revoke this agent in the dashboard.",
+			"[ok] Logged out locally\n[!] The credential may still work. Revoke this agent in the dashboard.\n" +
+				"To reconnect, create a token in the dashboard (Limpets > Install a limpet), then:\n  $ sudo limpet up\n",
+		},
+	} {
 		var out bytes.Buffer
-		renderLoginSteps(&terminal.Renderer{Out: &out, Plain: plain})
 
-		got := out.String()
-		if strings.Contains(got, "\x1b") == plain || strings.Count(got, "sudo limpet up") != 1 {
-			t.Fatalf("unexpected login instructions: %q", got)
+		showResult("/nonexistent", tc.op, tc.state, &terminal.Renderer{Out: &out, Err: &out, Plain: true})
+
+		if out.String() != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.op, out.String(), tc.want)
 		}
+	}
+}
 
-		lines := strings.Split(strings.TrimSpace(got), "\n")
-		if len(lines) != 6 || !strings.Contains(lines[2], "Install a limpet") || !strings.Contains(lines[3], "Generate") || !strings.Contains(lines[4], "sudo limpet up") || !strings.Contains(lines[5], "Paste") {
-			t.Fatalf("expected four separate steps: %q", got)
+func TestShowError(t *testing.T) {
+	for _, tc := range []struct{ message, hint, want string }{
+		{"invalid enrollment token", "", "x Invalid enrollment token\n"},
+		{"agent is paused. Run sudo limpet up", "", "x Agent is paused\n  Run sudo limpet up.\n"},
+		{"Last upload failed", "Run sudo limpet sync to retry.", "x Last upload failed\n  Run sudo limpet sync to retry.\n"},
+		{
+			"enrollment failed. Check token, server and local storage", loginHint,
+			"x Enrollment failed\n  Check token, server and local storage.\n" +
+				"Create a new token in the dashboard: Limpets > Install a limpet\nThen run sudo limpet up\n",
+		},
+	} {
+		var out bytes.Buffer
+
+		showError(&terminal.Renderer{Out: &out, Err: &out, Plain: true}, tc.message, tc.hint)
+
+		if out.String() != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.message, out.String(), tc.want)
 		}
 	}
 }
