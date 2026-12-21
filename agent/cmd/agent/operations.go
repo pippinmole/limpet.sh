@@ -82,11 +82,11 @@ func confirmLogout(options operationOptions, jsonMode bool, renderer *terminal.R
 
 	switch {
 	case options.force:
-		renderer.Confirm("Replace this enrollment?", "This will revoke this agent before enrolling again.", "If enrollment fails, this machine will stay logged out.")
+		renderer.Confirm("Replace this enrollment?", "This revokes the agent before enrolling again.", "If enrollment fails, this host stays logged out.")
 	case options.localOnly:
-		renderer.Confirm("Log out locally?", "This will clear local credentials only.", "Revoke this agent in the dashboard to prevent further use.")
+		renderer.Confirm("Log out locally?", "This only clears the credentials on this host.", "Revoke this agent in the dashboard to prevent further use.")
 	default:
-		renderer.Confirm("Log out of Limpet?", "This will stop reporting and revoke this agent.", "Your hosts and history will be preserved.")
+		renderer.Confirm("Log out of Limpet?", "This stops reporting and revokes this agent.", "Your hosts and history are kept.")
 	}
 
 	var answer string
@@ -97,54 +97,36 @@ func confirmLogout(options operationOptions, jsonMode bool, renderer *terminal.R
 	return nil
 }
 
+const rootRequired = "this command needs root"
+
 func runOperation(socketPath, op string, options operationOptions, plain, asJSON bool, stdout, stderr io.Writer) int {
-	renderer := terminal.New(stdout, stderr, plain || asJSON)
+	ui := terminal.New(stdout, stderr, plain || asJSON)
+
+	ui.Gap(stderr)
+	defer ui.Gap(stderr)
+
+	if os.Geteuid() != 0 {
+		if asJSON {
+			_ = json.NewEncoder(stdout).Encode(control.Response{Error: "root required"})
+		} else {
+			ui.Error(rootRequired, "", "sudo limpet "+op)
+		}
+
+		return 1
+	}
 
 	var (
-		err      error
-		progress *terminal.Progress
 		result   control.Response
-		guidance string
+		progress *terminal.Progress
 	)
 
-	var confirmErr error
-	if os.Geteuid() == 0 && op == "logout" {
-		confirmErr = confirmLogout(options, asJSON, renderer)
+	if op == "up" {
+		result = runUp(socketPath, options, ui, asJSON, &progress)
+	} else {
+		result = callOperation(socketPath, op, options, ui, asJSON, &progress)
 	}
 
-	switch {
-	case confirmErr != nil:
-		result.Error = confirmErr.Error()
-	case os.Geteuid() != 0:
-		result.Error = "root required"
-		guidance = "Run sudo limpet " + op
-	case op == "up":
-		result = runUp(socketPath, options, renderer, asJSON, &progress)
-	default:
-		if !asJSON {
-			progress = renderer.Step(map[string]string{"sync": "Collecting and sending a fresh report", "logout": "Logging out", "down": "Pausing reporting"}[op])
-		}
-
-		operation := op
-		if options.localOnly {
-			operation = "logout-local"
-		}
-
-		result, err = control.Call(socketPath, operation)
-		switch {
-		case err != nil:
-			result = control.Response{Error: "daemon unavailable"}
-			guidance = daemonGuidance()
-		case result.Error != "" || result.State == "":
-			if result.Error == "" {
-				result.Error = "operation failed"
-			}
-		}
-	}
-
-	if result.Hint != "" {
-		guidance = ""
-	}
+	progress.Stop()
 
 	if op == "logout" && result.Error == "" {
 		result.Hint = loginHint
@@ -155,39 +137,12 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 		if err := json.NewEncoder(stdout).Encode(result); err != nil {
 			return 1
 		}
-	case op == "logout" && !options.localOnly && result.State == logoutComplete && result.Error == "":
-		progress.Finish(true, "Credentials revoked")
-		renderer.Success("Local credentials cleared")
-		fmt.Fprintln(stdout)
-		renderer.Success("Successfully logged out")
-	case result.Error == "" && progress != nil:
-		progress.Finish(true, result.State)
-
-		if op == "up" && result.State == "First report sent" {
-			fmt.Fprintln(stdout)
-			renderer.Success("You're up and running!")
-		}
-	case result.Error == "":
-		renderer.Success(result.State)
-	case progress == nil:
-		renderer.Error(result.Error, guidance)
+	case result.Error == daemonUnavailable:
+		unreachable(ui)
+	case result.Error != "":
+		showError(ui, result.Error, result.Hint)
 	default:
-		if guidance != "" {
-			guidance = ". " + guidance
-		}
-
-		progress.Finish(false, result.Error+guidance)
-	}
-
-	if op == "logout" && result.Error == "" && !asJSON {
-		renderLoginSteps(renderer)
-	} else if result.Hint != "" && !asJSON {
-		output := stdout
-		if result.Error != "" {
-			output = stderr
-		}
-
-		fmt.Fprintln(output, terminal.Clean(result.Hint))
+		showResult(socketPath, op, result.State, ui)
 	}
 
 	if result.Error != "" {
@@ -197,6 +152,151 @@ func runOperation(socketPath, op string, options operationOptions, plain, asJSON
 	return 0
 }
 
+const daemonUnavailable = "daemon unavailable"
+
+func callOperation(socketPath, op string, options operationOptions, ui *terminal.Renderer, asJSON bool, progress **terminal.Progress) control.Response {
+	if op == "logout" {
+		if err := confirmLogout(options, asJSON, ui); err != nil {
+			return control.Response{Error: err.Error()}
+		}
+
+		if !options.yes {
+			ui.Gap(ui.Err)
+		}
+
+		if options.localOnly {
+			op = "logout-local"
+		}
+	}
+
+	if !asJSON {
+		*progress = ui.Step(map[string]string{
+			"sync": "Collecting and sending a fresh report", "down": "Pausing reporting",
+			"logout": "Logging out", "logout-local": "Logging out",
+		}[op])
+	}
+
+	result, err := control.Call(socketPath, op)
+	if err != nil {
+		return control.Response{Error: daemonUnavailable}
+	}
+
+	if result.Error == "" && result.State == "" {
+		result.Error = "operation failed"
+	}
+
+	return result
+}
+
+// showResult prints what an operation did, and what to do next.
+func showResult(socketPath, op, state string, ui *terminal.Renderer) {
+	switch op {
+	case "sync":
+		showSync(ui, state)
+	case "down":
+		ui.Success(state + ". It stays paused across restarts.")
+		ui.Next("Resume reporting:", "sudo limpet up")
+	case "logout":
+		if state == logoutComplete {
+			ui.Success("Credentials revoked")
+			ui.Success("Local credentials cleared")
+		} else {
+			done, warning, _ := strings.Cut(state, ". ")
+			ui.Success(done)
+
+			if warning != "" {
+				ui.Warn(warning)
+			}
+		}
+
+		ui.Next("To reconnect, create a token in the dashboard ("+installPath(ui)+"), then:", "sudo limpet up")
+	case "up":
+		ui.Success(state)
+
+		if state != firstReportSent {
+			return
+		}
+
+		lead := "This host is now reporting. Check on it any time:"
+
+		if status, err := control.Call(socketPath, "status"); err == nil && status.IntervalSeconds > 0 {
+			interval := ui.Duration(time.Duration(status.IntervalSeconds) * time.Second)
+			lead = "This host now reports every " + interval + ". Check on it any time:"
+		}
+
+		ui.Next(lead, "limpet status")
+	default:
+		ui.Success(state)
+	}
+}
+
+// showSync prints the daemon's one-line summary (see syncSummary) as a result
+// with what was collected below it, and anything that needs attention after it.
+func showSync(ui *terminal.Renderer, state string) {
+	var collected string
+
+	var attention []string
+
+	for part := range strings.SplitSeq(state, ". ") {
+		if counts, ok := strings.CutPrefix(part, "Collected "); ok {
+			collected = counts
+		} else if part == "Reboot required" {
+			attention = append(attention, "This host needs a reboot")
+		} else if part != "Report sent" {
+			attention = append(attention, part)
+		}
+	}
+
+	ui.Success("Report sent")
+
+	if collected != "" {
+		ui.Detail(collected)
+	}
+
+	if len(attention) > 0 {
+		ui.Gap(ui.Out)
+	}
+
+	for _, message := range attention {
+		ui.Warn(message)
+	}
+}
+
+// showError prints a daemon error: its first sentence, then the rest and any hint below it.
+func showError(ui *terminal.Renderer, message, hint string) {
+	first, rest, _ := strings.Cut(message, ". ")
+	if rest != "" && !strings.HasSuffix(rest, ".") {
+		rest += "."
+	}
+
+	if hint == loginHint {
+		ui.Error(first, rest, "")
+		ui.Gap(ui.Err)
+		ui.Note("Create a new token in the dashboard: " + installPath(ui))
+		ui.Note("Then run sudo limpet up")
+
+		return
+	}
+
+	ui.Error(first, strings.TrimSpace(rest+" "+hint), "")
+}
+
+func unreachable(ui *terminal.Renderer) {
+	lead, command := daemonCheck()
+	ui.Error("can't reach the agent", lead, command)
+}
+
+// installPath is where the dashboard creates enrollment tokens.
+func installPath(ui *terminal.Renderer) string {
+	if ui.Plain {
+		return "Limpets > Install a limpet"
+	}
+
+	return "Limpets → Install a limpet"
+}
+
+const firstReportSent = "First report sent"
+
 func firstUp(socketPath, token, server string, force bool, ui *terminal.Renderer, jsonMode bool, progress **terminal.Progress) control.Response {
 	if !jsonMode {
 		*progress = ui.Step("Enrolling")
@@ -204,7 +304,7 @@ func firstUp(socketPath, token, server string, force bool, ui *terminal.Renderer
 
 	result, err := control.Enroll(socketPath, token, server, force)
 	if err != nil {
-		return control.Response{Error: "daemon unavailable"}
+		return control.Response{Error: daemonUnavailable}
 	}
 
 	if result.Error != "" {
@@ -212,8 +312,8 @@ func firstUp(socketPath, token, server string, force bool, ui *terminal.Renderer
 	}
 
 	if !jsonMode {
-		(*progress).Finish(true, "Enrolled")
-		*progress = ui.Step("Collecting and uploading the first report")
+		(*progress).Finish("Enrolled")
+		*progress = ui.Step("Sending the first report")
 	}
 
 	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); {
@@ -223,25 +323,11 @@ func firstUp(socketPath, token, server string, force bool, ui *terminal.Renderer
 		}
 
 		if status.LastSuccess != "" {
-			return control.Response{State: "First report sent"}
+			return control.Response{State: firstReportSent}
 		}
 
 		time.Sleep(250 * time.Millisecond)
 	}
 
 	return control.Response{State: "enrolled", Error: "credentials saved, first upload unconfirmed"}
-}
-
-func renderLoginSteps(r *terminal.Renderer) {
-	r.Heading("To log back in")
-
-	path := "Limpets → Install a limpet"
-	if r.Plain {
-		path = "Limpets > Install a limpet"
-	}
-
-	fmt.Fprintf(r.Out, "    %s Open %s in the dashboard.\n", r.Number(1), path)
-	fmt.Fprintf(r.Out, "    %s Generate a new enrollment token.\n", r.Number(2))
-	fmt.Fprintf(r.Out, "    %s Run %s\n", r.Number(3), r.Command("sudo limpet up"))
-	fmt.Fprintf(r.Out, "    %s Paste the token when prompted.\n\n", r.Number(4))
 }

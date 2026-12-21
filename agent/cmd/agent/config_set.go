@@ -34,16 +34,17 @@ func parseInterval(value string) (time.Duration, error) {
 func setInterval(value string, plain bool, stdout, stderr io.Writer) int {
 	renderer := terminal.New(stdout, stderr, plain)
 
-	const usage = "Run sudo limpet config set interval DURATION"
+	renderer.Gap(stderr)
+	defer renderer.Gap(stderr)
 
 	interval, err := parseInterval(value)
 	if err != nil {
-		renderer.Error("Invalid interval", err.Error())
+		renderer.Error(fmt.Sprintf("Invalid interval %q", value), "Use a whole number of seconds from 1s to 168h, such as 30m.", "sudo limpet config set interval 30m")
 		return 2
 	}
 
 	if os.Geteuid() != 0 {
-		renderer.Error("Changing the interval requires root", usage)
+		renderer.Error(rootRequired, "", "sudo limpet config set interval "+value)
 		return 1
 	}
 
@@ -54,11 +55,13 @@ func setInterval(value string, plain bool, stdout, stderr io.Writer) int {
 		},
 	})
 	if err != nil {
-		renderer.Error(err.Error(), daemonGuidance())
+		_, command := daemonCheck()
+		renderer.Error(err.Error(), "", command)
+
 		return 1
 	}
 
-	renderer.Success("Interval set to " + value)
+	renderer.Success("Interval set to " + renderer.Duration(interval))
 
 	return 0
 }

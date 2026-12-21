@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
 	"time"
 
@@ -20,7 +19,9 @@ func showConfig(socketPath string, plain, asJSON bool, stdout, stderr io.Writer)
 				Error string `json:"error"`
 			}{"daemon unavailable"})
 		} else {
-			renderer.Error("Daemon unavailable", daemonGuidance())
+			renderer.Gap(stderr)
+			unreachable(renderer)
+			renderer.Gap(stderr)
 		}
 
 		return 1
@@ -43,26 +44,23 @@ func showConfig(socketPath string, plain, asJSON bool, stdout, stderr io.Writer)
 		return 0
 	}
 
-	if !renderer.Plain {
-		renderer.Heading("Configuration")
-	}
-
 	server := response.ServerURL
 	if server == "" {
 		server = "Not configured"
 	}
 
-	docker := "disabled"
+	docker := "Off"
 	if response.Docker {
-		docker = "enabled"
+		docker = "On"
 	}
 
-	if _, err := fmt.Fprintf(stdout, "  %-17s %s\n  %-17s %s\n  %-17s %s\n",
-		"API URL", renderer.Command(server),
-		"Interval", (time.Duration(response.IntervalSeconds) * time.Second).String(),
-		"Docker collection", docker); err != nil {
-		return 1
-	}
+	renderer.Gap(stdout)
+	renderer.Rows(
+		terminal.Row{Label: "API URL", Value: server},
+		terminal.Row{Label: "Interval", Value: renderer.Duration(time.Duration(response.IntervalSeconds) * time.Second)},
+		terminal.Row{Label: "Docker collection", Value: docker},
+	)
+	renderer.Gap(stdout)
 
 	return 0
 }

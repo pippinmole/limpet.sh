@@ -8,7 +8,13 @@ import (
 	"os"
 
 	"golang.org/x/term"
+
+	"github.com/pippinmole/limpet.sh/agent/internal/terminal"
 )
+
+// maxStars keeps the masked token on one line of an 80-column terminal, where
+// a backspace can erase it. A token from the dashboard is shorter.
+const maxStars = 48
 
 func canPromptForToken(stdin *os.File, stderr io.Writer) bool {
 	output, ok := stderr.(*os.File)
@@ -16,7 +22,7 @@ func canPromptForToken(stdin *os.File, stderr io.Writer) bool {
 	return ok && term.IsTerminal(int(stdin.Fd())) && term.IsTerminal(int(output.Fd()))
 }
 
-func promptForToken(stdin *os.File, stderr io.Writer) (token string, err error) {
+func promptForToken(stdin *os.File, ui *terminal.Renderer) (token string, err error) {
 	fd := int(stdin.Fd())
 
 	// In raw mode Ctrl-C arrives as a byte, so we can restore the terminal
@@ -32,17 +38,19 @@ func promptForToken(stdin *os.File, stderr io.Writer) (token string, err error) 
 			err = errors.New("cannot restore the terminal after enrollment prompt")
 		}
 
-		fmt.Fprintln(stderr)
+		fmt.Fprintln(ui.Err)
 	}()
 
-	if _, err := fmt.Fprint(stderr, "  ? Enrollment token: "); err != nil {
+	if err := ui.Ask("Enrollment token", ""); err != nil {
 		return "", errors.New("cannot display enrollment prompt")
 	}
 
-	return readPromptToken(stdin)
+	return readPromptToken(stdin, ui.Err)
 }
 
-func readPromptToken(input io.Reader) (string, error) {
+// readPromptToken reads a token up to Enter, writing a star to echo for each
+// character so a paste is visible without revealing it.
+func readPromptToken(input io.Reader, echo io.Writer) (string, error) {
 	reader := bufio.NewReader(input)
 
 	var data [maxEnrollmentTokenBytes]byte
@@ -73,12 +81,20 @@ func readPromptToken(input io.Reader) (string, error) {
 		case '\b', 127:
 			if length > 0 {
 				length--
+
+				if length < maxStars {
+					fmt.Fprint(echo, "\b \b")
+				}
 			}
 		default:
 			// Consume through Enter even for an oversized paste. The
 			// terminal must not hand unconsumed token bytes to the shell.
 			if length < len(data) {
 				data[length] = char
+			}
+
+			if length < maxStars {
+				fmt.Fprint(echo, "*")
 			}
 
 			length++

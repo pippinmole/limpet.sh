@@ -84,6 +84,15 @@ only_diff() { ! grep -vxFf "$2" "$1" | grep -v "$3" >/dev/null; }
 env_val() { sed -n "s/^$1=//p" "$work/up/.env"; }
 mode() { stat -c %a "$1"; }
 
+# Each script is downloaded alone, so they can't share a file.
+case_same_terminal_output() {
+  local block='/^# --- Terminal output/,/^# --- End of terminal output/p'
+  sed -n "$block" "$root/install/agent.sh" >"$top/agent.block"
+  sed -n "$block" "$script" >"$top/platform.block"
+  check "the block is there" [ -s "$top/agent.block" ]
+  check "same block in agent.sh and platform.sh" diff "$top/agent.block" "$top/platform.block"
+}
+
 case_fresh_install() {
   setup 0
   run --url https://up.example.com
@@ -101,6 +110,8 @@ case_fresh_install() {
   for s in "$(env_val POSTGRES_PASSWORD)" "$a" "$b"; do
     check "no secret in output" lacks -F -e "$s" "$work/out" "$work/err"
   done
+  check "says where the dashboard is" grep -q 'Dashboard  https://up.example.com → port 3000' "$work/out"
+  check "no colors without a terminal" lacks "$(printf '\033')" "$work/out" "$work/err"
   check "no temp files left" [ "$(find "$work/up" -type f | wc -l)" = 3 ]
 }
 

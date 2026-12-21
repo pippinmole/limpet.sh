@@ -1,12 +1,11 @@
 package main
 
 import (
-	"fmt"
-	"io"
 	"io/fs"
 	"path"
 
 	"github.com/pippinmole/limpet.sh/agent/internal/target"
+	"github.com/pippinmole/limpet.sh/agent/internal/terminal"
 )
 
 // checkMounts is `agent check-mounts`: a one-shot report of what the agent
@@ -19,29 +18,40 @@ import (
 // same check as the startup WARN and the host_mount collector), 0
 // otherwise. Missing expected paths are reported but don't fail it: which
 // ones apply depends on the host (dpkg only on Debian/Ubuntu).
-func checkMounts(w io.Writer) int {
+func checkMounts(ui *terminal.Renderer) int {
+	ui.Gap(ui.Out)
+	defer ui.Gap(ui.Out)
+
 	l := localTarget()
-	fmt.Fprintf(w, "host root: %s (run visible: %v)\n", l.HostRoot(), l.RunVisible())
+
+	runVisible := "Not visible"
+	if l.RunVisible() {
+		runVisible = "Visible"
+	}
+
+	ui.Rows(terminal.Row{Label: "Host root", Value: l.HostRoot()}, terminal.Row{Label: "Host /run", Value: runVisible})
+	ui.Gap(ui.Out)
 
 	for _, p := range append([]string{"etc/os-release"}, target.ExtraPaths...) {
-		state := "visible"
 		if _, err := fs.Stat(l.FS(), p); err != nil {
-			state = "NOT visible"
+			ui.Skip("/" + p + " is not visible")
+		} else {
+			ui.Success("/" + p)
 		}
-
-		fmt.Fprintf(w, "  %-22s %s\n", p, state)
 	}
+
+	ui.Gap(ui.Out)
 
 	socks := l.ReachableSockets(dockerSocket())
 	if len(socks) == 0 {
-		fmt.Fprintln(w, "host sockets reachable under the host root: none")
+		ui.Success("No host sockets are reachable")
 		return 0
 	}
 
-	fmt.Fprintf(w, "FAIL: %s\n", l.SocketWarning(socks))
+	ui.Fail(l.SocketWarning(socks))
 
 	for _, s := range socks {
-		fmt.Fprintf(w, "  reachable: %s\n", path.Join(l.HostRoot(), s))
+		ui.Detail(path.Join(l.HostRoot(), s))
 	}
 
 	return 1

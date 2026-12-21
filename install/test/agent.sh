@@ -149,7 +149,7 @@ case_rejects_bad_values() {
 case_bad_checksum() {
   run --server "$api" --token tok --version 6.6.6
   exits 1
-  check "says checksum" said 'error: .*checksum'
+  check "says checksum" said 'error: Checksum mismatch'
   check "nothing installed" untouched
 }
 
@@ -176,7 +176,7 @@ case_warns_about_container() {
   chmod +x "$stub/docker"
   run --server "$api" --token tok --version 8.8.8
   stub=$top/none
-  check "prints the command to remove it" said 'docker rm -f old-agent$'
+  check "prints the command to remove it" said '^  docker rm -f old-agent$'
   check "continues to the download" said 'error: .*8\.8\.8'
 }
 
@@ -219,8 +219,32 @@ case_fresh_install() {
   check "says Docker access is root-equivalent" said root-equivalent
   check "says what it can read without Docker" said "any file and other processes' memory"
   check "unit verifies" systemd-analyze verify "$unit"
-  check "names the server" said "Server: $api$"
+  check "names the server" said "^Report accepted by $api$"
+  check "suggests a command" said '^  [$] limpet status$'
+  check "no colors or animation without a terminal" lacks "$(printf '\033')" "$top/out"
   check "no files left over" [ "$(find "$etc" "$bin".?* 2>/dev/null | wc -l)" = 2 ]
+}
+
+# The splash needs a terminal, and plays only when there is no agent yet.
+case_terminal_output() {
+  local first=$top/first again=$top/again
+  on_terminal "$first" --version 8.8.8 # stops at the download
+  check "plays the animation" [ "$(grep -c "$(printf '\033')\[7A" "$first")" -gt 20 ]
+  check "hides and restores the cursor" [ "$(grep -c "$(printf '\033')\[?25[lh]" "$first")" = 2 ]
+  check "ends with the name" grep -q 'Infrastructure monitoring' "$first"
+  touch "$bin"
+  on_terminal "$again" --version 8.8.8
+  rm -f "$bin"
+  check "no animation with an agent installed" lacks "$(printf '\033')\[7A" "$again"
+  check "colors are on" grep -q "$(printf '\033')\[31m✖" "$again"
+  check "nothing installed" untouched
+}
+# on_terminal <output> <args...>: the script on a 40x100 terminal.
+on_terminal() {
+  local out=$1
+  shift
+  TERM=xterm-256color LIMPET_RELEASE_URL="file://$rel" PATH=/usr/sbin:/usr/bin:/sbin:/bin \
+    script -qec "stty rows 40 cols 100; dash -s -- $* <'$script'" "$out" >/dev/null </dev/null
 }
 
 # CAP_SYS_PTRACE plus one of these calls could change the memory of root's processes.
@@ -254,6 +278,8 @@ case_upgrade_keeps_credentials() {
   exits 0
   check "credentials unchanged" [ "$(sha "$state/credentials.json")" = "$before" ]
   check "CLI link survives upgrade" [ "$(readlink "$cli")" = "$bin" ]
+  check "says what changed" said '^Upgrading limpet 1\.0\.0 → 1\.0\.1$'
+  check "access is unchanged, so not repeated" lacks root-equivalent "$top/out"
   wait_for 60 snapshot_from 1.0.1 || fail "no snapshot from 1.0.1"
   check "one enrollment" [ "$(enrollments)" = 1 ]
   check "the user's line is kept" grep -qx LIMPET_INTERVAL=10m "$etc/agent.env"
@@ -291,7 +317,7 @@ case_good_signature() {
   run --version 1.0.1
   stub=$top/none
   exits 0
-  check "says the signature is ok" said '^Signature: ok\.$'
+  check "says the signature is ok" said '^Signature verified$'
   printf '%s\n' verify-blob --bundle SHA256SUMS.sigstore.json \
     --certificate-identity "https://github.com/pippinmole/limpet.sh/.github/workflows/release.yml@refs/tags/v1.0.1" \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS >"$top/cosign.want"
@@ -303,8 +329,8 @@ case_old_cosign_only_warns() {
   run --version 1.0.1
   stub=$top/none
   exits 0
-  check "warns" said 'warning: signature not checked'
-  check "doesn't claim it is ok" lacks 'Signature: ok' "$top/out"
+  check "warns" said 'warning: Signature not checked'
+  check "doesn't claim it is ok" lacks 'Signature verified' "$top/out"
   check "verify-blob not run" [ ! -e "$top/cosign.args" ]
 }
 
@@ -335,7 +361,7 @@ case_crashing_upgrade_rolls_back() {
   before=$(sha "$bin")
   run --version 7.7.7 # its binary exits immediately
   exits 1
-  check "says it went back" said 'previous version'
+  check "says it went back" said 'Rolled back to 1\.0\.1\.'
   check "binary restored" [ "$(sha "$bin")" = "$before" ]
   check "CLI link survives rollback" [ "$(readlink "$cli")" = "$bin" ]
   check "service active" active
@@ -371,7 +397,7 @@ case_rejects_server_change() {
   run --no-docker --version 1.0.0
   exits 1
   check "shows the agent's error" said 'push failed'
-  check "says it went back" said "previous version is back and running"
+  check "says it went back" said "Rolled back to 1\.0\.1\. It is running again"
   check "binary restored" [ "$(sha "$bin")" = "$bin_sha" ]
   check "agent.env restored" [ "$(sha "$etc/agent.env")" = "$env_sha" ]
   check "unit restored" [ "$(sha "$unit")" = "$unit_sha" ]
@@ -402,6 +428,7 @@ case_no_docker_persists() {
     run --version 1.0.1 $args
     exits 0
     check "no docker group in the unit (args: $args)" lacks SupplementaryGroups "$unit"
+    [ -z "$args" ] || check "says Docker access changed" said 'Docker  Off'
     wait_for 60 snapshot_from 1.0.1 || fail "no snapshot"
     check "docker_engine skipped (args: $args)" jq -e '.collectors.docker_engine
       | .status == "skipped" and .reason == "docker socket not mounted"' "$api_out/snapshot.json" >/dev/null
@@ -477,7 +504,7 @@ case_install_only() {
   exits 0
   check "service active before enrollment" active
   check "service enabled before enrollment" systemctl is-enabled --quiet limpet-agent
-  check "installer shows interactive enrollment command" said 'Run sudo limpet up (or limpet up as root) and paste the token when prompted.'
+  check "installer shows interactive enrollment command" said '^  [$] sudo limpet up$'
   check "unenrolled through socket" status_is unenrolled
   check "no saved credentials" [ ! -e "$state/credentials.json" ]
   check "no token in agent.env" lacks LIMPET_ENROLLMENT_TOKEN "$etc/agent.env"
@@ -564,7 +591,7 @@ wait_for 10 curl -s -o /dev/null "$api" || { echo "stub API didn't start"; exit 
 wait_for 10 curl -s -o /dev/null http://127.0.0.1:22000 || { echo "port 22000 didn't open"; exit 1; }
 
 # In order: later cases use the install made by earlier ones.
-for c in enrollment_arguments rejects_bad_values bad_checksum bad_signature warns_about_container \
+for c in terminal_output enrollment_arguments rejects_bad_values bad_checksum bad_signature warns_about_container \
   failed_first_install interrupted_first_install fresh_install syscall_filter snapshot_contents \
   upgrade_keeps_credentials upgrade_keeps_paused good_signature old_cosign_only_warns token_on_enrolled_host \
   failed_upgrade_keeps_running crashing_upgrade_rolls_back interrupted_upgrade_rolls_back \

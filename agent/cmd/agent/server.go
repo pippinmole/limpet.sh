@@ -60,19 +60,22 @@ func lockEnrollment(dir string) (*os.File, error) {
 func setServer(socketPath, raw string, plain bool, stdout, stderr io.Writer) int {
 	ui := terminal.New(stdout, stderr, plain)
 
+	ui.Gap(stderr)
+	defer ui.Gap(stderr)
+
 	server, err := parseServer(raw)
 	if err != nil {
-		ui.Error(err.Error(), "")
+		ui.Error("Invalid API URL", err.Error(), "")
 		return 2
 	}
 
 	if os.Geteuid() != 0 {
-		ui.Error("Changing the server requires root", "Run sudo limpet config set server URL")
+		ui.Error(rootRequired, "", "sudo limpet config set server "+server)
 		return 1
 	}
 
 	if err := saveServer(socketPath, server); err != nil {
-		ui.Error(err.Error(), "")
+		showError(ui, err.Error(), "")
 		return 1
 	}
 

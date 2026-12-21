@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/term"
 )
@@ -44,6 +45,17 @@ func New(out, errOut io.Writer, plain bool) *Renderer {
 	return &Renderer{Out: out, Err: errOut, Plain: plain}
 }
 
+// The palette. The accent marks only things the user can type; green, yellow and
+// red appear only on state marks.
+const (
+	bold   = "1"
+	dim    = "2"
+	red    = "31"
+	green  = "32"
+	yellow = "33"
+	accent = "38;5;209"
+)
+
 func (r *Renderer) color(code, s string) string {
 	if r == nil || r.Plain {
 		return s
@@ -52,58 +64,166 @@ func (r *Renderer) color(code, s string) string {
 	return "\x1b[" + code + "m" + s + "\x1b[0m"
 }
 
-// Help highlights Cobra section headings.
-func (r *Renderer) Help(s string) {
-	if r == nil {
-		return
+// indent is the left margin of styled output. Plain output has none.
+func (r *Renderer) indent() string {
+	if r.Plain {
+		return ""
 	}
 
-	if !r.Plain {
-		for _, heading := range []string{"Usage:", "Available Commands:", "Flags:", "Global Flags:", "Examples:"} {
-			s = strings.ReplaceAll(s, "\n"+heading, "\n"+r.color("1;38;5;209", heading))
-		}
-	}
-
-	fmt.Fprint(r.Out, s)
+	return "  "
 }
 
-// Error prints an actionable error on stderr.
-func (r *Renderer) Error(message, next string) {
-	mark := r.color("31", "  ✖")
+// Gap separates blocks of styled output with a blank line.
+func (r *Renderer) Gap(w io.Writer) {
+	if !r.Plain {
+		fmt.Fprintln(w)
+	}
+}
+
+// line writes "mark message", with the first letter capitalized.
+func (r *Renderer) line(w io.Writer, mark, message string) {
+	fmt.Fprintf(w, "%s%s %s\n", r.indent(), mark, sentence(Clean(message)))
+}
+
+// mark is a colored symbol, or its ASCII equivalent in plain output.
+func (r *Renderer) mark(code, symbol, ascii string) string {
 	if r.Plain {
-		mark = "x"
+		return ascii
 	}
 
-	fmt.Fprintf(r.Err, "%s %s\n", mark, Clean(message))
+	return r.color(code, symbol)
+}
 
-	if next != "" {
-		fmt.Fprintf(r.Err, "  %s %s\n", r.arrow(), Clean(next))
+// Error prints an error on stderr, with an optional explanation and command to run.
+func (r *Renderer) Error(message, detail, command string) {
+	r.line(r.Err, r.mark(red, "✖", "x"), message)
+
+	if detail != "" {
+		fmt.Fprintf(r.Err, "%s  %s\n", r.indent(), Clean(detail))
+	}
+
+	if command != "" {
+		fmt.Fprintf(r.Err, "%s  %s\n", r.indent(), r.prompt(command))
 	}
 }
 
 // Success prints a successful result on stdout.
 func (r *Renderer) Success(message string) {
-	mark := r.color("32", "  ✔")
-	if r.Plain {
-		mark = "[ok]"
-	}
-
-	fmt.Fprintf(r.Out, "%s %s\n", mark, Clean(message))
+	r.line(r.Out, r.mark(green, "✔", "[ok]"), message)
 }
 
 // Warn prints a warning on stdout.
 func (r *Renderer) Warn(message string) {
-	mark := r.color("1;33", "  ⚠")
-	if r.Plain {
-		mark = "[!]"
-	}
-
-	fmt.Fprintf(r.Out, "%s %s\n", mark, Clean(message))
+	r.line(r.Out, r.mark(yellow, "!", "[!]"), message)
 }
 
-// Command formats a command for inclusion in terminal guidance.
-func (r *Renderer) Command(command string) string {
-	return r.color("1;36", Clean(command))
+// Fail prints a failed check on stdout, as part of a report.
+func (r *Renderer) Fail(message string) {
+	r.line(r.Out, r.mark(red, "✖", "x"), message)
+}
+
+// Skip prints something that was not found or not done, without alarm.
+func (r *Renderer) Skip(message string) {
+	fmt.Fprintf(r.Out, "%s%s\n", r.indent(), r.color(dim, "- "+Clean(message)))
+}
+
+// Detail prints secondary text below a result.
+func (r *Renderer) Detail(message string) {
+	fmt.Fprintf(r.Out, "%s  %s\n", r.indent(), r.color(dim, Clean(message)))
+}
+
+// Level is how a state should read at a glance.
+type Level string
+
+const (
+	Good    Level = green
+	Waiting Level = yellow
+	Bad     Level = red
+)
+
+// State prints a command's headline state, with an optional explanation.
+func (r *Renderer) State(level Level, state, detail string) {
+	if r.Plain {
+		fmt.Fprintln(r.Out, state)
+	} else {
+		fmt.Fprintf(r.Out, "  %s %s\n", r.color(string(level), "●"), r.color(bold, state))
+	}
+
+	if detail != "" {
+		fmt.Fprintf(r.Out, "%s  %s\n", r.indent(), Clean(detail))
+	}
+}
+
+// Row is a labeled value. Note is secondary text, left out of plain output.
+type Row struct{ Label, Value, Note string }
+
+// Rows prints aligned rows on stdout, skipping those without a value.
+func (r *Renderer) Rows(rows ...Row) {
+	labels, values := 0, 0
+
+	for _, row := range rows {
+		if row.Value == "" {
+			continue
+		}
+
+		labels = max(labels, utf8.RuneCountInString(row.Label))
+
+		if row.Note != "" {
+			values = max(values, utf8.RuneCountInString(row.Value))
+		}
+	}
+
+	for _, row := range rows {
+		if row.Value == "" {
+			continue
+		}
+
+		value := Clean(row.Value)
+		if row.Note != "" && !r.Plain {
+			value = fmt.Sprintf("%-*s  %s", values, value, r.color(dim, Clean(row.Note)))
+		}
+
+		fmt.Fprintf(r.Out, "%s%-*s   %s\n", r.indent(), labels, row.Label, value)
+	}
+}
+
+// Heading prints a title on w.
+func (r *Renderer) Heading(w io.Writer, title string) {
+	fmt.Fprintf(w, "%s%s\n", r.indent(), r.color(bold, title))
+	r.Gap(w)
+}
+
+// Next suggests a command to run, introduced by lead.
+func (r *Renderer) Next(lead, command string) {
+	r.Gap(r.Out)
+	fmt.Fprintf(r.Out, "%s%s\n%s  %s\n", r.indent(), lead, r.indent(), r.prompt(command))
+}
+
+func (r *Renderer) prompt(command string) string {
+	return r.color(dim, "$") + " " + r.color(accent, Clean(command))
+}
+
+// Ask writes a question to stderr and leaves the cursor after it.
+func (r *Renderer) Ask(question, note string) error {
+	if note != "" {
+		note = " " + r.color(dim, "("+note+")")
+	}
+
+	_, err := fmt.Fprintf(r.Err, "%s%s %s%s: ", r.indent(), r.color(accent, "?"), question, note)
+
+	return err
+}
+
+// Note writes secondary text to stderr, next to a prompt.
+func (r *Renderer) Note(message string) {
+	fmt.Fprintf(r.Err, "%s%s\n", r.indent(), r.color(dim, message))
+}
+
+// Confirm writes a warning and a default-no prompt to stderr.
+func (r *Renderer) Confirm(title, action, consequence string) {
+	fmt.Fprintf(r.Err, "%s%s %s\n", r.indent(), r.mark(yellow, "!", "[!]"), r.color(bold, title))
+	fmt.Fprintf(r.Err, "%s  %s\n%s  %s\n\n", r.indent(), action, r.indent(), consequence)
+	fmt.Fprintf(r.Err, "%s%s Continue? %s ", r.indent(), r.color(accent, "?"), r.color(dim, "[y/N]"))
 }
 
 // Step begins a live progress step. Call Finish to replace it with a stable result.
@@ -136,7 +256,7 @@ func (r *Renderer) Step(message string) *Progress {
 				return
 			case <-t.C:
 				r.mu.Lock()
-				fmt.Fprintf(r.Err, "\r%s %s...", r.color("35", frames[i%len(frames)]), p.message)
+				fmt.Fprintf(r.Err, "\r  %s %s...", r.color(accent, frames[i%len(frames)]), p.message)
 				r.mu.Unlock()
 
 				i++
@@ -158,6 +278,16 @@ func Clean(s string) string {
 	}, s)
 }
 
+// sentence capitalizes the first letter: daemon errors start in lowercase.
+func sentence(s string) string {
+	first, size := utf8.DecodeRuneInString(s)
+	if size == 0 {
+		return s
+	}
+
+	return string(unicode.ToUpper(first)) + s[size:]
+}
+
 // Progress is a live operation. Finish stops animation and writes its result.
 type Progress struct {
 	r          *Renderer
@@ -166,7 +296,8 @@ type Progress struct {
 	once       sync.Once
 }
 
-func (p *Progress) Finish(ok bool, result string) {
+// Stop ends the animation and clears its line, so any result can follow.
+func (p *Progress) Stop() {
 	if p == nil || p.r == nil {
 		return
 	}
@@ -177,40 +308,15 @@ func (p *Progress) Finish(ok bool, result string) {
 			<-p.done
 			fmt.Fprint(p.r.Err, "\r\x1b[2K")
 		}
-
-		if ok {
-			p.r.Success(result)
-		} else {
-			p.r.Error(result, "")
-		}
 	})
 }
 
-func (r *Renderer) arrow() string {
-	if r.Plain {
-		return "->"
+// Finish replaces the animation with a successful result.
+func (p *Progress) Finish(result string) {
+	if p == nil || p.r == nil {
+		return
 	}
 
-	return r.color("2", "→")
-}
-
-// Confirm writes a warning and a default-no prompt to stderr.
-func (r *Renderer) Confirm(title, action, consequence string) {
-	mark := r.color("1;33", "⚠  "+title)
-
-	prompt := r.color("1;35", "?")
-	if r.Plain {
-		mark = "Warning: " + title
-		prompt = "?"
-	}
-
-	fmt.Fprintf(r.Err, "\n  %s\n\n  %s\n  %s\n\n  %s Continue? [y/N] ", mark, action, consequence, prompt)
-}
-
-func (r *Renderer) Heading(title string) {
-	fmt.Fprintf(r.Out, "\n  %s\n\n", r.color("1", title))
-}
-
-func (r *Renderer) Number(n int) string {
-	return r.color("2", fmt.Sprintf("%d.", n))
+	p.Stop()
+	p.r.Success(result)
 }
