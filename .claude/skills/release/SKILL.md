@@ -27,7 +27,8 @@ every test and build. It pushes `releases/VERSION` and opens a PR.
 Report the PR URL, then watch CI with `gh pr checks NUMBER --watch` without
 being asked. The maintainer merges. Remind them to run `/release tag VERSION`
 immediately after merging because installs can fail until publication. For RCs
-and already pinned versions there is no PR, so report the candidate SHA.
+there is no PR, so report the candidate SHA. An already pinned version is ready
+for the tag stage.
 Never tag in this stage.
 
 ## Tag
@@ -42,8 +43,8 @@ gh pr list --repo pippinmole/limpet.sh --base main --state merged --limit 100 \
 
 Use its `mergeCommit.oid` as FULL_SHA. For an RC, or unless exactly one PR
 matches, show the fetched main SHA and its changes since the previous release
-and get the maintainer's choice of commit. If the script says main has moved
-on, stop and report it. Never silently substitute a newer SHA.
+and get the maintainer's choice of commit. Main may have moved on since the
+merge. That is fine: tag the merge commit and never substitute a newer SHA.
 
 Run `bash scripts/release.sh tag VERSION FULL_SHA`. Locate the push run with
 `gh run list --workflow release.yml --event push --commit FULL_SHA --branch vVERSION`.

@@ -29,7 +29,9 @@ The pipeline is [`.github/workflows/release.yml`](../.github/workflows/release.y
 ## Versions and tags
 
 - Git tag: `vMAJOR.MINOR.PATCH`, or a pre-release such as `v0.2.0-rc.1`.
-  The first release is `v0.1.0`.
+  The first release is `v0.1.0`. A tag goes on a commit that is on `main`,
+  not necessarily the tip: for a stable release, the release PR's merge
+  commit. Anything merged after that commit is not in the release.
 - Version inside the images: the tag without the `v` (`0.1.0`). It's
   the `VERSION` build arg, baked in with `-X main.version`: the agent
   reports it as `agent.version`, and the server's `api` and `worker` log

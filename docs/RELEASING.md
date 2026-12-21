@@ -7,6 +7,9 @@ For a local preflight, append `--dry-run` to either Bash tag command, e.g.
 `bash scripts/release.sh tag 0.4.0-rc.1 "$sha" --dry-run`.
 It fetches `main`, checks the commit, tag availability and pins, then stops before signing or pushing.
 
+The tag goes on the commit you name, which can be any commit on `main`. Later merges don't block a release
+or end up in it.
+
 After pushing the tag, watch [the release workflow](https://github.com/pippinmole/limpet.sh/actions/workflows/release.yml).
 Approve the image jobs and then the binaries job if prompted. **Run workflow** only does a dry run.
 
@@ -59,11 +62,11 @@ git push -u origin releases/0.4.0
 gh pr create --base main --fill
 ```
 
-Merge once CI passes. Confirm `origin/main` is the reviewed merge commit before tagging.
+Merge once CI passes, then check out the PR's merge commit. Replace `123` with the PR number.
 
 ```sh
 git fetch origin main
-git switch --detach origin/main
+git switch --detach "$(gh pr view 123 --json mergeCommit --jq '.mergeCommit.oid')"
 git log -1 --oneline
 bash scripts/check-version-pins.sh 0.4.0
 ```
@@ -94,7 +97,7 @@ Claude watches the run, verifies the artifacts and updates the release notes.
 
 ### Bash script
 
-Fetch and review the tip of `main` before tagging.
+Fetch `main` and review the commit to tag, usually the tip.
 
 ```sh
 git fetch origin main
