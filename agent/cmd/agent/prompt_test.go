@@ -35,7 +35,7 @@ func TestReadPromptToken(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := readPromptToken(strings.NewReader(tt.input))
+			got, err := readPromptToken(strings.NewReader(tt.input), io.Discard)
 			if tt.wantErr != "" {
 				if err == nil || err.Error() != tt.wantErr || got != "" {
 					t.Fatalf("got token length %d and error %v, want no token and %q", len(got), err, tt.wantErr)
@@ -48,6 +48,32 @@ func TestReadPromptToken(t *testing.T) {
 				t.Fatalf("got token length %d and error %v, want valid token length %d", len(got), err, len(tt.want))
 			}
 		})
+	}
+}
+
+func TestReadPromptTokenEchoesStars(t *testing.T) {
+	t.Parallel()
+
+	const erase = "\b \b"
+
+	full := strings.Repeat("*", maxStars)
+
+	for input, want := range map[string]string{
+		"abc\r":           "***",
+		"abc\x7fd\r":      "***" + erase + "*",
+		"\x7fa\r":         "*", // nothing to erase, so the prompt stays
+		"secret\x03":      "******",
+		"invalid token\r": "*************",
+		strings.Repeat("a", maxStars+2) + "\b\b\r":   full, // the line shows all it can until the end is reached
+		strings.Repeat("a", maxStars+2) + "\b\b\b\r": full + erase,
+	} {
+		var echo strings.Builder
+
+		_, _ = readPromptToken(strings.NewReader(input), &echo)
+
+		if echo.String() != want {
+			t.Errorf("%q: echoed %q, want %q", input, echo.String(), want)
+		}
 	}
 }
 
