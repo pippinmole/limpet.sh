@@ -547,6 +547,8 @@ export const authServer = betterAuth({
   },
   verification: {
     modelName: "verifications",
+    // Already the case without secondaryStorage; requireMcpAuth's types want it set.
+    storeInDatabase: true,
     fields: {
       expiresAt: "expires_at",
       createdAt: "created_at",
