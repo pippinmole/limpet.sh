@@ -64,7 +64,7 @@ func (s *Sealer) Seal(plain, workspaceID string) (string, error) {
 		return plain, nil
 	}
 
-	data := s.current.Seal(nil, nil, []byte(plain), []byte(workspaceID))
+	data := s.current.Seal(nil, nil, []byte(plain), []byte(workspaceID)) //nolint:gosec // NewGCMWithRandomNonce makes its own nonce and requires nil
 
 	return prefix + base64.StdEncoding.EncodeToString(data), nil
 }

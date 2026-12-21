@@ -1,7 +1,7 @@
 # The build stage runs on the builder's own platform and cross-compiles for
 # the target (release.yml builds linux/amd64 and linux/arm64), so the Go
 # build never runs under QEMU emulation.
-FROM --platform=$BUILDPLATFORM golang:1.27.1-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS build
 # Alpine drops old package versions from its mirrors, so a pinned
 # ca-certificates would break the build; the base image tag is pinned instead.
 # hadolint ignore=DL3018

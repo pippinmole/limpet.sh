@@ -90,7 +90,8 @@ func firingAlerts(rules []reports.FiringRule) discordField {
 
 		name := strings.Join(strings.Fields(rule.Name), " ")
 		name = strings.ReplaceAll(name, "`", "'")
-		lines = append(lines, fmt.Sprintf("• `%s`  ·  %d on %d %s", render.Truncate(name, 80), rule.Instances, rule.Hosts, hosts))
+		name = "`" + render.Truncate(name, 80) + "`"
+		lines = append(lines, fmt.Sprintf("• %s  ·  %d on %d %s", name, rule.Instances, rule.Hosts, hosts))
 	}
 
 	if more := len(rules) - len(lines); more > 0 {

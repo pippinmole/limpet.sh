@@ -12,7 +12,7 @@
 # /host/... paths with nothing to mount at all. Same trick as the /host
 # symlink used for the WSL path in test-agent-windows.sh, just baked into
 # the image instead of set up by hand.
-FROM golang:1.27.1-alpine AS build
+FROM golang:1.27.5-alpine AS build
 RUN apk add --no-cache ca-certificates
 WORKDIR /src
 COPY go.mod ./
