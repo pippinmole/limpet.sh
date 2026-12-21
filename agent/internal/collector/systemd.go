@@ -103,6 +103,10 @@ func CollectSystemdServices(fsys fs.FS, units map[int]string) ([]Service, bool, 
 	}
 
 	addInstance := func(name string) {
+		if !strings.HasSuffix(name, ".service") {
+			return
+		}
+
 		if tmpl, ok := templateOf(name); ok && !isTemplate(name) {
 			if _, ok := idx.units[tmpl]; ok {
 				names[name] = true
