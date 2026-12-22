@@ -27,11 +27,15 @@ browser (OAuth, CIMD). Against the dev stack (`BETTER_AUTH_URL=http://localhost:
 so your own config stays untouched:
 
 1. `claude mcp add --transport http --scope project limpet http://localhost:3000/api/mcp`
+
 2. Start `claude` there, approve the project server, run `/mcp`, pick `limpet`, choose **Authenticate**.
+
 3. The browser opens on `/login` (or straight on the consent page if you're signed in). Sign in; the consent
    page names "Claude Code (claude.ai)" and the scopes. **Allow** returns you to Claude Code.
+
 4. Ask "summarize my limpet.sh workspace": Claude calls `get_workspace_summary`. The call shows up in the
    database: `SELECT tool, client_name, error FROM mcp_calls ORDER BY created_at DESC LIMIT 5;`
+
 5. Revoke it under **Settings → Integrations → Connected apps**: **Revoke…** on the Claude Code row deletes the
    consent and that user's access and refresh tokens for the client. Members see and revoke their own rows;
    administrators everyone's. The next tool call gets a 401 (the consent is checked on every call), the refresh
