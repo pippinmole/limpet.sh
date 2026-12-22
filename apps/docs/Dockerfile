@@ -4,7 +4,7 @@
 # Build from the repo root (the Turborepo workspace):
 #   docker build -f apps/docs/Dockerfile .
 
-FROM oven/bun:1.4.5-alpine AS base
+FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS base
 WORKDIR /app
 
 FROM base AS prune
@@ -20,7 +20,7 @@ RUN bun install --frozen-lockfile
 COPY --from=prune /app/out/full/ .
 RUN bun run turbo run build --filter=docs
 
-FROM node:24-alpine AS runtime
+FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
