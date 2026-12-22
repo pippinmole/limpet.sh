@@ -9,7 +9,7 @@ WORKDIR /app
 
 FROM base AS prune
 # Keep in step with the root package.json's turbo devDependency.
-RUN bun add --global turbo@2.11.14
+RUN bun add --global turbo@2.11.17
 COPY . .
 RUN turbo prune docs --docker
 
