@@ -49,7 +49,11 @@ services:
     entrypoint: ["bash", "/probe.sh"]
     volumes:
       - $here/probe.sh:/probe.sh:ro
+      - $work/host-units:/host-units:ro
 EOF
+# What the probe should find in the runtime unit directory. It can be empty:
+# netplan 1.2 (Ubuntu 26.04) no longer writes its units there.
+LC_ALL=C ls -A /run/systemd/system >"$work/host-units" || exit 1
 
 # The opt-in variant: the example with its Docker socket line enabled.
 optin="$work/compose.opt-in.yml"
