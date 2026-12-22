@@ -21,10 +21,13 @@ oven-sh/bun GitHub releases:
   (v24.21.0); Node 26 isn't LTS until 2026-10-28, so revisit after that.
 
 Since 2026-12-21 Renovate proposes these bumps (`.github/renovate.json5`), so
-most pins no longer need a manual audit. It leaves these to you:
+most pins no longer need a manual audit. Everything is pinned exactly: npm
+packages to one version (no `^`; only `peerDependencies` keep ranges) and images
+to a digest as well as a tag. It leaves these to you:
 
 - Major versions, including Postgres: listed on the Dependency Dashboard issue,
   and only opened as a PR once ticked there.
 - Node majors: turned off. When moving off 24, change the Dockerfiles,
   `@types/node` and the Node rule in the Renovate config together.
-- The test agent's `ubuntu:22.04` and our own `limpet-*` image versions: ignored.
+- The test agent's `ubuntu:22.04` (only its digest is updated) and our own
+  `limpet-*` image versions.
