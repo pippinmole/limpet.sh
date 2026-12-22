@@ -15,7 +15,7 @@ permissions:
 jobs:
   agent:
     name: 🧪 Agent (Go)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     defaults:
       run:
@@ -42,7 +42,7 @@ jobs:
         run: go test ./...
   server:
     name: 🧪 Server (Go)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     defaults:
       run:
@@ -106,7 +106,7 @@ jobs:
           fi
   web:
     name: 🧪 Web (Next.js)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     services:
       postgres:
@@ -182,7 +182,7 @@ jobs:
         run: bun test ./test/integration/tenancy.integration.ts
   docker:
     name: 🐳 Docker build (${{ matrix.image }})
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -210,7 +210,7 @@ jobs:
     # The pre-commit hook only checks staged files, so this catches anything
     # committed without the hooks and keeps `hk check --all` passing.
     name: 🧹 Repository checks (hk)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: 🚚 Check out the repository
