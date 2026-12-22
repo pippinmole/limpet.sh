@@ -37,6 +37,9 @@ RUN bun run turbo run build --filter=web
 FROM node:24-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
+# release.yml passes the release version. Read by src/lib/agent-image.ts.
+ARG VERSION=dev
+ENV LIMPET_BUILD_VERSION=$VERSION
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 
 # Standalone output is traced from the repo root (outputFileTracingRoot),

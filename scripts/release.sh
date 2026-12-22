@@ -82,7 +82,7 @@ if git show-ref --verify --quiet "refs/tags/$tag"; then
 fi
 
 pin_files=(
-  apps/web/src/lib/agent-image.ts agent/docker-compose.example.yml README.md
+  agent/docker-compose.example.yml README.md
   deploy/docker-compose.yml deploy/.env.example
 )
 
@@ -94,9 +94,11 @@ if [[ $1 == tag ]]; then
   # Check the commit being tagged, not main or the caller's checkout.
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
-  # That commit's own checker reads both install scripts too: up to 0.3.2 they had pins.
+  # That commit's own checker may read more than today's pin_files: up to 0.3.2 the
+  # dashboard and both install scripts had pins.
   # Naming the files avoids extracting Linux fixture symlinks on Windows.
-  git archive "$sha" -- scripts/check-version-pins.sh install/{agent,platform}.sh "${pin_files[@]}" | tar -x -C "$tmp"
+  git archive "$sha" -- scripts/check-version-pins.sh install/{agent,platform}.sh \
+    apps/web/src/lib/agent-image.ts "${pin_files[@]}" | tar -x -C "$tmp"
   if [[ $version == *-* ]]; then
     bash "$tmp/scripts/check-version-pins.sh"
   else
@@ -127,7 +129,6 @@ git switch -c "$branch" "$main"
 bash scripts/check-version-pins.sh
 bash scripts/check-version-pins.sh --set "$version"
 bash scripts/check-version-pins.sh "$version"
-(cd apps/web && bun test src/lib/agent-image.test.ts)
 for module in agent server; do
   (cd "$module" && go vet ./... && go test ./...)
 done
