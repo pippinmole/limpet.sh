@@ -103,8 +103,10 @@ Cheaper checks, without publishing anything:
   mode: the same multi-arch builds with SBOM and provenance, checked in
   a local OCI layout, plus the agent binaries and their checksums, but no
   push, no signing, no release and no write permissions.
+
 - **Manual run** (Actions, `release`, "Run workflow"): the same dry run
   on any branch. This only appears once `release.yml` is on `main`.
+
 - **Locally**, e.g. the agent for both platforms (needs a
   `docker-container` buildx builder for the attestations):
 
@@ -233,9 +235,11 @@ the bad release.
    `Platform install` in CI installs the latest release too, so it is red
    while that release can't be installed at all, and recovers with this
    step.
+
 2. **Publish a fixed `X.Y.(Z+1)`** (revert on `main`, bump the pins,
    release as usual). Never re-use or move an `X.Y.Z` tag. Don't revert a
    migration file: keep it, and undo it with a new migration.
+
 3. **Move `latest` and `X.Y` back** to the previous good release's
    digest, until the fix is out (needs `docker login ghcr.io` with a
    token that has `write:packages`):
@@ -251,6 +255,7 @@ the bad release.
 
    Re-tagging keeps the digest, so the old signature and attestations
    still apply.
+
 4. **Delete the bad version** in GHCR: the package's settings, "Manage
    versions", e.g.
    [limpet-agent versions](https://github.com/users/pippinmole/packages/container/limpet-agent/versions),
@@ -258,6 +263,7 @@ the bad release.
    (`gh api /user/packages/container/limpet-agent/versions` lists the
    ids). Visibility is per package, not per version, so "make private"
    hides every version of that image; delete the version instead.
+
 5. **Say so** in the GitHub release notes and mark the release as bad.
    The agent binaries on that release are the same release: say so in
    the notes too. Hosts that already took it stay on it until their owner
@@ -278,9 +284,11 @@ before the first release, in this order.
       fixed:
       [billing](https://github.com/settings/billing) and
       [spending limits](https://github.com/settings/billing/budgets).
+
 - [ ] **2FA** on the `pippinmole` account (and on any organization that
       later owns the repo or packages), preferably a passkey or security
       key: [account security](https://github.com/settings/security).
+
 - [ ] **Protect `main`** with a branch ruleset
       ([rules](https://github.com/pippinmole/limpet.sh/settings/rules)):
       target the default branch; require a pull request before merging;
@@ -309,6 +317,7 @@ before the first release, in this order.
       "New tag ruleset"): target `v*`; restrict creations, updates and
       deletions; bypass list: repository admin only. Then only you can
       create a `v*` tag, and nobody can move or delete one.
+
 - [ ] **Actions permissions**
       ([Actions settings](https://github.com/pippinmole/limpet.sh/settings/actions)):
       "Workflow permissions" = read repository contents and packages
@@ -317,12 +326,14 @@ before the first release, in this order.
       Optionally, under "Actions permissions", allow only actions from
       GitHub and verified creators, or require actions pinned to a full
       commit SHA (every workflow here already is).
+
 - [ ] **`release` environment with a required reviewer** (recommended):
       [environments](https://github.com/pippinmole/limpet.sh/settings/environments).
       The `publish` and `binaries` jobs already run in `environment: release` (GitHub
       creates it, unprotected, on the first release). Add yourself as a
       required reviewer and limit deployment tags to `v*`, so nothing is
       pushed or signed until you approve that run.
+
 - [ ] **After the first release (or rc): make the packages public and
       linked.** GHCR packages pushed from a private repo are private, so
       users can't pull them. For each of
@@ -334,6 +345,7 @@ before the first release, in this order.
       `pippinmole/limpet.sh` (the `org.opencontainers.image.source` label
       does this on first push); under "Manage Actions access", make sure
       the repo has **write** (only needed if a later push is denied).
+
 - [ ] **Optional: make the repo public.** Turns on GitHub artifact
       attestations and `gh attestation verify`, and branch rulesets on
       the free plan.

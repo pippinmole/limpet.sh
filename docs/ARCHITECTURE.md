@@ -421,6 +421,7 @@ and a priority (Automatic, or a fixed 1–5 that overrides the mapping).
   `POST /<topic>` with `X-Title`/`X-Tags` headers: titles and bodies carry
   package, host and agent names verbatim, which JSON encodes safely while
   header values would need RFC 2047 encoding and CR/LF sanitizing.
+
 - **Message**: one event → a title such as `KEV CVE-2024-3094 opened on
   web-1`, `Critical CVE-… reopened on db-1`, `CVE-… resolved on web-1` or
   `Agent "edge" stopped reporting`, and a short plain-text body (package +
@@ -434,6 +435,7 @@ and a priority (Automatic, or a fixed 1–5 that overrides the mapping).
   the estate size and the headline numbers with their change since the
   previous report (`Open findings: 42 (+12, +40%)`). The body is kept
   under 3500 bytes (ntfy turns messages over 4 KB into attachments).
+
 - **Priority** (Automatic), highest event wins:
 
   | Event | Priority |
@@ -456,14 +458,17 @@ and a priority (Automatic, or a fixed 1–5 that overrides the mapping).
   recovered, `electric_plug` stale), plus `kev`, the severity and the
   host name. Reports: `clipboard`, plus `kev` when there is something to
   patch now.
+
 - **click**: the event's dashboard link (only when `LIMPET_DASHBOARD_URL` is
   set); for several events, their shared link, else the organization's root
   (`<LIMPET_DASHBOARD_URL>/dashboard/<slug>`). For a report, its page
   (`/dashboard/<slug>/reports/<id>`).
+
 - **Errors**: non-2xx fails the attempt with ntfy's error text (its JSON
   `error`, else the truncated body) in the delivery log. 408/425/429/5xx
   are retried with backoff; other 4xx (bad topic, 401/403 token) and 3xx
   fail at once.
+
 - **Ports**: requests go through `netguard` like the webhook, so the
   server must be **public https on port 443 or 8443**. A self-hosted ntfy
   on its default `:80`/`:2586`, on plain http or on a LAN address is
@@ -484,6 +489,7 @@ platform-wide SMTP config ([decisions/email-notifier-smtp.md](decisions/email-no
   TLS), Security (select, below), Username (optional), Password (secret
   field; required with a username) and **Allow insecure authentication**
   (checkbox, default off).
+
 - **Security modes**:
 
   | Mode | Behaviour |
@@ -494,6 +500,7 @@ platform-wide SMTP config ([decisions/email-notifier-smtp.md](decisions/email-no
 
   Certificates are always verified (system roots, server name = the host);
   there is no "skip verification" option.
+
 - **Insecure authentication rule**: with the setting off, credentials
   (AUTH PLAIN or LOGIN) are only ever sent over a TLS-protected
   connection. `none` + username + setting off is rejected by `Validate`
@@ -505,6 +512,7 @@ platform-wide SMTP config ([decisions/email-notifier-smtp.md](decisions/email-no
   AUTH runs, so the setting makes no difference there. (The package uses
   its own PLAIN/LOGIN implementations: stdlib `smtp.PlainAuth` would
   refuse non-TLS, non-localhost servers on its own terms.)
+
 - **Network**: `netguard.Guard.DialSMTP` — the host must be a DNS name or
   IP literal and the port one of **25, 465, 587, 2525**; every resolved
   address must be public and is checked on the dialed IP, like HTTP. The
@@ -513,6 +521,7 @@ platform-wide SMTP config ([decisions/email-notifier-smtp.md](decisions/email-no
   `LIMPET_NOTIFY_ALLOW_PRIVATE_NETWORKS=true` allows any port and private
   addresses for development only. A test SMTP server (Mailpit) and the
   exact channel settings for it are in `dev/smtp/README.md`.
+
 - **Message**: headers `From: "limpet.sh" <from>`, `To`, `Subject`,
   `Date`, `Message-ID` (`<delivery id@from domain>`, stable across
   retries), `MIME-Version`, `Content-Type: text/plain; charset=utf-8`,
@@ -524,6 +533,7 @@ platform-wide SMTP config ([decisions/email-notifier-smtp.md](decisions/email-no
   (`internal/notify/render`): event detail lines, or a bulleted list of up
   to 50 events, then `Open in limpet.sh: <link>` (when `LIMPET_DASHBOARD_URL`
   is set) and `Rule: <name>`. "Send test" sends a fixed test message.
+
 - **Report emails** are rendered by `web` ([decisions/report-email-html.md](decisions/report-email-html.md)):
   the worker POSTs `{"snapshot": <stored snapshot>, "report_url": <link
   or null>}` to `{LIMPET_WEB_INTERNAL_URL}/api/internal/render/report` with
@@ -551,11 +561,13 @@ platform-wide SMTP config ([decisions/email-notifier-smtp.md](decisions/email-no
   `[limpet.sh]`, a space and the summary line, body the headline numbers and the
   report link), single part as for alerts; the worker logs that once per
   process (and warns at startup if only one of the two is set).
+
 - **Header injection**: addresses, host, username and password with CR/LF
   (or other control characters, for addresses and host) are rejected by
   validation; event text and web's report subject have control
   characters replaced; and the header writer refuses any value containing
   CR/LF.
+
 - **Errors** (the reply text, on one line and cut to 300 bytes, goes into
   the delivery log):
 
