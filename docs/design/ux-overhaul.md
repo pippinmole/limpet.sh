@@ -161,11 +161,14 @@ footer: Settings (→ Channels), user menu
 
   They are mapped in `@theme inline`, so classes like
   `bg-sev-critical/10 text-sev-critical-fg` work.
+
 - `Badge` renders a `span`, defaults to `font-medium`, and gains the
   variants `success | warning | danger | info | neutral | dashed`.
+
 - `components/status.tsx` adds `StatusBadge` and `StatusDot`, which always
   carry sr-only text. Domain tone maps (agent status, container state,
   delivery status) mean no page writes colour classes again.
+
 - `components/brand/` adds `OsLogo`, `RegistryLogo`, `ChannelIcon` and
   `EcosystemIcon`, backed by vendored simple-icons paths (CC0) in one
   module:
@@ -173,12 +176,15 @@ footer: Settings (→ Channels), user menu
   - Lucide fallbacks for anything unknown or not in simple-icons (e.g.
     AWS).
   - No new dependency.
+
 - `lib/os.ts` is the one place OS names live.
+
 - New shared components:
   - `components/ui/card.tsx` (shadcn)
   - `components/empty-state.tsx`
   - `components/layout/page-header.tsx` (breadcrumbs, title, badges,
     meta line, description, actions)
+
 - Severity bars on the Overview use the severity colours.
 
 ### Overview (redesigned)
@@ -213,14 +219,19 @@ Overview · What needs attention now, and over time          [Add host]
   Each step has a done / in-progress / todo state, and there is one
   primary action for the first incomplete step. "Hide" is a per-browser
   `localStorage` convenience; no migration.
+
 - **Enrollment** polls and shows three states: waiting for the agent,
   enrolled and waiting for the first snapshot, then connected. The
   connected state offers "Open host" and "Next: set up alerts".
+
 - "Add host" is the primary entry. The Agents page button reads "Install
   an agent" and explains the agent ↔ host relationship.
+
 - A shared `EmptyState` is used everywhere, with the action inline and
   prerequisites shown as steps.
+
 - Copy-once secrets use the warning tone, not destructive.
+
 - Login and signup use Card/Label/Input/Button and show inline errors via
   `useActionState`, and each links to the other.
 

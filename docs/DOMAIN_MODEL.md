@@ -598,11 +598,13 @@ wrong. Recommendation:
 
   Use dpkg's own test vectors plus real backport cases (`+deb12u1`,
   `~deb11u1`, `ubuntu0.22.04.1`, `+esm1`).
+
 - **All comparisons happen in Go, and the results are materialized**
   (§2.6). Postgres never compares versions, so no custom extension is
   needed. The official `postgres:18-alpine` image doesn't ship the
   `debversion` extension. We could build a custom image, but that adds
   operational weight to a self-hosted product.
+
 - For later SQL-side needs such as "hosts below version X" in the fleet
   view, a Go-computed **sort key** can be stored on `software_versions`
   (`version_sort_key bytea`): an order-preserving byte encoding of the dpkg
@@ -1410,6 +1412,7 @@ remote collection would need the fixed read-only commands Q3 allows.
   `agent_credentials(agent_id)`. The response keeps the same field names
   (`agent_id`, `agent_secret`), so the agent binary needs no change for
   enrollment.
+
 - **Hosts are created or attached on first data.** Each snapshot carries
   a `host` block with identity keys:
   - Linux: `/etc/machine-id` (read via `/host/etc/machine-id`)
@@ -1421,14 +1424,17 @@ remote collection would need the fixed read-only commands Q3 allows.
   machine (lost `credentials.json`, rebuilt container volume) **reattaches
   to the existing host and keeps its history**, where today it creates a
   duplicate host.
+
 - **Cloned VMs share `machine-id`.** It is common on templated VPS images.
   Mitigation: if a second *agent* claims an identity that already has an
   active local agent, create a new host and flag "possible duplicate
   identity" instead of merging silently. Provide merge and split actions in
   host management later (Q12).
+
 - **Remote hosts** are created up front in the dashboard (name, address,
   mode, assigned agent). Their identity keys are filled from their first
   successful collection.
+
 - **Credential rotation and revocation** move to the agent level
   (`agents.revoked_at`, `agent_credentials.rotated_at`). This lines up with
   the existing task items ([tasks/cross-cutting-gaps.md](tasks/cross-cutting-gaps.md)).

@@ -21,6 +21,7 @@ delivery, then the email template, then the dashboard.
       `internal/reports/snapshot.go`, mirrored in
       `apps/web/src/lib/report-snapshot.ts`, shared fixture
       `apps/web/src/lib/report-snapshot.example.json`.)
+
 - [x] Snapshot builder (Go, `internal/reports`), one read transaction
       per report. It includes:
       - **Estate**: host, container and image counts.
@@ -45,6 +46,7 @@ delivery, then the email template, then the dashboard.
       tx; host actions keyed by ecosystem/distro/release/package/fix
       channel; opened/resolved from findings timestamps, not
       `alert_events`.)
+
 - [x] Week-on-week comparison with the previous report of the same
       schedule: absolute changes for every headline number (urgent,
       patch this week, images to update, total open, opened/resolved
@@ -53,6 +55,7 @@ delivery, then the email template, then the dashboard.
       changes to hosts added or archived since the previous report. (Done 2026-09-28, PR #12:
       `reports.Compare`; on a ranking-version change only total open,
       opened, resolved and stale agents are compared.)
+
 - [x] Worker jobs: `report_due` (periodic, 1m; advisory-locked; builds,
       stores, advances `next_run_at` in the schedule's timezone,
       including DST changes; inserts a `report` notification + one
@@ -63,6 +66,7 @@ delivery, then the email template, then the dashboard.
       (Done 2026-09-28, PR #15: `jobs/reports.go`, `store/reportruns.go`,
       `reports.NextRun`; also `report_send_now` for "Send now";
       `TestReportJobs`.)
+
 - [x] `report` notification kind per channel:
       - **Webhook**: the full snapshot JSON, documented in WEBHOOKS.md
       with an example.
@@ -74,6 +78,7 @@ delivery, then the email template, then the dashboard.
       (Done 2026-09-28: webhook and ntfy in PR #15, email in PR #18.
       Email verified end to end in Mailpit; webhook and ntfy by unit
       tests only, not yet against live receivers.)
+
 - [x] React Email: add `react-email` to `apps/web/` at an **exact** version
       (no `^`), the latest on npm at install time (6.11.0 on
       2026-09-28; `@react-email/components` is deprecated). Report
@@ -93,6 +98,7 @@ delivery, then the email template, then the dashboard.
       `POST /api/internal/render/report`, `bun run email`. Email channel's
       HTML part: PR #18, plain text when the worker has no render
       config.)
+
 - [x] Dashboard, **Settings → Notification settings**: a Reports
       section listing schedules (name, cadence, channels, next run, last
       run). Create/edit dialog: name, weekly/monthly, day, hour,
@@ -104,15 +110,18 @@ delivery, then the email template, then the dashboard.
       HTTP endpoint. To see a report, send it now and open it from the
       past reports list. (Done 2026-09-28, PR #16; enabling a disabled
       schedule also resets `next_run_at`, so it doesn't fire at once.)
+
 - [x] Dashboard: past reports, meaning a list per schedule and a report
       page showing a stored snapshot (the link target of emails and
       ntfy). Deliveries show in the existing delivery log. (Done
       2026-09-28, PR #16: `/dashboard/reports/[id]`,
       `/dashboard/settings/notifications/reports/[scheduleId]`, delivery
       log `?notification=` filter.)
+
 - [x] Retention: prune `reports` older than a year (keep the latest
       per schedule regardless), in `alert_prune`. (Done 2026-09-28,
       PR #19.)
+
 - [x] Docs: ARCHITECTURE.md "Reports" section (flow, ownership rows,
       the web ↔ worker render dependency), README feature list, deploy
       env vars (`LIMPET_WEB_INTERNAL_URL`, `LIMPET_INTERNAL_RENDER_SECRET`) in
