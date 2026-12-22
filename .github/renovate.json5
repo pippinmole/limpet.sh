@@ -8,6 +8,9 @@
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: [
     "config:recommended",
+    // Exact versions, plus a digest for images: `alpine:3.25@sha256:...`.
+    ":pinAllExceptPeerDependencies",
+    "docker:pinDigests",
     // The commit-msg hook wants Conventional Commits: `chore(deps): ...`.
     ":semanticCommits",
     ":semanticCommitTypeAll(chore)",
@@ -33,7 +36,7 @@
   },
 
   vulnerabilityAlerts: {
-    // Renovate can't update bun.lock alone, so raise the package.json range too.
+    // Renovate can't update bun.lock alone, so change package.json too.
     rangeStrategy: "bump",
   },
 
@@ -50,7 +53,8 @@
       customType: "regex",
       description: "migrate/migrate, run with `docker run` in CI",
       managerFilePatterns: ["/^\\.github/workflows/ci\\.yml$/"],
-      matchStrings: ["\\s(?<depName>migrate/migrate):(?<currentValue>v[\\d.]+)"],
+      matchStrings: ["(?<depName>migrate/migrate):(?<currentValue>v[\\d.]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?"],
+      autoReplaceStringTemplate: "{{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}",
       datasourceTemplate: "docker",
     },
     {
@@ -68,12 +72,6 @@
 
   packageRules: [
     // --- npm ---
-    {
-      description: "Raise `^` ranges too: Renovate can't update bun.lock alone",
-      matchManagers: ["bun"],
-      matchDepTypes: ["dependencies", "devDependencies"],
-      rangeStrategy: "bump",
-    },
     {
       matchManagers: ["bun"],
       matchDepTypes: ["dependencies"],
@@ -180,6 +178,33 @@
       schedule: ["* * * * 1"],
     },
 
+    // --- Pins and digests ---
+    {
+      description: "Same tag, rebuilt image. Weekly, as rebuilds often fix security bugs",
+      matchDatasources: ["docker"],
+      matchUpdateTypes: ["digest"],
+      groupName: "Docker digests",
+      minimumReleaseAge: null, // rebuild dates again
+      schedule: ["* * * * 1"],
+    },
+    {
+      description: "Node's own patches come along, for the same reason",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["node"],
+      matchUpdateTypes: ["minor", "patch"],
+      groupName: "Docker digests",
+      minimumReleaseAge: null,
+      schedule: ["* * * * 1"],
+    },
+    {
+      description: "One PR for anything not pinned yet, right away",
+      matchUpdateTypes: ["pin", "pinDigest"],
+      groupName: "Pin Dependencies",
+      groupSlug: "pin-dependencies",
+      minimumReleaseAge: null,
+      schedule: ["at any time"],
+    },
+
     // --- Held back ---
     {
       description: "Majors wait on the Dependency Dashboard until you tick them",
@@ -203,6 +228,7 @@
       description: "The test agent runs on Ubuntu 22.04 on purpose",
       matchPackageNames: ["ubuntu"],
       matchDatasources: ["docker"],
+      matchUpdateTypes: ["major", "minor"], // digests still update
       enabled: false,
     },
     {
