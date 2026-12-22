@@ -49,7 +49,7 @@ jobs:
         working-directory: server
     services:
       postgres:
-        image: postgres:19.0-alpine
+        image: postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
         env:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci
@@ -88,7 +88,7 @@ jobs:
         run: |
           docker run --rm --network host \
             -v "$PWD/server/migrations:/migrations:ro" \
-            migrate/migrate:v4.20.1 \
+            migrate/migrate:v4.20.1@sha256:76cc2074cb6642631f34a898ced71e6aeaa6b1a4d78c4daa743275a22e0c5be7 \
             -path /migrations -database "$LIMPET_TEST_DATABASE_URL" up
       - name: 🧪 go test (with Postgres)
         # Explicit bash gets -o pipefail; the default shell doesn't, and
@@ -110,7 +110,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:19.0-alpine
+        image: postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
         env:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci
@@ -161,7 +161,7 @@ jobs:
         run: |
           docker run --rm --network host \
             -v "$PWD/server/migrations:/migrations:ro" \
-            migrate/migrate:v4.20.1 \
+            migrate/migrate:v4.20.1@sha256:76cc2074cb6642631f34a898ced71e6aeaa6b1a4d78c4daa743275a22e0c5be7 \
             -path /migrations -database "$LIMPET_TEST_DATABASE_URL" up
       - name: 🧪 Integration tests (with Postgres)
         # Better Auth needs a secret and public URL at runtime; the job's
