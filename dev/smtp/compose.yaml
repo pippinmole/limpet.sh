@@ -5,7 +5,7 @@ name: limpet-dev-smtp
 
 services:
   mailpit:
-    image: axllent/mailpit:v1.31.3
+    image: axllent/mailpit:v1.35.1
     environment:
       # SMTP on 2525, one of the ports the notifier's SMTP policy allows.
       MP_SMTP_BIND_ADDR: 0.0.0.0:2525
