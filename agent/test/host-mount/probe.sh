@@ -76,7 +76,12 @@ expect() { # expect <description> <test args...>
 expect "/host/etc/os-release readable" test -s /host/etc/os-release
 expect "/host-extra/var/lib/dpkg/status readable" test -s /host-extra/var/lib/dpkg/status
 expect "/host-extra/var/lib/apt present" test -d /host-extra/var/lib/apt
-expect "/host-extra/run/systemd/system has units" test -n "$(ls -A /host-extra/run/systemd/system 2>/dev/null)"
+# run.sh lists the host's runtime units in /host-units; there may be none.
+if units=$(LC_ALL=C ls -A /host-extra/run/systemd/system) && [ "$units" = "$(cat /host-units)" ]; then
+  ok "/host-extra/run/systemd/system matches the host ($(grep -c . /host-units) entries)"
+else
+  bad "/host-extra/run/systemd/system doesn't match the host"
+fi
 
 if [ "$mode" = opt-in ]; then
   ping=$(curl -s --max-time 5 --unix-socket /var/run/docker.sock http://d/_ping)

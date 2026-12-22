@@ -20,7 +20,7 @@ permissions:
 jobs:
   lint:
     name: 🧹 Install scripts (shellcheck)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - name: 🚚 Check out the repository
@@ -32,7 +32,7 @@ jobs:
 
   platform:
     name: 🧪 Platform install
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: 🚚 Check out the repository
@@ -61,7 +61,7 @@ jobs:
 
   agent:
     name: 🧪 Agent install (systemd)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: 🚚 Check out the repository
