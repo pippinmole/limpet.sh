@@ -25,8 +25,7 @@ in Verify.
 Run `bash scripts/release.sh prepare VERSION` in the background, since it runs
 every test and build. It pushes `releases/VERSION` and opens a PR.
 Report the PR URL, then watch CI with `gh pr checks NUMBER --watch` without
-being asked. The maintainer merges. Remind them to run `/release tag VERSION`
-immediately after merging because installs can fail until publication. For RCs
+being asked. The maintainer merges, then runs `/release tag VERSION`. For RCs
 there is no PR, so report the candidate SHA. An already pinned version is ready
 for the tag stage.
 Never tag in this stage.

@@ -177,7 +177,7 @@ Pass each one as a variable after `sudo`, or as a flag after `sh -s --`. A flag 
 | `LIMPET_URL`     | `--url`     | Asks you                                      | Dashboard address                          |
 | `LIMPET_API_URL` | `--api-url` | Asks you, and suggests one from the dashboard | API address                                |
 | `LIMPET_DIR`     | `--dir`     | `/opt/limpet`                                 | Install folder. Set it again on later runs |
-| `LIMPET_VERSION` | `--version` | The script's own version                      | Version to install                         |
+| `LIMPET_VERSION` | `--version` | The latest release                            | Version to install                         |
 
 On later runs, the script keeps the URLs already in `.env`. Change them there.
 
@@ -189,7 +189,7 @@ On later runs, the script keeps the URLs already in `.env`. Change them there.
 | `LIMPET_TOKEN`       | `--token`        | Optional with interactive setup | One-time token from the dashboard                        |
 | None                 | `--install-only` | Off                             | Install an unenrolled service, then run `sudo limpet up` |
 | `LIMPET_NO_DOCKER=1` | `--no-docker`    | Off                             | Leaves out Docker collection. Later runs remember it     |
-| `LIMPET_VERSION`     | `--version`      | The script's own version        | Version to install                                       |
+| `LIMPET_VERSION`     | `--version`      | The latest release              | Version to install                                       |
 | None                 | `--uninstall`    | Off                             | Removes the limpet. See [Upgrade](/docs/core/upgrade)    |
 
 ## Outbound connections

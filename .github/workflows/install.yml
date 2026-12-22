@@ -41,17 +41,9 @@ jobs:
           persist-credentials: false
       - name: 🧪 Run the script's tests
         run: install/test/platform.sh
-      # Not the script's default version: on a release PR that isn't published yet.
-      - name: 🏷️ Find the newest published release
-        id: published
-        run: |
-          v=$(git ls-remote --tags --refs origin 'v*' | sed 's|.*/v||' | grep -v -- - | sort -V | tail -1)
-          [ -n "$v" ] || { echo "::error::Found no stable vX.Y.Z tag on origin"; exit 1; }
-          echo "version=$v" >> "$GITHUB_OUTPUT"
-      - name: 🚀 Install it
-        env:
-          VERSION: ${{ steps.published.outputs.version }}
-        run: sudo sh install/platform.sh --url http://localhost:3000 --version "$VERSION"
+      # Without --version, like the documented command: the script finds the latest release itself.
+      - name: 🚀 Install the latest release
+        run: sudo sh install/platform.sh --url http://localhost:3000
       - name: ⏳ Wait for the dashboard and API
         run: |
           for _ in $(seq 60); do curl -fsS -o /dev/null http://localhost:3000 && break; sleep 2; done
@@ -59,11 +51,9 @@ jobs:
           for _ in $(seq 60); do curl -s -o /dev/null http://localhost:8080 && break; sleep 2; done
           curl -s -o /dev/null http://localhost:8080
       - name: 🔁 Re-running leaves .env alone
-        env:
-          VERSION: ${{ steps.published.outputs.version }}
         run: |
           before=$(sudo sha256sum /opt/limpet/.env)
-          sudo sh install/platform.sh --url http://localhost:3000 --version "$VERSION"
+          sudo sh install/platform.sh --url http://localhost:3000
           [ "$before" = "$(sudo sha256sum /opt/limpet/.env)" ]
       - name: 📜 Compose logs
         if: failure()
