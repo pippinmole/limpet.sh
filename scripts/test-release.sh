@@ -57,12 +57,21 @@ release tag 1.1.0-rc.1 "$base"
 fails tag 1.1.0 "$base"
 release prepare v1.1.0
 git switch main
-git merge --ff-only release-1.1.0
+git merge --ff-only releases/1.1.0
+sha=$(git rev-parse HEAD)
+# Main moves on after the release merge, with pins that no longer pass.
+git rm -q agent/docker-compose.example.yml
+git commit -qm later
 git push origin main
 fails tag 1.1.0 "$base"
-release tag 1.1.0 "$(git rev-parse HEAD)"
 fails tag 1.1.0 "$(git rev-parse HEAD)"
-[[ $(git rev-parse v1.1.0^{commit}) == "$(git rev-parse HEAD)" ]]
+fails tag 1.1.0 "${sha:0:12}"
+# The pins are right, but the commit never reached main.
+fails tag 1.1.0 "$(git commit-tree "$sha^{tree}" -p "$sha" -m unmerged)"
+release tag 1.1.0 "$sha" --dry-run
+release tag 1.1.0 "$sha"
+fails tag 1.1.0 "$sha"
+[[ $(git rev-parse v1.1.0^{commit}) == "$sha" ]]
 corrupt=yes fails verify 1.1.0
 reject=yes fails verify 1.1.0
 release verify 1.1.0 > notes

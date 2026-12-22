@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=pippinmole/limpet.sh
 die() { echo "error: $*" >&2; exit 1; }
-usage() { die "usage: bash scripts/release.sh prepare VERSION | tag VERSION MAIN_SHA [--dry-run] | verify VERSION"; }
+usage() { die "usage: bash scripts/release.sh prepare VERSION | tag VERSION FULL_SHA [--dry-run] | verify VERSION"; }
 dry_run=false
 case ${1:-} in
   prepare|verify) [[ $# == 2 ]] || usage ;;
@@ -22,7 +22,7 @@ number='(0|[1-9][0-9]*)'
 pattern="^$number[.]$number[.]$number(-rc[.]$number)?$"
 [[ $version =~ $pattern && ${#version} -le 128 ]] || usage
 tag=v$version
-branch=release-$version
+branch=releases/$version
 
 verify() {
   local image digest arch
@@ -87,25 +87,28 @@ pin_files=(
 )
 
 if [[ $1 == tag ]]; then
-  [[ $3 == "$main" ]] || die "origin/main is $main. Review changes before tagging."
-  # Check the actual commit even if the caller is still on the PR branch.
+  sha=$3
+  [[ $sha =~ ^[0-9a-f]{40}$ ]] || die "tag needs a full commit SHA"
+  # Same rule as the guard in release.yml. Main may have moved on since.
+  git merge-base --is-ancestor "$sha" "$main" 2>/dev/null || die "$sha is not a commit on origin/main"
+  # Check the commit being tagged, not main or the caller's checkout.
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   # Avoid extracting Linux fixture symlinks on Windows.
-  git archive "$main" -- scripts/check-version-pins.sh "${pin_files[@]}" | tar -x -C "$tmp"
+  git archive "$sha" -- scripts/check-version-pins.sh "${pin_files[@]}" | tar -x -C "$tmp"
   if [[ $version == *-* ]]; then
     bash "$tmp/scripts/check-version-pins.sh"
   else
     bash "$tmp/scripts/check-version-pins.sh" "$version"
   fi
   if [[ $dry_run == true ]]; then
-    echo "Dry run passed. Would create $tag at $main and push it to origin."
+    echo "Dry run passed. Would create $tag at $sha and push it to origin."
     echo "No tag created or pushed."
     exit 0
   fi
-  git tag -a "$tag" "$main" -m "$tag"
+  git tag -a "$tag" "$sha" -m "$tag"
   git push origin "refs/tags/$tag:refs/tags/$tag"
-  echo "Watch https://github.com/$repo/actions/workflows/release.yml for $tag ($main)"
+  echo "Watch https://github.com/$repo/actions/workflows/release.yml for $tag ($sha)"
   exit 0
 fi
 
@@ -114,7 +117,7 @@ if [[ $version == *-* ]]; then
   exit 0
 fi
 if [[ $current == "$version" ]]; then
-  echo "Agent already pinned. Review origin/main ($main) before tagging."
+  echo "Agent already pinned. Tag the merge commit of its release PR."
   exit 0
 fi
 changes=$(git status --porcelain)
