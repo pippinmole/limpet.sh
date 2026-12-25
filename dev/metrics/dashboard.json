@@ -1,0 +1,1170 @@
+{
+  "uid": "limpet-hosts",
+  "title": "Host vulnerabilities",
+  "description": "Synthetic fleet · live inventory and daily finding history",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "timezone": "utc",
+  "templating": {
+    "list": [
+      {
+        "name": "servers",
+        "label": "Servers",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "limpet-db"
+        },
+        "query": "SELECT hostname AS __text, host_id::text AS __value FROM demo_hosts ORDER BY hostname",
+        "definition": "SELECT hostname AS __text, host_id::text AS __value FROM demo_hosts ORDER BY hostname",
+        "multi": true,
+        "includeAll": true,
+        "refresh": 1,
+        "options": [],
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "hide": 0,
+        "skipUrlSync": false
+      },
+      {
+        "name": "patchable",
+        "label": "Patch status",
+        "type": "custom",
+        "query": "Patchable : true, Non-patchable : false",
+        "description": "Patchable means a fixed version is recorded, including subscription-only fixes. History uses the latest recorded status.",
+        "multi": false,
+        "includeAll": true,
+        "options": [
+          {
+            "text": "All",
+            "value": "$__all",
+            "selected": true
+          },
+          {
+            "text": "Patchable",
+            "value": "true",
+            "selected": false
+          },
+          {
+            "text": "Non-patchable",
+            "value": "false",
+            "selected": false
+          }
+        ],
+        "current": {
+          "text": "All",
+          "value": "$__all",
+          "selected": true
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Selected servers",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "limpet-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "limpet-db"
+          },
+          "rawSql": "SELECT count(*) FROM demo_hosts WHERE host_id::text IN (${servers:sqlstring})",
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "description": "Counts selected servers, including those with no matching findings.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#73C0FF"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Open findings",
+      "type": "stat",
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "limpet-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "limpet-prom"
+          },
+          "expr": "sum(limpet_host_open_package_findings{job=\"limpet\",patchable=~\"${patchable:regex}\",host_id=~\"${servers:regex}\"})",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "description": "Current selection · synthetic package findings",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#E0E6EF"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Distinct CVEs",
+      "type": "stat",
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "limpet-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "limpet-db"
+          },
+          "rawSql": "SELECT count(DISTINCT vuln_key) FROM demo_findings WHERE status='open' AND (fixed_version IS NOT NULL) IN (${patchable:sqlstring}) AND host_id::text IN (${servers:sqlstring}) AND vuln_key LIKE 'CVE-%'",
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "description": "Current selection · synthetic package findings",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#B7A2FF"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Critical",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "limpet-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "limpet-prom"
+          },
+          "expr": "sum(limpet_host_open_package_findings{job=\"limpet\",patchable=~\"${patchable:regex}\",host_id=~\"${servers:regex}\",severity=\"critical\"})",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "description": "Current selection · synthetic package findings",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#F2495C"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Known exploited",
+      "type": "stat",
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "limpet-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "limpet-db"
+          },
+          "rawSql": "SELECT count(*) FROM demo_findings WHERE status='open' AND (fixed_version IS NOT NULL) IN (${patchable:sqlstring}) AND host_id::text IN (${servers:sqlstring}) AND is_kev",
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "description": "Current selection · synthetic package findings",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#FF9830"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Fix available",
+      "type": "stat",
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "limpet-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "limpet-db"
+          },
+          "rawSql": "SELECT count(*) FROM demo_findings WHERE status='open' AND (fixed_version IS NOT NULL) IN (${patchable:sqlstring}) AND host_id::text IN (${servers:sqlstring}) AND fixed_version IS NOT NULL",
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "description": "Current selection · synthetic package findings",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#56D5AE"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "Open findings by severity  ·  latest patch status",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 14,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "limpet-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "limpet-db"
+          },
+          "rawSql": "WITH days AS (\n SELECT d, least(d + interval '1 day', $__timeTo()::timestamptz) AS cutoff\n FROM generate_series(date_trunc('day', $__timeFrom()::timestamptz), $__timeTo()::timestamptz, interval '1 day') d\n), periods AS (SELECT * FROM demo_periods WHERE patchable IN (${patchable:sqlstring}) AND host_id::text IN (${servers:sqlstring}))\nSELECT least(cutoff, $__timeTo()::timestamptz) AS time, count(*) FILTER (WHERE severity='critical') AS \"Critical\", count(*) FILTER (WHERE severity='high') AS \"High\", count(*) FILTER (WHERE severity='medium') AS \"Medium\", count(*) FILTER (WHERE severity='low') AS \"Low\", count(*) FILTER (WHERE severity='negligible') AS \"Negligible\", count(*) FILTER (WHERE severity='unknown') AS \"Unknown\" FROM days LEFT JOIN periods ON opened_at <= cutoff AND (closed_at IS NULL OR closed_at > cutoff) GROUP BY cutoff ORDER BY 1",
+          "format": "time_series",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "description": "Daily snapshots from finding periods. The final point includes today so far. Filtered by each finding's latest recorded fix availability. The date a patch became available is not recorded.",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 35,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "lineInterpolation": "linear",
+            "barWidthFactor": 0.75
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Critical"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "High"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Medium"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2CC0C"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Low"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Negligible"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8F6BEC"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Unknown"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8E99AB"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "title": "Detections and resolutions  ·  latest patch status",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 14,
+        "y": 4,
+        "w": 10,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "limpet-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "limpet-db"
+          },
+          "rawSql": "WITH days AS (\n SELECT d, least(d + interval '1 day', $__timeTo()::timestamptz) AS cutoff\n FROM generate_series(date_trunc('day', $__timeFrom()::timestamptz), $__timeTo()::timestamptz, interval '1 day') d\n), periods AS (SELECT * FROM demo_periods WHERE patchable IN (${patchable:sqlstring}) AND host_id::text IN (${servers:sqlstring}))\nSELECT least(cutoff, $__timeTo()::timestamptz) AS time, count(*) FILTER (WHERE detected AND opened_at > greatest(d,$__timeFrom()::timestamptz) AND opened_at <= cutoff) AS \"Detected\",\ncount(*) FILTER (WHERE resolved AND closed_at > greatest(d,$__timeFrom()::timestamptz) AND closed_at <= cutoff) AS \"Resolved\"\nFROM days LEFT JOIN periods ON true GROUP BY d,cutoff ORDER BY 1",
+          "format": "time_series",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "description": "Daily events. Reopened findings count as detections. Filtered by each finding's latest recorded fix availability. The date a patch became available is not recorded.",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 13,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "lineInterpolation": "linear",
+            "barWidthFactor": 0.75
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Detected"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Resolved"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56D5AE"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "title": "Exposure by server",
+      "type": "barchart",
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 11,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "limpet-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "limpet-db"
+          },
+          "rawSql": "SELECT hostname AS \"Server\", count(*) FILTER (WHERE severity='critical') AS \"Critical\", count(*) FILTER (WHERE severity='high') AS \"High\", count(*) FILTER (WHERE severity='medium') AS \"Medium\", count(*) FILTER (WHERE severity='low') AS \"Low\", count(*) FILTER (WHERE severity='negligible') AS \"Negligible\", count(*) FILTER (WHERE severity='unknown') AS \"Unknown\" FROM demo_hosts h LEFT JOIN (SELECT host_id,severity FROM demo_findings WHERE status='open' AND (fixed_version IS NOT NULL) IN (${patchable:sqlstring})) f USING(host_id)\n WHERE h.host_id::text IN (${servers:sqlstring}) GROUP BY hostname ORDER BY count(severity) DESC",
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "stacking": "normal",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "showValue": "never",
+        "groupWidth": 0.78
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Critical"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "High"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Medium"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2CC0C"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Low"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Negligible"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8F6BEC"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Unknown"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8E99AB"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "title": "Patch availability",
+      "type": "piechart",
+      "gridPos": {
+        "x": 11,
+        "y": 13,
+        "w": 6,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "limpet-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "limpet-db"
+          },
+          "rawSql": "SELECT count(fixed_version) AS \"Fix available\", count(*)-count(fixed_version) AS \"No fix recorded\"  FROM demo_findings WHERE status='open' AND (fixed_version IS NOT NULL) IN (${patchable:sqlstring}) AND host_id::text IN (${servers:sqlstring})",
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "pieType": "donut",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "displayLabels": [
+          "percent"
+        ],
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "bottom",
+          "values": [
+            "value"
+          ]
+        }
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Fix available"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56D5AE"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "No fix recorded"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8E99AB"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "title": "Most affected packages",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 17,
+        "y": 13,
+        "w": 7,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "limpet-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "limpet-db"
+          },
+          "rawSql": "SELECT source_package AS \"Package\", count(*) AS \"Findings\" FROM demo_findings WHERE status='open' AND (fixed_version IS NOT NULL) IN (${patchable:sqlstring}) AND host_id::text IN (${servers:sqlstring}) GROUP BY 1 ORDER BY 2 DESC,1 LIMIT 8",
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "values": true,
+          "calcs": [],
+          "fields": ""
+        }
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#73C0FF"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "title": "Open CVEs  ·  ranked by exploitation and severity",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 13
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "limpet-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "limpet-db"
+          },
+          "rawSql": "SELECT vuln_key AS \"CVE\", hostname AS \"Server\", initcap(severity) AS \"Severity\",\n CASE WHEN is_kev THEN 'Yes' ELSE '—' END AS \"KEV\", source_package AS \"Package\", installed_version AS \"Installed\",\n coalesce(fixed_version,'—') AS \"Fix version\", cvss_v3_score::float AS \"CVSS\", epss_score::float AS \"EPSS\",\n floor(extract(epoch FROM now()-first_seen_at)/86400)::int AS \"Days open\"  FROM demo_findings WHERE status='open' AND (fixed_version IS NOT NULL) IN (${patchable:sqlstring}) AND host_id::text IN (${servers:sqlstring}) AND vuln_key LIKE 'CVE-%'\n ORDER BY is_kev DESC, array_position(ARRAY['critical','high','medium','unknown','low','negligible'],severity),\n epss_score DESC NULLS LAST, first_seen_at,hostname",
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "enablePagination": true
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Severity"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "Critical": {
+                        "color": "#F2495C",
+                        "index": 0
+                      },
+                      "High": {
+                        "color": "#FF9830",
+                        "index": 1
+                      },
+                      "Medium": {
+                        "color": "#F2CC0C",
+                        "index": 2
+                      },
+                      "Low": {
+                        "color": "#5794F2",
+                        "index": 3
+                      },
+                      "Negligible": {
+                        "color": "#8F6BEC",
+                        "index": 4
+                      },
+                      "Unknown": {
+                        "color": "#8E99AB",
+                        "index": 5
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CVE"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 180
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "KEV"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 75
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CVSS"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "EPSS"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Days open"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "title": "Resolved CVEs  ·  selected time range",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "limpet-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "limpet-db"
+          },
+          "rawSql": "SELECT resolved_at AS \"Resolved\", vuln_key AS \"CVE\", hostname AS \"Server\", source_package AS \"Package\",\n coalesce(fixed_version,'—') AS \"Fix version\", initcap(severity) AS \"Severity\", round(extract(epoch FROM resolved_at-first_seen_at)/86400,1)::float AS \"Days to resolve\"\n FROM demo_findings WHERE status='resolved' AND (fixed_version IS NOT NULL) IN (${patchable:sqlstring}) AND host_id::text IN (${servers:sqlstring}) AND $__timeFilter(resolved_at) AND vuln_key LIKE 'CVE-%' ORDER BY resolved_at DESC",
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "enablePagination": true
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Severity"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "Critical": {
+                        "color": "#F2495C",
+                        "index": 0
+                      },
+                      "High": {
+                        "color": "#FF9830",
+                        "index": 1
+                      },
+                      "Medium": {
+                        "color": "#F2CC0C",
+                        "index": 2
+                      },
+                      "Low": {
+                        "color": "#5794F2",
+                        "index": 3
+                      },
+                      "Negligible": {
+                        "color": "#8F6BEC",
+                        "index": 4
+                      },
+                      "Unknown": {
+                        "color": "#8E99AB",
+                        "index": 5
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Resolved"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 220
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

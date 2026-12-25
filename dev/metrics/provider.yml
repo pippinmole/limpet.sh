@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: Limpet
+    type: file
+    options:
+      path: /demo
